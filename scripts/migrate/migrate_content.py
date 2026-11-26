@@ -90,6 +90,10 @@ def main():
         fm["page_title"] = f"Kamutiv Tech | {raw_name}"
         if draft:
             fm["draft"] = True
+        # The old template loaded these on every page; only this post uses them.
+        if pid == "career-day":
+            fm["css"] = ["career_day.css"]
+            fm["scripts"] = ["career_day.js"]
         dest = OUT / "posts" / f"{pid}.html"
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text("---\n" + front_matter(fm) + "---\n" + html.read_text())
@@ -120,7 +124,11 @@ def main():
     (OUT / "data" / "realms.json").write_text(
         json.dumps(realms, indent=2, ensure_ascii=False) + "\n")
 
-    print(f"{len(written)} posts, resume.json, realms.json")
+    syntax = load_module(APP / "nlp" / "syntax.py")["syntax_content"]
+    (OUT / "data" / "syntax.json").write_text(
+        json.dumps(syntax, indent=2, ensure_ascii=False) + "\n")
+
+    print(f"{len(written)} posts, resume.json, realms.json, syntax.json")
 
 
 if __name__ == "__main__":

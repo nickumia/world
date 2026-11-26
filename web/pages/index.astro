@@ -1,0 +1,132 @@
+---
+// Home page (port of jsx/home_main.js). Served as both / and /index.
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import { featured, extraListed } from '../data/featured';
+
+const posts = await getCollection('posts', ({ data }) => !data.draft);
+const featuredIds = new Set(featured.map((f) => f.link));
+
+// Same list static.sh built: every content page in order, minus featured.
+const explore = [
+  ...posts
+    .filter((p) => p.id !== 'privacy') // listed as "Privacy" via extraListed
+    .map((p) => ({ id: p.id, name: p.data.title, date: p.data.posted_time, order: p.data.order })),
+  ...extraListed.map((p) => ({ ...p, date: '' })),
+]
+  .filter((p) => !featuredIds.has(p.id))
+  .sort((a, b) => a.order - b.order);
+
+const isExternal = (link: string) => link.startsWith('http');
+---
+<Base title="Kamutiv Tech | Home">
+  <main class="home ui">
+    <h1 class="home-title">Connecting People through Technology for a Better Tomorrow</h1>
+    <h2 class="home-subtitle heading-accent">
+      True victory isn't about winning against someone strong.<br />
+      True victory is about defending what's most important to you.
+    </h2>
+
+    <div class="tiles">
+      {featured.map((tile) => (
+        <a
+          class="tile"
+          href={tile.link}
+          style={`--w: ${tile.width}`}
+          target={isExternal(tile.link) ? '_blank' : undefined}
+          rel={isExternal(tile.link) ? 'noopener noreferrer' : undefined}
+        >
+          <span class="tile-image" style={`background-image: url(${tile.url})`}></span>
+          <span class="tile-backdrop"></span>
+          <span class="tile-label">
+            <span class="tile-title">{tile.title}<span class="tile-mark"></span></span>
+          </span>
+        </a>
+      ))}
+    </div>
+
+    {explore.length > 0 && (
+      <section class="explore">
+        <h2 class="home-subtitle heading-accent">Explore More</h2>
+        <nav class="explore-grid">
+          {explore.map((page) => (
+            <a class="explore-card" href={`/${page.id}`}>
+              <h3>{page.name}</h3>
+              {page.date && <span class="explore-date">{page.date}</span>}
+            </a>
+          ))}
+        </nav>
+      </section>
+    )}
+  </main>
+</Base>
+
+<style>
+  .home { max-width: 1200px; margin: 32px auto 48px; padding-inline: 16px; }
+  @media (min-width: 600px) { .home { padding-inline: 24px; } }
+  @media (min-width: 900px) { .home { margin-top: 64px; } }
+
+  .home-title {
+    text-align: center; font-weight: 700; color: var(--primary);
+    font-size: 1.75rem; line-height: 1.235; margin-bottom: 32px;
+  }
+  @media (min-width: 600px) { .home-title { font-size: 2.125rem; } }
+  .home-subtitle {
+    text-align: center; font-weight: 600; font-size: 1.5rem; line-height: 1.334;
+    letter-spacing: 0.5px; color: rgba(0, 0, 0, 0.87); margin-bottom: 48px;
+  }
+
+  .tiles { display: flex; flex-wrap: wrap; }
+  .tile {
+    position: relative; display: block; overflow: hidden;
+    width: 100%; height: 200px; flex: 0 0 auto; color: #fff; text-decoration: none;
+  }
+  @media (min-width: 900px) { .tile { width: var(--w); height: 40vh; } }
+  .tile:hover { z-index: 1; background: none; border-radius: 0; }
+  .tile-image {
+    position: absolute; inset: 0; background-size: cover; background-position: center;
+    transition: transform 375ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .tile-image:hover { transform: scale(1.05); }
+  .tile-backdrop {
+    position: absolute; inset: 0; background: #000; opacity: 0.5;
+    transition: opacity 150ms cubic-bezier(0.4, 0, 0.2, 1); pointer-events: none;
+  }
+  .tile:hover .tile-backdrop { opacity: 0.15; }
+  .tile-label {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .tile-title {
+    position: relative; padding: 16px 32px 12px; font-size: 1.25rem; font-weight: 500;
+    line-height: 1.6; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); border: 4px solid transparent;
+  }
+  .tile:hover .tile-title { border-color: currentColor; }
+  .tile-mark {
+    position: absolute; bottom: -2px; left: calc(50% - 9px); width: 18px; height: 3px;
+    background: #fff; transition: opacity 200ms;
+  }
+  .tile:hover .tile-mark { opacity: 0; }
+
+  .explore { margin-top: 80px; max-width: 1200px; margin-inline: auto; padding-inline: 16px; }
+  @media (min-width: 600px) { .explore { padding-inline: 24px; } }
+  .explore-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media (min-width: 600px) { .explore-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (min-width: 900px) { .explore-grid { grid-template-columns: repeat(3, 1fr); } }
+  @media (min-width: 1200px) { .explore-grid { grid-template-columns: repeat(4, 1fr); } }
+  .explore-card {
+    display: flex; flex-direction: column; align-items: flex-start;
+    min-height: 120px; padding: 20px; border: 1px solid var(--divider); border-radius: 8px;
+    background: #fff; color: rgba(0, 0, 0, 0.87); text-decoration: none;
+    transition: transform 200ms, box-shadow 200ms, border-color 200ms;
+  }
+  .explore-card:hover {
+    transform: translateY(-4px); border-color: var(--primary-light); background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 3px 3px -2px rgba(0, 0, 0, 0.2), 0 3px 4px 0 rgba(0, 0, 0, 0.14), 0 1px 8px 0 rgba(0, 0, 0, 0.12);
+  }
+  .explore-card h3 { font-size: 1rem; font-weight: 500; line-height: 1.75; margin: 0; }
+  .explore-card:hover h3 { color: var(--primary); }
+  .explore-date { display: block; margin-top: 4px; font-size: 0.75rem; font-style: italic; color: var(--text-secondary); }
+  .explore-card:hover .explore-date { color: var(--primary-light); }
+</style>
