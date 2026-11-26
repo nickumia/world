@@ -1,6 +1,6 @@
 aws s3 cp static/src/offline/bundle.js s3://offline.kamutiv.com/bundle.js
 aws s3 cp static/src/react.css s3://offline.kamutiv.com/react.css
-aws s3 cp static/src/vedic-knowledge.css s3://offline.kamutiv.com/vedic-knowledge.css
+aws s3 cp public/vedic-knowledge.css s3://offline.kamutiv.com/vedic-knowledge.css
 aws s3 cp static/src/offline/index s3://offline.kamutiv.com/index.html --content-type "text/html"
 aws s3 cp src/app/travel/peru_map.html s3://offline.kamutiv.com/map/peru_map.html --content-type "text/html"
 
@@ -10,8 +10,8 @@ aws s3 cp static/src/offline/analytics s3://offline.kamutiv.com/analytics --cont
 aws s3 cp static/src/offline/config.js s3://offline.kamutiv.com/config.js --content-type "application/javascript"
 
 # Special Career Day styling
-aws s3 cp static/src/offline/career_day.js s3://offline.kamutiv.com/career_day.js --content-type "application/javascript"
-aws s3 cp static/src/offline/career_day.css s3://offline.kamutiv.com/career_day.css
+aws s3 cp public/career_day.js s3://offline.kamutiv.com/career_day.js --content-type "application/javascript"
+aws s3 cp public/career_day.css s3://offline.kamutiv.com/career_day.css
 
 # Upload all files from static/src/offline with their directory structure preserved
 find static/src/offline -type f -not -name "*.*" | while read -r file; do

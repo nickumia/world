@@ -147,10 +147,15 @@ terraform.tfvars
 terraform.tfstate*
 .terraform*
 *env*
-*.png
+mermaid/*.png
 
 **/*output/
 *.mp4
 **/notes
 
 tmp.sh
+
+# Astro build
+dist/
+.astro/
+public/diagrams/
