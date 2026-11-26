@@ -1,0 +1,45 @@
+{
+  "title": "Peru 2026",
+  "stops": [
+    {
+      "code": "MIA",
+      "name": "Miami",
+      "lat": 25.7617,
+      "lng": -80.1918
+    },
+    {
+      "code": "BOG",
+      "name": "Bogotá",
+      "lat": 4.711,
+      "lng": -74.0721,
+      "layover": true
+    },
+    {
+      "code": "CUZ",
+      "name": "Cusco",
+      "lat": -13.532,
+      "lng": -71.9675,
+      "label": "right"
+    },
+    {
+      "code": "LIM",
+      "name": "Lima",
+      "lat": -12.0464,
+      "lng": -77.0428,
+      "label": "left"
+    },
+    {
+      "code": "UIO",
+      "name": "Quito",
+      "lat": -0.1807,
+      "lng": -78.4678,
+      "label": "left"
+    },
+    {
+      "code": "MIA",
+      "name": "Miami",
+      "lat": 25.7617,
+      "lng": -80.1918
+    }
+  ]
+}

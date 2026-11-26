@@ -1,0 +1,89 @@
+---
+// Waypoint route maps: one page per content/maps/<id>.json, at /map/<id>.
+// Made to be embedded in posts with an <iframe src="/map/<id>">.
+//
+//   { "title": "...", "stops": [
+//       { "code": "MIA", "name": "Miami", "lat": 25.76, "lng": -80.19 },
+//       { ..., "layover": true }   // smaller orange dot, no label
+//       { ..., "label": "right" }  // label side: top|bottom|left|right (default bottom)
+//   ] }
+//
+// Stops are visited in order; repeat the first stop to close a loop.
+import 'leaflet/dist/leaflet.css';
+
+interface Stop { code: string; name: string; lat: number; lng: number; layover?: boolean; label?: string }
+
+export function getStaticPaths() {
+  const files = import.meta.glob<{ default: { title: string; stops: Stop[] } }>(
+    '../../../content/maps/*.json',
+    { eager: true },
+  );
+  return Object.entries(files).map(([path, mod]) => ({
+    params: { id: path.split('/').pop()!.replace(/\.json$/, '') },
+    props: mod.default,
+  }));
+}
+
+const { title, stops } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title} | Map</title>
+  </head>
+  <body>
+    <div id="map" data-stops={JSON.stringify(stops)}></div>
+    <script>
+      import L from 'leaflet';
+
+      type Stop = { code: string; name: string; lat: number; lng: number; layover?: boolean; label?: L.Direction };
+      const el = document.getElementById('map')!;
+      const stops: Stop[] = JSON.parse(el.dataset.stops!);
+
+      const map = L.map(el, { scrollWheelZoom: false, attributionControl: true });
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 18,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
+      }).addTo(map);
+
+      // Gently curved leg between two stops (quadratic bezier, sampled).
+      const arc = (a: Stop, b: Stop, steps = 24): L.LatLngExpression[] => {
+        const mid = { lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 };
+        const bend = 0.15;
+        const ctrl = { lat: mid.lat + (b.lng - a.lng) * bend, lng: mid.lng - (b.lat - a.lat) * bend };
+        return Array.from({ length: steps + 1 }, (_, i) => {
+          const t = i / steps;
+          const u = 1 - t;
+          return [u * u * a.lat + 2 * u * t * ctrl.lat + t * t * b.lat, u * u * a.lng + 2 * u * t * ctrl.lng + t * t * b.lng];
+        });
+      };
+
+      for (let i = 1; i < stops.length; i++) {
+        L.polyline(arc(stops[i - 1], stops[i]), { color: '#e74c3c', weight: 2, dashArray: '5 5' }).addTo(map);
+      }
+
+      const seen = new Set<string>();
+      for (const s of stops) {
+        if (seen.has(s.code)) continue;
+        seen.add(s.code);
+        const marker = L.circleMarker([s.lat, s.lng], {
+          radius: s.layover ? 4 : 6,
+          color: 'white',
+          weight: 2,
+          fillColor: s.layover ? '#f39c12' : '#e74c3c',
+          fillOpacity: 1,
+        }).addTo(map);
+        marker.bindTooltip(`${s.name} (${s.code})`, { permanent: !s.layover, direction: s.label ?? 'bottom', offset: s.label === 'left' ? [-6, 0] : s.label === 'right' ? [6, 0] : [0, 6] });
+      }
+
+      map.fitBounds(L.latLngBounds(stops.map((s) => [s.lat, s.lng] as [number, number])), { padding: [30, 30] });
+    </script>
+    <style is:global>
+      html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+      #map { height: 100%; }
+      .leaflet-tooltip { font-size: 12px; }
+    </style>
+  </body>
+</html>
