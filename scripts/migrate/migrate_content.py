@@ -33,7 +33,7 @@ def load_module(path):
 
 
 def static_sh_pages():
-    """Parse content_pages from static.sh -> [(order, id, fallback_name, kind, draft)]."""
+    """Parse content_pages from static.sh -> [(order, id, raw_name, kind, draft)]."""
     text = (ROOT / "static.sh").read_text()
     block = text.split("declare -a content_pages=(", 1)[1].split("\n)", 1)[0]
     pages = []
@@ -41,8 +41,7 @@ def static_sh_pages():
         m = re.match(r"\s*(#\s*)?\[(\d+)\]='(\S+) (\S+) (\S+)'", line)
         if m:
             draft, order, pid, name, kind = m.groups()
-            pages.append((int(order), pid, name.replace("_", " ").replace(".", " "),
-                          kind, bool(draft)))
+            pages.append((int(order), pid, name, kind, bool(draft)))
     return pages
 
 
@@ -72,7 +71,7 @@ def main():
     (OUT / "data").mkdir(parents=True, exist_ok=True)
 
     written = []
-    for order, pid, fallback, kind, draft in static_sh_pages():
+    for order, pid, raw_name, kind, draft in static_sh_pages():
         if kind != "singlepost" or pid == "privacy":
             continue  # realm/kumia pages are data-driven, handled below
         html = find_post(pid)
@@ -80,11 +79,15 @@ def main():
             raise SystemExit(f"missing html for {pid}")
         meta_path = html.with_name(html.stem + "_meta.py")
         meta = load_module(meta_path) if meta_path.exists() else {}
-        fm = {"title": meta.pop("title", fallback),
+        # Home-page listing falls back to the static.sh name (underscores -> spaces).
+        fm = {"title": meta.pop("title", raw_name.replace("_", " ")),
               "posted_time": meta.pop("posted_time", "")}
         fm.update(meta)
         fm["section"] = html.relative_to(APP).parts[0]  # kumia | nlp | travel
         fm["order"] = order
+        # Exact <title> the old build produced. utterances keys comment
+        # threads on it, so it must not change.
+        fm["page_title"] = f"Kamutiv Tech | {raw_name}"
         if draft:
             fm["draft"] = True
         dest = OUT / "posts" / f"{pid}.html"
@@ -97,6 +100,7 @@ def main():
     (OUT / "posts" / "privacy.html").write_text(
         "---\n" + front_matter({"title": priv["title"], "posted_time": "",
                                 "section": "general", "order": 91017,
+                                "page_title": "Kamutiv Tech | Privacy",
                                 "unlisted": True})
         + "---\n" + priv["body"])
     written.append("privacy")
