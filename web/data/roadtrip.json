@@ -1,0 +1,302 @@
+[
+  {
+    "when": "State 1 | Aug 11 - Aug 20",
+    "what": "Florida | Orlando, Tallahassee, Panama City Beach"
+  },
+  {
+    "when": "State 2 | Aug 20 - Aug 30",
+    "what": "Alabama | Dothan, Montgomery, Mobile"
+  },
+  {
+    "when": "Side Quest A | Aug 30 - Sep 02",
+    "what": "Nephew's Christening"
+  },
+  {
+    "when": "State 3 | Sep 02 - Sep 10",
+    "what": "Louisiana | Baton Rouge, Shreveport"
+  },
+  {
+    "when": "State 4 | Sep 09 - Sep 13",
+    "what": "Mississippi | Jackson"
+  },
+  {
+    "when": "State 5 | Sep 13 - Sep 22",
+    "what": "Arkansas | Little Rock, Fort Smith"
+  },
+  {
+    "when": "State 6 | Sep 22 - Sep 28",
+    "what": "Oklahoma | Tulsa, Oklahoma City"
+  },
+  {
+    "when": "State 7 | Sep 28 - Oct 17",
+    "what": "Texas | Dallas, Houston, San Antonio, Austin, Sonora, Alpine, El Paso"
+  },
+  {
+    "when": "State 8 | Oct 17 - Oct 24",
+    "what": "New Mexico | Riudoso, Albuquerque, Santa Fe"
+  },
+  {
+    "when": "State 9 | Oct 24 - Nov 02",
+    "what": "Colorado | Trinidad, Colorado Springs, Denver"
+  },
+  {
+    "when": "State 10 | Nov 02 - Nov 08",
+    "what": "Wyoming | Cheyenne, Saratoga, Rock Springs"
+  },
+  {
+    "when": "State 11 | Nov 08 - Nov 16",
+    "what": "Utah | Salt Lake City, Moab, Cedar City"
+  },
+  {
+    "when": "State 12 | Nov 16 - Nov 24",
+    "what": "Arizona | Flagstaff, Phoenix, Yuma"
+  },
+  {
+    "when": "State 13 | Nov 24 - Dec 03",
+    "what": "California | San Diego, Los Angeles"
+  },
+  {
+    "when": "State 14 | Dec 03 - Dec 09",
+    "what": "Nevada | Las Vegas"
+  },
+  {
+    "when": "Side Quest B | Dec 09 - Dec 13",
+    "what": "Work/Holiday"
+  },
+  {
+    "when": "State 13 | Dec 13 - Dec 24",
+    "what": "California | Arroyo, Santa Cruz, San Francisco, Sacramento, Shasta"
+  },
+  {
+    "when": "State 15 | Dec 24 - Dec 29",
+    "what": "Oregon | Roseburg, Salem, Portland"
+  },
+  {
+    "when": "State 16 | Dec 29 - Dec 31",
+    "what": "Washington | Olympia, Seattle"
+  },
+  {
+    "when": "State 17 | Dec 31 - Jan 04",
+    "what": "Alaska | Juneau"
+  },
+  {
+    "when": "State 16 | Jan 04 - Jan 06",
+    "what": "Washington | Richland"
+  },
+  {
+    "when": "State 18 | Jan 06 - Jan 11",
+    "what": "Idaho | Boise, Pocatello"
+  },
+  {
+    "when": "Side Quest C | Jan 10",
+    "what": "Circle back to Friend in SLC"
+  },
+  {
+    "when": "State 19 | Jan 11 - Jan 21",
+    "what": "Montana | Yellowstone, Helena, Billings, Miles City"
+  },
+  {
+    "when": "State 20 | Jan 21 - Jan 25",
+    "what": "North Dakota | Dickinson, Bismarck"
+  },
+  {
+    "when": "State 21 | Jan 25 - Jan 28",
+    "what": "South Dakota | Sturgis, Pierre"
+  },
+  {
+    "when": "State 22 | Jan 28 - Jan 29",
+    "what": "Minnesota | Minneapolis"
+  },
+  {
+    "when": "Side Quest D | Jan 29 - Feb 01",
+    "what": "Family Relocation"
+  },
+  {
+    "when": "State 22 | Feb 01 - Feb 04",
+    "what": "Minnesota | Minneapolis"
+  },
+  {
+    "when": "State 23 | Feb 04 - Feb 09",
+    "what": "Wisconsin | Eau Claire, Madison, Milwaukee"
+  },
+  {
+    "when": "State 24 | Feb 09 - Feb 13",
+    "what": "Illinois | Chicago, Moline"
+  },
+  {
+    "when": "State 25/26 | Feb 13 - Feb 18",
+    "what": "Iowa/Nebraska | Des Moines, Council Bluffs/Omaha"
+  },
+  {
+    "when": "State 26 | Feb 18 - Feb 20",
+    "what": "Nebraska | Lincoln"
+  },
+  {
+    "when": "State 27 | Feb 20 - Feb 22",
+    "what": "Kansas | Topeka"
+  },
+  {
+    "when": "State 28 | Feb 22 - Feb 24",
+    "what": "Missouri | Kansas City"
+  },
+  {
+    "when": "State 24 | Feb 24 - Feb 27",
+    "what": "Illinois | Jefferson City, Springfield"
+  },
+  {
+    "when": "State 28 | Feb 27 - Feb 28",
+    "what": "Missouri | St. Louis"
+  },
+  {
+    "when": "State 29 | Feb 28 - Mar 01",
+    "what": "Kentucky | Paducah"
+  },
+  {
+    "when": "State 30 | Mar 01 - Mar 04",
+    "what": "Tennessee | Nashville"
+  },
+  {
+    "when": "State 29 | Mar 04 - Mar 09",
+    "what": "Kentucky | Bowling Green, Elizabethtown, Louisville, Corbin"
+  },
+  {
+    "when": "State 30 | Mar 09 - Mar 12",
+    "what": "Tennessee | Chattanooga"
+  },
+  {
+    "when": "State 31 | Mar 12 - Mar 14",
+    "what": "Georgia | Atlanta"
+  },
+  {
+    "when": "Side Quest E | Mar 14 - Mar 16",
+    "what": "Financial Literacy"
+  },
+  {
+    "when": "State 32 | Mar 16 - Mar 18",
+    "what": "Virginia | Bristol, Richlands"
+  },
+  {
+    "when": "State 33 | Mar 18 - Mar 21",
+    "what": "West Virginia | Princeton, Charleston, Morgantown"
+  },
+  {
+    "when": "Side Quest F | Mar 21 - Mar 25",
+    "what": "Nephew's 1st Birthday"
+  },
+  {
+    "when": "State 34 | Mar 25 - Mar 31",
+    "what": "Pennsylvania | Greentown, Scranton, State College, Pittsburgh"
+  },
+  {
+    "when": "State 35 | Mar 31 - Apr 06",
+    "what": "Ohio | Belmont, Columbus, Monroe, Cincinnati"
+  },
+  {
+    "when": "Side Quest G | Apr 06 - Apr 10",
+    "what": "Family Pooja"
+  },
+  {
+    "when": "State 36 | Apr 10 - Apr 13",
+    "what": "Indiana | Indianapolis, Auburn"
+  },
+  {
+    "when": "State 37 | Apr 13 - Apr 16",
+    "what": "Michigan | Lansing, Detroit"
+  },
+  {
+    "when": "State 35 | Apr 16 - Apr 18",
+    "what": "Ohio | Sandusky, Cleveland"
+  },
+  {
+    "when": "State 34 | Apr 18 - Apr 19",
+    "what": "Pennsylvania | Springfield"
+  },
+  {
+    "when": "State 38 | Apr 19 - Apr 24",
+    "what": "New York | Buffalo, Rochester, Syracuse"
+  },
+  {
+    "when": "Side Quest H | Apr 24 - May 08",
+    "what": "Vietnam"
+  },
+  {
+    "when": "State 38 | May 08 - May 11",
+    "what": "New York | Fort Drum, Lake Placid"
+  },
+  {
+    "when": "State 39 | May 11 - May 13",
+    "what": "Vermont | Montpelier"
+  },
+  {
+    "when": "State 40 | May 13 - May 15",
+    "what": "New Hampshire | Gorham"
+  },
+  {
+    "when": "State 41 | May 15 - May 16",
+    "what": "Maine | Augusta"
+  },
+  {
+    "when": "State 40 | May 16 - May 17",
+    "what": "New Hampshire | Seabrook"
+  },
+  {
+    "when": "State 42 | May 17 - May 19",
+    "what": "Massachusetts | Boston"
+  },
+  {
+    "when": "State 43 | May 19 - May 21",
+    "what": "Rhode Island | Providence"
+  },
+  {
+    "when": "State 44 | May 21 - May 23",
+    "what": "Connecticut | Hartford, Danbury"
+  },
+  {
+    "when": "State 38/Side Quest I | May 23 - May 31",
+    "what": "New York | Long Island"
+  },
+  {
+    "when": "State 45 | May 31 - June 02",
+    "what": "New Jersey | Edison"
+  },
+  {
+    "when": "State 34 | Jun 02 - Jun 05",
+    "what": "Pennsylvania | Morrisville, King of Prussia"
+  },
+  {
+    "when": "State 46 | Jun 05 - Jun 09",
+    "what": "Delaware | Newark, Smyrna, Rehoboth Beach"
+  },
+  {
+    "when": "State 47 | Jun 09 - Jun 14",
+    "what": "Maryland | Baltimore, Scaggsville"
+  },
+  {
+    "when": "US Capitol | Jun 14 - Jun 20",
+    "what": "Washington, DC"
+  },
+  {
+    "when": "State 32 | Jun 20 - Jun 24",
+    "what": "Virginia | Leesburg, Richmond"
+  },
+  {
+    "when": "State 48 | Jun 24 - Jun 29",
+    "what": "North Carolina | Oxford, Raleigh, Seagrove, Charlotte"
+  },
+  {
+    "when": "State 49 | Jun 29 - Jul 02",
+    "what": "South Carolina | Columbia, Yemassee"
+  },
+  {
+    "when": "State 31 | Jul 02 - Jul 04",
+    "what": "Georgia | Savannah"
+  },
+  {
+    "when": "State 1 | Jul 04 - Jul 07",
+    "what": "Florida | Jacksonville, Home"
+  },
+  {
+    "when": "State 50 | 2026 Aug 13 - Aug 26",
+    "what": "Hawai'i | Oahu (Honolulu), Big Island (Kona, Hilo, Volcanos)"
+  }
+]

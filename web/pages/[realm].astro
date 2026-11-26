@@ -1,0 +1,161 @@
+---
+// The three PLaN realm pages (port of jsx/realm.js): /processing,
+// /language, /natural. Data: content/data/realms.json.
+// MUI accordions become native <details>, so no JS is needed.
+import Base from '../layouts/Base.astro';
+import realms from '../../content/data/realms.json';
+
+export function getStaticPaths() {
+  return Object.keys(realms).map((realm) => ({ params: { realm } }));
+}
+
+const { realm } = Astro.params as { realm: keyof typeof realms };
+const { domain, asteroids } = realms[realm];
+const titles = { processing: 'Processing', language: 'Language', natural: 'Natural' };
+
+const pics: Record<string, string> = {
+  'Basic Text': 'writing.png', 'Speech Audio': 'audio.png', 'Seeing the World': 'camera.png',
+  'Syntax/Grammar': 'tag.png', Semantics: 'leaf.png', Pragmatics: 'bike.png',
+  Phonetics: 'bell.png', Phonology: 'comment.png', Morphology: 'comments.png',
+  'Real-world Objects': 'flash.png', 'Reference Clues': 'arrows.png',
+  'Object Definitions / Relations': 'heartbeat.png',
+  'Aspects of Language': 'language_2.png', 'Languages vs. Dialects': 'dialects.jpg',
+  'Language Structure': 'db.png', 'Language Use': 'road.png', 'Language Expansion': 'growth.png',
+  Generality: 'general.png', Specialization: 'special.png', 'Known / Unknown Side Effects': 'unknown.png',
+  'Expanding Knowledge': 'spark.gif', 'Energy Flow': 'energy.gif', 'The Four Element Model': 'four_elements.jpg',
+  'The Self': 'self.png', 'The Group': 'group.png', 'The System': 'system.png',
+  'Potential Energy': 'battery.png', 'Kinetic Energy': 'wifi.png', 'Physical-Metaphysical Interaction': 'key.png',
+  Water: 'water.png', Earth: 'earth.png', Fire: 'fire.png', Air: 'air.png',
+  processing: 'balloons.jpg', language: 'mountains.jpg', natural: 'sunset.jpg',
+};
+const pic = (key: string) => `/static/img/${pics[key]}`;
+
+// Flask-era links -> static URLs. /coming_soon never existed on the static
+// site, so those subjects are shown without a link.
+const fixLink = (link: string) =>
+  link === '/coming_soon' ? null : link === '/nlp/syntax' ? '/syntax' : link;
+---
+<Base title={`Kamutiv Tech | ${titles[realm]}`}>
+  <div class="realm-bg" style={`background-image: url(${pic(domain['0'])})`}>
+    <section class="paper ui">
+      <h1 set:html={domain['1']} />
+      <p class="realm-intro">{domain['2']}</p>
+
+      {asteroids.map((asteroid) => (
+        <details class="asteroid">
+          <summary>
+            <span>{asteroid.type}</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z" /></svg>
+          </summary>
+          <div class="asteroid-body">
+            <div class="asteroid-card">
+              <div class="asteroid-text">
+                <p class="asteroid-phrase"><b>{asteroid.phrase}</b></p>
+                <div class="asteroid-desc" set:html={asteroid.description} />
+              </div>
+              <img src={pic(asteroid.type)} alt={asteroid.type} />
+            </div>
+            <ul class="subjects">
+              {asteroid.subject.map((subject) => {
+                const href = fixLink(subject.link);
+                const Tag = href ? 'a' : 'div';
+                return (
+                  <li>
+                    <Tag class="subject" href={href ?? undefined}>
+                      <img src={pic(subject.type)} alt={subject.type} />
+                      <span>
+                        <span class="subject-type">{subject.type}</span>
+                        <span class="subject-desc">{subject.description}</span>
+                        {!href && <span class="soon">coming soon</span>}
+                      </span>
+                    </Tag>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </details>
+      ))}
+
+      <section class="paper realm-next">
+        <h2>{domain['3']}</h2>
+        <p>{domain['4']}</p>
+        <div class="actions">
+          <a class="btn btn-contained" href="/senses">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.3 16.9c.4-.7.7-1.5.7-2.4 0-2.5-2-4.5-4.5-4.5S11 12 11 14.5s2 4.5 4.5 4.5c.9 0 1.7-.3 2.4-.7l3.2 3.2 1.4-1.4-3.2-3.2zm-3.8.1c-1.4 0-2.5-1.1-2.5-2.5s1.1-2.5 2.5-2.5 2.5 1.1 2.5 2.5-1.1 2.5-2.5 2.5zM12 20v2C6.48 22 2 17.52 2 12S6.48 2 12 2c4.84 0 8.87 3.44 9.8 8h-2.07c-.64-2.46-2.4-4.47-4.73-5.41V5c0 1.1-.9 2-2 2h-2v2c0 .55-.45 1-1 1H8v2h2v3H9l-4.79-4.79C4.08 10.79 4 11.38 4 12c0 4.41 3.59 8 8 8z" /></svg>
+            Explore Senses
+          </a>
+          <a class="btn btn-outlined" href="/nlp">Back to Home</a>
+        </div>
+      </section>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .realm-bg {
+    min-height: 100vh;
+    background-repeat: no-repeat;
+    background-size: cover;
+    background-attachment: fixed;
+    opacity: 0.7; /* as before: the whole page, content included, is faded */
+  }
+  .paper {
+    padding: 24px;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.12);
+  }
+  h1 { font-size: 2.125rem; font-weight: 700; color: var(--primary); margin-bottom: 16px; }
+  .realm-intro { font-size: 1.1rem; line-height: 1.6; color: var(--text-secondary); text-align: left; font-family: inherit; }
+
+  .asteroid { margin-bottom: 8px; border-radius: 4px; background: rgba(18, 18, 18, 0.6); color: #fff;
+    box-shadow: 0 2px 1px -1px rgba(0, 0, 0, 0.2), 0 1px 1px 0 rgba(0, 0, 0, 0.14), 0 1px 3px 0 rgba(0, 0, 0, 0.12); }
+  .asteroid summary {
+    display: flex; align-items: center; justify-content: space-between;
+    min-height: 48px; padding: 12px 16px; cursor: pointer; list-style: none;
+    font-size: 1.25rem; font-weight: 500; color: var(--secondary);
+  }
+  .asteroid summary::-webkit-details-marker { display: none; }
+  .asteroid summary svg { width: 24px; height: 24px; fill: var(--secondary); transition: transform 150ms; }
+  .asteroid[open] summary svg { transform: rotate(180deg); }
+  .asteroid-body { padding: 8px 16px 16px; }
+  .asteroid-card { display: flex; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 4px; min-width: 275px; }
+  .asteroid-text { padding: 16px; flex: 1; }
+  .asteroid-phrase { font-size: 14px; color: var(--secondary); margin-bottom: 0.35em; font-family: inherit; text-align: left; }
+  .asteroid-desc { font-size: 0.875rem; line-height: 1.43; color: rgba(255, 255, 255, 0.7); }
+  .asteroid-card img { width: 33%; object-fit: cover; }
+
+  .subjects { list-style: none; margin: 0; padding: 8px 0; background: #fff; border-radius: 4px; }
+  .subjects li { font-family: inherit; text-align: left; }
+  .subject { display: flex; align-items: center; gap: 16px; padding: 12px 16px; color: inherit; text-decoration: none; }
+  a.subject:hover { background: rgba(0, 0, 0, 0.04); border-radius: 0; }
+  .subject img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255, 255, 255, 0.23); }
+  .subject-type { display: block; font-size: 0.875rem; font-weight: 500; color: #c9a227; }
+  .subject-desc {
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    font-size: 0.875rem; color: var(--text-secondary);
+  }
+  .soon { font-size: 0.75rem; font-style: italic; color: var(--text-secondary); }
+
+  .realm-next { margin-top: 32px; text-align: center; background: #fff; border: 1px solid var(--divider);
+    transition: all 0.3s ease-in-out; }
+  .realm-next:hover { transform: translateY(-2px); box-shadow: 0 6px 24px 0 rgba(0, 0, 0, 0.15); }
+  @media (min-width: 900px) { .realm-next { padding: 32px; } }
+  .realm-next h2 { font-size: 1.5rem; font-weight: 700; color: var(--primary); margin-bottom: 16px; }
+  @media (min-width: 600px) { .realm-next h2 { font-size: 1.75rem; } }
+  .realm-next p { max-width: 800px; margin: 0 auto 24px; line-height: 1.7; font-size: 1.1rem; color: var(--text-secondary); text-align: center; font-family: inherit; }
+  .actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-width: 200px; padding: 12px 32px; border-radius: 8px; font-size: 1rem;
+    text-decoration: none; transition: all 0.2s ease-in-out;
+  }
+  .btn svg { width: 20px; height: 20px; fill: currentColor; }
+  .btn:hover { transform: translateY(-2px); border-radius: 8px; }
+  .btn-contained { background: var(--primary); color: #fff; font-weight: 600;
+    box-shadow: 0 3px 1px -2px rgba(0, 0, 0, 0.2), 0 2px 2px 0 rgba(0, 0, 0, 0.14), 0 1px 5px 0 rgba(0, 0, 0, 0.12); }
+  .btn-contained:hover { background: #8b7656; }
+  .btn-outlined { border: 1px solid rgba(199, 169, 123, 0.5); color: var(--primary); font-weight: 500; }
+  .btn-outlined:hover { background: rgba(199, 169, 123, 0.04); }
+</style>
