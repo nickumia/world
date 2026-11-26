@@ -1,0 +1,12 @@
+---
+// S3 error document (served for any missing key). deploy.sh uploads it as
+// both /error and /error.html. Port of static/src/offline/error.html.
+import Base from '../layouts/Base.astro';
+---
+<Base title="Kamutiv Tech | Error 😧" comments={false}>
+  <main class="container ui" style="padding-block: 32px; text-align: center">
+    <h1>This page doesn't exist (anymore?)</h1>
+    <p style="text-align: center">It may have moved when the site was rebuilt.</p>
+    <p style="text-align: center"><a href="/">Back to the home page</a></p>
+  </main>
+</Base>

@@ -8,6 +8,7 @@
 #   dist/foo.html            -> s3://BUCKET/foo            (text/html)
 #   dist/spiritualtech/1.html-> s3://BUCKET/spiritualtech/1
 #   dist/index.html          -> s3://BUCKET/index.html AND s3://BUCKET/index
+#   dist/error.html          -> s3://BUCKET/error.html AND s3://BUCKET/error (404 page)
 #   everything else          -> same path
 #
 # Nothing is ever deleted from the bucket, so old URLs keep working.
@@ -35,8 +36,11 @@ find "$DIST" -name '*.html' -print0 | while IFS= read -r -d '' file; do
     --content-type "text/html; charset=utf-8" --cache-control "max-age=300" --only-show-errors
   echo "page: /$key"
 done
-aws s3 cp $DRY "$DIST/index.html" "s3://$BUCKET/index.html" \
-  --content-type "text/html; charset=utf-8" --cache-control "max-age=300" --only-show-errors
+# S3 website index + error documents need the .html keys too.
+for doc in index error; do
+  aws s3 cp $DRY "$DIST/$doc.html" "s3://$BUCKET/$doc.html" \
+    --content-type "text/html; charset=utf-8" --cache-control "max-age=300" --only-show-errors
+done
 
 if [ -n "${CLOUDFRONT_DISTRIBUTION_ID:-}" ] && [ -z "$DRY" ]; then
   aws cloudfront create-invalidation --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID" --paths '/*' >/dev/null
