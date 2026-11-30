@@ -43,7 +43,7 @@ posted_time: November 26th, 2026
 section: kumia          # kumia | nlp | travel | general
 order: 9274             # position in the home page list (ascending)
 page_title: Kamutiv Tech | My.Post   # <title>; utterances comments key on it, never change it once published
-# optional: subtitle, description, author, tags: [], draft: true
+# optional: subtitle, description, author, tags: [], draft: true (not built), unlisted: true (built, hidden from the home list)
 # optional per-page assets from public/: css: [vedic-knowledge.css], scripts: [career_day.js]
 ---
 <p>Post body as plain HTML.</p>

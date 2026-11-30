@@ -10,7 +10,7 @@ const featuredIds = new Set(featured.map((f) => f.link));
 // Same list static.sh built: every content page in order, minus featured.
 const explore = [
   ...posts
-    .filter((p) => p.id !== 'privacy') // listed as "Privacy" via extraListed
+    .filter((p) => !p.data.unlisted) // built, but not in the list (privacy is re-added via extraListed)
     .map((p) => ({ id: p.id, name: p.data.title, date: p.data.posted_time, order: p.data.order })),
   ...extraListed.map((p) => ({ ...p, date: '' })),
 ]

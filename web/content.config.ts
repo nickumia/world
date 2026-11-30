@@ -41,6 +41,7 @@ const posts = defineCollection({
     section: z.enum(['kumia', 'nlp', 'travel', 'general']),
     order: z.number(),
     body: z.string(),
+    // draft: not built at all. unlisted: built and reachable by URL, but left off the home page list.
     draft: z.boolean().default(false),
     unlisted: z.boolean().default(false),
     subtitle: z.string().optional(),

@@ -41,6 +41,9 @@ export default defineConfig({
       ['2023_london', '2023-london'],
       ['2023_new_york', '2023-new-york'],
       ['2025_vietnam', '2025-vietnam'],
+      // older names found in the bucket audit (#167)
+      ['london', '2023-london'],
+      ['begin-2014', 'd20141228'],
     ].map(([from, to]) => [`/${from}`, `/${to}`]),
   ),
 });
