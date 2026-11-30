@@ -2,6 +2,16 @@
 
 A simple web-based data entry system for tracking interactions, value statements, and selections with AWS Lambda backend and S3 storage.
 
+> **Location note:** this lived at `terraform/aws/lifegrowth/` until the site
+> rebuild. The `aws` in that path was there to leave room for other providers,
+> e.g. a Google Cloud Functions version. The directory is now provider-neutral
+> (`infra/lifegrowth/`), and everything here is currently AWS only. If a second
+> provider is ever added, give each its own subdirectory, e.g. `aws/` and
+> `gcp/`. Runs from this directory with the CLI (`cloud {}` block in
+> `versions.tf`) don't care about the path. If the Terraform Cloud workspace
+> (`lifegrowth`) uses VCS-driven runs, set its working directory to
+> `infra/lifegrowth`.
+
 ```
 aws lambda add-permission \
   --function-name life_tracker_api \
@@ -74,7 +84,7 @@ Drift protection layer for recurring commitments.
 
 ```bash
 # Navigate to terraform directory
-cd terraform/aws
+cd infra/lifegrowth
 
 # Initialize Terraform
 terraform init
@@ -132,7 +142,7 @@ Query parameters:
 ├── static/
 │   └── tracker.html              # Frontend form
 ├── lambda_function.py            # AWS Lambda backend
-├── terraform/aws/
+├── infra/lifegrowth/
 │   └── s3_tracker.tf            # Infrastructure as code
 └── README_TRACKER.md            # This file
 ```

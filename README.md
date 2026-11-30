@@ -18,7 +18,7 @@ served from S3 behind CloudFront.
 | `web/tracker/` | Life tracker + analytics pages (backed by the lambda) |
 | `public/` | Static files served as-is (`/static/img/*`, per-page css/js, favicon) |
 | `scripts/` | `render-mermaid.mjs`, `deploy.sh` |
-| `terraform/aws/lifegrowth/` | Life tracker lambda + API Gateway (TF Cloud workspace `lifegrowth`) |
+| `infra/lifegrowth/` | Life tracker lambda + API Gateway (TF Cloud workspace `lifegrowth`) |
 | `docs/`, `utils/` | Not part of the site (yet) |
 
 ## Develop
