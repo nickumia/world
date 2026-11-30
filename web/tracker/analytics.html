@@ -376,9 +376,9 @@
             try {
                 // Fetch all data types
                 const [allDataResponse, valueStatementsResponse, decisionsResponse] = await Promise.all([
-                    fetch(`${API_ENDPOINT}`),  // Get all data
-                    fetch(`${API_ENDPOINT}?type=value_statements`),  // Get only value statements
-                    fetch(`${API_ENDPOINT}?type=decisions`)  // Get only decisions
+                    authFetch(`${API_ENDPOINT}`),  // Get all data
+                    authFetch(`${API_ENDPOINT}?type=value_statements`),  // Get only value statements
+                    authFetch(`${API_ENDPOINT}?type=decisions`)  // Get only decisions
                 ]);
 
                 if (allDataResponse.ok && valueStatementsResponse.ok && decisionsResponse.ok) {

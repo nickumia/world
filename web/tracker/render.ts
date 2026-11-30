@@ -5,6 +5,10 @@
 //                     so it's styled with the Tailwind they already load)
 //   {{API_ENDPOINT}}  API Gateway URL, from the API_ENDPOINT env var
 //                     (GitHub secret in CI; local default otherwise)
+//   sign-in           a Google sign-in bar under the navbar, plus
+//                     window.authFetch(), which waits for sign-in and sends
+//                     the Google ID token as a Bearer token. The client ID
+//                     comes from GOOGLE_CLIENT_ID (GitHub variable in CI).
 
 const ICONS = [
   { name: 'Home', link: '/index', d: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z' },
@@ -26,8 +30,89 @@ function navbar(title: string) {
   );
 }
 
+const AUTH_BAR =
+  `<div id="auth-bar" class="flex flex-wrap items-center justify-end gap-3 px-6 py-2 text-sm text-gray-700 bg-white border-b">` +
+  `<span id="auth-status">Sign in with Google to use the tracker.</span>` +
+  `<div id="auth-button"></div>` +
+  `<button id="auth-signout" type="button" class="hidden underline text-gray-600 hover:text-gray-900">Sign out</button>` +
+  `</div>`;
+
+// Kept dependency-free: Google Identity Services gives us an ID token (a JWT,
+// valid ~1h) which the lambda verifies. sessionStorage keeps it across the
+// tracker <-> analytics hop without outliving the tab.
+function authScript(clientId: string) {
+  return `<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+(() => {
+  const CLIENT_ID = ${JSON.stringify(clientId)};
+  const KEY = 'tracker_id_token';
+  const waiting = [];
+  const $ = (id) => document.getElementById(id);
+
+  function claims(token) {
+    try {
+      const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      const p = JSON.parse(atob(b64));
+      return p.exp * 1000 > Date.now() + 60000 ? p : null; // treat <1 min left as expired
+    } catch { return null; }
+  }
+  function load() { try { const t = sessionStorage.getItem(KEY); return t && claims(t) ? t : null; } catch { return null; } }
+  function save(t) { try { t ? sessionStorage.setItem(KEY, t) : sessionStorage.removeItem(KEY); } catch {} }
+
+  function render(message) {
+    const t = load(), c = t && claims(t);
+    if (!$('auth-status')) return;
+    $('auth-status').textContent = message || (c ? 'Signed in as ' + c.email : 'Sign in with Google to use the tracker.');
+    $('auth-button').classList.toggle('hidden', !!c);
+    $('auth-signout').classList.toggle('hidden', !c);
+  }
+
+  function onCredential(resp) {
+    save(resp.credential);
+    render();
+    waiting.splice(0).forEach((resolve) => resolve(resp.credential));
+  }
+
+  function token() {
+    const t = load();
+    if (t) return Promise.resolve(t);
+    render();
+    if (window.google && google.accounts && google.accounts.id) google.accounts.id.prompt();
+    return new Promise((resolve) => waiting.push(resolve));
+  }
+
+  // fetch() that waits for sign-in and attaches the ID token.
+  window.authFetch = async (url, opts = {}) => {
+    const t = await token();
+    const res = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + t } });
+    if (res.status === 401) { save(null); render('Your sign-in expired. Sign in again, then retry.'); }
+    if (res.status === 403) render('That Google account is not allowed to use the tracker.');
+    return res;
+  };
+
+  window.addEventListener('load', () => {
+    $('auth-signout').addEventListener('click', () => {
+      save(null);
+      if (window.google) google.accounts.id.disableAutoSelect();
+      render();
+    });
+    if (!CLIENT_ID) { render('Sign-in is not configured (GOOGLE_CLIENT_ID missing at build time).'); return; }
+    if (!window.google) { render('Could not load Google sign-in. Check your connection or blockers.'); return; }
+    google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onCredential, auto_select: true, use_fedcm_for_prompt: true });
+    google.accounts.id.renderButton($('auth-button'), { theme: 'outline', size: 'medium', text: 'signin_with' });
+    if (!load()) google.accounts.id.prompt();
+    render();
+  });
+})();
+</script>`;
+}
+
 export function renderTool(raw: string, title: string): Response {
   const endpoint = process.env.API_ENDPOINT || 'http://localhost:5000/tracker';
-  const html = raw.replace('<!--NAVBAR-->', navbar(title)).replaceAll('{{API_ENDPOINT}}', endpoint);
+  const clientId = process.env.GOOGLE_CLIENT_ID || '';
+  const html = raw
+    .replace('<!--NAVBAR-->', navbar(title) + AUTH_BAR)
+    .replace('</head>', authScript(clientId) + '\n</head>')
+    .replaceAll('{{API_ENDPOINT}}', endpoint);
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }

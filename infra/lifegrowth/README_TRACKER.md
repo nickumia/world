@@ -12,15 +12,32 @@ A simple web-based data entry system for tracking interactions, value statements
 > (`lifegrowth`) uses VCS-driven runs, set its working directory to
 > `infra/lifegrowth`.
 
-```
-aws lambda add-permission \
-  --function-name life_tracker_api \
-  --statement-id apigateway-open-test \
-  --action lambda:InvokeFunction \
-  --principal apigateway.amazonaws.com
+## Sign-in
 
-aws apigateway flush-stage-cache --rest-api-id 8gsjgs1uf4 --stage-name dev
-```
+Only allow-listed Google accounts can use the API. The pages (`/tracker`,
+`/analytics`) show a "Sign in with Google" bar and send the Google ID token as
+`Authorization: Bearer <token>`. The lambda checks it with Google's
+`tokeninfo` endpoint: the audience must be `google_client_id`, the email must
+be verified, and it must be in `allowed_emails`. If either is unset, every
+request is refused.
+
+One-time setup:
+
+1. **Google Cloud Console → APIs & Services → Credentials → Create
+   credentials → OAuth client ID → Web application.** Under *Authorized
+   JavaScript origins* add `https://kamutiv.com`, plus any other host the site
+   is served from, and `http://localhost:4321` for `npm run dev`. No redirect
+   URIs are needed. If asked, set up the OAuth consent screen as *External*
+   with only the basic scopes (`openid`, `email`, `profile`).
+2. **Terraform Cloud workspace `lifegrowth` → Variables:**
+   - `google_client_id` = the client ID
+   - `allowed_emails` = `["you@gmail.com"]` (HCL, sensitive)
+3. **GitHub repo → Settings → Secrets and variables → Actions → Variables:**
+   `GOOGLE_CLIENT_ID` = the same client ID. It's public by design, which is
+   why it's a variable rather than a secret.
+
+The client ID only identifies the app. The allow-list is what restricts
+access.
 
 ## Architecture
 
@@ -149,10 +166,11 @@ Query parameters:
 
 ## Security Considerations
 
-- S3 bucket blocks all public access
-- Lambda function has minimal required permissions
-- API Gateway uses AWS_IAM authentication (can be changed to public)
-- Data is encrypted at rest in S3
+- Every GET/POST needs a Google ID token for an allow-listed account (see Sign-in)
+- Data lives in its own bucket (`data_bucket_name`) with all public access blocked,
+  SSE-S3 encryption, and versioning (old versions expire after 90 days)
+- Lambda function has minimal required permissions (get/put on the data file's bucket only)
+- The API Gateway methods themselves are open (`authorization = "NONE"`); auth happens in the lambda
 
 ## Scaling Considerations
 

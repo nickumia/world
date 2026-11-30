@@ -422,7 +422,7 @@
 
         async function submitData(type, data) {
             try {
-                const response = await fetch(API_ENDPOINT, {
+                const response = await authFetch(API_ENDPOINT, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -462,7 +462,8 @@
                     }
                     document.getElementById(formId).reset();
                 } else {
-                    throw new Error('Failed to save data');
+                    const body = await response.json().catch(() => ({}));
+                    throw new Error(body.error || 'Failed to save data');
                 }
             } catch (error) {
                 showStatus('Error: ' + error.message, 'error');

@@ -1,6 +1,10 @@
 import json
 import boto3
 import os
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from datetime import datetime
 from botocore.exceptions import ClientError
 
@@ -9,6 +13,73 @@ s3 = boto3.client('s3')
 BUCKET_NAME = os.environ.get('S3_BUCKET_NAME')
 DATA_FILE = 'life_tracker_data.json'
 DEBUG = os.environ.get('DEBUG', 'false').lower() == 'true'
+
+# Google sign-in. Every non-OPTIONS request must carry
+#   Authorization: Bearer <Google ID token>
+# for one of ALLOWED_EMAILS (comma separated), issued to GOOGLE_CLIENT_ID.
+# If either is unset, all requests are refused (fail closed).
+GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '').strip()
+ALLOWED_EMAILS = {e.strip().lower() for e in os.environ.get('ALLOWED_EMAILS', '').split(',') if e.strip()}
+TOKENINFO_URL = 'https://oauth2.googleapis.com/tokeninfo'
+GOOGLE_ISSUERS = ('accounts.google.com', 'https://accounts.google.com')
+_verified_tokens = {}  # token -> (email, exp); lives as long as the warm container
+
+
+def verify_google_token(token):
+    """Return (email, exp) for a valid Google ID token, or None.
+
+    Google's tokeninfo endpoint checks the signature and expiry; we check
+    the audience, issuer and verified email. Fine for a single-user tool.
+    """
+    url = TOKENINFO_URL + '?' + urllib.parse.urlencode({'id_token': token})
+    try:
+        with urllib.request.urlopen(url, timeout=5) as resp:
+            info = json.loads(resp.read().decode('utf-8'))
+    except urllib.error.HTTPError:
+        return None  # 400 = invalid or expired token
+    if info.get('aud') != GOOGLE_CLIENT_ID or info.get('iss') not in GOOGLE_ISSUERS:
+        return None
+    if str(info.get('email_verified')).lower() != 'true':
+        return None
+    exp = int(info.get('exp', 0))
+    if exp <= time.time():
+        return None
+    return info.get('email', '').lower(), exp
+
+
+def authenticate(event):
+    """Return None if the request is allowed, else (status_code, message)."""
+    if not GOOGLE_CLIENT_ID or not ALLOWED_EMAILS:
+        print('Auth not configured: set GOOGLE_CLIENT_ID and ALLOWED_EMAILS')
+        return 500, 'Sign-in is not configured'
+
+    headers = {k.lower(): v for k, v in (event.get('headers') or {}).items()}
+    auth = headers.get('authorization', '')
+    if not auth.lower().startswith('bearer '):
+        return 401, 'Sign in required'
+    token = auth[7:].strip()
+
+    now = time.time()
+    cached = _verified_tokens.get(token)
+    if cached and cached[1] > now:
+        email = cached[0]
+    else:
+        try:
+            result = verify_google_token(token)
+        except Exception as e:
+            print(f"Token verification failed: {type(e).__name__}")
+            return 503, 'Could not verify sign-in, try again'
+        if not result:
+            return 401, 'Sign-in expired or invalid'
+        email = result[0]
+        for t, (_, exp) in list(_verified_tokens.items()):
+            if exp <= now:
+                del _verified_tokens[t]
+        _verified_tokens[token] = result
+
+    if email not in ALLOWED_EMAILS:
+        return 403, 'This account is not allowed'
+    return None
 
 def debug_log(message):
     """Print message only if DEBUG is enabled"""
@@ -59,6 +130,11 @@ def lambda_handler(event, context):
 
         if event['httpMethod'] == 'OPTIONS':
             return {'statusCode': 200, 'headers': headers, 'body': ''}
+
+        denied = authenticate(event)
+        if denied:
+            status, message = denied
+            return {'statusCode': status, 'headers': headers, 'body': json.dumps({'error': message})}
 
         # Handle POST requests
         if event['httpMethod'] == 'POST':
