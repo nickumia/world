@@ -35,6 +35,12 @@ const AUTH_BAR =
   `<span id="auth-status">Sign in with Google to use the tracker.</span>` +
   `<div id="auth-button"></div>` +
   `<button id="auth-signout" type="button" class="hidden underline text-gray-600 hover:text-gray-900">Sign out</button>` +
+  `</div>` +
+  // Shown instead of the page content until signed in (see html.signed-out).
+  `<div id="auth-gate" class="flex flex-col items-center gap-4 px-6 py-24 text-center text-gray-700">` +
+  `<h1 class="text-2xl font-semibold text-gray-900">Life Growth Tracker</h1>` +
+  `<p id="auth-gate-msg">This is a private tool. Sign in with Google to continue.</p>` +
+  `<div id="auth-gate-button"></div>` +
   `</div>`;
 
 // Kept dependency-free: Google Identity Services gives us an ID token (a JWT,
@@ -42,6 +48,10 @@ const AUTH_BAR =
 // tracker <-> analytics hop without outliving the tab.
 function authScript(clientId: string) {
   return `<script src="https://accounts.google.com/gsi/client" async></script>
+<style>
+  html.signed-out body > .container, html.signed-out #auth-bar { display: none; }
+  html:not(.signed-out) #auth-gate { display: none; }
+</style>
 <script>
 (() => {
   const CLIENT_ID = ${JSON.stringify(clientId)};
@@ -58,11 +68,15 @@ function authScript(clientId: string) {
   }
   function load() { try { const t = sessionStorage.getItem(KEY); return t && claims(t) ? t : null; } catch { return null; } }
   function save(t) { try { t ? sessionStorage.setItem(KEY, t) : sessionStorage.removeItem(KEY); } catch {} }
+  // Runs in <head>, before first paint, so the form never flashes for signed-out visitors.
+  document.documentElement.classList.toggle('signed-out', !load());
 
   function render(message) {
     const t = load(), c = t && claims(t);
+    document.documentElement.classList.toggle('signed-out', !c);
     if (!$('auth-status')) return;
     $('auth-status').textContent = message || (c ? 'Signed in as ' + c.email : 'Sign in with Google to use the tracker.');
+    $('auth-gate-msg').textContent = message || 'This is a private tool. Sign in with Google to continue.';
     $('auth-button').classList.toggle('hidden', !!c);
     $('auth-signout').classList.toggle('hidden', !c);
   }
@@ -100,6 +114,7 @@ function authScript(clientId: string) {
     if (!window.google) { render('Could not load Google sign-in. Check your connection or blockers.'); return; }
     google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onCredential, auto_select: true, use_fedcm_for_prompt: true });
     google.accounts.id.renderButton($('auth-button'), { theme: 'outline', size: 'medium', text: 'signin_with' });
+    google.accounts.id.renderButton($('auth-gate-button'), { theme: 'filled_blue', size: 'large', text: 'signin_with' });
     if (!load()) google.accounts.id.prompt();
     render();
   });
