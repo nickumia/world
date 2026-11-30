@@ -130,27 +130,23 @@ dmypy.json
 
 # Repo stuff
 node_modules
-bower_components
-static/src/js/
-static/src/offline/*
-!static/src/offline/template.html
-!static/src/offline/error.html
 *.swp
 logs/
-e2e/cypress/support
-e2e/cypress/videos
-e2e/cypress/screenshots
 
-*testtest*
 
 terraform.tfvars
 terraform.tfstate*
 .terraform*
 *env*
-*.png
+mermaid/*.png
 
 **/*output/
 *.mp4
 **/notes
 
 tmp.sh
+
+# Astro build
+dist/
+.astro/
+public/diagrams/

@@ -1,0 +1,49 @@
+---
+// Archive of the "Basic Text: Syntax/Grammar" app (was jsx/syntax.js).
+// The interactive part POSTed to the Flask endpoint /nlp/api/syntax, which
+// grouped text with regexes from the `nlp` package. That backend is gone,
+// so this page keeps the write-up and documents what the tool did.
+// TODO(follow-up): bring the demo back behind a Lambda (option "c").
+import Base from '../layouts/Base.astro';
+import syntax from '../../content/data/syntax.json';
+
+// Text used __word__ markers for emphasis.
+const em = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/__(.+?)__/g, '<b>$1</b>');
+const paras = (s: string) => s.split('\n').filter(Boolean).map(em);
+
+const groups = [
+  'Words', 'Quotes', 'Sentences', 'Questions', 'Exclamations',
+  'Enclosed statements (parentheses, brackets, braces)', 'Numbers', 'Number expressions',
+];
+---
+<Base title="Kamutiv Tech | Syntax">
+  <main class="container syntax ui">
+    <h1>Basic Text: Syntax / Grammar</h1>
+    {paras(syntax.opening).map((p) => <p set:html={p} />)}
+    <h2>Structure</h2>
+    {paras(syntax.definition.start).map((p) => <p set:html={p} />)}
+    <ol>{syntax.definition.middle.map((item) => <li set:html={em(item.value)} />)}</ol>
+    <pre>{syntax.definition.end.replace(/__(.+?)__/g, '$1')}</pre>
+
+    <aside class="archived">
+      <h2>About the interactive tool</h2>
+      <p>
+        This page used to have a small tool: paste text, pick a unit, and see the text split into
+        that unit using nothing but regular expressions. It could pull out:
+      </p>
+      <ul>{groups.map((g) => <li>{g}</li>)}</ul>
+      <p>
+        The tool ran on a server that has since been retired, so it is offline for now.
+      </p>
+    </aside>
+  </main>
+</Base>
+
+<style>
+  .syntax { max-width: 900px; padding-block: 16px 32px; }
+  h1 { color: var(--primary); font-weight: 700; }
+  h2 { margin-top: 24px; }
+  pre { white-space: pre-wrap; font-family: inherit; background: #f8f9fa; padding: 16px; border-radius: 4px; }
+  .archived { margin-top: 32px; padding: 16px 24px; border-left: 4px solid var(--primary); background: #fff8e1; }
+</style>

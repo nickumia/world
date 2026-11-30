@@ -1,0 +1,57 @@
+import { defineCollection } from 'astro:content';
+import { z } from 'astro/zod';
+import { readFile } from 'node:fs/promises';
+import { glob as fsGlob } from 'node:fs/promises';
+import { parse as parseYaml } from 'yaml';
+
+// Posts are HTML files with YAML front matter:
+//
+//   ---
+//   title: ...
+//   posted_time: ...
+//   ---
+//   <p>Post body as raw HTML</p>
+//
+// Astro's built-in glob loader only understands markdown/json/yaml, so this
+// small loader reads them directly. The id is the path under content/posts
+// without the extension (e.g. "spiritualtech/1"), which is also the URL.
+const POSTS_DIR = new URL('../content/posts/', import.meta.url);
+
+async function loadPosts() {
+  const entries = [];
+  for await (const rel of fsGlob('**/*.html', { cwd: POSTS_DIR })) {
+    const raw = await readFile(new URL(rel, POSTS_DIR), 'utf8');
+    const match = raw.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+    if (!match) throw new Error(`content/posts/${rel}: missing front matter`);
+    entries.push({
+      id: rel.replace(/\\/g, '/').replace(/\.html$/, ''),
+      ...parseYaml(match[1]),
+      body: match[2],
+    });
+  }
+  return entries;
+}
+
+const posts = defineCollection({
+  loader: loadPosts,
+  schema: z.object({
+    title: z.string(),
+    page_title: z.string(),
+    posted_time: z.union([z.string(), z.date()]).transform(String).default(''),
+    section: z.enum(['kumia', 'nlp', 'travel', 'general']),
+    order: z.number(),
+    body: z.string(),
+    draft: z.boolean().default(false),
+    unlisted: z.boolean().default(false),
+    subtitle: z.string().optional(),
+    description: z.string().optional(),
+    author: z.string().optional(),
+    tags: z.array(z.string()).default([]),
+    css: z.array(z.string()).default([]),
+    fonts: z.array(z.string()).default([]),
+    // Extra files from public/ loaded only on this page.
+    scripts: z.array(z.string()).default([]),
+  }),
+});
+
+export const collections = { posts };

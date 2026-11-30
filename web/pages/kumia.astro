@@ -1,0 +1,211 @@
+---
+// Resume page (port of jsx/kumia.js). Data: content/data/resume.json.
+// No JS: tabs are radio inputs + CSS, accordions are <details>, and the
+// education tooltips are CSS hover/focus popovers.
+import Base from '../layouts/Base.astro';
+import resume from '../../content/data/resume.json';
+
+const { publications, experiences, educations } = resume;
+
+const icons = {
+  expand: 'M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z',
+  pubs: 'm22 3-1.67 1.67L18.67 3 17 4.67 15.33 3l-1.66 1.67L12 3l-1.67 1.67L8.67 3 7 4.67 5.33 3 3.67 4.67 2 3v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V3zM11 19H4v-6h7v6zm9 0h-7v-2h7v2zm0-4h-7v-2h7v2zm0-4H4V8h16v3z',
+  work: 'M14 6V4h-4v2h4zM4 8v11h16V8H4zm16-2c1.11 0 2 .89 2 2v11c0 1.11-.89 2-2 2H4c-1.11 0-2-.89-2-2l.01-11c0-1.11.88-2 1.99-2h4V4c0-1.11.89-2 2-2h4c1.11 0 2 .89 2 2v2h4z',
+  edu: 'M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3 1 9l11 6 9-4.91V17h2V9L12 3z',
+};
+
+const socials = [
+  { label: 'GitHub', href: 'https://github.com/nickumia/', icon: 'M12 1.27a11 11 0 0 0-3.48 21.46c.55.09.73-.28.73-.55v-1.84c-3.03.64-3.67-1.46-3.67-1.46-.55-1.29-1.28-1.65-1.28-1.65-.92-.65.1-.65.1-.65 1.1 0 1.73 1.1 1.73 1.1.92 1.65 2.57 1.2 3.21.92a2 2 0 0 1 .64-1.47c-2.47-.27-5.04-1.19-5.04-5.5 0-1.1.46-2.1 1.2-2.84a3.76 3.76 0 0 1 0-2.93s.91-.28 3.11 1.1c1.8-.49 3.7-.49 5.5 0 2.1-1.38 3.02-1.1 3.02-1.1a3.76 3.76 0 0 1 0 2.93c.83.74 1.2 1.74 1.2 2.94 0 4.21-2.57 5.13-5.04 5.4.45.37.82.92.82 2.02v3.03c0 .27.1.64.73.55A11 11 0 0 0 12 1.27' },
+  { label: 'YouTube', href: 'https://www.youtube.com/@nickumia', icon: 'M10 15l5.19-3L10 9v6m11.56-7.83c.13.47.22 1.1.28 1.9.07.8.1 1.49.1 2.09L22 12c0 2.19-.16 3.8-.44 4.83-.25.9-.83 1.48-1.73 1.73-.47.13-1.33.22-2.65.28-1.3.07-2.49.1-3.59.1L12 19c-4.19 0-6.8-.16-7.83-.44-.9-.25-1.48-.83-1.73-1.73-.13-.47-.22-1.1-.28-1.9-.07-.8-.1-1.49-.1-2.09L2 12c0-2.19.16-3.8.44-4.83.25-.9.83-1.48 1.73-1.73.47-.13 1.33-.22 2.65-.28 1.3-.07 2.49-.1 3.59-.1L12 5c4.19 0 6.8.16 7.83.44.9.25 1.48.83 1.73 1.73z' },
+  { label: 'Instagram', href: 'https://www.instagram.com/nickumia/', icon: 'M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3z' },
+];
+
+const tabs = [
+  { id: 'pubs', label: 'Publications' },
+  { id: 'work', label: 'Experience' },
+  { id: 'edu', label: 'Education' },
+] as const;
+---
+<Base title="Kamutiv Tech | Kumia">
+  <div class="kumia ui">
+    <aside class="profile">
+      <h1>Nicholas Kumia</h1>
+      <p class="role">Integrator</p>
+      <div class="socials">
+        {socials.map((s) => (
+          <a href={s.href} target="_blank" rel="noopener noreferrer" title={s.label} aria-label={s.label}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={s.icon} /></svg>
+          </a>
+        ))}
+      </div>
+      <img class="portrait" src="/static/img/profile.jpg" alt="Nicholas Kumia" />
+    </aside>
+
+    <div class="resume">
+      {tabs.map((t, i) => <input type="radio" name="tab" id={`tab-${t.id}`} checked={i === 0} />)}
+      <nav class="tabbar">
+        {tabs.map((t) => (
+          <label for={`tab-${t.id}`}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icons[t.id]} /></svg>
+            {t.label}
+          </label>
+        ))}
+      </nav>
+
+      <section class="panel" id="panel-pubs">
+        {publications.map((pub) => (
+          <details class="acc">
+            <summary>
+              <img class="avatar" src={pub.image} alt={pub.title} />
+              <span class="acc-head">
+                <span class="acc-title">{pub.title}</span>
+                <span class="acc-sub">{pub.date + ' | ' + pub.place}</span>
+              </span>
+              <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d={icons.expand} /></svg>
+            </summary>
+            <div class="acc-body">
+              <div class="rich" set:html={pub.support || 'No additional information available.'} />
+              {pub.link && (
+                <p class="center"><a class="text-btn" href={pub.link} target="_blank" rel="noopener noreferrer">View Publication</a></p>
+              )}
+            </div>
+          </details>
+        ))}
+      </section>
+
+      <section class="panel" id="panel-work">
+        {experiences.map((exp) => (
+          <details class="acc">
+            <summary>
+              <span class="acc-head">
+                <span class="acc-title plain">
+                  {exp.link ? <a href={exp.link}>{exp.company}</a> : exp.company}
+                </span>
+                <span class="acc-sub plain">{exp.date}</span>
+              </span>
+              <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d={icons.expand} /></svg>
+            </summary>
+            <div class="acc-body">
+              <div class="exp-role">{exp.role}</div>
+              <div class="rich" set:html={exp.details} />
+              {exp.skills && (
+                <div class="skills">{exp.skills.map((skill) => <span class="skill">{skill}</span>)}</div>
+              )}
+            </div>
+          </details>
+        ))}
+      </section>
+
+      <section class="panel" id="panel-edu">
+        {educations.map((edu) => (
+          <article class="edu">
+            <img src={edu.image} alt={edu.image.split('/').pop()} />
+            <div class="edu-text">
+              <h2>{edu.school}</h2>
+              <p class="edu-date">{edu.date}</p>
+              <div class="tip" tabindex="0">
+                {edu.link ? <a href={edu.link}>{edu.degree}</a> : <span>{edu.degree}</span>}
+                <div class="tip-box" role="tooltip" set:html={edu.tooltip || 'No description available'} />
+              </div>
+            </div>
+          </article>
+        ))}
+      </section>
+    </div>
+  </div>
+</Base>
+
+<style>
+  .kumia {
+    display: flex; flex-direction: column; gap: 16px;
+    max-width: 1600px; margin-inline: auto; padding: 16px;
+  }
+  @media (min-width: 900px) { .kumia { flex-direction: row; gap: 32px; padding: 32px; } }
+
+  .profile {
+    flex-shrink: 0; padding: 24px; border-radius: 8px; background: #efebe9; text-align: center;
+    box-shadow: 0 3px 3px -2px rgba(0, 0, 0, 0.2), 0 3px 4px 0 rgba(0, 0, 0, 0.14), 0 1px 8px 0 rgba(0, 0, 0, 0.12);
+  }
+  @media (min-width: 900px) { .profile { width: 35%; } }
+  .profile h1 { font-size: 2.125rem; font-weight: 600; margin-bottom: 8px; }
+  .role { color: var(--text-secondary); font-weight: 500; font-family: inherit; text-align: center; margin-bottom: 16px; }
+  .socials { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 24px; }
+  .socials a { display: inline-flex; padding: 8px; border-radius: 50%; color: var(--text-secondary); }
+  .socials a:hover { color: var(--primary); background: rgba(0, 0, 0, 0.04); border-radius: 50%; }
+  .socials svg { width: 24px; height: 24px; fill: currentColor; }
+  .portrait {
+    width: 100%; max-width: 300px; border-radius: 8px; border: 1px solid var(--divider);
+    box-shadow: 0 3px 3px -2px rgba(0, 0, 0, 0.2), 0 3px 4px 0 rgba(0, 0, 0, 0.14), 0 1px 8px 0 rgba(0, 0, 0, 0.12);
+    transition: transform 0.3s ease-in-out;
+  }
+  .portrait:hover { transform: scale(1.02); }
+
+  .resume { flex: 1; min-width: 0; }
+  .resume > input { position: absolute; opacity: 0; pointer-events: none; }
+  .tabbar {
+    display: flex; justify-content: center; height: 56px; margin-bottom: 24px;
+    border: 1px solid var(--divider); border-radius: 8px; background: #fff; overflow: hidden;
+  }
+  .tabbar label {
+    flex: 1; max-width: 168px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 0 16px; font-size: 0.75rem; color: var(--text-secondary); cursor: pointer; transition: color 0.2s, font-size 0.2s;
+  }
+  .tabbar svg { width: 1.5rem; height: 1.5rem; margin-bottom: 4px; fill: currentColor; }
+  #tab-pubs:checked ~ .tabbar label[for='tab-pubs'],
+  #tab-work:checked ~ .tabbar label[for='tab-work'],
+  #tab-edu:checked ~ .tabbar label[for='tab-edu'] { color: var(--primary); font-size: 0.875rem; }
+  .resume > input:focus-visible ~ .tabbar { outline: 2px solid var(--primary); }
+
+  .panel { display: none; }
+  #tab-pubs:checked ~ #panel-pubs,
+  #tab-work:checked ~ #panel-work,
+  #tab-edu:checked ~ #panel-edu { display: block; }
+
+  .acc { margin-bottom: 8px; border-radius: 4px; background: #fff;
+    box-shadow: 0 2px 1px -1px rgba(0, 0, 0, 0.2), 0 1px 1px 0 rgba(0, 0, 0, 0.14), 0 1px 3px 0 rgba(0, 0, 0, 0.12); }
+  .acc summary { display: flex; align-items: center; gap: 16px; min-height: 48px; padding: 12px 16px; cursor: pointer; list-style: none; }
+  .acc summary::-webkit-details-marker { display: none; }
+  .acc summary:hover { background: rgba(0, 0, 0, 0.04); }
+  .chev { width: 24px; height: 24px; margin-left: auto; flex-shrink: 0; fill: rgba(0, 0, 0, 0.54); transition: transform 150ms; }
+  .acc[open] .chev { transform: rotate(180deg); }
+  .avatar { width: 56px; height: 56px; border-radius: 4px; object-fit: cover; flex-shrink: 0;
+    box-shadow: 0 2px 1px -1px rgba(0, 0, 0, 0.2), 0 1px 1px 0 rgba(0, 0, 0, 0.14), 0 1px 3px 0 rgba(0, 0, 0, 0.12); }
+  .acc-head { display: flex; flex-direction: column; }
+  .acc-title { font-weight: 500; line-height: 1.3; margin-bottom: 4px; }
+  .acc-title.plain { line-height: 1.5; }
+  .acc-title a { color: inherit; text-decoration: none; }
+  .acc-sub { font-size: 0.875rem; line-height: 1.4; font-style: italic; color: var(--text-secondary); }
+  .acc-sub.plain { font-style: normal; line-height: 1.43; }
+  .acc-body { padding: 16px; }
+  .rich { font-size: 0.875rem; line-height: 1.6; color: var(--text-secondary); margin-bottom: 16px; }
+  .rich :global(p) { margin: 0 0 8px; }
+  .rich :global(p:last-child) { margin-bottom: 0; }
+  .rich :global(a) { color: var(--primary); text-decoration: none; }
+  .rich :global(a:hover) { text-decoration: underline; }
+  .center { text-align: center; margin: 16px 0 0; }
+  .text-btn { display: inline-block; padding: 4px 5px; font-size: 0.8125rem; font-weight: 500; text-transform: uppercase;
+    letter-spacing: 0.02857em; color: var(--primary); text-decoration: none; border-radius: 4px; }
+  .text-btn:hover { background: rgba(199, 169, 123, 0.04); border-radius: 4px; }
+  .exp-role { color: var(--text-secondary); margin-bottom: 8px; font-weight: 500; }
+  .skills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .skill { height: 24px; display: inline-flex; align-items: center; padding: 0 8px; font-size: 0.7rem;
+    border: 1px solid #bdbdbd; border-radius: 16px; }
+
+  .edu { display: flex; margin-bottom: 16px; border-radius: 4px; background: #fff;
+    box-shadow: 0 2px 1px -1px rgba(0, 0, 0, 0.2), 0 1px 1px 0 rgba(0, 0, 0, 0.14), 0 1px 3px 0 rgba(0, 0, 0, 0.12); }
+  .edu:last-child { margin-bottom: 0; }
+  .edu > img { width: 151px; height: 151px; padding: 16px; object-fit: contain; flex-shrink: 0; }
+  .edu-text { flex: 1; padding: 16px; }
+  .edu h2 { font-size: 1.25rem; font-weight: 500; line-height: 1.6; margin: 0; }
+  .edu-date { font-size: 0.875rem; color: var(--text-secondary); font-family: inherit; text-align: left; margin-bottom: 8px; }
+  .tip { position: relative; display: inline-block; }
+  .tip a { color: inherit; text-decoration: none; }
+  .tip a:hover { text-decoration: underline; background: none; }
+  .tip-box {
+    position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 10; width: max-content; max-width: min(400px, 80vw);
+    padding: 16px; border: 1px solid var(--divider); border-radius: 4px; background: #fff; color: rgba(0, 0, 0, 0.87);
+    box-shadow: 0 3px 3px -2px rgba(0, 0, 0, 0.2), 0 3px 4px 0 rgba(0, 0, 0, 0.14), 0 1px 8px 0 rgba(0, 0, 0, 0.12);
+    font-size: 0.875rem; opacity: 0; visibility: hidden; transition: opacity 150ms;
+  }
+  .tip:hover .tip-box, .tip:focus-within .tip-box { opacity: 1; visibility: visible; }
+</style>

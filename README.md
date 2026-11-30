@@ -1,87 +1,96 @@
-[![codecov](https://codecov.io/gh/nickumia/nlp-web/branch/main/graph/badge.svg?token=AS2C57SSHY)](https://codecov.io/gh/nickumia/nlp-web)
-[![Tests](https://github.com/nickumia/nlp-web/actions/workflows/commit.yml/badge.svg)](https://github.com/nickumia/nlp-web/actions/workflows/commit.yml)
-[![Deployment](https://github.com/nickumia/nlp-web/actions/workflows/deploy.yml/badge.svg)](https://github.com/nickumia/nlp-web/actions/workflows/deploy.yml)
+[![Deploy](https://github.com/nickumia/world/actions/workflows/update_offline.yml/badge.svg)](https://github.com/nickumia/world/actions/workflows/update_offline.yml)
 
-# nlp-web
-Example applications for PLaN Framework
+# kamutiv.com
 
-Live Test Site: https://kamutiv.com
+Personal site: posts, travel, the SpiritualTech road trip, resume, and the
+archived PLaN / NLP research. Static [Astro](https://astro.build) build
+served from S3 behind CloudFront.
 
-Backup Site: https://offline.kamutiv.com/
+## Layout
 
-## Intro
+| Path | What |
+|---|---|
+| `content/posts/` | Posts: HTML body with YAML front matter. URL = path, e.g. `spiritualtech/1.html` → `/spiritualtech/1` |
+| `content/data/` | Structured page data: `resume.json`, `realms.json` (NLP), `syntax.json` |
+| `content/maps/` | Trip route maps (`/map/<name>`), see below |
+| `mermaid/` | Mermaid diagrams, rendered to `/diagrams/<name>.svg` at build |
+| `web/` | Astro source: `layouts/`, `components/`, `pages/`, `styles/`, `scripts/` |
+| `web/tracker/` | Life tracker + analytics pages (backed by the lambda) |
+| `public/` | Static files served as-is (`/static/img/*`, per-page css/js, favicon) |
+| `scripts/` | `render-mermaid.mjs`, `deploy.sh` |
+| `infra/lifegrowth/` | Life tracker lambda + API Gateway (TF Cloud workspace `lifegrowth`) |
+| `docs/`, `utils/` | Not part of the site (yet) |
 
-The Processing Language in a Natural way (PLaN) Framwork is an abstraction of how to approach NLP problems
-and isolate the various aspects that influence the success of an NLP application.  More info can be found at
-https://nlp.kamutiv.com/.
+## Develop
 
-## Installation / Dev Environment
+Needs Node 22.23.4+ (`nvm install 22`).
 
-All of the source code can be found within the `/src` folder.
-  - The main NLP app is wrapped in a Flask app to be served in a sandboxed, reproducible way with `docker`.
-  - The front-end is developed with React to improve server load and UI/UX.
-  - Pytests are written to test backend functionality (`/src/tests`).
-  - Cypress tests are written to test front-end functionality (`/e2e`).
-
-To build the front-end, run:
-
-  ```
-  # sudo apt install nodejs npm
-  make install-front  # Install npm dependencies
-  make build-front    # Builds and bundles front-end into /src/app/static/js/bundle.js
-  ```
-
-There are two images that can be built from the Dockerfile, `nlp-web:latest` and `nlp-web:debug`.  The `latest`
-tag denotes the more production-ready version of the web app.  The `debug` tag represents the dev test image
-equipped with pytest dependencies.  To build either image, run:
-
-  ```
-  make build        # Build 'latest'
-  make build-test   # Build 'debug'
-  ```
-
-To start the application at http://localhost:8000, run:
-
-  ```
-  make up
-  ```
-
-To stop and remove the application, run:
-
-  ```
-  make clean
-  ```
-
-To run tests, run:
-
-  ```
-  make test         # Run pytests
-  make test-front   # Run cypress tests
-  ```
-
-
-## Static Page Generation
-
-1. Create html file in `src/app/<kumia/nlp/travel>` with normal html content.
-1. Create metadata file in `src/app/<kumia/nlp/travel>` with the following format:
-```python
-# Metadata for the spiritual post
-title = "ॐ Spiritual Resources ॐ"
-posted_time = "February 14th, 2024"
+```bash
+npm install
+npm run dev        # http://localhost:4321, live reload
+npm run build      # renders diagrams, then builds dist/
+npm run preview    # serve dist/
 ```
 
-1. Add page to the `static.sh` script.
-1. Run `./static.sh` to generate static pages.
-1. The static pages will be generated in `static/src/offline`.
-1. Copy the static pages to the S3 bucket using `./static_upload.sh`.
+## Writing a post
 
-## Useful Resources
+Create `content/posts/<slug>.html`:
 
-- [Material UI Colors](https://materialui.co/colors/)
-- [Material UI Icons](https://mui.com/components/material-icons/)
-- [Material UI Components](https://mui.com/components/)
+```html
+---
+title: My Post ✨
+posted_time: November 26th, 2026
+section: kumia          # kumia | nlp | travel | general
+order: 9274             # position in the home page list (ascending)
+page_title: Kamutiv Tech | My.Post   # <title>; utterances comments key on it, never change it once published
+# optional: subtitle, description, author, tags: [], draft: true
+# optional per-page assets from public/: css: [vedic-knowledge.css], scripts: [career_day.js]
+---
+<p>Post body as plain HTML.</p>
+```
 
-## AWS Resources
+It shows up at `/<slug>` and in the home page "Explore More" list. Featured
+tiles on the home page live in `web/data/featured.ts`.
 
-- [Instance Pricing](https://aws.amazon.com/ec2/pricing/on-demand/)
-- [Instance Types](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/burstable-performance-instances.html)
+Bootstrap-style carousels (`class="carousel"` + `data-bs-slide`) work
+without Bootstrap via `web/scripts/carousel.ts`.
+
+### Diagrams
+
+Add `mermaid/<name>.mmd`; reference it as `<img src="/diagrams/<name>.svg">`.
+
+### Trip maps
+
+Add `content/maps/<name>.json` and embed `<iframe src="/map/<name>">`:
+
+```json
+{ "title": "Peru 2026", "stops": [
+  { "code": "MIA", "name": "Miami", "lat": 25.76, "lng": -80.19 },
+  { "code": "BOG", "name": "Bogotá", "lat": 4.71, "lng": -74.07, "layover": true },
+  { "code": "CUZ", "name": "Cusco", "lat": -13.53, "lng": -71.97, "label": "right" }
+] }
+```
+
+## Deploy
+
+Pushes to `main` run `.github/workflows/update_offline.yml`: `npm ci`,
+`npm run build`, then `scripts/deploy.sh`. Pull requests run the build only.
+
+`deploy.sh` uploads pages as extensionless keys with `text/html`, syncs
+assets, and never deletes anything from the bucket. To run it by hand:
+
+```bash
+npm run build
+DRY_RUN=1 ./scripts/deploy.sh   # preview
+./scripts/deploy.sh             # BUCKET defaults to offline.kamutiv.com
+```
+
+Secrets used by CI: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
+`API_ENDPOINT` (life tracker API Gateway URL, injected into the tracker
+pages at build).
+
+## History
+
+Until late 2026 this repo was `nlp-web`: a Flask app (EC2 + RDS) with a
+React/MUI front-end, later exported to S3 via `static.sh` + docker. All of
+that is in git history before the `revamp/slim-down` branch.

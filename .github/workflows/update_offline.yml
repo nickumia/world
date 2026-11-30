@@ -1,8 +1,12 @@
 ---
 name: Offline Update
 
+# Builds the Astro site on every PR (as a check) and deploys it to the
+# S3 bucket behind CloudFront on pushes to main.
+
 on:
   workflow_dispatch:
+  pull_request:
   push:
     branches:
       - main
@@ -10,24 +14,40 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  update-s3:
-    name: Upload new offline pages to S3 Bucket
+  build-deploy:
+    name: Build site and upload to S3
     runs-on: ubuntu-latest
     steps:
       - name: checkout
-        uses: actions/checkout@v2
+        uses: actions/checkout@v4
+
+      - name: setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: install
+        run: npm ci
+
       - name: build
         env:
           API_ENDPOINT: ${{ secrets.API_ENDPOINT }}
-        run: API_ENDPOINT=${API_ENDPOINT} TEST_ENV=CI make build-test install-front build-front
-      - name: create offline files
-        run: TEST_ENV=CI make build-static
+        run: npm run build
+
       - name: Configure AWS credentials
+        if: github.event_name != 'pull_request'
         uses: aws-actions/configure-aws-credentials@v5
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: us-east-1
+
       - name: Upload
-        run: ./static_upload.sh
+        if: github.event_name != 'pull_request'
+        run: ./scripts/deploy.sh

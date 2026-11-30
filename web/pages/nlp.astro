@@ -1,0 +1,64 @@
+---
+// NLP / PLaN research landing page (port of jsx/nlp_main.js). Archived
+// research kept as historical reference.
+import Base from '../layouts/Base.astro';
+
+const realms = [
+  { label: 'Processing', href: '/processing', img: '/static/img/balloons.jpg', alt: 'Parry' },
+  { label: 'Language', href: '/language', img: '/static/img/mountains.jpg', alt: 'Lalita' },
+  { label: 'Natural Core', href: '/natural', img: '/static/img/sunset.jpg', alt: 'Nick' },
+];
+---
+<Base title="Kamutiv Tech | NLP">
+  <div class="nlp-page ui">
+    <section class="paper nlp-intro">
+      <h1>Hi there! 👋</h1>
+      <h2>This site is dedicated to applying Natural Language Processing for a better world</h2>
+      <div class="nlp-body">
+        Thanks for taking your time to check out this website. There are so many cool things in the world! So many things that have worlds of their own. So many things that unite or clash to form new worlds. So many things that unknowingly coexist. As living things, we get to interact with these things and create our own worlds from our experiences.
+        <br /><br />
+        Various concepts are explored here that help to formulate the construction, destruction and transformation of our understanding of "things". All of the ideas presented in this journey are based in either the individual realms of 'Processing', 'Language', 'Natural Core' or (more likely) an interaction between them. The 'Processing' realm deals with the input and output of data through our five (or more?! 🤯) senses. The 'Language' realm nurtures the nuances of meaning that have been formed through the establishment of cultures and societies. The 'Natural Core' realm tears apart the manifestations of the idea to discern the abstract idea that is contained at the core of our communication.
+        <br /><br />
+        Each of these realms are ever-evolving and, as such, this website is a work in progress. If one considers the education system, our understanding of the universe has evolved and the knowledge that is taught in schools has been updated accordingly. Similarly, with more research and more interactions, this website will evolve too!
+      </div>
+      <h3>Explore Realms:</h3>
+      <div class="chips">
+        {realms.map((r) => (
+          <a class="chip" href={r.href}>
+            <img src={r.img} alt={r.alt} width="32" height="32" />
+            {r.label}
+          </a>
+        ))}
+      </div>
+    </section>
+  </div>
+</Base>
+
+<style>
+  .nlp-page { min-height: 100vh; }
+  .paper {
+    background: #e0f7fa;
+    border-radius: 8px;
+    box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.12);
+    margin: 8px;
+    padding: 24px;
+  }
+  @media (min-width: 900px) { .paper { margin: 16px; padding: 48px; } }
+  h1 { font-size: 2.125rem; font-weight: 700; color: var(--primary); margin-bottom: 24px; }
+  h2, h3 { font-size: 1.25rem; font-weight: 500; line-height: 1.6; color: var(--text-secondary); }
+  h2 { margin-bottom: 32px; }
+  h3 { margin: 32px 0 16px; }
+  .nlp-body { line-height: 1.8; margin-bottom: 24px; }
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 16px 12px 8px; border: 1px solid #bdbdbd; border-radius: 32px;
+    color: rgba(0, 0, 0, 0.87); text-decoration: none; font-size: 1rem;
+    transition: all 0.2s ease-in-out;
+  }
+  .chip:hover {
+    transform: translateY(-2px); background: rgba(0, 0, 0, 0.04); border-radius: 32px;
+    box-shadow: 0 2px 1px -1px rgba(0, 0, 0, 0.2), 0 1px 1px 0 rgba(0, 0, 0, 0.14), 0 1px 3px 0 rgba(0, 0, 0, 0.12);
+  }
+  .chip img { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+</style>

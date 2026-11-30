@@ -1,0 +1,80 @@
+---
+// Port of static/src/offline/template.html.
+//
+// Dropped from the old template: Bootstrap CSS/JS (only its carousel was
+// used; see web/scripts/carousel.ts), jQuery, raphael + us-map-svg (unused),
+// and the global career_day/vedic-knowledge includes (now per-page via
+// front matter `css:` / `scripts:`).
+import Navbar from '../components/Navbar.astro';
+import '../styles/global.css';
+import '../styles/content.css'; // post-content styles, after global so they win
+
+interface Props {
+  /** Exact document title. utterances keys comment threads on it. */
+  title: string;
+  css?: string[];
+  fonts?: string[];
+  scripts?: string[];
+  comments?: boolean;
+}
+const { title, css = [], fonts = [], scripts = [], comments = true } = Astro.props;
+
+const year = new Date().getFullYear();
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css?family=Karla|Mirza|Muli:400,300i|Noto+Sans|Hind+Guntur:600&display=swap"
+    />
+    {fonts.map((href) => <link rel="stylesheet" href={href} />)}
+    {css.map((file) => <link rel="stylesheet" href={`/${file}`} />)}
+    <slot name="head" />
+  </head>
+  <body>
+    <Navbar title={title} />
+    <div class="page">
+      <slot />
+    </div>
+
+    <footer class="site-footer">
+      <h6>Kamutiv Technologies™<br />{year}</h6>
+      <p><a href="/privacy">Privacy Policy</a></p>
+    </footer>
+
+    <script>
+      import '../scripts/carousel';
+      import '../scripts/starfield';
+    </script>
+
+    {scripts.map((file) => <script is:inline src={`/${file}`}></script>)}
+
+    <!-- Google tag (gtag.js) -->
+    <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-M355ZJEPH8"></script>
+    <script is:inline>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-M355ZJEPH8');
+    </script>
+
+    {comments && (
+      <script
+        is:inline
+        src="https://utteranc.es/client.js"
+        repo="nickumia/world"
+        issue-term="title"
+        theme="github-dark-orange"
+        crossorigin="anonymous"
+        async
+      ></script>
+    )}
+  </body>
+</html>

@@ -1,0 +1,25 @@
+---
+// One page per post in content/posts (port of jsx/post.js).
+// URL = file path under content/posts, e.g. /spiritualtech/1.
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('posts', ({ data }) => !data.draft);
+  return posts.map((post) => ({ params: { id: post.id }, props: { post } }));
+}
+
+const { post } = Astro.props;
+const { data } = post;
+---
+<Base title={data.page_title} css={data.css} fonts={data.fonts} scripts={data.scripts}>
+  <div class="wrapper row3">
+    <main class="hoc container clear">
+      <h1 class="post-title">{data.title}</h1>
+      <p class="post-date">{data.posted_time}</p>
+      <hr class="divider" style="margin-bottom: 32px" />
+      <div class="post-content" set:html={data.body} />
+      <hr class="divider" style="margin-top: 32px" />
+    </main>
+  </div>
+</Base>

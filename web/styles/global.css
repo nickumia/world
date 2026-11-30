@@ -1,0 +1,179 @@
+/*
+ * Site-wide styles. Replaces what the old pages got from Bootstrap 5 CSS
+ * (only the reboot, the few utilities posts use, and the carousel) plus the
+ * MUI theme from static/src/jsx/main.js. Post-content styles live in
+ * content.css (formerly react.css), imported at the end so it wins as before.
+ */
+
+:root {
+  --primary: #c7a97b;
+  --primary-light: #d2ba95;
+  --secondary: #ffe396;
+  --text: #212529;
+  --text-secondary: rgba(0, 0, 0, 0.6);
+  --divider: rgba(0, 0, 0, 0.12);
+  --link: #0d6efd;
+  --ui-font: Karla, Mirza, Muli, 'Noto Sans', 'Hind Guntur', Arial, sans-serif;
+  --body-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans',
+    'Liberation Sans', Arial, sans-serif;
+}
+
+/* ---- Reboot (subset of Bootstrap 5) ---- */
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: var(--body-font);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--text);
+  background: #fff;
+  -webkit-text-size-adjust: 100%;
+}
+h1, h2, h3, h4, h5, h6 { margin-top: 0; margin-bottom: 0.5rem; font-weight: 500; line-height: 1.2; }
+h1 { font-size: calc(1.375rem + 1.5vw); }
+h2 { font-size: calc(1.325rem + 0.9vw); }
+h3 { font-size: calc(1.3rem + 0.6vw); }
+h4 { font-size: calc(1.275rem + 0.3vw); }
+h5 { font-size: 1.25rem; }
+h6 { font-size: 1rem; }
+@media (min-width: 1200px) {
+  h1 { font-size: 2.5rem; } h2 { font-size: 2rem; } h3 { font-size: 1.75rem; } h4 { font-size: 1.5rem; }
+}
+p { margin-top: 0; margin-bottom: 1rem; }
+ul, ol { padding-left: 2rem; margin-top: 0; margin-bottom: 1rem; }
+a { color: var(--link); }
+img, svg { vertical-align: middle; }
+img { max-width: 100%; }
+button { font: inherit; cursor: pointer; }
+hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
+
+/* Bootstrap utilities used inside posts */
+.container { width: 100%; margin-inline: auto; padding-inline: 0.75rem; }
+@media (min-width: 576px) { .container { max-width: 540px; } }
+@media (min-width: 768px) { .container { max-width: 720px; } }
+@media (min-width: 992px) { .container { max-width: 960px; } }
+@media (min-width: 1200px) { .container { max-width: 1140px; } }
+@media (min-width: 1400px) { .container { max-width: 1320px; } }
+.d-block { display: block !important; }
+.w-100 { width: 100% !important; }
+.img-fluid { max-width: 100%; height: auto; }
+.text-center { text-align: center !important; }
+.text-muted { color: rgba(33, 37, 41, 0.75) !important; }
+.sr-only, .visually-hidden {
+  position: absolute !important; width: 1px !important; height: 1px !important;
+  padding: 0 !important; margin: -1px !important; overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important;
+}
+
+/* ---- App bar (was MUI AppBar, color="primary") ---- */
+.appbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  padding: 0 16px;
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.2), 0 4px 5px 0 rgba(0, 0, 0, 0.14),
+    0 1px 10px 0 rgba(0, 0, 0, 0.12);
+  font-family: var(--ui-font);
+}
+@media (min-width: 600px) { .appbar { min-height: 64px; padding: 0 24px; } }
+.appbar-title {
+  flex-grow: 1;
+  color: #fff;
+  text-decoration: none;
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.6;
+}
+.appbar-title:hover { background: none; }
+.appbar-menu { display: flex; }
+.appbar-menu a {
+  display: inline-flex;
+  padding: 12px;
+  border-radius: 50%;
+  color: inherit;
+}
+.appbar-menu a:hover { background: rgba(255, 255, 255, 0.12); }
+.appbar-menu svg { width: 24px; height: 24px; fill: currentColor; }
+
+.page { padding-top: 20px; }
+
+/* ---- Footer ---- */
+.site-footer { clear: both; text-align: center; font-family: 'Hind Guntur', var(--body-font); }
+.site-footer h6 { margin-top: 1.5rem; }
+.site-footer p { text-align: center; }
+
+/* ---- Shared page pieces ---- */
+.ui { font-family: var(--ui-font); }
+.divider { border: 0; border-top: 1px solid var(--divider); margin: 0; width: 100%; border-radius: 0; opacity: 1; }
+.heading-accent::after {
+  content: '';
+  display: block;
+  width: 60px;
+  height: 4px;
+  margin: 16px auto 0;
+  border-radius: 2px;
+  background: var(--primary);
+  opacity: 0.8;
+}
+
+/* ---- Single post (was jsx/post.js) ---- */
+.post-title {
+  font-family: var(--ui-font);
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1.167;
+  color: var(--primary);
+  margin-bottom: 8px;
+}
+.post-date {
+  font-family: var(--ui-font);
+  font-size: 1rem;
+  line-height: 1.75;
+  color: var(--text-secondary);
+  margin-bottom: 24px;
+}
+.post-content a { color: var(--primary); text-decoration: none; }
+.post-content a:hover { text-decoration: underline; }
+
+/* ---- Carousel (Bootstrap 5 markup; behavior in scripts/carousel.ts) ---- */
+.carousel { position: relative; }
+.carousel-inner { position: relative; width: 100%; overflow: hidden; }
+.carousel-item { display: none; position: relative; width: 100%; }
+.carousel-item.active { display: block; }
+.carousel-control-prev, .carousel-control-next {
+  position: absolute; top: 0; bottom: 0; z-index: 1;
+  display: flex; align-items: center; justify-content: center;
+  width: 15%; padding: 0; border: 0; background: none;
+  color: #fff; text-align: center; opacity: 0.5; transition: opacity 0.15s ease;
+}
+.carousel-control-prev:hover, .carousel-control-next:hover { opacity: 0.9; background: none; border-radius: 0; }
+.carousel-control-prev { left: 0; }
+.carousel-control-next { right: 0; }
+.carousel-control-prev-icon, .carousel-control-next-icon {
+  display: inline-block; width: 2rem; height: 2rem;
+  background-repeat: no-repeat; background-position: 50%; background-size: 100% 100%;
+}
+.carousel-control-prev-icon {
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23fff'%3e%3cpath d='M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0z'/%3e%3c/svg%3e");
+}
+.carousel-control-next-icon {
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%23fff'%3e%3cpath d='M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z'/%3e%3c/svg%3e");
+}
+.carousel-indicators {
+  position: absolute; right: 0; bottom: 0; left: 0; z-index: 2;
+  display: flex; justify-content: center; padding: 0; margin: 0 15% 1rem; list-style: none;
+}
+.carousel-indicators > * {
+  box-sizing: content-box; flex: 0 1 auto; width: 30px; height: 3px; padding: 0;
+  margin: 0 3px; text-indent: -999px; cursor: pointer; background: #fff; background-clip: padding-box;
+  border: 0; border-top: 10px solid transparent; border-bottom: 10px solid transparent;
+  opacity: 0.5; transition: opacity 0.6s ease;
+}
+.carousel-indicators > .active { opacity: 1; }
+.carousel-caption {
+  position: absolute; right: 15%; bottom: 1.25rem; left: 15%;
+  padding: 1.25rem 0; color: #fff; text-align: center;
+}
