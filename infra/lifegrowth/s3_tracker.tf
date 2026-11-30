@@ -1,4 +1,61 @@
 
+# Private bucket for the tracker data (it used to live in the public site bucket)
+resource "aws_s3_bucket" "life_tracker_data" {
+  bucket = var.data_bucket_name
+
+  tags = {
+    Name        = "Life Tracker Data"
+    Environment = var.environment
+    Project     = "Life Tracker MVP"
+  }
+}
+
+resource "aws_s3_bucket_public_access_block" "life_tracker_data" {
+  bucket                  = aws_s3_bucket.life_tracker_data.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_ownership_controls" "life_tracker_data" {
+  bucket = aws_s3_bucket.life_tracker_data.id
+  rule {
+    object_ownership = "BucketOwnerEnforced"
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "life_tracker_data" {
+  bucket = aws_s3_bucket.life_tracker_data.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
+}
+
+# The lambda rewrites one JSON file on every save; versioning makes a bad
+# write recoverable.
+resource "aws_s3_bucket_versioning" "life_tracker_data" {
+  bucket = aws_s3_bucket.life_tracker_data.id
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "life_tracker_data" {
+  bucket = aws_s3_bucket.life_tracker_data.id
+  rule {
+    id     = "expire-old-versions"
+    status = "Enabled"
+    filter {}
+    noncurrent_version_expiration {
+      noncurrent_days = 90
+    }
+  }
+  depends_on = [aws_s3_bucket_versioning.life_tracker_data]
+}
+
 # Lambda IAM Role and Policy
 resource "aws_iam_role" "life_tracker_lambda_role" {
   name = "life_tracker_lambda_role"
@@ -45,10 +102,13 @@ resource "aws_iam_policy" "life_tracker_lambda_policy" {
           "s3:GetObject",
           "s3:PutObject"
         ]
-        Resource = [
-          "arn:aws:s3:::${var.life_tracker_bucket_name}",
-          "arn:aws:s3:::${var.life_tracker_bucket_name}/*"
-        ]
+        Resource = "${aws_s3_bucket.life_tracker_data.arn}/*"
+      },
+      {
+        # Lets a missing data file read as NoSuchKey instead of AccessDenied.
+        Effect   = "Allow"
+        Action   = "s3:ListBucket"
+        Resource = aws_s3_bucket.life_tracker_data.arn
       }
     ]
   })
@@ -61,16 +121,18 @@ resource "aws_iam_role_policy_attachment" "life_tracker_lambda_policy_attachment
 
 # Lambda Function
 resource "aws_lambda_function" "life_tracker_lambda" {
-  function_name    = "life_tracker_api"
-  role           = aws_iam_role.life_tracker_lambda_role.arn
-  handler        = "lambda_function.lambda_handler"
-  runtime        = "python3.9"
-  timeout        = 30
+  function_name = "life_tracker_api"
+  role          = aws_iam_role.life_tracker_lambda_role.arn
+  handler       = "lambda_function.lambda_handler"
+  runtime       = "python3.12"
+  timeout       = 30
 
   environment {
     variables = {
-      S3_BUCKET_NAME = var.life_tracker_bucket_name
-      DEBUG         = "false"
+      S3_BUCKET_NAME   = aws_s3_bucket.life_tracker_data.bucket
+      GOOGLE_CLIENT_ID = var.google_client_id
+      ALLOWED_EMAILS   = join(",", var.allowed_emails)
+      DEBUG            = "false"
     }
   }
 
@@ -122,13 +184,13 @@ resource "aws_api_gateway_method" "life_tracker_method" {
 }
 
 resource "aws_api_gateway_integration" "life_tracker_integration" {
-  for_each      = toset(["GET", "POST"])
-  rest_api_id   = aws_api_gateway_rest_api.life_tracker_api.id
-  resource_id   = aws_api_gateway_resource.life_tracker_resource.id
-  http_method   = aws_api_gateway_method.life_tracker_method[each.key].http_method
-  type          = "AWS_PROXY"
-  integration_http_method = "POST"  # AWS_PROXY always uses POST
-  uri           = aws_lambda_function.life_tracker_lambda.invoke_arn
+  for_each                = toset(["GET", "POST"])
+  rest_api_id             = aws_api_gateway_rest_api.life_tracker_api.id
+  resource_id             = aws_api_gateway_resource.life_tracker_resource.id
+  http_method             = aws_api_gateway_method.life_tracker_method[each.key].http_method
+  type                    = "AWS_PROXY"
+  integration_http_method = "POST" # AWS_PROXY always uses POST
+  uri                     = aws_lambda_function.life_tracker_lambda.invoke_arn
 }
 
 # Integration responses for GET method (AWS_PROXY needs explicit responses)
@@ -163,11 +225,11 @@ resource "aws_api_gateway_integration" "life_tracker_options_integration" {
   resource_id = aws_api_gateway_resource.life_tracker_resource.id
   http_method = aws_api_gateway_method.life_tracker_method["OPTIONS"].http_method
   type        = "MOCK"
-  
+
   request_templates = {
     "application/json" = "{\"statusCode\": 200}"
   }
-  
+
   # Ensure this is created after the OPTIONS method
   depends_on = [aws_api_gateway_method.life_tracker_method]
 }
@@ -196,7 +258,7 @@ resource "aws_api_gateway_integration_response" "life_tracker_options_response" 
     "method.response.header.Access-Control-Allow-Methods" = "'GET,POST,OPTIONS'"
     "method.response.header.Access-Control-Allow-Origin"  = "'*'"
   }
-  
+
   # Ensure this is created after the method response
   depends_on = [aws_api_gateway_method_response.life_tracker_options_method_response]
 }
@@ -233,7 +295,7 @@ resource "aws_api_gateway_stage" "life_tracker_stage" {
 
   # CORS configuration
   variables = {
-    enableCors = true
+    enableCors     = true
     allowedOrigins = "*"
     allowedHeaders = "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,X-Amz-User-Agent"
     allowedMethods = "GET,POST,OPTIONS"

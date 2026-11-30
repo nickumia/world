@@ -1,8 +1,24 @@
 
-variable "life_tracker_bucket_name" {
-  description = "Name of the S3 bucket for life tracker data"
+variable "data_bucket_name" {
+  description = "Private S3 bucket (created here) that holds life_tracker_data.json"
   type        = string
-  default     = "offline.kamutiv.com"
+  default     = "kamutiv-life-tracker-data"
+}
+
+variable "google_client_id" {
+  description = "OAuth 2.0 Web client ID from Google Cloud; ID tokens must be issued to it"
+  type        = string
+}
+
+variable "allowed_emails" {
+  description = "Google accounts allowed to use the tracker. Set in the TF Cloud workspace, not in the repo."
+  type        = list(string)
+  sensitive   = true
+
+  validation {
+    condition     = length(var.allowed_emails) > 0
+    error_message = "Set at least one allowed email, or nobody can use the tracker."
+  }
 }
 
 variable "environment" {
@@ -25,7 +41,7 @@ output "api_gateway_url" {
 
 output "s3_bucket_name" {
   description = "Name of the S3 bucket"
-  value       = var.life_tracker_bucket_name
+  value       = aws_s3_bucket.life_tracker_data.bucket
 }
 
 output "lambda_function_name" {

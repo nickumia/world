@@ -38,6 +38,7 @@ jobs:
       - name: build
         env:
           API_ENDPOINT: ${{ secrets.API_ENDPOINT }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
         run: npm run build
 
       - name: Configure AWS credentials
