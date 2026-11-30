@@ -142,6 +142,7 @@ mermaid/*.png
 
 **/*output/
 *.mp4
+!public/**/*.mp4
 **/notes
 
 tmp.sh
