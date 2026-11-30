@@ -70,7 +70,7 @@
       "place": "Hofstra School of Engineering and Applied Science, Hempstead, NY",
       "date": "May 2018",
       "link": "https://www.hofstra.edu/academics/colleges/seas/computer-science/index.html",
-      "support": "<a href=\"/static/thesis_public_release.pdf\">View Paper</a>"
+      "support": "<a href=\"/thesis_public_release.pdf\">View Paper</a>"
     },
     {
       "title": "Mobile Device Programming - Z-track",
@@ -84,7 +84,7 @@
     {
       "title": "Diversity-driven Adversity in Natural Language Processing-The Riddler",
       "key": 5,
-      "image": "/static/img/stix.png",
+      "image": "/static/img/stix.jpg",
       "place": "DOD STIx Conference, Crystal City, Virgina",
       "date": "August 2017",
       "link": "https://basicresearch.defense.gov/events/STIx-2017/",
