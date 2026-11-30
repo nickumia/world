@@ -31,6 +31,8 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "life_tracker_data
     apply_server_side_encryption_by_default {
       sse_algorithm = "AES256"
     }
+    # AWS's default for new buckets; without this, applies would unblock SSE-C.
+    blocked_encryption_types = ["SSE-C"]
   }
 }
 

@@ -365,6 +365,11 @@
         // Form submissions
         document.getElementById('interaction-form').addEventListener('submit', async function(e) {
             e.preventDefault();
+
+            if (contextTags.length === 0) {
+                showStatus('Error: Add at least one context tag', 'error');
+                return;
+            }
             
             const interaction = {
                 interaction_id: generateId(),
@@ -386,6 +391,10 @@
                 showStatus('Error: At least one category is required', 'error');
                 return;
             }
+            if (!document.getElementById('value-statement').value.trim()) {
+                showStatus('Error: The statement can\'t be blank', 'error');
+                return;
+            }
             
             const valueStatement = {
                 value_id: generateId(),
@@ -402,6 +411,11 @@
 
         document.getElementById('decision-form').addEventListener('submit', async function(e) {
             e.preventDefault();
+
+            if (!document.getElementById('commitment-name').value.trim()) {
+                showStatus('Error: The commitment name can\'t be blank', 'error');
+                return;
+            }
             
             const decision = {
                 selection_id: generateId(),

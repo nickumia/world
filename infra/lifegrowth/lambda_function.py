@@ -391,6 +391,26 @@ def save_data_to_s3(data):
 
 def validate_data(data_type, data):
     """Validate data structure based on type"""
+    error = validate_structure(data_type, data)
+    if error:
+        return error
+
+    # Reject rows that are just the form's defaults: every real entry has
+    # at least one tag / a statement / a name.
+    if data_type == 'interactions' and not [t for t in data['context_tags'] if str(t).strip()]:
+        return 'At least one context tag is required'
+    if data_type == 'value_statements':
+        if not str(data['statement']).strip():
+            return 'Statement cannot be blank'
+        if not data['category']:
+            return 'At least one category is required'
+    if data_type == 'decisions' and not str(data['commitment_name']).strip():
+        return 'Commitment name cannot be blank'
+    return None
+
+
+def validate_structure(data_type, data):
+    """Required fields, types and ranges per data type"""
 
     if data_type == 'interactions':
         required_fields = ['interaction_id', 'date', 'context_tags', 'energy_delta', 'alignment_score', 'interference_score']
