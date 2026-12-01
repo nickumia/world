@@ -1,6 +1,24 @@
 {
   "publications": [
     {
+      "title": "SpiritualTech | Hawai'i, the Final Segment",
+      "key": 16,
+      "image": "/static/img/logo_black.png",
+      "place": "O'ahu (Honolulu) + Big Island (Kona, Hilo)",
+      "date": "Aug 13 - Aug 26, 2026",
+      "link": "/spiritual-tech",
+      "support": "\n     <p>State 50, the last one: SpiritualTech completed, all 50 states. See Published Works.</p>\n     "
+    },
+    {
+      "title": "[ABDREAM] ABDR Essential Archive for Maintenance, Phase II",
+      "key": 15,
+      "image": "/static/img/dod.png",
+      "place": "SBIR Phase II | Catonsville, MD (Remote)",
+      "date": "Mar 2026 - Present | PoP: Oct 2025 - May 2028",
+      "link": "https://www.sbir.gov/awards/218172",
+      "support": "\n     <p>Execution Lead. Follow-on to the Phase I award.</p>\n     "
+    },
+    {
       "title": "SpiritualTech | A 330-day Road Trip Across America",
       "key": 14,
       "image": "/static/img/logo_black.png",
@@ -13,7 +31,7 @@
       "title": "[TRACEE] Traceable and Reliable AI for Computing Energy Efficiency",
       "key": 13,
       "image": "/static/img/dod.png",
-      "place": "SBIR Phase I Proposal | Cantonsville, MD (Remote)",
+      "place": "SBIR Phase I Proposal | Catonsville, MD (Remote)",
       "date": "Written: Feb 2024 | PoP: Jul 2024 - Jul 2025",
       "link": "https://www.sbir.gov/awards/211122",
       "support": "\n     <p>Original Proposal Writer.  Assisted in execution of Phase I.</p>\n     "
@@ -22,7 +40,7 @@
       "title": "[ABDREAM] ABDR Essential Archive for Maintenance",
       "key": 12,
       "image": "/static/img/dod.png",
-      "place": "SBIR Phase I | Cantonsville, MD (Remote)",
+      "place": "SBIR Phase I | Catonsville, MD (Remote)",
       "date": "PoP: Jan 2024 - Mar 2025",
       "link": "https://www.sbir.gov/awards/211280",
       "support": "\n     <p>Principal Technical Engineer.  Videos of work available on request from Redshred.</p>\n     "
