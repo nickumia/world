@@ -39,6 +39,22 @@ One-time setup:
 The client ID only identifies the app. The allow-list is what restricts
 access.
 
+## Nutrition checklist (`/nutrition`)
+
+A second tool on the same API and lambda (routed by path), so it shares the
+sign-in and the private bucket. It stores everything in one file,
+`nutrition_data.json`:
+- **items:** foods and habits to check off, each with a meal slot, default
+  servings, nutrients per serving and a "why" note
+- **targets:** per-nutrient min/max with notes
+- **reference:** free-form notes
+- **days:** what was logged each day. Each entry keeps a copy of the item's
+  nutrients, so editing an item later doesn't change history.
+
+The page is generic; all content is entered in the page and lives only in the
+bucket. POST actions: `log`, `note`, `save_item`, `save_targets`,
+`save_reference`, all validated in `lambda_function.py`.
+
 ## Architecture
 
 - **Frontend**: Static HTML/CSS/JavaScript form

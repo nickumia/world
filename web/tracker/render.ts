@@ -30,7 +30,7 @@ function navbar(title: string) {
   );
 }
 
-const AUTH_BAR =
+const authBar = (title: string) =>
   `<div id="auth-bar" class="flex flex-wrap items-center justify-end gap-3 px-6 py-2 text-sm text-gray-700 bg-white border-b">` +
   `<span id="auth-status">Sign in with Google to use the tracker.</span>` +
   `<div id="auth-button"></div>` +
@@ -38,7 +38,7 @@ const AUTH_BAR =
   `</div>` +
   // Shown instead of the page content until signed in (see html.signed-out).
   `<div id="auth-gate" class="flex flex-col items-center gap-4 px-6 py-24 text-center text-gray-700">` +
-  `<h1 class="text-2xl font-semibold text-gray-900">Life Growth Tracker</h1>` +
+  `<h1 class="text-2xl font-semibold text-gray-900">${title}</h1>` +
   `<p id="auth-gate-msg">This is a private tool. Sign in with Google to continue.</p>` +
   `<div id="auth-gate-button"></div>` +
   `</div>`;
@@ -126,7 +126,7 @@ export function renderTool(raw: string, title: string): Response {
   const endpoint = process.env.API_ENDPOINT || 'http://localhost:5000/tracker';
   const clientId = process.env.GOOGLE_CLIENT_ID || '';
   const html = raw
-    .replace('<!--NAVBAR-->', navbar(title) + AUTH_BAR)
+    .replace('<!--NAVBAR-->', navbar(title) + authBar(title))
     .replace('</head>', authScript(clientId) + '\n</head>')
     .replaceAll('{{API_ENDPOINT}}', endpoint);
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });

@@ -136,6 +136,10 @@ def lambda_handler(event, context):
             status, message = denied
             return {'statusCode': status, 'headers': headers, 'body': json.dumps({'error': message})}
 
+        # /nutrition is a separate tool sharing this lambda and its sign-in
+        if (event.get('resource') or event.get('path') or '').rstrip('/').endswith('/nutrition'):
+            return handle_nutrition(event, headers)
+
         # Handle POST requests
         if event['httpMethod'] == 'POST':
             # AWS Lambda body parsing
@@ -228,6 +232,224 @@ def lambda_handler(event, context):
             },
             'body': json.dumps({'error': 'Internal server error'})
         }
+
+# ---------------------------------------------------------------------------
+# Nutrition checklist (/nutrition)
+#
+# One JSON document in the same private bucket:
+#   items      what can be checked off: foods (with nutrients per serving) and
+#              habits, each with a meal slot, default servings and a "why" note
+#   targets    per-nutrient {min, max, notes}
+#   reference  free-form notes (formulas, schedules, reasoning)
+#   days       {"YYYY-MM-DD": {"entries": {item_id: {servings, per, name, unit}},
+#                              "note": "..."}}
+# Log entries snapshot the item's nutrients so editing an item later doesn't
+# rewrite history. The repo only holds this code; the content lives in S3.
+# ---------------------------------------------------------------------------
+import re
+import secrets
+
+NUTRITION_FILE = 'nutrition_data.json'
+NUTRIENTS = ('protein_g', 'calcium_mg', 'sodium_mg', 'potassium_mg', 'oxalate_mg', 'omega3_mg', 'fluid_oz')
+SLOTS = ('morning', 'midday', 'afternoon', 'evening', 'anytime')
+DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+ID_RE = re.compile(r'^[a-z0-9][a-z0-9-]{0,63}$')
+
+
+def empty_nutrition_doc():
+    return {'version': 1, 'items': [], 'targets': {}, 'reference': '', 'days': {}, 'metadata': {}}
+
+
+def get_nutrition_doc():
+    try:
+        response = s3.get_object(Bucket=BUCKET_NAME, Key=NUTRITION_FILE)
+        doc = json.loads(response['Body'].read().decode('utf-8'))
+    except ClientError as e:
+        if e.response['Error']['Code'] != 'NoSuchKey':
+            raise
+        doc = empty_nutrition_doc()
+    for k, v in empty_nutrition_doc().items():
+        doc.setdefault(k, v)
+    return doc
+
+
+def save_nutrition_doc(doc):
+    doc['metadata']['last_updated'] = datetime.utcnow().isoformat()
+    s3.put_object(Bucket=BUCKET_NAME, Key=NUTRITION_FILE,
+                  Body=json.dumps(doc, indent=2), ContentType='application/json')
+
+
+def _num(value, name, lo=0, hi=100000):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f'{name} must be a number')
+    if not lo <= value <= hi:
+        raise ValueError(f'{name} must be between {lo} and {hi}')
+    return value
+
+
+def _text(value, name, max_len, required=False):
+    if value is None:
+        value = ''
+    if not isinstance(value, str):
+        raise ValueError(f'{name} must be text')
+    value = value.strip()
+    if required and not value:
+        raise ValueError(f'{name} cannot be blank')
+    if len(value) > max_len:
+        raise ValueError(f'{name} is too long (max {max_len})')
+    return value
+
+
+def clean_nutrients(raw):
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError('nutrients must be an object')
+    out = {}
+    for key, value in raw.items():
+        if key not in NUTRIENTS:
+            raise ValueError(f'Unknown nutrient: {key}')
+        if value is None or value == '':
+            continue
+        out[key] = _num(value, key)
+    return out
+
+
+def clean_item(raw, existing_ids):
+    if not isinstance(raw, dict):
+        raise ValueError('item must be an object')
+    name = _text(raw.get('name'), 'name', 80, required=True)
+    item_id = raw.get('id')
+    if item_id:
+        if not isinstance(item_id, str) or not ID_RE.match(item_id):
+            raise ValueError('Invalid item id')
+    else:
+        base = re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')[:40] or 'item'
+        item_id = f'{base}-{secrets.token_hex(3)}'
+    kind = raw.get('kind', 'food')
+    if kind not in ('food', 'habit'):
+        raise ValueError('kind must be food or habit')
+    slot = raw.get('slot', 'anytime')
+    if slot not in SLOTS:
+        raise ValueError(f'slot must be one of {SLOTS}')
+    return {
+        'id': item_id,
+        'name': name,
+        'kind': kind,
+        'slot': slot,
+        'unit': _text(raw.get('unit'), 'unit', 30),
+        'default_servings': _num(raw.get('default_servings', 1), 'default_servings', 0, 50),
+        'nutrients': clean_nutrients(raw.get('nutrients')) if kind == 'food' else {},
+        'notes': _text(raw.get('notes'), 'notes', 4000),
+        'order': int(_num(raw.get('order', 0), 'order', -1000, 1000)),
+        'archived': bool(raw.get('archived', False)),
+    }
+
+
+def clean_targets(raw):
+    if not isinstance(raw, dict):
+        raise ValueError('targets must be an object')
+    out = {}
+    for key, t in raw.items():
+        if key not in NUTRIENTS:
+            raise ValueError(f'Unknown nutrient: {key}')
+        if not isinstance(t, dict):
+            raise ValueError(f'target {key} must be an object')
+        entry = {}
+        for bound in ('min', 'max'):
+            if t.get(bound) not in (None, ''):
+                entry[bound] = _num(t[bound], f'{key} {bound}')
+        if 'min' in entry and 'max' in entry and entry['min'] > entry['max']:
+            raise ValueError(f'{key}: min is above max')
+        entry['notes'] = _text(t.get('notes'), f'{key} notes', 2000)
+        out[key] = entry
+    return out
+
+
+def _date(value):
+    if not isinstance(value, str) or not DATE_RE.match(value):
+        raise ValueError('date must be YYYY-MM-DD')
+    try:
+        datetime.strptime(value, '%Y-%m-%d')
+    except ValueError:
+        raise ValueError('date is not a real calendar date')
+    return value
+
+
+def apply_nutrition_action(doc, body):
+    """Mutate doc according to one POSTed action. Raises ValueError on bad input."""
+    action = body.get('action')
+    items = {i['id']: i for i in doc['items']}
+
+    if action == 'log':
+        date = _date(body.get('date'))
+        item = items.get(body.get('item_id'))
+        if not item:
+            raise ValueError('Unknown item')
+        servings = _num(body.get('servings'), 'servings', 0, 50)
+        day = doc['days'].setdefault(date, {'entries': {}, 'note': ''})
+        if servings == 0:
+            day['entries'].pop(item['id'], None)
+        else:
+            day['entries'][item['id']] = {
+                'servings': servings,
+                'per': dict(item['nutrients']),
+                'name': item['name'],
+                'unit': item['unit'],
+                'logged_at': datetime.utcnow().isoformat(),
+            }
+        if not day['entries'] and not day.get('note'):
+            del doc['days'][date]
+
+    elif action == 'note':
+        date = _date(body.get('date'))
+        note = _text(body.get('note'), 'note', 4000)
+        day = doc['days'].setdefault(date, {'entries': {}, 'note': ''})
+        day['note'] = note
+        if not day['entries'] and not note:
+            del doc['days'][date]
+
+    elif action == 'save_item':
+        item = clean_item(body.get('item'), items)
+        if item['id'] in items:
+            doc['items'] = [item if i['id'] == item['id'] else i for i in doc['items']]
+        else:
+            doc['items'].append(item)
+
+    elif action == 'save_targets':
+        doc['targets'] = clean_targets(body.get('targets'))
+
+    elif action == 'save_reference':
+        doc['reference'] = _text(body.get('reference'), 'reference', 50000)
+
+    else:
+        raise ValueError('Unknown action')
+
+
+def handle_nutrition(event, headers):
+    method = event['httpMethod']
+    try:
+        if method == 'GET':
+            return {'statusCode': 200, 'headers': headers, 'body': json.dumps(get_nutrition_doc())}
+        if method != 'POST':
+            return {'statusCode': 405, 'headers': headers, 'body': json.dumps({'error': 'Method not allowed'})}
+        try:
+            body = json.loads(event.get('body') or '{}')
+        except json.JSONDecodeError:
+            body = None
+        if not isinstance(body, dict):
+            return {'statusCode': 400, 'headers': headers, 'body': json.dumps({'error': 'Body must be a JSON object'})}
+        doc = get_nutrition_doc()
+        try:
+            apply_nutrition_action(doc, body)
+        except ValueError as e:
+            return {'statusCode': 400, 'headers': headers, 'body': json.dumps({'error': str(e)})}
+        save_nutrition_doc(doc)
+        return {'statusCode': 200, 'headers': headers, 'body': json.dumps(doc)}
+    except Exception as e:
+        print(f"Nutrition error: {type(e).__name__}: {e}")
+        return {'statusCode': 500, 'headers': headers, 'body': json.dumps({'error': 'Internal server error'})}
+
 
 def handle_post_request(body, headers):
     """Handle POST requests to add new data"""

@@ -265,6 +265,65 @@ resource "aws_api_gateway_integration_response" "life_tracker_options_response" 
   depends_on = [aws_api_gateway_method_response.life_tracker_options_method_response]
 }
 
+# /nutrition: a second tool on the same lambda (routed by path inside it),
+# so it shares the Google sign-in and the private data bucket.
+resource "aws_api_gateway_resource" "nutrition" {
+  rest_api_id = aws_api_gateway_rest_api.life_tracker_api.id
+  parent_id   = aws_api_gateway_rest_api.life_tracker_api.root_resource_id
+  path_part   = "nutrition"
+}
+
+resource "aws_api_gateway_method" "nutrition" {
+  for_each      = toset(local.http_methods)
+  rest_api_id   = aws_api_gateway_rest_api.life_tracker_api.id
+  resource_id   = aws_api_gateway_resource.nutrition.id
+  http_method   = each.key
+  authorization = "NONE"
+}
+
+resource "aws_api_gateway_integration" "nutrition" {
+  for_each                = toset(["GET", "POST"])
+  rest_api_id             = aws_api_gateway_rest_api.life_tracker_api.id
+  resource_id             = aws_api_gateway_resource.nutrition.id
+  http_method             = aws_api_gateway_method.nutrition[each.key].http_method
+  type                    = "AWS_PROXY"
+  integration_http_method = "POST"
+  uri                     = aws_lambda_function.life_tracker_lambda.invoke_arn
+}
+
+resource "aws_api_gateway_integration" "nutrition_options" {
+  rest_api_id       = aws_api_gateway_rest_api.life_tracker_api.id
+  resource_id       = aws_api_gateway_resource.nutrition.id
+  http_method       = aws_api_gateway_method.nutrition["OPTIONS"].http_method
+  type              = "MOCK"
+  request_templates = { "application/json" = "{\"statusCode\": 200}" }
+}
+
+resource "aws_api_gateway_method_response" "nutrition_options" {
+  rest_api_id = aws_api_gateway_rest_api.life_tracker_api.id
+  resource_id = aws_api_gateway_resource.nutrition.id
+  http_method = aws_api_gateway_method.nutrition["OPTIONS"].http_method
+  status_code = "200"
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Headers" = true
+    "method.response.header.Access-Control-Allow-Methods" = true
+    "method.response.header.Access-Control-Allow-Origin"  = true
+  }
+}
+
+resource "aws_api_gateway_integration_response" "nutrition_options" {
+  rest_api_id = aws_api_gateway_rest_api.life_tracker_api.id
+  resource_id = aws_api_gateway_resource.nutrition.id
+  http_method = aws_api_gateway_method.nutrition["OPTIONS"].http_method
+  status_code = "200"
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Headers" = "'Content-Type,Authorization'"
+    "method.response.header.Access-Control-Allow-Methods" = "'GET,POST,OPTIONS'"
+    "method.response.header.Access-Control-Allow-Origin"  = "'*'"
+  }
+  depends_on = [aws_api_gateway_method_response.nutrition_options, aws_api_gateway_integration.nutrition_options]
+}
+
 resource "aws_api_gateway_deployment" "life_tracker_deployment" {
   rest_api_id = aws_api_gateway_rest_api.life_tracker_api.id
 
@@ -279,6 +338,12 @@ resource "aws_api_gateway_deployment" "life_tracker_deployment" {
       aws_api_gateway_method_response.life_tracker_options_method_response.id,
       aws_api_gateway_integration_response.life_tracker_options_response.id,
       aws_lambda_permission.life_tracker_api_permission.id,
+      aws_api_gateway_resource.nutrition.id,
+      values(aws_api_gateway_method.nutrition)[*].id,
+      values(aws_api_gateway_integration.nutrition)[*].id,
+      aws_api_gateway_integration.nutrition_options.id,
+      aws_api_gateway_method_response.nutrition_options.id,
+      aws_api_gateway_integration_response.nutrition_options.id,
     ]))
   }
 
