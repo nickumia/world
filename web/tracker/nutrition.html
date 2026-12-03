@@ -15,6 +15,16 @@
         .notes-body ul { list-style: disc; padding-left: 1.25rem; margin: .25rem 0; }
         .notes-body p { margin: .35rem 0; }
         .notes-body code { background: #f3f4f6; padding: 0 .25rem; border-radius: .25rem; }
+        /* 30-day chart. Categorical slots from the dataviz reference palette
+           (validated light-mode set); each nutrient owns a slot for good. */
+        .viz-root { --surface-1: #ffffff; --grid: #e5e7eb; --target: #9ca3af; --text-primary: #191919; --text-secondary: #666666;
+            --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; }
+        .viz-root svg text { font-size: 11px; fill: var(--text-secondary); }
+        .chip { border: 1px solid #d1d5db; border-radius: 999px; padding: 2px 10px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; color: #374151; background: #fff; }
+        .chip[aria-pressed="true"] { border-color: #6b7280; background: #f3f4f6; }
+        .chip .key { width: 14px; height: 2px; border-radius: 2px; display: inline-block; }
+        .chip[aria-pressed="false"] .key { opacity: .35; }
+        #chart-tip { pointer-events: none; }
     </style>
 </head>
 <body class="bg-gray-50 min-h-screen">
@@ -33,6 +43,17 @@
 
         <!-- Today -->
         <section id="tab-today" class="tab-panel">
+            <div class="viz-root bg-white rounded-lg shadow-sm p-4 mb-4">
+                <div class="flex items-baseline justify-between mb-2">
+                    <h2 class="text-sm font-semibold text-gray-900">Last 30 days</h2>
+                    <span id="chart-mode" class="text-xs text-gray-500"></span>
+                </div>
+                <div id="chart-chips" class="flex flex-wrap gap-2 mb-3" role="group" aria-label="Lines to show"></div>
+                <div class="relative">
+                    <svg id="chart" class="w-full block" role="img" aria-label="Daily totals for the last 30 days against targets"></svg>
+                    <div id="chart-tip" class="hidden absolute z-10 bg-white border rounded-md shadow-md px-3 py-2 text-xs text-gray-800"></div>
+                </div>
+            </div>
             <div class="flex items-center justify-between mb-4">
                 <button id="prev-day" class="px-3 py-1 rounded hover:bg-gray-200" aria-label="Previous day">&larr;</button>
                 <div class="text-center">
@@ -201,8 +222,123 @@
             return '';
         }
 
+        // ---- 30-day chart
+        // One axis only: a single nutrient plots in its own units with dotted
+        // target lines; several plot as % of their target (100% = the target).
+        const CHART = [['protein_g', 1], ['calcium_mg', 2], ['sodium_mg', 3], ['fluid_oz', 4], ['omega3_mg', 5], ['b12_mcg', 6]];
+        const meta = Object.fromEntries(NUTRIENTS.map(([k, l, u]) => [k, { label: l.replace(/ \(.*\)/, ''), unit: u }]));
+        let chartSel = ['protein_g', 'calcium_mg', 'sodium_mg', 'fluid_oz'];
+        try { const saved = JSON.parse(localStorage.getItem('nutrition_chart') || 'null'); if (Array.isArray(saved) && saved.length) chartSel = saved.filter((k) => CHART.some(([c]) => c === k)); } catch {}
+        const color = (k) => `var(--series-${CHART.find(([c]) => c === k)[1]})`;
+        function refOf(k) { const t = effTarget(k); return t ? (t.min ?? t.max) : null; }
+
+        function renderChartChips() {
+            $('chart-chips').innerHTML = CHART.map(([k]) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${chartSel.includes(k)}">
+                <span class="key" style="background:${color(k)}"></span>${esc(meta[k].label)}</button>`).join('');
+        }
+        $('chart-chips').addEventListener('click', (e) => {
+            const b = e.target.closest('.chip'); if (!b) return;
+            const k = b.dataset.k;
+            chartSel = chartSel.includes(k) ? chartSel.filter((x) => x !== k) : CHART.map(([c]) => c).filter((c) => chartSel.includes(c) || c === k);
+            if (!chartSel.length) chartSel = [k];
+            try { localStorage.setItem('nutrition_chart', JSON.stringify(chartSel)); } catch {}
+            renderChart();
+        });
+
+        let chartData = null;
+        function renderChart() {
+            renderChartChips();
+            const svg = $('chart');
+            const W = Math.max(320, svg.clientWidth || 640), H = 220, L = 44, R = 78, T = 10, B = 24;
+            svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+            const today = localDate(new Date());
+            const dates = Array.from({ length: 30 }, (_, i) => shiftDay(today, i - 29));
+            const single = chartSel.length === 1;
+            const series = chartSel.map((k) => {
+                const ref = refOf(k);
+                const raw = dates.map((d) => (doc.days[d] ? dayTotals(doc.days[d])[k] : null));
+                // % mode caps at 300% so one huge value (e.g. B12 from a supplement) can't flatten the rest; the tooltip keeps the real %
+                const vals = single ? raw : raw.map((v) => (v == null || !ref ? null : Math.min(300, (v / ref) * 100)));
+                return { k, ref, raw, vals, skipped: !single && !ref };
+            });
+            const t0 = single ? effTarget(chartSel[0]) : null;
+            const refLines = single ? [t0?.min, t0?.max].filter((v) => v != null) : [100];
+            const maxVal = Math.max(...series.flatMap((s) => s.vals.filter((v) => v != null)), ...refLines, single ? 1 : 120);
+            const yMax = !single && maxVal >= 300 ? 300 : niceMax(maxVal * 1.08);
+            const x = (i) => L + (i / 29) * (W - L - R);
+            const y = (v) => T + (1 - v / yMax) * (H - T - B);
+            const unit = single ? meta[chartSel[0]].unit : '%';
+            $('chart-mode').textContent = single ? `${meta[chartSel[0]].label} (${unit}) · dotted = target` : `% of target · dotted = target (100%)${series.some((s) => s.vals.some((v) => v === 300)) ? ' · capped at 300%' : ''}`;
+
+            let g = '';
+            for (let i = 0; i <= 4; i++) {           // recessive solid hairline grid
+                const v = (yMax / 4) * i, yy = y(v);
+                g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="var(--grid)" stroke-width="1"/>`;
+                g += `<text x="${L - 6}" y="${yy + 4}" text-anchor="end">${fmt(v)}${unit === '%' ? '%' : ''}</text>`;
+            }
+            [0, 14, 29].forEach((i) => { const [, m, d] = dates[i].split('-'); g += `<text x="${x(i)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === 29 ? 'end' : 'middle'}">${+m}/${+d}</text>`; });
+            refLines.forEach((v) => { g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--target)" stroke-width="1.5" stroke-dasharray="2 4" stroke-linecap="round"/>`; });
+
+            const ends = [];
+            series.filter((s) => !s.skipped).forEach((s) => {
+                let d = '', pen = false;
+                s.vals.forEach((v, i) => {
+                    if (v == null) { pen = false; return; }
+                    d += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true;
+                    const lone = (i === 0 || s.vals[i - 1] == null) && (i === 29 || s.vals[i + 1] == null);
+                    if (lone) g += `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${color(s.k)}" stroke="var(--surface-1)" stroke-width="2"/>`;
+                });
+                if (d) g += `<path d="${d}" fill="none" stroke="${color(s.k)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+                const last = s.vals.map((v, i) => [v, i]).filter(([v]) => v != null).pop();
+                if (last) {
+                    g += `<circle cx="${x(last[1])}" cy="${y(last[0])}" r="4" fill="${color(s.k)}" stroke="var(--surface-1)" stroke-width="2"/>`;
+                    ends.push({ k: s.k, y: y(last[0]) });
+                }
+            });
+            // direct end labels in text ink (identity via the key line), nudged apart
+            ends.sort((a, b) => a.y - b.y).forEach((e, i, arr) => { if (i && e.y - arr[i - 1].y < 13) e.y = arr[i - 1].y + 13; });
+            ends.forEach((e) => {
+                g += `<line x1="${W - R + 6}" x2="${W - R + 16}" y1="${e.y}" y2="${e.y}" stroke="${color(e.k)}" stroke-width="2" stroke-linecap="round"/>`;
+                g += `<text x="${W - R + 20}" y="${e.y + 4}" style="fill:var(--text-primary)">${esc(meta[e.k].label)}</text>`;
+            });
+            const skipped = series.filter((s) => s.skipped).map((s) => meta[s.k].label);
+            if (skipped.length) g += `<text x="${L}" y="${T + 12}">${esc(skipped.join(', '))}: set your weight on Plan to chart</text>`;
+            g += `<line id="chart-cross" class="hidden" y1="${T}" y2="${H - B}" stroke="#9ca3af" stroke-width="1"/>`;
+            g += `<rect id="chart-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" style="cursor:pointer"/>`;
+            svg.innerHTML = g;
+            chartData = { dates, series, x, L, R, W, single };
+        }
+        function niceMax(v) {
+            const p = 10 ** Math.floor(Math.log10(v)), n = v / p;
+            return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+        }
+        function chartIndex(ev) {
+            const svg = $('chart'), r = svg.getBoundingClientRect(), { L, R, W } = chartData;
+            const px = ((ev.clientX - r.left) / r.width) * W;
+            return Math.max(0, Math.min(29, Math.round(((px - L) / (W - L - R)) * 29)));
+        }
+        $('chart').addEventListener('pointermove', (ev) => {
+            if (!chartData || ev.target.id !== 'chart-hit') return;
+            const i = chartIndex(ev), { dates, series, x, single } = chartData;
+            const cross = $('chart-cross'); cross.classList.remove('hidden'); cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i));
+            const rows = series.map((s) => {
+                const raw = s.raw[i], m = meta[s.k];
+                const val = raw == null ? '—' : `${fmt(raw)} ${m.unit}${!single && s.ref ? ` · ${Math.round((raw / s.ref) * 100)}%` : ''}`;
+                return `<div class="flex items-center gap-2"><span style="width:10px;height:2px;background:${color(s.k)};display:inline-block"></span><span class="flex-1">${esc(m.label)}</span><b>${val}</b></div>`;
+            }).join('');
+            const tip = $('chart-tip');
+            tip.innerHTML = `<div class="font-semibold mb-1">${dates[i]}${doc.days[dates[i]] ? '' : ' · nothing logged'}</div>${rows}<div class="text-gray-400 mt-1">click to open this day</div>`;
+            tip.classList.remove('hidden');
+            const svgR = $('chart').getBoundingClientRect(), left = (x(i) / chartData.W) * svgR.width;
+            tip.style.left = Math.min(Math.max(0, left + 12), svgR.width - tip.offsetWidth) + 'px'; tip.style.top = '8px';
+        });
+        $('chart').addEventListener('pointerleave', () => { $('chart-tip').classList.add('hidden'); $('chart-cross')?.classList.add('hidden'); });
+        $('chart').addEventListener('click', (ev) => { if (chartData && ev.target.id === 'chart-hit') { day = chartData.dates[chartIndex(ev)]; renderToday(); } });
+        window.addEventListener('resize', () => { if (doc) renderChart(); });
+
         // ---- Today
         function renderToday() {
+            renderChart();
             $('day').value = day;
             $('go-today').classList.toggle('invisible', day === localDate(new Date()));
             const dayData = doc.days[day] || { entries: {}, note: '' };
