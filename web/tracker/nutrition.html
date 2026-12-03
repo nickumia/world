@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Nutrition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+        .stepper button { width: 2rem; height: 2rem; }
+        .notes-body h3 { font-weight: 600; font-size: 1.05rem; margin: 1rem 0 .25rem; }
+        .notes-body h4 { font-weight: 600; margin: .75rem 0 .25rem; }
+        .notes-body ul { list-style: disc; padding-left: 1.25rem; margin: .25rem 0; }
+        .notes-body p { margin: .35rem 0; }
+        .notes-body code { background: #f3f4f6; padding: 0 .25rem; border-radius: .25rem; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!--NAVBAR-->
+    <!-- Everything below is generic: foods, notes and history load from the
+         private API after sign-in. Nothing personal lives in this file. -->
+    <div class="container mx-auto px-4 py-6 max-w-3xl">
+        <div class="flex gap-1 mb-6 bg-gray-200 rounded-lg p-1 text-sm font-medium" role="tablist">
+            <button data-tab="today" class="tab flex-1 py-2 rounded-md">Today</button>
+            <button data-tab="history" class="tab flex-1 py-2 rounded-md">History</button>
+            <button data-tab="plan" class="tab flex-1 py-2 rounded-md">Plan</button>
+            <button data-tab="notes" class="tab flex-1 py-2 rounded-md">Notes</button>
+        </div>
+
+        <div id="status" class="hidden mb-4 p-3 rounded-md text-sm"></div>
+
+        <!-- Today -->
+        <section id="tab-today" class="tab-panel">
+            <div class="flex items-center justify-between mb-4">
+                <button id="prev-day" class="px-3 py-1 rounded hover:bg-gray-200" aria-label="Previous day">&larr;</button>
+                <div class="text-center">
+                    <input type="date" id="day" class="bg-transparent text-lg font-semibold text-gray-900 text-center">
+                    <div><button id="go-today" class="text-xs text-blue-600 hover:underline">Jump to today</button></div>
+                </div>
+                <button id="next-day" class="px-3 py-1 rounded hover:bg-gray-200" aria-label="Next day">&rarr;</button>
+            </div>
+            <div id="totals" class="bg-white rounded-lg shadow-sm p-4 mb-4 grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm"></div>
+            <div id="checklist" class="space-y-4"></div>
+            <div class="bg-white rounded-lg shadow-sm p-4 mt-4">
+                <label for="day-note" class="block text-sm font-medium text-gray-700 mb-1">How did today go?</label>
+                <textarea id="day-note" rows="3" class="w-full border rounded-md p-2 text-sm" placeholder="Anything worth remembering (saves when you click away)"></textarea>
+            </div>
+        </section>
+
+        <!-- History -->
+        <section id="tab-history" class="tab-panel">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-lg font-semibold text-gray-900">History</h2>
+                <select id="history-range" class="border rounded-md text-sm p-1">
+                    <option value="14">Last 14 days</option>
+                    <option value="30" selected>Last 30 days</option>
+                    <option value="90">Last 90 days</option>
+                    <option value="365">Last year</option>
+                </select>
+            </div>
+            <div id="history-summary" class="bg-white rounded-lg shadow-sm p-4 mb-4 text-sm"></div>
+            <div class="bg-white rounded-lg shadow-sm overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead id="history-head" class="text-left text-gray-500 border-b"></thead>
+                    <tbody id="history-body"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Plan (read-only: the plan lives in the repo) -->
+        <section id="tab-plan" class="tab-panel">
+            <div class="bg-white rounded-lg shadow-sm p-4 mb-4 text-sm">
+                <label for="weight" class="block font-medium text-gray-700">Body weight (lb) <span class="font-normal text-gray-400">(private, used for per-lb targets)</span></label>
+                <div class="flex gap-2 mt-1">
+                    <input id="weight" type="number" min="50" max="700" step="0.5" class="border rounded-md p-2 w-32">
+                    <button id="save-weight" class="px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700">Save</button>
+                </div>
+            </div>
+            <p class="text-xs text-gray-500 mb-3">Items, targets and notes come from <code>content/nutrition/</code> in the repo and update on deploy. Past days keep the numbers they were logged with.</p>
+            <h2 class="text-lg font-semibold text-gray-900 mb-2">Daily targets</h2>
+            <div id="targets-list" class="bg-white rounded-lg shadow-sm divide-y mb-6 text-sm"></div>
+            <h2 class="text-lg font-semibold text-gray-900 mb-2">Checklist items</h2>
+            <div id="plan-list" class="space-y-2"></div>
+        </section>
+
+        <!-- Notes -->
+        <section id="tab-notes" class="tab-panel">
+            <h2 class="text-lg font-semibold text-gray-900 mb-3">Reference notes</h2>
+            <div id="notes-view" class="notes-body bg-white rounded-lg shadow-sm p-4 text-sm text-gray-800"></div>
+        </section>
+    </div>
+
+    <script>window.API_CONFIG = { ENDPOINT: '{{API_ENDPOINT}}' };</script>
+    <script>
+    (() => {
+        const API = window.API_CONFIG.ENDPOINT.replace(/\/tracker\/?$/, '') + '/nutrition';
+        const SLOTS = [['morning', 'Morning'], ['midday', 'Midday'], ['afternoon', 'Afternoon'], ['evening', 'Evening'], ['anytime', 'Anytime']];
+        const NUTRIENTS = [
+            ['protein_g', 'Protein', 'g'], ['calcium_mg', 'Calcium', 'mg'], ['sodium_mg', 'Sodium', 'mg'],
+            ['potassium_mg', 'Potassium', 'mg'], ['oxalate_mg', 'Oxalate (est.)', 'mg'],
+            ['omega3_mg', 'Omega-3 (EPA+DHA)', 'mg'], ['fluid_oz', 'Fluids', 'oz'],
+        ];
+        const $ = (id) => document.getElementById(id);
+        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const fmt = (n) => (Math.round(n * 10) / 10).toLocaleString();
+
+        let doc = null;
+        let day = localDate(new Date());
+        let editingId = null;
+
+        function localDate(d) {
+            const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+            return z.toISOString().slice(0, 10);
+        }
+        function shiftDay(iso, n) {
+            const d = new Date(iso + 'T12:00:00');
+            d.setDate(d.getDate() + n);
+            return localDate(d);
+        }
+        function status(msg, kind = 'error') {
+            const el = $('status');
+            el.textContent = msg;
+            el.className = 'mb-4 p-3 rounded-md text-sm ' + (kind === 'error' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700');
+            if (kind !== 'error') setTimeout(() => el.classList.add('hidden'), 1500);
+        }
+
+        // ---- API: one request at a time, so read-modify-write on the server never races itself.
+        let queue = Promise.resolve();
+        function post(body) {
+            const run = async () => {
+                const res = await authFetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || 'Save failed (' + res.status + ')');
+                doc = data;
+                return data;
+            };
+            const p = queue.then(run);
+            queue = p.catch(() => {});
+            return p.catch((e) => { status(e.message); load(); throw e; });
+        }
+        async function load() {
+            const res = await authFetch(API);
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) { status(data.error || 'Could not load (' + res.status + ')'); return; }
+            doc = data;
+            renderAll();
+        }
+
+        // ---- Tabs
+        function showTab(name) {
+            document.querySelectorAll('.tab').forEach((b) => {
+                const on = b.dataset.tab === name;
+                b.className = 'tab flex-1 py-2 rounded-md ' + (on ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600');
+            });
+            document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + name));
+            try { sessionStorage.setItem('nutrition_tab', name); } catch {}
+            if (doc) ({ today: renderToday, history: renderHistory, plan: renderPlan, notes: renderNotes })[name]();
+        }
+        document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+        // ---- Totals
+        function dayTotals(dayData) {
+            const t = Object.fromEntries(NUTRIENTS.map(([k]) => [k, 0]));
+            for (const e of Object.values(dayData?.entries || {})) {
+                for (const [k, v] of Object.entries(e.per || {})) if (k in t) t[k] += v * e.servings;
+            }
+            return t;
+        }
+        // Targets can be absolute (min/max) or per pound of body weight
+        // (min_per_lb/max_per_lb × the private profile weight).
+        function effTarget(key) {
+            const t = doc.targets[key];
+            if (!t) return null;
+            const w = doc.profile && doc.profile.weight_lb;
+            const out = { notes: t.notes, min: t.min, max: t.max };
+            if (t.min_per_lb != null || t.max_per_lb != null) {
+                out.perLb = true;
+                out.min = w && t.min_per_lb != null ? Math.round(w * t.min_per_lb) : undefined;
+                out.max = w && t.max_per_lb != null ? Math.round(w * t.max_per_lb) : undefined;
+            }
+            return out;
+        }
+        function targetState(key, value) {
+            const tg = effTarget(key);
+            if (!tg || (tg.min == null && tg.max == null)) return 'none';
+            if (tg.max != null && value > tg.max) return 'over';
+            if (tg.min != null && value < tg.min) return 'under';
+            return 'ok';
+        }
+        const STATE_CLASS = { ok: 'text-green-700', under: 'text-amber-600', over: 'text-red-600', none: 'text-gray-800' };
+        function rangeText(key) {
+            const tg = effTarget(key);
+            if (!tg) return '';
+            if (tg.perLb && tg.min == null && tg.max == null) return 'set weight on Plan';
+            if (tg.min != null && tg.max != null) return fmt(tg.min) + '–' + fmt(tg.max);
+            if (tg.min != null) return '≥ ' + fmt(tg.min);
+            if (tg.max != null) return '≤ ' + fmt(tg.max);
+            return '';
+        }
+
+        // ---- Today
+        function renderToday() {
+            $('day').value = day;
+            $('go-today').classList.toggle('invisible', day === localDate(new Date()));
+            const dayData = doc.days[day] || { entries: {}, note: '' };
+            const totals = dayTotals(dayData);
+
+            const cells = NUTRIENTS.filter(([k]) => totals[k] > 0 || doc.targets[k]).map(([k, label, unit]) => {
+                const st = targetState(k, totals[k]);
+                const tgt = doc.targets[k];
+                return `<div title="${esc(tgt?.notes || '')}"><div class="text-gray-500">${esc(label)}</div>
+                    <div class="font-semibold ${STATE_CLASS[st]}">${fmt(totals[k])} ${unit}</div>
+                    <div class="text-xs text-gray-400">${rangeText(k) ? 'target ' + rangeText(k) + ' ' + unit : '&nbsp;'}</div></div>`;
+            });
+            if (totals.oxalate_mg > 0) {
+                const ratio = totals.calcium_mg / totals.oxalate_mg;
+                cells.push(`<div title="Dietary calcium ÷ oxalate for the day"><div class="text-gray-500">Ca : Ox</div>
+                    <div class="font-semibold">${fmt(ratio)} : 1</div><div class="text-xs text-gray-400">calcium ÷ oxalate</div></div>`);
+            }
+            $('totals').innerHTML = cells.join('') || '<div class="col-span-full text-gray-500">Nothing logged yet.</div>';
+
+            const active = doc.items.filter((i) => !i.archived || dayData.entries[i.id]);
+            if (!active.length) {
+                $('checklist').innerHTML = '<div class="bg-white rounded-lg shadow-sm p-4 text-sm text-gray-600">No items yet. Add some on the <b>Plan</b> tab.</div>';
+            } else {
+                $('checklist').innerHTML = SLOTS.map(([slot, label]) => {
+                    const items = active.filter((i) => i.slot === slot).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+                    if (!items.length) return '';
+                    const done = items.filter((i) => dayData.entries[i.id]).length;
+                    return `<div class="bg-white rounded-lg shadow-sm">
+                        <div class="flex justify-between px-4 py-2 border-b text-sm"><span class="font-semibold text-gray-900">${label}</span><span class="text-gray-500">${done}/${items.length}</span></div>
+                        <ul class="divide-y">${items.map((i) => itemRow(i, dayData.entries[i.id])).join('')}</ul></div>`;
+                }).join('');
+            }
+            const note = $('day-note');
+            if (document.activeElement !== note) note.value = dayData.note || '';
+        }
+        function nutrientSummary(n) {
+            return NUTRIENTS.filter(([k]) => n[k]).map(([k, label, unit]) => `${fmt(n[k])}${unit} ${label.split(' ')[0].toLowerCase()}`).join(' · ');
+        }
+        function itemRow(item, entry) {
+            const checked = !!entry;
+            const servings = entry ? entry.servings : item.default_servings;
+            const isHabit = item.kind === 'habit';
+            const summary = isHabit ? '' : nutrientSummary(item.nutrients || {});
+            return `<li class="px-4 py-3" data-id="${esc(item.id)}">
+                <div class="flex items-center gap-3">
+                    <input type="checkbox" class="check w-5 h-5 accent-green-600" ${checked ? 'checked' : ''} aria-label="${esc(item.name)}">
+                    <div class="flex-1 min-w-0">
+                        <div class="font-medium ${checked ? 'text-gray-900' : 'text-gray-700'}">${esc(item.name)}${item.archived ? ' <span class="text-xs text-gray-400">(archived)</span>' : ''}</div>
+                        ${summary ? `<div class="text-xs text-gray-500 truncate">per ${esc(item.unit || 'serving')}: ${esc(summary)}</div>` : ''}
+                    </div>
+                    ${isHabit ? '' : `<div class="stepper flex items-center gap-1 text-sm">
+                        <button class="dec rounded bg-gray-100 hover:bg-gray-200" aria-label="Fewer">−</button>
+                        <span class="w-20 text-center leading-tight"><b>${fmt(servings)}</b> <span class="text-gray-500 text-xs">${esc(item.unit)}</span></span>
+                        <button class="inc rounded bg-gray-100 hover:bg-gray-200" aria-label="More">+</button></div>`}
+                    ${item.notes ? '<button class="why text-gray-400 hover:text-gray-700 p-1" title="Why" aria-label="Why"><svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg></button>' : ''}
+                </div>
+                ${item.notes ? `<div class="why-text hidden mt-2 ml-8 text-xs text-gray-600 whitespace-pre-wrap">${esc(item.notes)}</div>` : ''}
+            </li>`;
+        }
+        function setServings(id, servings) {
+            const dayData = doc.days[day] || (doc.days[day] = { entries: {}, note: '' });
+            const item = doc.items.find((i) => i.id === id);
+            if (servings > 0) dayData.entries[id] = { servings, per: item.nutrients || {}, name: item.name, unit: item.unit };
+            else delete dayData.entries[id];
+            renderToday();  // optimistic; the server's copy replaces it when the save lands
+            post({ action: 'log', date: day, item_id: id, servings }).then(renderToday, () => {});
+        }
+        $('checklist').addEventListener('click', (e) => {
+            const li = e.target.closest('li[data-id]');
+            if (!li) return;
+            const id = li.dataset.id;
+            const item = doc.items.find((i) => i.id === id);
+            const entry = (doc.days[day] || { entries: {} }).entries[id];
+            if (e.target.classList.contains('check')) {
+                setServings(id, e.target.checked ? (item.kind === 'habit' ? 1 : (item.default_servings || 1)) : 0);
+            } else if (e.target.closest('.inc') || e.target.closest('.dec')) {
+                const step = item.default_servings && item.default_servings < 1 ? item.default_servings : (item.default_servings % 1 ? 0.5 : 1);
+                const current = entry ? entry.servings : 0;
+                const next = Math.max(0, Math.min(50, current + (e.target.closest('.inc') ? step : -step)));
+                setServings(id, Math.round(next * 100) / 100);
+            } else if (e.target.closest('.why')) {
+                li.querySelector('.why-text').classList.toggle('hidden');
+            }
+        });
+        $('day').addEventListener('change', (e) => { if (e.target.value) { day = e.target.value; renderToday(); } });
+        $('prev-day').addEventListener('click', () => { day = shiftDay(day, -1); renderToday(); });
+        $('next-day').addEventListener('click', () => { day = shiftDay(day, 1); renderToday(); });
+        $('go-today').addEventListener('click', () => { day = localDate(new Date()); renderToday(); });
+        $('day-note').addEventListener('change', (e) => {
+            post({ action: 'note', date: day, note: e.target.value }).then(() => status('Note saved', 'ok'), () => {});
+        });
+
+        // ---- History
+        function renderHistory() {
+            const n = +$('history-range').value;
+            const today = localDate(new Date());
+            const keys = NUTRIENTS.filter(([k]) => doc.targets[k] || Object.values(doc.days).some((d) => dayTotals(d)[k] > 0));
+            $('history-head').innerHTML = `<tr><th class="p-2">Date</th><th class="p-2">Checked</th>${keys.map(([, l, u]) => `<th class="p-2 whitespace-nowrap">${esc(l)} <span class="font-normal">(${u})</span></th>`).join('')}<th class="p-2">Note</th></tr>`;
+            const activeCount = doc.items.filter((i) => !i.archived).length || 1;
+            const rows = [];
+            const inRange = { logged: 0, hits: Object.fromEntries(keys.map(([k]) => [k, 0])), sums: Object.fromEntries(keys.map(([k]) => [k, 0])) };
+            for (let i = 0; i < n; i++) {
+                const d = shiftDay(today, -i);
+                const dd = doc.days[d];
+                if (!dd) { rows.push(`<tr class="border-b text-gray-300"><td class="p-2">${d}</td><td class="p-2" colspan="${keys.length + 2}">—</td></tr>`); continue; }
+                const t = dayTotals(dd);
+                const count = Object.keys(dd.entries).length;
+                if (count) inRange.logged++;
+                keys.forEach(([k]) => { inRange.sums[k] += t[k]; if (targetState(k, t[k]) === 'ok') inRange.hits[k]++; });
+                rows.push(`<tr class="border-b hover:bg-gray-50 cursor-pointer" data-day="${d}">
+                    <td class="p-2 whitespace-nowrap">${d}</td>
+                    <td class="p-2"><div class="w-16 h-2 bg-gray-200 rounded"><div class="h-2 bg-green-500 rounded" style="width:${Math.min(100, (count / activeCount) * 100)}%"></div></div><span class="text-xs text-gray-500">${count}/${activeCount}</span></td>
+                    ${keys.map(([k]) => `<td class="p-2 ${STATE_CLASS[targetState(k, t[k])]}">${t[k] ? fmt(t[k]) : '·'}</td>`).join('')}
+                    <td class="p-2 text-gray-500 max-w-[12rem] truncate" title="${esc(dd.note)}">${esc(dd.note)}</td></tr>`);
+            }
+            $('history-body').innerHTML = rows.join('');
+            const L = inRange.logged;
+            $('history-summary').innerHTML = L
+                ? `<div class="mb-2 text-gray-700">Logged <b>${L}</b> of ${n} days.</div><div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${keys.map(([k, l, u]) =>
+                    `<div><div class="text-gray-500">${esc(l)}</div><div><b>${fmt(inRange.sums[k] / L)}</b> ${u}/day avg</div>${targetState(k, 0) !== 'none' ? `<div class="text-xs text-gray-500">in target ${inRange.hits[k]}/${L} days</div>` : ''}</div>`).join('')}</div>`
+                : 'No logged days in this range yet.';
+        }
+        $('history-range').addEventListener('change', renderHistory);
+        $('history-body').addEventListener('click', (e) => {
+            const tr = e.target.closest('tr[data-day]');
+            if (tr) { day = tr.dataset.day; renderToday(); showTab('today'); }
+        });
+
+        // ---- Plan (read-only)
+        function renderPlan() {
+            const w = doc.profile && doc.profile.weight_lb;
+            if (document.activeElement !== $('weight')) $('weight').value = w ?? '';
+            $('targets-list').innerHTML = NUTRIENTS.filter(([k]) => doc.targets[k]).map(([k, l, u]) => {
+                const t = doc.targets[k], r = rangeText(k);
+                const perLb = t.min_per_lb != null || t.max_per_lb != null
+                    ? `<span class="text-gray-500">${[t.min_per_lb, t.max_per_lb].filter((x) => x != null).join('–')} ${u}/lb</span>` : '';
+                return `<div class="p-3"><div class="flex justify-between gap-3"><span class="font-medium">${esc(l)}</span>
+                    <span>${r ? esc(r) + (r.startsWith('set') ? '' : ' ' + u) : '<span class="text-gray-400">no range</span>'} ${perLb}</span></div>
+                    ${t.notes ? `<div class="text-xs text-gray-500 mt-1">${esc(t.notes)}</div>` : ''}</div>`;
+            }).join('') || '<div class="p-3 text-gray-500">No targets.</div>';
+            $('plan-list').innerHTML = SLOTS.map(([slot, label]) => {
+                const items = doc.items.filter((i) => i.slot === slot).sort((a, b) => a.archived - b.archived || a.order - b.order || a.name.localeCompare(b.name));
+                if (!items.length) return '';
+                return `<div class="bg-white rounded-lg shadow-sm"><div class="px-4 py-2 border-b text-sm font-semibold">${label}</div>
+                    <ul class="divide-y">${items.map((i) => `<li class="px-4 py-2 text-sm ${i.archived ? 'opacity-50' : ''}">
+                        <div class="font-medium">${esc(i.name)}${i.archived ? ' <span class="text-xs text-gray-400">(archived)</span>' : ''}</div>
+                        <div class="text-xs text-gray-500">${i.kind === 'habit' ? 'habit' : `${fmt(i.default_servings)} ${esc(i.unit)} · ${esc(nutrientSummary(i.nutrients || {})) || 'no nutrients set'}`}</div>
+                        ${i.notes ? `<details class="mt-1"><summary class="text-xs text-blue-600 cursor-pointer">Why</summary><div class="text-xs text-gray-600 whitespace-pre-wrap mt-1">${esc(i.notes)}</div></details>` : ''}
+                    </li>`).join('')}</ul></div>`;
+            }).join('') || '<div class="text-sm text-gray-500">No items yet. Add them in content/nutrition/plan.yaml.</div>';
+        }
+        $('save-weight').addEventListener('click', () => {
+            const v = $('weight').value;
+            post({ action: 'save_profile', weight_lb: v === '' ? null : +v }).then(() => { renderAll(); status('Weight saved', 'ok'); }, () => {});
+        });
+
+        // ---- Notes (tiny, escape-first markdown subset)
+        function renderMarkdown(src) {
+            const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+            let html = '', inList = false;
+            for (const line of src.split('\n')) {
+                const bullet = line.match(/^\s*[-•]\s+(.*)/);
+                if (bullet) { if (!inList) { html += '<ul>'; inList = true; } html += `<li>${inline(bullet[1])}</li>`; continue; }
+                if (inList) { html += '</ul>'; inList = false; }
+                if (/^##\s/.test(line)) html += `<h4>${inline(line.replace(/^##\s/, ''))}</h4>`;
+                else if (/^#\s/.test(line)) html += `<h3>${inline(line.replace(/^#\s/, ''))}</h3>`;
+                else if (line.trim()) html += `<p>${inline(line)}</p>`;
+            }
+            return html + (inList ? '</ul>' : '');
+        }
+        function renderNotes() {
+            $('notes-view').innerHTML = doc.reference ? renderMarkdown(doc.reference) : '<p class="text-gray-500">No notes yet (content/nutrition/reference.md).</p>';
+        }
+
+        function renderAll() { renderToday(); renderHistory(); renderPlan(); renderNotes(); }
+
+        let tab = 'today';
+        try { tab = sessionStorage.getItem('nutrition_tab') || 'today'; } catch {}
+        showTab(tab);
+        document.addEventListener('DOMContentLoaded', load);
+        if (document.readyState !== 'loading') load();
+    })();
+    </script>
+</body>
+</html>

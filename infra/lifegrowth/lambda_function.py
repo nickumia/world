@@ -136,6 +136,10 @@ def lambda_handler(event, context):
             status, message = denied
             return {'statusCode': status, 'headers': headers, 'body': json.dumps({'error': message})}
 
+        # /nutrition is a separate tool sharing this lambda and its sign-in
+        if (event.get('resource') or event.get('path') or '').rstrip('/').endswith('/nutrition'):
+            return handle_nutrition(event, headers)
+
         # Handle POST requests
         if event['httpMethod'] == 'POST':
             # AWS Lambda body parsing
@@ -228,6 +232,160 @@ def lambda_handler(event, context):
             },
             'body': json.dumps({'error': 'Internal server error'})
         }
+
+# ---------------------------------------------------------------------------
+# Nutrition checklist (/nutrition)
+#
+# Two files in the private bucket:
+#   nutrition_knowledge.json  items, targets and reference notes. Generated from
+#                             content/nutrition/ in the repo and uploaded by CI
+#                             on deploy; read-only here.
+#   nutrition_data.json       personal: what was logged each day, plus a
+#                             private profile (body weight for per-lb targets).
+# Log entries snapshot the item's nutrients, so editing an item in the repo
+# later doesn't rewrite history.
+# ---------------------------------------------------------------------------
+import re
+
+KNOWLEDGE_FILE = 'nutrition_knowledge.json'
+NUTRITION_FILE = 'nutrition_data.json'
+DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+
+
+def _get_json(key, default):
+    try:
+        response = s3.get_object(Bucket=BUCKET_NAME, Key=key)
+        return json.loads(response['Body'].read().decode('utf-8'))
+    except ClientError as e:
+        if e.response['Error']['Code'] != 'NoSuchKey':
+            raise
+        return default
+
+
+def get_knowledge():
+    k = _get_json(KNOWLEDGE_FILE, {})
+    return {'items': k.get('items', []), 'targets': k.get('targets', {}), 'reference': k.get('reference', '')}
+
+
+def get_personal_doc():
+    doc = _get_json(NUTRITION_FILE, {})
+    # Only personal keys survive; anything else (e.g. items from before the
+    # knowledge moved to the repo) is dropped on the next save.
+    return {
+        'version': 2,
+        'days': doc.get('days', {}),
+        'profile': doc.get('profile', {}),
+        'metadata': doc.get('metadata', {}),
+    }
+
+
+def save_personal_doc(doc):
+    doc['metadata']['last_updated'] = datetime.utcnow().isoformat()
+    s3.put_object(Bucket=BUCKET_NAME, Key=NUTRITION_FILE,
+                  Body=json.dumps(doc, indent=2), ContentType='application/json')
+
+
+def _num(value, name, lo=0, hi=100000):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f'{name} must be a number')
+    if not lo <= value <= hi:
+        raise ValueError(f'{name} must be between {lo} and {hi}')
+    return value
+
+
+def _text(value, name, max_len):
+    if value is None:
+        value = ''
+    if not isinstance(value, str):
+        raise ValueError(f'{name} must be text')
+    value = value.strip()
+    if len(value) > max_len:
+        raise ValueError(f'{name} is too long (max {max_len})')
+    return value
+
+
+def _date(value):
+    if not isinstance(value, str) or not DATE_RE.match(value):
+        raise ValueError('date must be YYYY-MM-DD')
+    try:
+        datetime.strptime(value, '%Y-%m-%d')
+    except ValueError:
+        raise ValueError('date is not a real calendar date')
+    return value
+
+
+def apply_nutrition_action(doc, knowledge, body):
+    """Mutate the personal doc for one POSTed action. Raises ValueError on bad input."""
+    action = body.get('action')
+
+    if action == 'log':
+        date = _date(body.get('date'))
+        item = next((i for i in knowledge['items'] if i['id'] == body.get('item_id')), None)
+        if not item:
+            raise ValueError('Unknown item')
+        servings = _num(body.get('servings'), 'servings', 0, 50)
+        day = doc['days'].setdefault(date, {'entries': {}, 'note': ''})
+        if servings == 0:
+            day['entries'].pop(item['id'], None)
+        else:
+            day['entries'][item['id']] = {
+                'servings': servings,
+                'per': dict(item.get('nutrients', {})),
+                'name': item['name'],
+                'unit': item.get('unit', ''),
+                'logged_at': datetime.utcnow().isoformat(),
+            }
+        if not day['entries'] and not day.get('note'):
+            del doc['days'][date]
+
+    elif action == 'note':
+        date = _date(body.get('date'))
+        note = _text(body.get('note'), 'note', 4000)
+        day = doc['days'].setdefault(date, {'entries': {}, 'note': ''})
+        day['note'] = note
+        if not day['entries'] and not note:
+            del doc['days'][date]
+
+    elif action == 'save_profile':
+        weight = body.get('weight_lb')
+        if weight in (None, ''):
+            doc['profile'].pop('weight_lb', None)
+        else:
+            doc['profile']['weight_lb'] = _num(weight, 'weight_lb', 50, 700)
+
+    else:
+        raise ValueError('Unknown action')
+
+
+def nutrition_response(doc, knowledge):
+    return {**knowledge, 'days': doc['days'], 'profile': doc['profile']}
+
+
+def handle_nutrition(event, headers):
+    method = event['httpMethod']
+    try:
+        if method == 'GET':
+            body = nutrition_response(get_personal_doc(), get_knowledge())
+            return {'statusCode': 200, 'headers': headers, 'body': json.dumps(body)}
+        if method != 'POST':
+            return {'statusCode': 405, 'headers': headers, 'body': json.dumps({'error': 'Method not allowed'})}
+        try:
+            body = json.loads(event.get('body') or '{}')
+        except json.JSONDecodeError:
+            body = None
+        if not isinstance(body, dict):
+            return {'statusCode': 400, 'headers': headers, 'body': json.dumps({'error': 'Body must be a JSON object'})}
+        doc, knowledge = get_personal_doc(), get_knowledge()
+        try:
+            apply_nutrition_action(doc, knowledge, body)
+        except ValueError as e:
+            return {'statusCode': 400, 'headers': headers, 'body': json.dumps({'error': str(e)})}
+        save_personal_doc(doc)
+        return {'statusCode': 200, 'headers': headers, 'body': json.dumps(nutrition_response(doc, knowledge))}
+    except Exception as e:
+        print(f"Nutrition error: {type(e).__name__}: {e}")
+        return {'statusCode': 500, 'headers': headers, 'body': json.dumps({'error': 'Internal server error'})}
+
 
 def handle_post_request(body, headers):
     """Handle POST requests to add new data"""

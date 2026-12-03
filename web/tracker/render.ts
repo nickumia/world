@@ -14,6 +14,7 @@ const ICONS = [
   { name: 'Home', link: '/index', d: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z' },
   { name: 'NLP', link: '/nlp', d: 'M21 3H3c-1.11 0-2 .89-2 2v5h2V5h18v16c1.1 0 2-.9 2-2V5c0-1.11-.9-2-2-2zM8.5 13c1.93 0 3.5-1.57 3.5-3.5S10.43 6 8.5 6 5 7.57 5 9.5 6.57 13 8.5 13zM1 18v3h15v-3c0-2.66-5.33-4-7.5-4S1 15.34 1 18z' },
   { name: 'Posts', link: '/index', d: 'M18 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM6 4h5v8l-2.5-1.5L6 12V4z' },
+  { name: 'Tools', link: '/tools', d: 'M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z' },
   { name: 'Kumia', link: '/kumia', d: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm-5 5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm10 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm-5 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4z' },
 ];
 
@@ -30,7 +31,7 @@ function navbar(title: string) {
   );
 }
 
-const AUTH_BAR =
+const authBar = (title: string) =>
   `<div id="auth-bar" class="flex flex-wrap items-center justify-end gap-3 px-6 py-2 text-sm text-gray-700 bg-white border-b">` +
   `<span id="auth-status">Sign in with Google to use the tracker.</span>` +
   `<div id="auth-button"></div>` +
@@ -38,7 +39,7 @@ const AUTH_BAR =
   `</div>` +
   // Shown instead of the page content until signed in (see html.signed-out).
   `<div id="auth-gate" class="flex flex-col items-center gap-4 px-6 py-24 text-center text-gray-700">` +
-  `<h1 class="text-2xl font-semibold text-gray-900">Life Growth Tracker</h1>` +
+  `<h1 class="text-2xl font-semibold text-gray-900">${title}</h1>` +
   `<p id="auth-gate-msg">This is a private tool. Sign in with Google to continue.</p>` +
   `<div id="auth-gate-button"></div>` +
   `</div>`;
@@ -126,7 +127,7 @@ export function renderTool(raw: string, title: string): Response {
   const endpoint = process.env.API_ENDPOINT || 'http://localhost:5000/tracker';
   const clientId = process.env.GOOGLE_CLIENT_ID || '';
   const html = raw
-    .replace('<!--NAVBAR-->', navbar(title) + AUTH_BAR)
+    .replace('<!--NAVBAR-->', navbar(title) + authBar(title))
     .replace('</head>', authScript(clientId) + '\n</head>')
     .replaceAll('{{API_ENDPOINT}}', endpoint);
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });

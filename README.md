@@ -15,7 +15,7 @@ served from S3 behind CloudFront.
 | `content/maps/` | Trip route maps (`/map/<name>`), see below |
 | `mermaid/` | Mermaid diagrams, rendered to `/diagrams/<name>.svg` at build |
 | `web/` | Astro source: `layouts/`, `components/`, `pages/`, `styles/`, `scripts/` |
-| `web/tracker/` | Life tracker + analytics pages (backed by the lambda) |
+| `web/tracker/` | Private tools behind Google sign-in (backed by the lambda): life tracker, analytics, nutrition checklist |
 | `public/` | Static files served as-is (`/static/img/*`, per-page css/js, favicon) |
 | `scripts/` | `render-mermaid.mjs`, `deploy.sh` |
 | `infra/lifegrowth/` | Life tracker lambda + API Gateway (TF Cloud workspace `lifegrowth`) |
