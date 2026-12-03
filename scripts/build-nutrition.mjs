@@ -13,9 +13,8 @@ import YAML from 'yaml';
 
 const SRC = 'content/nutrition';
 const OUT = 'build/nutrition_knowledge.json';
-const NUTRIENTS = ['protein_g', 'calcium_mg', 'sodium_mg', 'potassium_mg', 'oxalate_mg', 'omega3_mg', 'fluid_oz'];
-const SLOTS = ['morning', 'midday', 'afternoon', 'evening', 'anytime'];
-const ITEM_KEYS = ['id', 'name', 'kind', 'slot', 'unit', 'default_servings', 'order', 'nutrients', 'notes', 'archived'];
+const NUTRIENTS = ['protein_g', 'calcium_mg', 'sodium_mg', 'potassium_mg', 'oxalate_mg', 'omega3_mg', 'vitamin_c_mg', 'b12_mcg', 'sugar_g', 'fluid_oz'];
+const ITEM_KEYS = ['id', 'name', 'kind', 'unit', 'default_servings', 'order', 'nutrients', 'notes', 'archived'];
 const TARGET_KEYS = ['min', 'max', 'min_per_lb', 'max_per_lb', 'notes'];
 
 const errors = [];
@@ -30,7 +29,7 @@ const items = (plan.items || []).map((raw, n) => {
   const where = `items[${n}]${raw?.id ? ` (${raw.id})` : ''}`;
   for (const k of Object.keys(raw || {})) if (!ITEM_KEYS.includes(k)) fail(where, `unknown key "${k}"`);
   const it = {
-    id: raw.id, name: raw.name, kind: raw.kind ?? 'food', slot: raw.slot ?? 'anytime', unit: raw.unit ?? '',
+    id: raw.id, name: raw.name, kind: raw.kind ?? 'food', unit: raw.unit ?? '',
     default_servings: raw.default_servings ?? 1, order: raw.order ?? 0, nutrients: raw.nutrients ?? {},
     notes: (raw.notes ?? '').trim(), archived: !!raw.archived,
   };
@@ -39,7 +38,6 @@ const items = (plan.items || []).map((raw, n) => {
   ids.add(it.id);
   if (typeof it.name !== 'string' || !it.name.trim() || it.name.length > 80) fail(where, 'name is required (max 80 chars)');
   if (!['food', 'habit'].includes(it.kind)) fail(where, 'kind must be food or habit');
-  if (!SLOTS.includes(it.slot)) fail(where, `slot must be one of ${SLOTS.join(', ')}`);
   if (typeof it.unit !== 'string' || it.unit.length > 30) fail(where, 'unit must be text (max 30 chars)');
   if (!isNum(it.default_servings) || it.default_servings < 0 || it.default_servings > 50) fail(where, 'default_servings must be 0-50');
   if (!Number.isInteger(it.order)) fail(where, 'order must be a whole number');

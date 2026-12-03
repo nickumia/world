@@ -42,18 +42,18 @@ access.
 ## Nutrition checklist (`/nutrition`)
 
 A second tool on the same API and lambda (routed by path), so it shares the
-sign-in and the private bucket. It stores everything in one file,
-`nutrition_data.json`:
-- **items:** foods and habits to check off, each with a meal slot, default
-  servings, nutrients per serving and a "why" note
-- **targets:** per-nutrient min/max with notes
-- **reference:** free-form notes
-- **days:** what was logged each day. Each entry keeps a copy of the item's
-  nutrients, so editing an item later doesn't change history.
+sign-in and the private bucket.
 
-The page is generic; all content is entered in the page and lives only in the
-bucket. POST actions: `log`, `note`, `save_item`, `save_targets`,
-`save_reference`, all validated in `lambda_function.py`.
+- **Knowledge** (items, nutrients per serving, "why" notes, targets, reference
+  notes) lives in the repo at `content/nutrition/`. `npm run build` validates
+  it (`scripts/build-nutrition.mjs`) into `build/nutrition_knowledge.json`, and
+  CI uploads that to the bucket on deploy.
+- **Personal data** (the daily log and a private body weight for per-lb
+  targets) lives only in `nutrition_data.json` in the bucket. Each log entry
+  keeps a copy of the item's nutrients, so editing the plan later doesn't
+  change history.
+
+POST actions: `log`, `note`, `save_profile`.
 
 ## Architecture
 
