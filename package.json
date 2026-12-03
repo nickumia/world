@@ -5,9 +5,10 @@
   "engines": { "node": ">=22.23.4" },
   "scripts": {
     "dev": "astro dev",
-    "build": "npm run diagrams && astro build",
+    "build": "npm run diagrams && npm run nutrition && astro build",
     "preview": "astro preview",
-    "diagrams": "node scripts/render-mermaid.mjs"
+    "diagrams": "node scripts/render-mermaid.mjs",
+    "nutrition": "node scripts/build-nutrition.mjs"
   },
   "dependencies": {
     "astro": "7.4.11",

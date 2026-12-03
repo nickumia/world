@@ -1,0 +1,30 @@
+---
+// Index of the private tools. Not in the main navigation; reached from a
+// small footer link. Each tool requires Google sign-in on its own page.
+import Base from '../layouts/Base.astro';
+import { tools } from '../data/tools';
+---
+<Base title="Kamutiv Tech | Tools" comments={false}>
+  <meta slot="head" name="robots" content="noindex" />
+  <main class="container tools ui">
+    <h1>Tools</h1>
+    <p class="tools-sub">Private tools. Each one asks you to sign in.</p>
+    <ul class="tools-list">
+      {tools.map((t) => (
+        <li>
+          <a href={t.link}>{t.name}</a>
+          <span>{t.description}</span>
+        </li>
+      ))}
+    </ul>
+  </main>
+</Base>
+
+<style>
+  .tools { max-width: 40rem; padding: 2rem 1rem 3rem; }
+  .tools-sub { color: var(--muted, #6b7280); }
+  .tools-list { list-style: none; padding: 0; margin: 1.5rem 0 0; }
+  .tools-list li { display: flex; flex-direction: column; padding: 0.85rem 0; border-bottom: 1px solid var(--divider, #e5e7eb); }
+  .tools-list a { font-weight: 600; font-size: 1.1rem; }
+  .tools-list span { color: var(--muted, #6b7280); font-size: 0.95rem; }
+</style>

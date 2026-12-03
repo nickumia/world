@@ -69,66 +69,27 @@
             </div>
         </section>
 
-        <!-- Plan -->
+        <!-- Plan (read-only: the plan lives in the repo) -->
         <section id="tab-plan" class="tab-panel">
-            <div class="flex items-center justify-between mb-3">
-                <h2 class="text-lg font-semibold text-gray-900">Checklist items</h2>
-                <button id="add-item" class="px-3 py-1.5 bg-blue-600 text-white rounded-md text-sm hover:bg-blue-700">Add item</button>
+            <div class="bg-white rounded-lg shadow-sm p-4 mb-4 text-sm">
+                <label for="weight" class="block font-medium text-gray-700">Body weight (lb) <span class="font-normal text-gray-400">(private, used for per-lb targets)</span></label>
+                <div class="flex gap-2 mt-1">
+                    <input id="weight" type="number" min="50" max="700" step="0.5" class="border rounded-md p-2 w-32">
+                    <button id="save-weight" class="px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700">Save</button>
+                </div>
             </div>
-            <p class="text-xs text-gray-500 mb-3">Edits apply from now on; past days keep the numbers they were logged with.</p>
-            <div id="plan-list" class="space-y-2 mb-8"></div>
-
+            <p class="text-xs text-gray-500 mb-3">Items, targets and notes come from <code>content/nutrition/</code> in the repo and update on deploy. Past days keep the numbers they were logged with.</p>
             <h2 class="text-lg font-semibold text-gray-900 mb-2">Daily targets</h2>
-            <div class="bg-white rounded-lg shadow-sm p-4">
-                <div id="targets-form" class="space-y-3"></div>
-                <button id="save-targets" class="mt-4 px-3 py-1.5 bg-blue-600 text-white rounded-md text-sm hover:bg-blue-700">Save targets</button>
-            </div>
+            <div id="targets-list" class="bg-white rounded-lg shadow-sm divide-y mb-6 text-sm"></div>
+            <h2 class="text-lg font-semibold text-gray-900 mb-2">Checklist items</h2>
+            <div id="plan-list" class="space-y-2"></div>
         </section>
 
         <!-- Notes -->
         <section id="tab-notes" class="tab-panel">
-            <div class="flex items-center justify-between mb-3">
-                <h2 class="text-lg font-semibold text-gray-900">Reference notes</h2>
-                <button id="edit-notes" class="px-3 py-1.5 bg-gray-700 text-white rounded-md text-sm hover:bg-gray-800">Edit</button>
-            </div>
+            <h2 class="text-lg font-semibold text-gray-900 mb-3">Reference notes</h2>
             <div id="notes-view" class="notes-body bg-white rounded-lg shadow-sm p-4 text-sm text-gray-800"></div>
-            <div id="notes-edit" class="hidden">
-                <p class="text-xs text-gray-500 mb-1">Lines starting with <code>#</code> / <code>##</code> become headings, <code>-</code> bullets, <code>**text**</code> bold.</p>
-                <textarea id="notes-text" rows="24" class="w-full border rounded-md p-2 text-sm font-mono"></textarea>
-                <div class="flex gap-2 mt-2">
-                    <button id="save-notes" class="px-3 py-1.5 bg-blue-600 text-white rounded-md text-sm hover:bg-blue-700">Save</button>
-                    <button id="cancel-notes" class="px-3 py-1.5 bg-gray-200 rounded-md text-sm">Cancel</button>
-                </div>
-            </div>
         </section>
-    </div>
-
-    <!-- Item editor -->
-    <div id="editor" class="hidden fixed inset-0 bg-black/40 z-50 overflow-y-auto">
-        <form id="editor-form" class="bg-white rounded-lg shadow-lg max-w-lg mx-auto my-8 p-5 space-y-3 text-sm">
-            <h3 id="editor-title" class="text-lg font-semibold">Edit item</h3>
-            <label class="block">Name <input name="name" required maxlength="80" class="w-full border rounded-md p-2 mt-1"></label>
-            <div class="grid grid-cols-2 gap-3">
-                <label class="block">Type
-                    <select name="kind" class="w-full border rounded-md p-2 mt-1"><option value="food">Food / supplement</option><option value="habit">Habit (just a checkbox)</option></select>
-                </label>
-                <label class="block">When <select name="slot" class="w-full border rounded-md p-2 mt-1"></select></label>
-                <label class="block">Unit <input name="unit" maxlength="30" placeholder="piece, oz, cup…" class="w-full border rounded-md p-2 mt-1"></label>
-                <label class="block">Default servings <input name="default_servings" type="number" min="0" max="50" step="0.25" class="w-full border rounded-md p-2 mt-1"></label>
-                <label class="block">Order in group <input name="order" type="number" min="-1000" max="1000" step="1" class="w-full border rounded-md p-2 mt-1"></label>
-                <label class="flex items-end gap-2 pb-2"><input name="archived" type="checkbox"> Archived (hidden from Today)</label>
-            </div>
-            <fieldset id="editor-nutrients" class="border rounded-md p-3">
-                <legend class="px-1 text-gray-600">Per serving (leave blank if unknown)</legend>
-                <div id="nutrient-fields" class="grid grid-cols-2 gap-3"></div>
-            </fieldset>
-            <label class="block">Why / notes <textarea name="notes" rows="5" maxlength="4000" class="w-full border rounded-md p-2 mt-1" placeholder="Why this is on the list, what to watch, alternatives…"></textarea></label>
-            <div class="flex gap-2 justify-end">
-                <button type="button" id="editor-duplicate" class="px-3 py-1.5 bg-gray-200 rounded-md mr-auto">Duplicate</button>
-                <button type="button" id="editor-cancel" class="px-3 py-1.5 bg-gray-200 rounded-md">Cancel</button>
-                <button type="submit" class="px-3 py-1.5 bg-blue-600 text-white rounded-md">Save</button>
-            </div>
-        </form>
     </div>
 
     <script>window.API_CONFIG = { ENDPOINT: '{{API_ENDPOINT}}' };</script>
@@ -207,8 +168,22 @@
             }
             return t;
         }
+        // Targets can be absolute (min/max) or per pound of body weight
+        // (min_per_lb/max_per_lb × the private profile weight).
+        function effTarget(key) {
+            const t = doc.targets[key];
+            if (!t) return null;
+            const w = doc.profile && doc.profile.weight_lb;
+            const out = { notes: t.notes, min: t.min, max: t.max };
+            if (t.min_per_lb != null || t.max_per_lb != null) {
+                out.perLb = true;
+                out.min = w && t.min_per_lb != null ? Math.round(w * t.min_per_lb) : undefined;
+                out.max = w && t.max_per_lb != null ? Math.round(w * t.max_per_lb) : undefined;
+            }
+            return out;
+        }
         function targetState(key, value) {
-            const tg = doc.targets[key];
+            const tg = effTarget(key);
             if (!tg || (tg.min == null && tg.max == null)) return 'none';
             if (tg.max != null && value > tg.max) return 'over';
             if (tg.min != null && value < tg.min) return 'under';
@@ -216,8 +191,9 @@
         }
         const STATE_CLASS = { ok: 'text-green-700', under: 'text-amber-600', over: 'text-red-600', none: 'text-gray-800' };
         function rangeText(key) {
-            const tg = doc.targets[key];
+            const tg = effTarget(key);
             if (!tg) return '';
+            if (tg.perLb && tg.min == null && tg.max == null) return 'set weight on Plan';
             if (tg.min != null && tg.max != null) return fmt(tg.min) + '–' + fmt(tg.max);
             if (tg.min != null) return '≥ ' + fmt(tg.min);
             if (tg.max != null) return '≤ ' + fmt(tg.max);
@@ -268,7 +244,7 @@
             const checked = !!entry;
             const servings = entry ? entry.servings : item.default_servings;
             const isHabit = item.kind === 'habit';
-            const summary = isHabit ? '' : nutrientSummary(item.nutrients);
+            const summary = isHabit ? '' : nutrientSummary(item.nutrients || {});
             return `<li class="px-4 py-3" data-id="${esc(item.id)}">
                 <div class="flex items-center gap-3">
                     <input type="checkbox" class="check w-5 h-5 accent-green-600" ${checked ? 'checked' : ''} aria-label="${esc(item.name)}">
@@ -288,7 +264,7 @@
         function setServings(id, servings) {
             const dayData = doc.days[day] || (doc.days[day] = { entries: {}, note: '' });
             const item = doc.items.find((i) => i.id === id);
-            if (servings > 0) dayData.entries[id] = { servings, per: item.nutrients, name: item.name, unit: item.unit };
+            if (servings > 0) dayData.entries[id] = { servings, per: item.nutrients || {}, name: item.name, unit: item.unit };
             else delete dayData.entries[id];
             renderToday();  // optimistic; the server's copy replaces it when the save lands
             post({ action: 'log', date: day, item_id: id, servings }).then(renderToday, () => {});
@@ -354,78 +330,32 @@
             if (tr) { day = tr.dataset.day; renderToday(); showTab('today'); }
         });
 
-        // ---- Plan: items
+        // ---- Plan (read-only)
         function renderPlan() {
+            const w = doc.profile && doc.profile.weight_lb;
+            if (document.activeElement !== $('weight')) $('weight').value = w ?? '';
+            $('targets-list').innerHTML = NUTRIENTS.filter(([k]) => doc.targets[k]).map(([k, l, u]) => {
+                const t = doc.targets[k], r = rangeText(k);
+                const perLb = t.min_per_lb != null || t.max_per_lb != null
+                    ? `<span class="text-gray-500">${[t.min_per_lb, t.max_per_lb].filter((x) => x != null).join('–')} ${u}/lb</span>` : '';
+                return `<div class="p-3"><div class="flex justify-between gap-3"><span class="font-medium">${esc(l)}</span>
+                    <span>${r ? esc(r) + (r.startsWith('set') ? '' : ' ' + u) : '<span class="text-gray-400">no range</span>'} ${perLb}</span></div>
+                    ${t.notes ? `<div class="text-xs text-gray-500 mt-1">${esc(t.notes)}</div>` : ''}</div>`;
+            }).join('') || '<div class="p-3 text-gray-500">No targets.</div>';
             $('plan-list').innerHTML = SLOTS.map(([slot, label]) => {
                 const items = doc.items.filter((i) => i.slot === slot).sort((a, b) => a.archived - b.archived || a.order - b.order || a.name.localeCompare(b.name));
                 if (!items.length) return '';
                 return `<div class="bg-white rounded-lg shadow-sm"><div class="px-4 py-2 border-b text-sm font-semibold">${label}</div>
-                    <ul class="divide-y">${items.map((i) => `<li class="px-4 py-2 flex items-center gap-3 text-sm ${i.archived ? 'opacity-50' : ''}">
-                        <div class="flex-1 min-w-0"><div class="font-medium">${esc(i.name)}</div>
-                        <div class="text-xs text-gray-500 truncate">${i.kind === 'habit' ? 'habit' : `${fmt(i.default_servings)} ${esc(i.unit)} · ${esc(nutrientSummary(i.nutrients)) || 'no nutrients set'}`}</div></div>
-                        <button class="edit text-blue-600 hover:underline" data-id="${esc(i.id)}">Edit</button></li>`).join('')}</ul></div>`;
-            }).join('') || '<div class="text-sm text-gray-500">No items yet.</div>';
-            renderTargets();
+                    <ul class="divide-y">${items.map((i) => `<li class="px-4 py-2 text-sm ${i.archived ? 'opacity-50' : ''}">
+                        <div class="font-medium">${esc(i.name)}${i.archived ? ' <span class="text-xs text-gray-400">(archived)</span>' : ''}</div>
+                        <div class="text-xs text-gray-500">${i.kind === 'habit' ? 'habit' : `${fmt(i.default_servings)} ${esc(i.unit)} · ${esc(nutrientSummary(i.nutrients || {})) || 'no nutrients set'}`}</div>
+                        ${i.notes ? `<details class="mt-1"><summary class="text-xs text-blue-600 cursor-pointer">Why</summary><div class="text-xs text-gray-600 whitespace-pre-wrap mt-1">${esc(i.notes)}</div></details>` : ''}
+                    </li>`).join('')}</ul></div>`;
+            }).join('') || '<div class="text-sm text-gray-500">No items yet. Add them in content/nutrition/plan.yaml.</div>';
         }
-        $('plan-list').addEventListener('click', (e) => { const b = e.target.closest('.edit'); if (b) openEditor(b.dataset.id); });
-
-        const form = $('editor-form');
-        form.slot.innerHTML = SLOTS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
-        $('nutrient-fields').innerHTML = NUTRIENTS.map(([k, l, u]) =>
-            `<label class="block">${esc(l)} (${u})<input data-nutrient="${k}" type="number" min="0" step="any" class="w-full border rounded-md p-2 mt-1"></label>`).join('');
-        function openEditor(id, copyFrom) {
-            const src = doc.items.find((i) => i.id === (id || copyFrom)) || { kind: 'food', slot: 'anytime', unit: '', default_servings: 1, order: 0, nutrients: {}, notes: '' };
-            editingId = copyFrom ? null : id;
-            $('editor-title').textContent = editingId ? 'Edit item' : 'New item';
-            form.name.value = copyFrom ? src.name + ' (copy)' : (src.name || '');
-            form.kind.value = src.kind; form.slot.value = src.slot; form.unit.value = src.unit;
-            form.default_servings.value = src.default_servings; form.order.value = src.order;
-            form.archived.checked = !!src.archived && !copyFrom; form.notes.value = src.notes;
-            form.querySelectorAll('[data-nutrient]').forEach((el) => { el.value = src.nutrients[el.dataset.nutrient] ?? ''; });
-            $('editor-duplicate').classList.toggle('hidden', !editingId);
-            toggleNutrients();
-            $('editor').classList.remove('hidden');
-            form.name.focus();
-        }
-        function toggleNutrients() { $('editor-nutrients').classList.toggle('hidden', form.kind.value === 'habit'); }
-        form.kind.addEventListener('change', toggleNutrients);
-        $('add-item').addEventListener('click', () => openEditor(null));
-        $('editor-cancel').addEventListener('click', () => $('editor').classList.add('hidden'));
-        $('editor-duplicate').addEventListener('click', () => openEditor(null, editingId));
-        form.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const nutrients = {};
-            form.querySelectorAll('[data-nutrient]').forEach((el) => { if (el.value !== '') nutrients[el.dataset.nutrient] = +el.value; });
-            const item = {
-                ...(editingId ? { id: editingId } : {}),
-                name: form.name.value, kind: form.kind.value, slot: form.slot.value, unit: form.unit.value,
-                default_servings: +form.default_servings.value || 0, order: +form.order.value || 0,
-                archived: form.archived.checked, notes: form.notes.value, nutrients,
-            };
-            post({ action: 'save_item', item }).then(() => { $('editor').classList.add('hidden'); renderAll(); status('Saved', 'ok'); }, () => {});
-        });
-
-        // ---- Plan: targets
-        function renderTargets() {
-            $('targets-form').innerHTML = NUTRIENTS.map(([k, l, u]) => {
-                const t = doc.targets[k] || {};
-                return `<div class="grid grid-cols-12 gap-2 items-start text-sm" data-target="${k}">
-                    <div class="col-span-12 sm:col-span-3 font-medium pt-2">${esc(l)} <span class="text-gray-400">(${u})</span></div>
-                    <input data-b="min" type="number" min="0" step="any" placeholder="min" value="${t.min ?? ''}" class="col-span-3 sm:col-span-2 border rounded-md p-2">
-                    <input data-b="max" type="number" min="0" step="any" placeholder="max" value="${t.max ?? ''}" class="col-span-3 sm:col-span-2 border rounded-md p-2">
-                    <textarea data-b="notes" rows="1" placeholder="why this target" class="col-span-6 sm:col-span-5 border rounded-md p-2">${esc(t.notes || '')}</textarea></div>`;
-            }).join('');
-        }
-        $('save-targets').addEventListener('click', () => {
-            const targets = {};
-            document.querySelectorAll('[data-target]').forEach((row) => {
-                const get = (b) => row.querySelector(`[data-b="${b}"]`).value;
-                const t = { notes: get('notes') };
-                if (get('min') !== '') t.min = +get('min');
-                if (get('max') !== '') t.max = +get('max');
-                if (t.min != null || t.max != null || t.notes) targets[row.dataset.target] = t;
-            });
-            post({ action: 'save_targets', targets }).then(() => { renderAll(); status('Targets saved', 'ok'); }, () => {});
+        $('save-weight').addEventListener('click', () => {
+            const v = $('weight').value;
+            post({ action: 'save_profile', weight_lb: v === '' ? null : +v }).then(() => { renderAll(); status('Weight saved', 'ok'); }, () => {});
         });
 
         // ---- Notes (tiny, escape-first markdown subset)
@@ -443,17 +373,8 @@
             return html + (inList ? '</ul>' : '');
         }
         function renderNotes() {
-            $('notes-view').innerHTML = doc.reference ? renderMarkdown(doc.reference) : '<p class="text-gray-500">No notes yet. Click Edit to add some.</p>';
+            $('notes-view').innerHTML = doc.reference ? renderMarkdown(doc.reference) : '<p class="text-gray-500">No notes yet (content/nutrition/reference.md).</p>';
         }
-        $('edit-notes').addEventListener('click', () => {
-            $('notes-text').value = doc.reference || '';
-            $('notes-view').classList.add('hidden'); $('notes-edit').classList.remove('hidden'); $('edit-notes').classList.add('hidden');
-        });
-        const closeNotes = () => { $('notes-view').classList.remove('hidden'); $('notes-edit').classList.add('hidden'); $('edit-notes').classList.remove('hidden'); };
-        $('cancel-notes').addEventListener('click', closeNotes);
-        $('save-notes').addEventListener('click', () => {
-            post({ action: 'save_reference', reference: $('notes-text').value }).then(() => { closeNotes(); renderNotes(); status('Notes saved', 'ok'); }, () => {});
-        });
 
         function renderAll() { renderToday(); renderHistory(); renderPlan(); renderNotes(); }
 

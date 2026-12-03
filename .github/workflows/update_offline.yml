@@ -52,3 +52,12 @@ jobs:
       - name: Upload
         if: github.event_name != 'pull_request'
         run: ./scripts/deploy.sh
+
+      # Nutrition knowledge (content/nutrition/, validated during the build)
+      # goes to the PRIVATE tracker bucket, never the public site bucket.
+      - name: Upload nutrition knowledge
+        if: github.event_name != 'pull_request'
+        run: >
+          aws s3 cp build/nutrition_knowledge.json
+          s3://kamutiv-life-tracker-data/nutrition_knowledge.json
+          --content-type application/json --only-show-errors

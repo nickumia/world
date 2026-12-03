@@ -104,6 +104,9 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
 .site-footer { clear: both; text-align: center; font-family: 'Hind Guntur', var(--body-font); }
 .site-footer h6 { margin-top: 1.5rem; }
 .site-footer p { text-align: center; }
+/* Private-tools link: there for the owner, easy to miss for everyone else. */
+.site-footer .footer-quiet, .site-footer .footer-quiet a { color: inherit; opacity: 0.45; font-size: 0.85em; text-decoration: none; }
+.site-footer .footer-quiet a:hover { opacity: 1; text-decoration: underline; }
 
 /* ---- Shared page pieces ---- */
 .ui { font-family: var(--ui-font); }
