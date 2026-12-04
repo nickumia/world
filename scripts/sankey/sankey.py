@@ -1,5 +1,9 @@
-# To feed into https://sankeymatic.com/build/
+# Career-path Sankey (career day, 2026-03). Turns study.json into
+# "Source [weight] Target" lines to paste into https://sankeymatic.com/build/
+#   python3 scripts/sankey/sankey.py [data.json] > flows.txt
 import json
+import sys
+from pathlib import Path
 
 def calculate_sankey(data):
     # 1. Initialize weights
@@ -37,8 +41,8 @@ def calculate_sankey(data):
 
     return results
 
-# Example Usage:
-with open("./study.json", "r") as f:
+path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).with_name("study.json")
+with open(path) as f:
     study_data = json.load(f)
 
 sankey_lines = calculate_sankey(study_data)
