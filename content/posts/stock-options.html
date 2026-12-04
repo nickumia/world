@@ -4,120 +4,49 @@ posted_time: August 2020
 section: general
 order: 91002
 css: [options.css]
-scripts: [options.js]
 ---
-<p>I put together a table that made stock options click for me. 🤯 Here it
-is, cleaned up, with a second table and a small chart to play with.</p>
+<p>A quick reference for stock options that was 🤯 when I first made it.
+Companion to <a href="/financial">Redefining Financial Literacy</a>.</p>
 
-<p>This is the one asset-specific companion to
-<a href="/financial">Redefining Financial Literacy</a>, which deliberately
-stays away from specific assets. Same caveat as always: this is me explaining
-how something works, not telling you to trade it.</p>
-
-<h2 class="section-heading">The words</h2>
-
-<ul>
-  <li><strong>Call</strong>: the right (not the obligation) to <em>buy</em> a stock at a set price.</li>
-  <li><strong>Put</strong>: the right (not the obligation) to <em>sell</em> a stock at a set price.</li>
-  <li><strong>Long</strong>: you <em>bought</em> the option. You hold the right.</li>
-  <li><strong>Short</strong>: you <em>sold</em> (wrote) the option. Someone else holds the right, and you're on the hook if they use it.</li>
-  <li><strong>Strike price</strong>: the set price the stock can be bought or sold at.</li>
-  <li><strong>Premium</strong>: the price of the option itself, paid by the buyer to the seller.</li>
-  <li><strong>Expiration</strong>: the date the right runs out.</li>
-</ul>
-
-<p>Prices are quoted per share, and one contract usually covers 100 shares,
-so a $2.00 premium costs $200 per contract.</p>
-
-<h2 class="section-heading">Table 1: the four basic positions</h2>
+<h2 class="section-heading">The four basic positions</h2>
 
 <div class="op-table-wrap">
 <table class="op-table">
   <thead>
-    <tr><th>Position</th><th>Type</th><th>Stock outlook</th><th>Most you can lose</th><th>Most you can make</th></tr>
+    <tr><th>Position</th><th>Type</th><th>Stock Outlook</th><th>Risk</th><th>Reward</th></tr>
   </thead>
   <tbody>
-    <tr><td>Long</td><td>Call</td><td>Bullish</td><td>The premium you paid</td><td>Unlimited ♾️</td></tr>
-    <tr><td>Long</td><td>Put</td><td>Bearish</td><td>The premium you paid</td><td>Strike − premium (stock ➡️ 0)</td></tr>
-    <tr><td>Short</td><td>Call</td><td>Neutral ~ bearish</td><td>Unlimited ♾️</td><td>The premium you received</td></tr>
-    <tr><td>Short</td><td>Put</td><td>Neutral ~ bullish</td><td>Strike − premium (stock ➡️ 0)</td><td>The premium you received</td></tr>
+    <tr><td>LONG</td><td>CALL</td><td>Bullish</td><td>Purchase Price</td><td>♾️</td></tr>
+    <tr><td>LONG</td><td>PUT</td><td>Bearish</td><td>Purchase Price</td><td>Stock Price ➡️ 0</td></tr>
+    <tr><td>SHORT</td><td>CALL</td><td>Neutral ~ Bearish</td><td>♾️</td><td>Premium received</td></tr>
+    <tr><td>SHORT</td><td>PUT</td><td>Neutral ~ Bullish</td><td>Stock Price ➡️ 0</td><td>Premium received</td></tr>
   </tbody>
 </table>
 </div>
 
-<p>The pattern that made it click: buyers have <strong>limited risk</strong>
-(the premium) and sellers have <strong>limited reward</strong> (also the
-premium). Every row is the mirror image of another: whatever the long side
-makes, the short side loses. The short call's unlimited risk assumes you
-don't own the stock; selling a call against shares you already own (a
-"covered call") caps that risk.</p>
+<ul>
+  <li><strong>LONG</strong>: Buying an option</li>
+  <li><strong>SHORT</strong>: Selling an option</li>
+  <li><strong>CALL</strong>: The right to buy a stock</li>
+  <li><strong>PUT</strong>: The right to sell a stock</li>
+</ul>
 
-<h2 class="section-heading">See it: profit and loss at expiration</h2>
-
-<div class="op-card">
-  <div class="op-controls">
-    <fieldset class="op-positions">
-      <legend>Position</legend>
-      <label><input type="radio" name="op-pos" value="long-call" checked /> Long call</label>
-      <label><input type="radio" name="op-pos" value="long-put" /> Long put</label>
-      <label><input type="radio" name="op-pos" value="short-call" /> Short call</label>
-      <label><input type="radio" name="op-pos" value="short-put" /> Short put</label>
-    </fieldset>
-    <div class="op-numbers">
-      <label>Strike price ($)
-        <input id="op-strike" type="number" min="1" max="10000" step="1" value="100" />
-      </label>
-      <label>Premium ($)
-        <input id="op-premium" type="number" min="0" max="10000" step="0.5" value="5" />
-      </label>
-    </div>
-  </div>
-  <p class="op-error" id="op-error" hidden></p>
-  <p class="op-chart-title" id="op-chart-title"></p>
-  <div class="op-chart" id="op-chart"></div>
-  <dl class="op-readout" id="op-readout"></dl>
-  <p class="op-hint">Per share, at expiration. Hover or drag across the chart to read any stock price.</p>
-</div>
-
-<h2 class="section-heading">Table 2: in, at, or out of the money</h2>
-
-<p>"Moneyness" compares the strike price to where the stock is trading
-right now.</p>
+<h2 class="section-heading">In, at, or out of the money</h2>
 
 <div class="op-table-wrap">
 <table class="op-table">
   <thead>
-    <tr><th>Classification</th><th>Call</th><th>Put</th></tr>
+    <tr><th>Classification</th><th>Put</th><th>Call</th></tr>
   </thead>
   <tbody>
-    <tr><td><em>In the money</em></td><td>Strike &lt; stock price</td><td>Strike &gt; stock price</td></tr>
-    <tr><td><em>At the money</em></td><td>Strike = stock price</td><td>Strike = stock price</td></tr>
-    <tr><td><em>Out of the money</em></td><td>Strike &gt; stock price</td><td>Strike &lt; stock price</td></tr>
+    <tr><td><em>At the Money</em></td><td>Strike Price = Cost Price</td><td>Strike Price = Cost Price</td></tr>
+    <tr><td><em>In the Money</em></td><td>Strike Price &gt; Cost Price</td><td>Strike Price &lt; Cost Price</td></tr>
+    <tr><td><em>Out of the Money</em></td><td>Strike Price &lt; Cost Price</td><td>Strike Price &gt; Cost Price</td></tr>
   </tbody>
 </table>
 </div>
 
-<p>An option is "in the money" when using it right now would be worth
-something: a call that lets you buy below the market, or a put that lets you
-sell above it.</p>
-
-<h2 class="section-heading">What the premium is made of</h2>
-
-<p class="op-math">premium = intrinsic value + time value</p>
-
 <ul>
-  <li><strong>Intrinsic value</strong>: how far the option is in the money.
-  A call with a $100 strike on a $108 stock has $8 of intrinsic value. Out of
-  the money, it's $0, never negative.</li>
-  <li><strong>Time value</strong>: everything else, so <em>premium − intrinsic
-  value</em>. It's what buyers pay for the chance the stock still moves their
-  way before expiration, and it shrinks toward $0 as expiration gets closer.
-  That shrinking is the seller's edge.</li>
+  <li><strong>Intrinsic Value</strong>: Amount that an option is in the money</li>
+  <li><strong>Time Value</strong>: Premium − Intrinsic Value</li>
 </ul>
-
-<p>(My original 2020 notes had this one backwards, as "intrinsic + premium".
-Writing it out properly is how I caught it. 😅)</p>
-
-<p>For the bigger picture of how any of this fits into what money is
-<em>for</em>, head back to <a href="/financial">Redefining Financial
-Literacy</a>.</p>
