@@ -233,20 +233,29 @@ targets:
     max: 2300
     notes: Sodium pushes calcium into urine (+2,300 mg Na ≈ +40 mg urine Ca).
   potassium_mg:
-    notes: No hard target; fruit (mango especially) and a little OJ or milk offset sodium.
+    min: 3400
+    notes: US adequate intake for adult men. For stone formers more is better (offsets sodium, raises urine citrate), so no upper limit. Fruit (mango especially), OJ and milk are the easy sources.
   oxalate_mg:
-    notes: "Estimates only. Use the Ca:Ox ratio (aim ≥ 3-4 to 1 by weight) rather than the absolute number."
+    max: 50
+    notes: Estimates (tofu's oxalate varies a lot by test). Keep the day under ~50 mg and pair what there is with calcium; see Ca:Ox.
   omega3_mg:
     min: 500
-    max: 1000
-    notes: EPA+DHA from algae oil.
+    max: 3000
+    notes: EPA+DHA from algae oil; 2 softgels = 1,020 mg. 500-1,000 mg/day is the useful range; up to 3 g/day combined is the FDA's long-standing "generally safe" level, so that's the ceiling.
   vitamin_c_mg:
-    notes: Food vitamin C is fine (collagen). The concern is high-dose supplements converting to oxalate; the half multivitamin keeps it at 75 mg.
+    min: 90
+    max: 1000
+    notes: 90 mg is the adult male RDA (collagen for joints). Men taking ≥ 1,000 mg/day as supplements had more stones (vitamin C converts to oxalate), so that's the ceiling. Food vitamin C is fine.
   b12_mcg:
     min: 2.4
     notes: Adult daily need is ~2.4 mcg. The half multivitamin covers it many times over; cheese and milk add a little.
   sugar_g:
-    notes: No added sugar. What shows here is natural sugar from fruit, OJ and milk.
+    max: 50
+    notes: No added sugar; this is natural sugar from fruit, OJ and milk. ~50 g (about 10% of calories) is the usual free-sugar limit, and juice counts as free sugar, so treat it as a sanity cap.
+  # derived: day's calcium ÷ oxalate (by weight)
+  ca_ox_ratio:
+    min: 4
+    notes: Calcium and oxalate bind 1:1 by molecule in the gut; ≥ 4:1 by weight leaves margin for everything else competing. Checked on the day's totals, so it only means something if the calcium is actually eaten with the oxalate (cheese or milk with tofu).
   fluid_oz:
     min: 100
     max: 120

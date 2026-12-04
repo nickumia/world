@@ -351,10 +351,13 @@
                     <div class="font-semibold ${STATE_CLASS[st]}">${fmt(totals[k])} ${unit}</div>
                     <div class="text-xs text-gray-400">${rangeText(k) ? 'target ' + rangeText(k) + ' ' + unit : '&nbsp;'}</div></div>`;
             });
-            if (totals.oxalate_mg > 0) {
-                const ratio = totals.calcium_mg / totals.oxalate_mg;
-                cells.push(`<div title="Dietary calcium ÷ oxalate for the day"><div class="text-gray-500">Ca : Ox</div>
-                    <div class="font-semibold">${fmt(ratio)} : 1</div><div class="text-xs text-gray-400">calcium ÷ oxalate</div></div>`);
+            if (totals.oxalate_mg > 0 || doc.targets.ca_ox_ratio) {
+                const ratio = totals.oxalate_mg > 0 ? totals.calcium_mg / totals.oxalate_mg : null;
+                const st = ratio == null ? 'none' : targetState('ca_ox_ratio', ratio);
+                const r = rangeText('ca_ox_ratio');
+                cells.push(`<div title="${esc(doc.targets.ca_ox_ratio?.notes || 'Dietary calcium ÷ oxalate for the day')}"><div class="text-gray-500">Ca : Ox</div>
+                    <div class="font-semibold ${STATE_CLASS[st]}">${ratio == null ? '—' : fmt(ratio) + ' : 1'}</div>
+                    <div class="text-xs text-gray-400">${r ? 'target ' + r + ' : 1' : 'calcium ÷ oxalate'}</div></div>`);
             }
             $('totals').innerHTML = cells.join('') || '<div class="col-span-full text-gray-500">Nothing logged yet.</div>';
 
@@ -473,7 +476,7 @@
         function renderPlan() {
             const w = doc.profile && doc.profile.weight_lb;
             if (document.activeElement !== $('weight')) $('weight').value = w ?? '';
-            $('targets-list').innerHTML = NUTRIENTS.filter(([k]) => doc.targets[k]).map(([k, l, u]) => {
+            $('targets-list').innerHTML = [...NUTRIENTS, ['ca_ox_ratio', 'Ca : Ox ratio', ': 1']].filter(([k]) => doc.targets[k]).map(([k, l, u]) => {
                 const t = doc.targets[k], r = rangeText(k);
                 const perLb = t.min_per_lb != null || t.max_per_lb != null
                     ? `<span class="text-gray-500">${[t.min_per_lb, t.max_per_lb].filter((x) => x != null).join('–')} ${u}/lb</span>` : '';
