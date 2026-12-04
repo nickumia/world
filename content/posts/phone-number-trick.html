@@ -1,0 +1,88 @@
+---
+title: The Math Trick That Knows Your Phone Number 📞
+posted_time: October 22nd, 2025
+section: general
+order: 9292
+css: [phone-trick.css]
+scripts: [phone-trick.js]
+---
+<p>Someone sent me one of those "type in your phone number" math tricks, and
+of course it worked. Instead of just being amused, I wanted to know <em>why</em>
+it works, and whether I could make my own. So here it is: the trick, the reason,
+and a little machine for building your own version.</p>
+
+<p class="pt-privacy">🔒 Nothing you type here leaves this page. There's no form
+and nothing gets sent anywhere; all of the math runs in your browser. If you'd
+rather not use your real number, the made-up one already filled in works just
+as well.</p>
+
+<h2 class="section-heading">1. Try it</h2>
+
+<div class="pt-card">
+  <div class="pt-inputs">
+    <label>First three digits
+      <input id="pt-first" inputmode="numeric" maxlength="3" value="555" autocomplete="off" />
+    </label>
+    <label>Last four digits
+      <input id="pt-last" inputmode="numeric" maxlength="4" value="0123" autocomplete="off" />
+    </label>
+  </div>
+  <p class="pt-error" id="pt-error" hidden></p>
+  <ol class="pt-steps" id="pt-steps"></ol>
+  <div class="pt-buttons">
+    <button type="button" id="pt-next">Next step</button>
+    <button type="button" id="pt-all" class="pt-quiet">Show all</button>
+    <button type="button" id="pt-reset" class="pt-quiet">Start over</button>
+  </div>
+  <p class="pt-result" id="pt-result"></p>
+</div>
+
+<h2 class="section-heading">2. Why it works</h2>
+
+<p>Call the first three digits <var>x</var> and the last four <var>L</var>.
+Writing all of the steps as one expression:</p>
+
+<p class="pt-math">((<var>x</var> × 80 + 1) × 250 + <var>L</var> + <var>L</var> − 250) ÷ 2</p>
+
+<p>Multiply it out and three things happen:</p>
+
+<ul>
+  <li><strong>× 80 and × 250 are really one step, × 20,000.</strong> Halving
+  at the end leaves × 10,000, which slides <var>x</var> four places to the
+  left, making room for the last four digits.</li>
+  <li><strong>The "+ 1" is a decoy.</strong> After × 250 it's worth 250,
+  and the "− 250" quietly cancels it. It only exists to make the steps look
+  random.</li>
+  <li><strong>Adding <var>L</var> twice and then dividing by 2</strong> is
+  just <var>L</var>, which drops neatly into those four empty places.</li>
+</ul>
+
+<p class="pt-math">= 10,000 × <var>x</var> + <var>L</var></p>
+
+<div class="pt-card" id="pt-why"></div>
+
+<h2 class="section-heading">3. Make your own</h2>
+
+<p>Since the only real requirement is that the two multipliers make 20,000
+(so that after halving, <var>x</var> shifts by exactly 10,000), you can swap in
+any pair you like, along with any decoy number. Pick some and the trick
+rewrites itself, using the digits from part 1.</p>
+
+<div class="pt-card">
+  <div class="pt-inputs">
+    <label>First multiplier
+      <input id="pt-a" inputmode="numeric" maxlength="5" value="40" autocomplete="off" />
+    </label>
+    <label>Decoy number
+      <input id="pt-j" inputmode="numeric" maxlength="4" value="7" autocomplete="off" />
+    </label>
+  </div>
+  <p class="pt-hint">Multipliers that divide 20,000 evenly: 2, 4, 5, 8, 10, 16,
+  20, 25, 32, 40, 50, 80, 100, 125, 160, 200, 250, 400, 500, 625, 800, 1000…</p>
+  <p class="pt-error" id="pt-custom-error" hidden></p>
+  <ol class="pt-steps" id="pt-recipe"></ol>
+  <p class="pt-result" id="pt-custom-result"></p>
+</div>
+
+<p>Send your version to someone and see how long it takes them to figure it
+out. 😄</p>

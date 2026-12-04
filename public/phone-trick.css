@@ -1,0 +1,57 @@
+/* The phone number math trick post (content/posts/phone-number-trick.html). */
+.pt-privacy {
+  padding: 12px 16px;
+  border-left: 4px solid var(--primary);
+  background: #faf6ef;
+}
+.pt-card {
+  margin: 16px 0 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--divider);
+  border-radius: 8px;
+  background: #fff;
+}
+.pt-card:empty { display: none; }
+.pt-inputs { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+.pt-inputs label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+.pt-inputs input {
+  width: 9em;
+  padding: 6px 10px;
+  font: inherit;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--divider);
+  border-radius: 6px;
+}
+.pt-inputs input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+.pt-steps { margin: 16px 0 0; padding-left: 1.5em; text-align: left; }
+.pt-steps:empty { display: none; }
+.pt-steps li { padding: 4px 0; }
+.pt-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.pt-value { flex-shrink: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+.pt-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.pt-buttons button {
+  padding: 6px 16px;
+  font: inherit;
+  color: #fff;
+  background: var(--primary);
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.pt-buttons button:hover { background: var(--primary-light); }
+.pt-buttons button:disabled { opacity: 0.5; cursor: default; }
+.pt-buttons .pt-quiet { color: var(--text); background: #fff; border-color: var(--divider); }
+.pt-buttons .pt-quiet:hover { background: #faf6ef; }
+.pt-result { margin: 16px 0 0; font-size: 1.25rem; font-weight: 600; }
+.pt-result:empty { display: none; }
+.pt-error { margin: 8px 0 0; color: #b42318; }
+.pt-hint { margin: 8px 0 0; font-size: 0.9rem; color: var(--text-secondary); }
+.pt-math {
+  padding: 8px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: #f6f6f6;
+  border-radius: 6px;
+  overflow-x: auto;
+}
+#pt-why p { margin: 4px 0; font-variant-numeric: tabular-nums; }
