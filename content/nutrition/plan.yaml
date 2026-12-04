@@ -166,10 +166,11 @@ items:
     unit: half tablet
     default_servings: 1
     order: 80
-    nutrients: { calcium_mg: 50, vitamin_c_mg: 75, b12_mcg: 50 }
+    nutrients: { calcium_mg: 50, magnesium_mg: 20, vitamin_c_mg: 75, b12_mcg: 50 }
     notes: |-
       Half a tablet daily beats a whole one every other day: 75 mg vitamin C instead of a 150 mg spike, gentler on the bladder, steadier B12.
       Covers B12 (~50 mcg) and iodine. Take with food, never alone with juice on an empty stomach, and not with tofu (vitamin C → oxalate, vitamin D raises calcium absorption).
+      DEVA vegan multivitamin, per half tablet: calcium 50 mg, magnesium 20 mg, vitamin C 75 mg, B12 50 mcg (all counted here); also vitamin D2 10 mcg (400 IU), iron 9 mg, zinc 7 mg, iodine 75 mcg (not tracked). No potassium. The 80 mg green-food blend includes spinach/parsley, but at that size the oxalate is negligible.
       Check the bottle isn't time-release before splitting. Long term: could swap for a standalone B12 (+ iodine if not using iodized salt).
 
   - id: algae-omega3
