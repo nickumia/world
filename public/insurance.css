@@ -7,15 +7,6 @@
 .li-table ul { margin: 0; padding-left: 1.1em; }
 .li-table li { margin: 0; }
 
-/* Note bubble (same as the options post) */
-.li-note {
-  margin: 8px 0 24px;
-  padding: 10px 16px;
-  border-left: 4px solid var(--primary);
-  border-radius: 6px;
-  background: #faf6ef;
-  font-size: 0.95rem;
-}
 
 /* Lists inside table cells: table font, left-aligned (content.css justifies p/li in Mirza) */
 .li-table li { font-family: inherit; text-align: left; }

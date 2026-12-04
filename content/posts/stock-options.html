@@ -5,8 +5,10 @@ section: general
 order: 91002
 css: [options.css]
 ---
-<p class="op-note">📎 Companion to <a href="/financial">Redefining Financial
-Literacy</a>.</p>
+<div class="preface">
+  <div class="preface-title">Companion</div>
+  To <a href="/financial">Redefining Financial Literacy</a>.
+</div>
 
 <h2 class="section-heading">The words</h2>
 
@@ -15,18 +17,18 @@ Literacy</a>.</p>
   <thead>
     <tr>
       <th class="op-corner"></th>
-      <th scope="col">CALL<small>the right to buy a stock</small></th>
-      <th scope="col">PUT<small>the right to sell a stock</small></th>
+      <th scope="col">CALL <small>the right to buy a stock</small></th>
+      <th scope="col">PUT <small>the right to sell a stock</small></th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <th scope="row">LONG<small>buying an option</small></th>
+      <th scope="row">LONG <small>buying an option</small></th>
       <td>You hold the right to buy</td>
       <td>You hold the right to sell</td>
     </tr>
     <tr>
-      <th scope="row">SHORT<small>selling an option</small></th>
+      <th scope="row">SHORT <small>selling an option</small></th>
       <td>You may have to sell</td>
       <td>You may have to buy</td>
     </tr>
@@ -65,9 +67,16 @@ Literacy</a>.</p>
 </table>
 </div>
 
-<ul>
-  <li><strong>Intrinsic Value</strong>: Amount that an option is in the money</li>
-  <li><strong>Time Value</strong>: the rest of the premium</li>
-</ul>
-
-<p class="op-formula"><var>Time Value</var> = <var>Premium</var> − <var>Intrinsic Value</var></p>
+<div class="op-math">
+<math display="block" class="op-formula" aria-label="T equals P minus I">
+  <mi>T</mi><mo>=</mo><mi>P</mi><mo>−</mo><mi>I</mi>
+</math>
+<p class="op-where-label">where</p>
+<math display="block" class="op-where" aria-label="where P is the premium, I is the intrinsic value, the amount that an option is in the money, and T is the time value, the rest of the premium">
+  <mtable>
+    <mtr><mtd><mi>P</mi></mtd><mtd><mo>:</mo></mtd><mtd><mtext>Premium</mtext></mtd></mtr>
+    <mtr><mtd><mi>I</mi></mtd><mtd><mo>:</mo></mtd><mtd><mtext>Intrinsic Value, amount that an option is in the money</mtext></mtd></mtr>
+    <mtr><mtd><mi>T</mi></mtd><mtd><mo>:</mo></mtd><mtd><mtext>Time Value, the rest of the premium</mtext></mtd></mtr>
+  </mtable>
+</math>
+</div>

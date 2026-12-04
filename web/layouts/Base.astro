@@ -5,6 +5,9 @@
 // used; see web/scripts/carousel.ts), jQuery, raphael + us-map-svg (unused),
 // and the global career_day/vedic-knowledge includes (now per-page via
 // front matter `css:` / `scripts:`).
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import Navbar from '../components/Navbar.astro';
 import '../styles/global.css';
 import '../styles/content.css'; // post-content styles, after global so they win
@@ -25,6 +28,18 @@ interface Props {
   comments?: boolean;
 }
 const { title, commentsKey, css = [], fonts = [], scripts = [], comments = true } = Astro.props;
+
+// Post CSS/JS from public/ are served under fixed names with no cache-control,
+// so browsers keep stale copies after a change. A short content hash in the
+// query string gives each version its own URL.
+const versioned = (file: string) => {
+  try {
+    const hash = createHash('sha1').update(readFileSync(join(process.cwd(), 'public', file))).digest('hex').slice(0, 8);
+    return `/${file}?v=${hash}`;
+  } catch {
+    return `/${file}`;
+  }
+};
 
 const docTitle = title ? `${title} | Kamutiv Tech` : 'Kamutiv Tech';
 // Home is "/index": GitHub's issue search ignores punctuation, so "[/]" could never be found again.
@@ -47,7 +62,7 @@ const year = new Date().getFullYear();
       href="https://fonts.googleapis.com/css?family=Karla|Mirza|Muli:400,300i|Noto+Sans|Hind+Guntur:600&display=swap"
     />
     {fonts.map((href) => <link rel="stylesheet" href={href} />)}
-    {css.map((file) => <link rel="stylesheet" href={`/${file}`} />)}
+    {css.map((file) => <link rel="stylesheet" href={versioned(file)} />)}
     <slot name="head" />
   </head>
   <body>
@@ -66,7 +81,7 @@ const year = new Date().getFullYear();
       import '../scripts/starfield';
     </script>
 
-    {scripts.map((file) => <script is:inline src={`/${file}`}></script>)}
+    {scripts.map((file) => <script is:inline src={versioned(file)}></script>)}
 
     <!-- Google tag (gtag.js) -->
     <script is:inline async src="https://www.googletagmanager.com/gtag/js?id=G-M355ZJEPH8"></script>
