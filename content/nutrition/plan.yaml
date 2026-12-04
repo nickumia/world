@@ -109,10 +109,10 @@ items:
     unit: cup
     default_servings: 1
     order: 52
-    nutrients: { protein_g: 1, potassium_mg: 280, magnesium_mg: 15, oxalate_mg: 30, fiber_g: 2, sugar_g: 1, calories_kcal: 70 }
+    nutrients: { protein_g: 1, potassium_mg: 270, calcium_mg: 0, magnesium_mg: 15, oxalate_mg: 30, fiber_g: 2, sugar_g: 1, calories_kcal: 70 }
     notes: |-
-      365 shredded hash browns, no salt added, 1 cup (84 g): 70 kcal, 0 mg sodium, 2 g fiber, 1 g sugar, 1 g protein.
-      Potassium and magnesium are USDA-based estimates for plain frozen hash browns (not on the bag).
+      365 shredded hash browns, no salt added, 1 cup (84 g): 70 kcal, 0 mg sodium, 270 mg potassium, 0 mg calcium, 2 g fiber, 1 g sugar (a trace of dextrose for browning), 1 g protein.
+      Magnesium is a USDA-based estimate for plain frozen hash browns (not on the label).
       Potatoes are high oxalate (a baked potato is just under 100 mg); shredded, peeled potato is lower but still meaningful, logged as an estimated ~30 mg per cup. Eat with cheese or milk like tofu, and keep the portion modest on tofu days.
       No-salt-added is the right pick: whatever goes on top is the only sodium.
 
