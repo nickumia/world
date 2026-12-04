@@ -93,6 +93,29 @@ items:
     nutrients: { protein_g: 4, potassium_mg: 55, calories_kcal: 205, magnesium_mg: 19, fiber_g: 0.6 }
     notes: Simple low-oxalate carb (white > brown for oxalate). In bulk mode, an extra scoop is the easy calorie bump.
 
+  - id: bread-roll
+    name: Bread roll
+    unit: roll
+    default_servings: 1
+    order: 51
+    nutrients: { protein_g: 6, calcium_mg: 1, sodium_mg: 330, fiber_g: 1, sugar_g: 1, calories_kcal: 150 }
+    notes: |-
+      Reference: EuroClassic Cristal burger bun, 65 g: 150 kcal, 6 g protein, 330 mg sodium, 1 g fiber, ~1 g sugar, 1.5 g fat.
+      Mom's homemade roll uses fewer ingredients; a plain roll of similar size should be close on everything except sodium, which depends on the salt she uses. Update this when the recipe is known.
+      Wheat has some oxalate (low-moderate for white flour); not counted here.
+
+  - id: hash-browns
+    name: Hash browns (no salt added)
+    unit: cup
+    default_servings: 1
+    order: 52
+    nutrients: { protein_g: 1, potassium_mg: 280, magnesium_mg: 15, oxalate_mg: 30, fiber_g: 2, sugar_g: 1, calories_kcal: 70 }
+    notes: |-
+      365 shredded hash browns, no salt added, 1 cup (84 g): 70 kcal, 0 mg sodium, 2 g fiber, 1 g sugar, 1 g protein.
+      Potassium and magnesium are USDA-based estimates for plain frozen hash browns (not on the bag).
+      Potatoes are high oxalate (a baked potato is just under 100 mg); shredded, peeled potato is lower but still meaningful, logged as an estimated ~30 mg per cup. Eat with cheese or milk like tofu, and keep the portion modest on tofu days.
+      No-salt-added is the right pick: whatever goes on top is the only sodium.
+
   - id: frozen-mango
     name: Frozen mango
     unit: cup
