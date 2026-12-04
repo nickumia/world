@@ -49,23 +49,27 @@ const considerations = [
   <h1 class="t-h4 t-center" style={{paddingTop: "2%", paddingBottom: "0.5%", paddingLeft: "5%", paddingRight: "5%"}}>
     Redefining Financial Literacy
   </h1>
-  <p class="t-body1 t-center">
+  <p class="t-body1 t-center fin-byline">
     Written by: nickumia<br/>
     March 15th, 2024
   </p>
-  <iframe width="560" height="315" src="https://www.youtube.com/embed/UNITN9AK1bk?si=sIiwEOB1KY1qnaC3" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style={{margin: 'auto', marginTop: '10px', marginBottom: '10px'}}></iframe>
+  <div class="fin-video">
+    <iframe src="https://www.youtube.com/embed/UNITN9AK1bk?si=sIiwEOB1KY1qnaC3" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+  </div>
           <section class="mobilec fin-paper">
-  <h2 class="t-h5 t-center">
+  <h2 class="t-h5 fin-h2">
     <b>Prelude</b>
   </h2>
   <h3 class="t-h6 t-center">
     <i>What will you find in this post?</i>
   </h3>
-  <p class="t-body1 t-center" style={{paddingTop: "2%"}}>
+  <p class="t-body1 fin-text">
     There is sooo much to learn about how to understand and manage finances.
     You will not find concepts or information about specific assets.  You will
     not find catchy phrases about stocks, real estate, cryptocurrencies or anything
-    else like that.<br/><br/>
+    else like that.
+  </p>
+  <p class="t-body1 fin-text">
     You WILL find a method for evaluating whether you should explore a new asset
     class.  This method will help to frame how you can understand the asset and
     what the asset will do for you.  The hope is that you will be able to explore
@@ -74,34 +78,22 @@ const considerations = [
   <h3 class="t-h6 t-center" style={{paddingTop: "2%"}}>
     Shortcuts
   </h3>
-  <p class="t-body1 t-center">
-  <a href="#netvinc">Understanding the Net Worth vs. Income Debate</a>
-  </p>
-  <p class="t-body1 t-center">
-  <a href="#goals">Defining goals</a>
-  </p>
-  <p class="t-body1 t-center">
-  <a href="#value">What makes money valuable?</a>
-  </p>
-  <p class="t-body1 t-center">
-  <a href="#timevenergy">Time vs. Energy</a>
-  </p>
-  <p class="t-body1 t-center">
-  <a href="#gainloss">Ups and Downs.. Positive and Negative.. Gains and Loss.. The Pendulum of Finance</a>
-  </p>
-  <p class="t-body1 t-center">
-  <a href="#risk">Risk Management</a>
-  </p>
-  <p class="t-body1 t-center">
-  <a href="#future">Where does this leave us?</a>
-  </p>
+  <ol class="fin-toc">
+    <li><a href="#netvinc">Understanding the Net Worth vs. Income Debate</a></li>
+    <li><a href="#goals">Defining goals</a></li>
+    <li><a href="#value">What makes money valuable?</a></li>
+    <li><a href="#timevenergy">Time vs. Energy</a></li>
+    <li><a href="#gainloss">Ups and Downs.. Positive and Negative.. Gains and Loss.. The Pendulum of Finance</a></li>
+    <li><a href="#risk">Risk Management</a></li>
+    <li><a href="#future">Where does this leave us?</a></li>
+  </ol>
   </section>
   
     <img class="fin-diagram" src="/diagrams/financial_concepts.svg" alt="Financial Literacy" loading="lazy" />
   
           <section class="mobilec fin-paper">
   <span id="netvinc" style={{paddingTop: "60px"}}></span>
-  <h2 class="t-h5 t-center">
+  <h2 class="t-h5 fin-h2">
     Understanding the <i><b>Net Worth</b></i> vs. <i><b>Income</b></i> Debate
   </h2>
           <section class="mobilec fin-paper fin-inner">
@@ -123,28 +115,30 @@ const considerations = [
     {Object.entries(lifestyleTexts).map(([combo, t]) => <span data-combo={combo} hidden>{t.takeaway}</span>)}
   </b></p>
   </section>
-    <p class="t-body1 t-center" style={{paddingTop: "2%"}}>
-      <i>Living above one's means</i> generally requires an <b>Income</b> mindset.
-      <br/>
-      <i>Living below one's means</i> generally allows for a <b>Net Worth</b> mindset.
-      <br/>
-      <i>Living above one's means</i> is more restrictive and demands more effort from a person.
-      <br/>
-      <i>Living below one's means</i> gives freedom from financial stress.
-      <br/><br/>
+    <div class="fin-compare">
+      <ul class="fin-points">
+        <li><i>Living above one's means</i> generally requires an <b>Income</b> mindset.</li>
+        <li><i>Living above one's means</i> is more restrictive and demands more effort from a person.</li>
+      </ul>
+      <ul class="fin-points">
+        <li><i>Living below one's means</i> generally allows for a <b>Net Worth</b> mindset.</li>
+        <li><i>Living below one's means</i> gives freedom from financial stress.</li>
+      </ul>
+    </div>
+    <p class="t-body1 fin-text">
       All of this doesn't mean that a person can't <i>live above their means</i> AND
       have a <b>Net Worth</b> mindset.<br/>
       It also doesn't mean that a person
       can't <i>live below their means</i> AND have an <b>Income</b> mindset.
-      <br/><br/>
-      <i>Living above one's means</i> and having a <b>Net Worth</b> mindset
-      will result in an increasing <b>Income</b> as a byproduct.
-      <br/>
-      <i>Living below one's means</i> and having an <b>Income</b> mindset
-      will result in having a high <b>Net Worth</b> as a byproduct.
     </p>
+    <ul class="fin-points fin-callout">
+      <li><i>Living above one's means</i> and having a <b>Net Worth</b> mindset
+      will result in an increasing <b>Income</b> as a byproduct.</li>
+      <li><i>Living below one's means</i> and having an <b>Income</b> mindset
+      will result in having a high <b>Net Worth</b> as a byproduct.</li>
+    </ul>
     <hr/>
-    <p class="t-body1 t-center" style={{paddingTop: "2%"}}>
+    <p class="t-body1 fin-text">
       Understanding who you are and your habits are key to having control
       of your finances.  In reality, we don't fit into just one of the
       scenarios outlined above.  We go through different seasons of each one.
@@ -154,15 +148,15 @@ const considerations = [
       Some months we'll have more income.  Some months we'll have more
       expenses.  Being able to manage variations in the short-term will enable
       us to be aligned with our goals in the long-term.
-      <br/>
+      
     </p>
   </section>
           <section class="mobilec fin-paper">
   <span id="goals" style={{paddingTop: "60px"}}></span>
-  <h2 class="t-h5 t-center">
+  <h2 class="t-h5 fin-h2">
     Defining goals
   </h2>
-  <p class="t-body1 t-center" style={{paddingTop: "2%"}}>
+  <p class="t-body1 fin-text">
     A lot of financial advice tends to ask people to re-evaluate their entire
     life.  Given how unique each person's life and priorities are, it's not
     fair to give blanket advice for "common" situations.  Everyone should
@@ -171,10 +165,14 @@ const considerations = [
     work towards it.  Depending on the gravity of a person's situation some
     harsh sacrifices may help to more rapidly align their reality to their goals.
     However, that should be a personal, and <b>most importantly</b> an INFORMED,
-    decision.<br/><br/>
+    decision.
+  </p>
+  <p class="t-body1 fin-text">
     Finding and/or building a financial circle that supports your goals,
     activities and lifestyle are key in learning about finances and growing
-    with life.<br/><br/>
+    with life.
+  </p>
+  <p class="t-body1 fin-text">
     These goals should generally be assessed with the following in mind:
   </p>
   <div class="chips">
@@ -189,7 +187,7 @@ const considerations = [
   </div>
   <p class="t-body1 t-center" style="padding-top: 2%" id="consideration">Click a button to learn more 😊</p>
   
-  <p class="t-body1 t-center" style={{paddingTop: "4%"}}>
+  <p class="t-body1 fin-text">
     Goals are defined mostly based on what a person finds valuable.  An adventurous
     person might favor opportunities to experience the world.  A homebody might
     favor building and customizing their house.  A family-oriented person might
@@ -201,28 +199,36 @@ const considerations = [
   </section>
           <section class="mobilec fin-paper">
   <span id="value" style={{paddingTop: "60px"}}></span>
-  <h2 class="t-h5 t-center">
+  <h2 class="t-h5 fin-h2">
     What makes money valuable?
   </h2>
-  <p class="t-body1 t-center" style={{paddingTop: "2%"}}>
+  <p class="t-body1 fin-text">
     The value of money lies in what is important to us.  I'm in the minority
     in saying that I think money is garbage and I hate the idea of how money
     exists in the world today (as well as during most of the history of the
     world).  The secret sauce of the universe.. Our connection to Bhagavan
     (God).. Life.. Love.. Whatever is fundamental to all of these different views
-    is what I think is the only valuable thing that exists. <br/><br/>
+    is what I think is the only valuable thing that exists. 
+  </p>
+  <p class="t-body1 fin-text">
     Money is a tool.. a utility.. a technology that attempts to "standardize" value
     to be something that we can exchange.  I agree that this ability is important.
     It's just been poorly implemented and maliciously warped and abused. 😮‍💨
-    😅  Let me chill on the deep philosophy for now though haha..<br/><br/>
-    To draw on an idea that I heard from Trevor Noah,<br/><br/>
-    <i>money gives us access</i><br/><br/>
+    😅  Let me chill on the deep philosophy for now though haha..
+  </p>
+  <p class="t-body1 fin-text">
+    To draw on an idea that I heard from Trevor Noah,
+  </p>
+  <blockquote class="fin-quote"><i>money gives us access</i></blockquote>
+  <p class="t-body1 fin-text">
     I'll re-define the way that he meant it.  Money gives us access to the
     things that we value most.  Some of us value things that aren't valued
     effectively through money and so, we don't need as much money.  What
     makes all of this more difficult is the way that the "<i>standard of living</i>"
     has evolved in the world and the cost of achieving the ever increasing
-    standard of living.<br/><br/>
+    standard of living.
+  </p>
+  <p class="t-body1 fin-text">
     My advice to you... <b>figure out what you value and then understand how money
     works for you to represent that value</b>.  I value people and energy.
     Money is not particularly equipped to work for me.  I use money to help
@@ -231,17 +237,19 @@ const considerations = [
     nice-to-have; but my primary focus is to become financially independent so
     that I can free myself up to take care of my family and loved ones and to
     work on projects to build the foundations of a people-first technological
-    future.<br/><br/>
+    future.
+  </p>
+  <p class="t-body1 fin-text">
     Find your value.  Find what you value.  Work towards understanding money
     as it relates to those things.
   </p>
   </section>
           <section class="mobilec fin-paper">
   <span id="timevenergy" style={{paddingTop: "60px"}}></span>
-  <h2 class="t-h5 t-center">
+  <h2 class="t-h5 fin-h2">
     Time vs. Energy
   </h2>
-  <p class="t-body1 t-center" style={{paddingTop: "2%"}}>
+  <p class="t-body1 fin-text">
     Another unpopular belief I have is that Energy is way more important than Time.
     I'm not actually trying to argue one way or another.  Time resonates as a
     core resource for many people.  All I will say is that time is a byproduct
@@ -251,16 +259,24 @@ const considerations = [
     infinite resource...  Or if health advancements are made and we live healthier
     longer, we'll have more of it.  If bio-tech advancements are made and we're
     able to access more of our brain capacity or our physical capacity, the story
-    of time will surely be different ...<br/><br/>
+    of time will surely be different ...
+  </p>
+  <p class="t-body1 fin-text">
     My point lies in each of these sentences.  What do we have access to that
-    makes time valuable?  <i>Energy.</i><br/><br/>
+    makes time valuable?  <i>Energy.</i>
+  </p>
+  <p class="t-body1 fin-text">
     With the right energy, motivation, inspiration ... and willpower levels, we can
     actually make the most of time.  If we work too hard, we'll burn out and
     waste time.  If we laze around too much, we'll waste time.  The only limit
     to energy is the limit that we think we have.  Energy takes on so many forms.
     Physical.  Emotional.  Mental.  Electricity.  Solar.  Hydro, Wind, Nuclear.
-    Spiritual.  Internal.  External.  Potential.  Kinetic. ... <br/><br/>
-    By all means, use your time effectively. <br/><br/>
+    Spiritual.  Internal.  External.  Potential.  Kinetic. ... 
+  </p>
+  <p class="t-body1 fin-text">
+    By all means, use your time effectively. 
+  </p>
+  <p class="t-body1 fin-text">
     One of my favorite things to talk about on this topic is the issue of being
     "paid for time" vs. "paid for energy".  Whether salaried or hourly, we are
     compensated for our time at work.  But there is no direct correlation from <i>
@@ -273,7 +289,9 @@ const considerations = [
     idea is if a person <i>"works harder"</i> and gives more energy per time
     unit, they <i>"will"</i> be valued and <i>"promoted"</i>.  But the equation is
     fundamentally broken.  Why would a person give more of something that they
-    are not being paid for? <br/><br/>
+    are not being paid for? 
+  </p>
+  <p class="t-body1 fin-text">
     One caveat to the "paid for time" vs. "paid for energy" conversation is older
     more repetitive, mechanic, robotic type jobs where it was about completing a
     set limit of work a day (based on limitations of the human body).  Factory
@@ -284,12 +302,16 @@ const considerations = [
     vs. energy best, e.g.  a software engineer needing to debug software...  a doctor
     needing to remember knowledge and information in high pressure environments...
     an architect creatively solving design challenges...  there are sooo many more..
-    but I'll leave you with that for now. <br/><br/>
+    but I'll leave you with that for now. 
+  </p>
+  <p class="t-body1 fin-text">
     This is not to say that time is not important.  It's super important to
     understand the effect that time has on things.  Just to be clear, life happens,
     which has time as an attribute or an effect.  This attribute can be a great
     reference to view other things.  Time doesn't directly influence anything.
-    It is still a byproduct.<br/><br/>
+    It is still a byproduct.
+  </p>
+  <p class="t-body1 fin-text">
     The most common thing to hear about is the <i>time-value of money</i>.  Money
     today is worth more than money in the future.  This is not because time
     creates value for money.  Psychologically, you can't use something that you
@@ -303,35 +325,49 @@ const considerations = [
   </section>
           <section class="mobilec fin-paper">
   <span id="gainloss" style={{paddingTop: "60px"}}></span>
-  <h2 class="t-h5 t-center">
+  <h2 class="t-h5 fin-h2">
     Ups and Downs..  Positive and Negative.. Gains and Loss.. The Pendulum of Finance
   </h2>
-  <p class="t-body1 t-center" style={{paddingTop: "2%"}}>
-    All of finance is essentially classified in three ways:<br/>
-    (1) There's a surplus of money (a gain)<br/>
-    (2) There's a deficit of money (a loss)<br/>
-    (3) There's the same amount of money (neutral)<br/><br/>
-  
+  <p class="t-body1 fin-text">
+    All of finance is essentially classified in three ways:
+  </p>
+  <ol class="fin-trio">
+    <li class="gain">(1) There's a surplus of money (a gain)</li>
+    <li class="loss">(2) There's a deficit of money (a loss)</li>
+    <li class="neutral">(3) There's the same amount of money (neutral)</li>
+  </ol>
+  <p class="t-body1 fin-text">
+
     Investment gains.. Savings interst.. Dividends.. Income.. Royalties..
     Asset Appreciation.. Taxes.. are all conditions where there's MORE money
-    on your side.<br/><br/>
+    on your side.
+  </p>
+  <p class="t-body1 fin-text">
     Investment losses.. Debt payments.. Expenses.. Loss of principal..
     Asset Depreciation.. are all conditions where there's LESS money on your
-    side.<br/><br/>
+    side.
+  </p>
+  <p class="t-body1 fin-text">
     Anything that's essentially free presents the case where there's the same
-    amount of money.. along with the case when there's a zero interest rate.<br/><br/>
+    amount of money.. along with the case when there's a zero interest rate.
+  </p>
+  <p class="t-body1 fin-text">
     Even in the simplest case, most people have soo many things that either go
     up or down in financial value, it's hard to keep it all in perspective.
     In the <i>Net Worth</i> mindset, assets and liabilities that either
     appreciate or depreciate in value are usually cornerstones of tracking finances.
     In the <i>Income</i> mindset, revenue and expenses that represent the inflow
-    or outflow of money are the comparable cornerstones of finances.<br/><br/>
+    or outflow of money are the comparable cornerstones of finances.
+  </p>
+  <p class="t-body1 fin-text">
     The concept is simple, but the ways in which it manifests are almost innumerable.
     It gets exceedingly complicated when there are multiple people involved,
     such as a supply chain, or when time in involved, such as a series of
     transactions or a history of owners.  When learning about a financial
     concept or product, the simplest way to understand it is by decomposing it
-    into its gain, loss or neutral components.<br/><br/>
+    into its gain, loss or neutral components.
+  </p>
+  <p class="t-body1 fin-text">
     Let's take a savings account as an example.  Money deposited into a savings
     account earns interest, a gain.  The account charges fees, a loss.  The interest
     earned is taxed, a loss.  The original principle is insured by the FDIC and
@@ -346,31 +382,34 @@ const considerations = [
     Tangentially related to the last statement, transfers are an example of
     having the same amount of money, having a neutral or net-zero change.  There
     is a change, but it doesn't effect the big picture.  Another term for this is
-    reallocation (i.e. moving money around).<br/><br/>
+    reallocation (i.e. moving money around).
+  </p>
+  <p class="t-body1 fin-text">
     Having a clear picture of these three concepts provides a solid foundation for
     learning more advanced financial concepts.
   </p>
   </section>
           <section class="mobilec fin-paper">
   <span id="risk" style={{paddingTop: "60px"}}></span>
-  <h2 class="t-h5 t-center">
+  <h2 class="t-h5 fin-h2">
     Risk Management
   </h2>
-  <p class="t-body1 t-center" style={{paddingTop: "2%"}}>
+  <p class="t-body1 fin-text">
     Risk is the possibility of a loss.  At face value, Risk might sound like only
     a financial loss. For all intents and purposes, a loss is almost entirely
     tied to a monetary value.  But risk is not just in the financial aspect.  A
     risk puts the value that money represents at stake.  By understanding the true
     value of money.. understanding your value of money.. risk can be better managed.
     This is why understanding what value money has is so important.  In the most
-    general sense, <b>risk is the potential loss of access to the things you value.</b>
+    general sense,
   </p>
+  <p class="t-body1 fin-callout-p"><b>risk is the potential loss of access to the things you value.</b></p>
   <div class="risk-grid">
     <div class="risk-item">
   <h3 class="t-h6 t-center">
   Inflation
   </h3>
-  <p class="t-body1 t-center" style={{paddingTop: "2%"}}>
+  <p class="t-body1 t-center">
     Money may have less purchasing power in the future.
   </p>
       </div>
@@ -378,7 +417,7 @@ const considerations = [
   <h3 class="t-h6 t-center">
   Market
   </h3>
-  <p class="t-body1 t-center" style={{paddingTop: "2%"}}>
+  <p class="t-body1 t-center">
     Investments may cause a loss of money.
   </p>
       </div>
@@ -386,7 +425,7 @@ const considerations = [
   <h3 class="t-h6 t-center">
   Tax
   </h3>
-  <p class="t-body1 t-center" style={{paddingTop: "2%"}}>
+  <p class="t-body1 t-center">
     Money may be taxed at an indeterminate rate in the future (more likely to be higher).
   </p>
       </div>
@@ -394,12 +433,12 @@ const considerations = [
   <h3 class="t-h6 t-center">
   Health
   </h3>
-  <p class="t-body1 t-center" style={{paddingTop: "2%"}}>
+  <p class="t-body1 t-center">
     There may not be enough money to cover your entire life.
   </p>
       </div>
   </div>
-  <p class="t-body1 t-center" style={{paddingTop: "2%"}}>
+  <p class="t-body1 fin-text">
     Everyone has a different risk tolerance.  Even risky people are conservative
     (or want to do everything in their power) to protect the things they value.
     Conservative people may be risky in ways they don't realize.  Life is defined
@@ -407,7 +446,7 @@ const considerations = [
     way.  Being able to handle unexpected changes is one way of looking at the
     problem of risk.  What are you willing to lose and when?
   </p>
-  <p class="t-body1 t-center" style={{paddingTop: "2%"}}>
+  <p class="t-body1 fin-text">
     There is no golden ticket for managing risk.  It's a very personal choice and
     it's very dependent on the circumstances.  I'm both an adventurous and risky
     person.  I love doing spontaneous things to make the most of moments.  Many
@@ -423,32 +462,36 @@ const considerations = [
   </section>
           <section class="mobilec fin-paper">
   <span id="future" style={{paddingTop: "60px"}}></span>
-  <h2 class="t-h5 t-center">
+  <h2 class="t-h5 fin-h2">
     Where does this leave us?
   </h2>
-  <p class="t-body1 t-center" style={{paddingTop: "2%"}}>
+  <p class="t-body1 fin-text">
     Money is an extension of who a person is.  If someone doesn't know themselves,
     it's hard to manage and use money effectively.  There's still a lot to learn;
     but this at least acts as one of many filters for what needs to be learned and
     to what extent it needs to be learned.  To remember some of the concepts
-    mentioned above, ask yourself these questions:<br/><br/>
-    What does money give me access to?  What do I want to do with it?<br/>
-    Can I use it when I need it for what I need it for?<br/>
-    Is it safe?  Will it be what I expect it to be when I use it?  Will it
-    lose value?<br/>
-    Can it grow so that I can free up mental and physical pressure?  Does it
-    need to grow?<br/>
-    Are there any taxes owed on the money?  Or will there be taxes imposed when
-    using it in the future?
+    mentioned above, ask yourself these questions:
   </p>
-  <p class="t-body1 t-center" style={{paddingTop: "2%"}}>
-    <i>Related:</i> the one asset-specific piece I've written up,
-    <a href="/stock-options">Stock Options, in Two Tables 📈</a>
-  </p>
-  <p class="t-body1 t-center">
-    <i>Related:</i>
-    <a href="/life-insurance-evolution">Life Insurance, in Two Tables 🛡️</a>
-  </p>
+  <ul class="fin-questions">
+    <li>What does money give me access to?  What do I want to do with it?</li>
+    <li>Can I use it when I need it for what I need it for?</li>
+    <li>Is it safe?  Will it be what I expect it to be when I use it?  Will it
+    lose value?</li>
+    <li>Can it grow so that I can free up mental and physical pressure?  Does it
+    need to grow?</li>
+    <li>Are there any taxes owed on the money?  Or will there be taxes imposed when
+    using it in the future?</li>
+  </ul>
+  <div class="fin-related">
+    <p class="t-body1">
+      <i>Related:</i> the one asset-specific piece I've written up,
+      <a href="/stock-options">Stock Options, in Two Tables 📈</a>
+    </p>
+    <p class="t-body1">
+      <i>Related:</i>
+      <a href="/life-insurance-evolution">Life Insurance, in Two Tables 🛡️</a>
+    </p>
+  </div>
   </section>
 </Base>
 
@@ -489,7 +532,7 @@ const considerations = [
     box-shadow: 0 2px 1px -1px rgba(0, 0, 0, 0.2), 0 1px 1px 0 rgba(0, 0, 0, 0.14), 0 1px 3px 0 rgba(0, 0, 0, 0.12);
   }
   .fin-inner { background: #ffecb3; }
-  .fin-paper > span[id] { display: block; scroll-margin-top: 60px; }
+  .fin-paper > span[id] { display: block; padding-top: 0 !important; scroll-margin-top: 60px; }
   .fin-diagram { display: block; width: 90%; margin: 4px auto; }
 
   /* Was MUI ButtonGroup variant="contained" size="large" with a green theme */
@@ -513,7 +556,51 @@ const considerations = [
   }
   .chip-chip .chip-svg { width: 18px; height: 18px; margin-right: 6px; fill: currentColor; }
 
-  .risk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; padding-block: 32px; }
+  /* Reading layout: a comfortable column inside each card, left-aligned text */
+  .fin-paper { padding-inline: 20px; }
+  .fin-paper > * { max-width: 46rem; margin-inline: auto; }
+  .fin-paper > .fin-inner { max-width: 40rem; padding-inline: 16px; }
+  .fin-byline { color: var(--text-secondary); margin-top: 4px; }
+  .fin-video { max-width: 720px; margin: 16px auto; aspect-ratio: 16 / 9; }
+  .fin-video iframe { width: 100%; height: 100%; display: block; border-radius: 6px; }
+  .fin-h2 { text-align: left; font-weight: 500; padding-bottom: 8px; margin-bottom: 16px; border-bottom: 2px solid var(--primary); }
+  .fin-paper > .t-h6 { text-align: left; }
+  .fin-text { text-align: left; line-height: 1.7; margin-top: 0; margin-bottom: 1rem; }
+  .fin-paper hr { margin-block: 24px; border: 0; border-top: 1px solid rgba(0, 0, 0, 0.12); }
+
+  /* Table of contents */
+  .fin-toc { counter-reset: toc; list-style: none; padding: 0; margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 8px; }
+  .fin-toc li { counter-increment: toc; font-family: var(--ui-font); text-align: left; }
+  .fin-toc a { display: flex; gap: 10px; align-items: baseline; height: 100%; box-sizing: border-box; padding: 10px 14px; border-radius: 6px; background: #fff; border: 1px solid rgba(199, 169, 123, 0.4); text-decoration: none; }
+  .fin-toc a::before { content: counter(toc); font-weight: 600; color: var(--text-secondary); }
+  .fin-toc a:hover { background: #fffdf5; border-color: var(--primary); }
+
+  /* Lists and callouts */
+  .fin-points { margin: 0 0 1rem; padding-left: 1.2rem; }
+  .fin-points li, .fin-questions li, .fin-trio li { font-family: var(--ui-font); text-align: left; line-height: 1.6; margin-bottom: 6px; }
+  .fin-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-block: 24px 8px; }
+  .fin-compare .fin-points { margin: 0; padding: 12px 12px 12px 32px; border-radius: 6px; background: #fff; }
+  .fin-callout { padding: 12px 12px 12px 32px; border-left: 4px solid var(--primary); border-radius: 6px; background: #ffecb3; }
+  .fin-callout-p { padding: 12px 16px; border-left: 4px solid var(--primary); border-radius: 6px; background: #ffecb3; text-align: left; margin-bottom: 1rem; }
+  .fin-quote { margin: 8px auto 20px; padding: 8px 16px; border-left: 4px solid var(--primary); font-family: var(--ui-font); font-size: 1.4rem; text-align: left; }
+  .fin-trio { list-style: none; padding: 0; margin: 0 auto 1rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .fin-trio li { margin: 0; padding: 12px; border-radius: 6px; background: #fff; border-top: 4px solid; }
+  .fin-trio .gain { border-color: #388e3c; }
+  .fin-trio .loss { border-color: #c62828; }
+  .fin-trio .neutral { border-color: #9e9e9e; }
+  .fin-questions { margin: 0 0 1rem; padding: 0; list-style: none; }
+  .fin-questions li { padding: 10px 14px 10px 40px; margin-bottom: 8px; border-radius: 6px; background: #fff; position: relative; }
+  .fin-questions li::before { content: '?'; position: absolute; left: 14px; top: 9px; font-weight: 700; color: var(--primary); }
+  .fin-related { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
+  .fin-related p { margin: 0; padding: 12px 16px; border-radius: 6px; background: #fff; border: 1px solid rgba(199, 169, 123, 0.4); text-align: left; }
+
+  @media (max-width: 640px) {
+    .fin-compare, .fin-trio, .fin-related { grid-template-columns: 1fr; }
+    .risk-grid { grid-template-columns: 1fr 1fr; }
+  }
+
+  .risk-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding-block: 16px 24px; }
+  @media (max-width: 900px) { .risk-grid { grid-template-columns: 1fr 1fr; } }
   .risk-item {
     padding: 8px; border-radius: 4px; background: #fff; text-align: center; color: var(--text-secondary);
     font-size: 0.875rem; line-height: 1.43;

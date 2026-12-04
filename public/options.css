@@ -34,3 +34,8 @@
   text-align: center;
 }
 .op-formula var { font-style: italic; }
+.op-matrix { box-shadow: none; }
+.op-matrix th.op-corner { background: none; box-shadow: none; border: 0; }
+.op-matrix td, .op-matrix td:first-child, .op-matrix td:last-child { text-align: center; }
+.op-matrix td { vertical-align: middle; }
+.op-matrix tr:last-child td { border-bottom: 1px solid var(--divider); }
