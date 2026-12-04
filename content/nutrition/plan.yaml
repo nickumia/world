@@ -185,9 +185,19 @@ items:
 
   - id: digestive-herbs
     name: Digestive herbs
-    kind: habit
+    unit: dose (2 tablets)
+    default_servings: 1
     order: 82
-    notes: "The biggest game changer for digestion: keeps dense plant protein moving and the stomach flat; keep them in bulk mode too."
+    nutrients: { sodium_mg: 120, sugar_g: 0.2, calories_kcal: 4 }
+    notes: |-
+      The biggest game changer for digestion: keeps dense plant protein moving and the stomach flat; keep them in bulk mode too.
+      Label: 1,000 mg proprietary blend per 2 tablets, 2 tablets twice daily (tap + for the second dose), let them dissolve in the mouth.
+      Blend: dry green mango (amchur), amla, cumin, rock salt, black salt, black pepper, haritaki, citron extract, citric acid (nimbu satva), sugar. Fillers: starch, dicalcium phosphate, talc, magnesium stearate.
+      What matters for the numbers here:
+      - Sodium: two salts in the blend. No amounts are listed; similar tablets suggest ~80-160 mg sodium per dose, logged as 120 (~240 mg/day at the label dose).
+      - Citrate: citric acid + citron are the same stone-inhibiting citrate as lemon, a small plus.
+      - Sugar: listed last among the actives, so a trace (logged 0.2 g).
+      - Vitamin C (amla) and calcium (filler) are too small per dose to count.
 
   # ---- pizza (cheese only; counted per slice)
   - id: pizza-light
