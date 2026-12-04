@@ -1,0 +1,8 @@
+/* Life insurance post (content/posts/life-insurance-evolution.html). */
+.li-table-wrap { overflow-x: auto; margin: 16px 0; }
+.li-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.95rem; }
+.li-table th, .li-table td { padding: 8px 10px; border-bottom: 1px solid var(--divider); vertical-align: top; }
+.li-table th { font-weight: 600; background: #faf6ef; white-space: nowrap; }
+.li-table td:first-child { white-space: nowrap; }
+.li-table ul { margin: 0; padding-left: 1.1em; }
+.li-table li { margin: 0; }
