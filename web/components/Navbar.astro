@@ -1,10 +1,6 @@
 ---
 // Port of static/src/jsx/navbar.js (MUI AppBar) to plain HTML.
 // Icons are the Material icon paths the old navbar used.
-interface Props {
-  title: string;
-}
-const { title } = Astro.props;
 
 const menu = [
   { name: 'Home', link: '/index', icon: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z' },
@@ -14,7 +10,7 @@ const menu = [
 ];
 ---
 <header class="appbar">
-  <a class="appbar-title" href="/">{title}</a>
+  <a class="appbar-title" href="/">Kamutiv Tech</a>
   <nav class="appbar-menu">
     {menu.map((item) => (
       <a href={item.link} title={item.name} aria-label={item.name}>

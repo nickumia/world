@@ -18,7 +18,7 @@ const ICONS = [
   { name: 'Kumia', link: '/kumia', d: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm-5 5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm10 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm-5 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4z' },
 ];
 
-function navbar(title: string) {
+function navbar() {
   const links = ICONS.map(
     (i) =>
       `<a href="${i.link}" title="${i.name}" aria-label="${i.name}" class="p-3 rounded-full hover:bg-white/10">` +
@@ -26,7 +26,7 @@ function navbar(title: string) {
   ).join('');
   return (
     `<header class="flex items-center justify-between min-h-16 px-6 text-white shadow-md" style="background:#c7a97b">` +
-    `<a href="/" class="text-xl font-medium text-white no-underline">${title}</a>` +
+    `<a href="/" class="text-xl font-medium text-white no-underline">Kamutiv Tech</a>` +
     `<nav class="flex">${links}</nav></header>`
   );
 }
@@ -127,7 +127,7 @@ export function renderTool(raw: string, title: string): Response {
   const endpoint = process.env.API_ENDPOINT || 'http://localhost:5000/tracker';
   const clientId = process.env.GOOGLE_CLIENT_ID || '';
   const html = raw
-    .replace('<!--NAVBAR-->', navbar(title) + authBar(title))
+    .replace('<!--NAVBAR-->', navbar() + authBar(title))
     .replace('</head>', authScript(clientId) + '\n</head>')
     .replaceAll('{{API_ENDPOINT}}', endpoint);
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
