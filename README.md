@@ -17,9 +17,9 @@ served from S3 behind CloudFront.
 | `web/` | Astro source: `layouts/`, `components/`, `pages/`, `styles/`, `scripts/` |
 | `web/tracker/` | Private tools behind Google sign-in (backed by the lambda): life tracker, analytics, nutrition checklist |
 | `public/` | Static files served as-is (`/static/img/*`, per-page css/js, favicon) |
-| `scripts/` | `render-mermaid.mjs`, `deploy.sh` |
+| `scripts/` | `render-mermaid.mjs`, `build-nutrition.mjs`, `deploy.sh`; `sankey/` (career-path Sankey for sankeymatic.com, not part of the build) |
 | `infra/lifegrowth/` | Life tracker lambda + API Gateway (TF Cloud workspace `lifegrowth`) |
-| `docs/`, `utils/` | Not part of the site (yet) |
+| `docs/` | Not part of the site (yet) |
 
 ## Develop
 
