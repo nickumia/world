@@ -42,14 +42,16 @@ title: My Post ✨
 posted_time: November 26th, 2026
 section: kumia          # kumia | nlp | travel | general
 order: 9274             # position in the home page list (ascending)
-page_title: Kamutiv Tech | My.Post   # <title>; utterances comments key on it, never change it once published
 # optional: subtitle, description, author, tags: [], draft: true (not built), unlisted: true (built, hidden from the home list)
 # optional per-page assets from public/: css: [vedic-knowledge.css], scripts: [career_day.js]
 ---
 <p>Post body as plain HTML.</p>
 ```
 
-It shows up at `/<slug>` and in the home page "Explore More" list. Featured
+It shows up at `/<slug>` and in the home page "Explore More" list. The tab
+title is `My Post ✨ | Kamutiv Tech`. Its utterances comment thread is keyed on
+the URL path (`[/<slug>]`), so renaming or moving the file starts a new thread;
+set `comments_key:` to the old issue's title to keep one. Featured
 tiles on the home page live in `web/data/featured.ts`.
 
 Bootstrap-style carousels (`class="carousel"` + `data-bs-slide`) work

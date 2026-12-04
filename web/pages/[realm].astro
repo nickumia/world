@@ -35,7 +35,7 @@ const pic = (key: string) => `/static/img/${pics[key]}`;
 const fixLink = (link: string) =>
   link === '/coming_soon' ? null : link === '/nlp/syntax' ? '/syntax' : link;
 ---
-<Base title={`Kamutiv Tech | ${titles[realm]}`}>
+<Base title={titles[realm]}>
   <div class="realm-bg" style={`background-image: url(${pic(domain['0'])})`}>
     <section class="paper ui">
       <h1 set:html={domain['1']} />

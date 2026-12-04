@@ -36,7 +36,8 @@ const posts = defineCollection({
   loader: loadPosts,
   schema: z.object({
     title: z.string(),
-    page_title: z.string(),
+    // utterances thread key; only for posts whose thread predates the default "[/url-path]" key.
+    comments_key: z.string().optional(),
     posted_time: z.union([z.string(), z.date()]).transform(String).default(''),
     section: z.enum(['kumia', 'nlp', 'travel', 'general']),
     order: z.number(),

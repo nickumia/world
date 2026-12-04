@@ -10,14 +10,25 @@ import '../styles/global.css';
 import '../styles/content.css'; // post-content styles, after global so they win
 
 interface Props {
-  /** Exact document title. utterances keys comment threads on it. */
-  title: string;
+  /** Page name, e.g. "NLP" -> "NLP | Kamutiv Tech". Omit for the bare brand. */
+  title?: string;
+  /**
+   * utterances thread key (its GitHub issue title). Defaults to "[/url-path]".
+   * utterances picks the first issue whose title *contains* the key, so the
+   * brackets keep one key from matching another ("[/x/1]" vs "[/x/108]").
+   * Pass an explicit key only to keep a thread that already exists.
+   */
+  commentsKey?: string;
   css?: string[];
   fonts?: string[];
   scripts?: string[];
   comments?: boolean;
 }
-const { title, css = [], fonts = [], scripts = [], comments = true } = Astro.props;
+const { title, commentsKey, css = [], fonts = [], scripts = [], comments = true } = Astro.props;
+
+const docTitle = title ? `${title} | Kamutiv Tech` : 'Kamutiv Tech';
+const path = Astro.url.pathname.replace(/(\/index)?(\.html)?\/?$/, '') || '/';
+const issueTerm = commentsKey ?? `[${path}]`;
 
 const year = new Date().getFullYear();
 ---
@@ -26,7 +37,7 @@ const year = new Date().getFullYear();
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{title}</title>
+    <title>{docTitle}</title>
     <link rel="icon" href="/favicon.ico" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -39,7 +50,7 @@ const year = new Date().getFullYear();
     <slot name="head" />
   </head>
   <body>
-    <Navbar title={title} />
+    <Navbar title={docTitle} />
     <div class="page">
       <slot />
     </div>
@@ -70,7 +81,7 @@ const year = new Date().getFullYear();
         is:inline
         src="https://utteranc.es/client.js"
         repo="nickumia/world"
-        issue-term="title"
+        issue-term={issueTerm}
         theme="github-dark-orange"
         crossorigin="anonymous"
         async
