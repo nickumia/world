@@ -116,6 +116,18 @@ items:
       Potatoes are high oxalate (a baked potato is just under 100 mg); shredded, peeled potato is lower but still meaningful, logged as an estimated ~30 mg per cup. Eat with cheese or milk like tofu, and keep the portion modest on tofu days.
       No-salt-added is the right pick: whatever goes on top is the only sodium.
 
+  - id: oatmeal-crumble-strawberry
+    name: Strawberry oatmeal crumble bar
+    unit: bar
+    default_servings: 1
+    order: 53
+    nutrients: { protein_g: 2, sodium_mg: 95, potassium_mg: 73, oxalate_mg: 8, sugar_g: 13, fiber_g: 3, calories_kcal: 140 }
+    notes: |-
+      Nature's Bakery Strawberry Oatmeal Crumble, 1 bar (1.41 oz / 40 g): ~140 kcal, 2 g protein, 3 g fiber, 13 g sugar (12 g of it added), ~73 mg potassium.
+      Sodium is listed anywhere from ~85 to 105 mg per bar, logged as 95: check your box. Calcium and magnesium aren't on the listings; small either way, not counted.
+      Oxalate is an estimate (~8 mg): whole grains (oats, wheat) and strawberry are low-moderate. Fine as a snack, better alongside dairy.
+      Mostly added sugar, so it eats into the sugar cap quickly; one bar is a treat, not a staple.
+
   - id: frozen-mango
     name: Frozen mango
     unit: cup
@@ -253,6 +265,63 @@ items:
     order: 92
     nutrients: { protein_g: 18, calcium_mg: 510, sodium_mg: 375, calories_kcal: 213, magnesium_mg: 18 }
     notes: *pizza
+
+  # ---- alcohol (NOT counted toward fluids: alcohol makes the kidneys dump water)
+  - id: soju
+    name: Soju
+    unit: pour (4 oz)
+    default_servings: 1
+    order: 100
+    nutrients: { sugar_g: 1, calories_kcal: 115 }
+    notes: |-
+      Plain soju, 4 oz at ~16.5% ABV: ~115 kcal, almost all from the alcohol; a trace of sweetener (logged 1 g sugar). Flavored soju (fruit) runs ~10+ g sugar per 4 oz.
+      Not the same as sake (see Sake). ~1 standard drink (~14 g alcohol).
+      Not counted toward Fluids: alcohol makes the kidneys dump water, so have a glass of water with each drink.
+      For stones: alcohol raises uric acid and dehydrates, so keep it occasional and keep the water up.
+
+  - id: sake
+    name: Sake
+    unit: pour (4 oz)
+    default_servings: 1
+    order: 101
+    nutrients: { protein_g: 0.6, calcium_mg: 6, sodium_mg: 2, potassium_mg: 29, magnesium_mg: 7, calories_kcal: 157 }
+    notes: |-
+      Not the same as soju: sake is brewed rice wine (~15% ABV, Japanese); soju is a distilled, diluted spirit (~16-17% ABV for plain bottles, Korean).
+      USDA rice wine (sake), 4 fl oz ≈ 117 g: ~157 kcal, ~6 g carbs (residual starch/sugar, not counted as sugar), traces of potassium and magnesium.
+      ~1 standard drink. Not counted toward Fluids: have a glass of water with it.
+
+  - id: light-lager
+    name: Light lager
+    unit: can (12 oz)
+    default_servings: 1
+    order: 102
+    nutrients: { protein_g: 0.9, calcium_mg: 14, sodium_mg: 14, potassium_mg: 74, magnesium_mg: 18, oxalate_mg: 2, sugar_g: 0.3, calories_kcal: 103 }
+    notes: |-
+      USDA light beer, 12 oz: ~103 kcal, ~6 g carbs, 74 mg potassium, 18 mg magnesium. Oxalate is low for light lagers (~1-3 mg, logged 2); dark beers run higher.
+      Beer has the most purines of these drinks (uric acid), the one to keep most occasional.
+      ~1 standard drink. Not counted toward Fluids: have a glass of water with it.
+
+  - id: hard-cider
+    name: Hard cider
+    unit: can (12 oz)
+    default_servings: 1
+    order: 103
+    nutrients: { sodium_mg: 14, potassium_mg: 192, sugar_g: 21, calories_kcal: 199 }
+    notes: |-
+      USDA hard cider (amber), 12 oz: ~199 kcal, 21 g sugar, 192 mg potassium, 14 mg sodium. Brands range ~140-200 kcal; dry ciders have much less sugar.
+      Low oxalate, low purines, but the sugar counts toward the cap like juice.
+      ~1 standard drink. Not counted toward Fluids: have a glass of water with it.
+
+  - id: spirit-shot
+    name: Rum / gin (one shot)
+    unit: shot (1.5 oz)
+    default_servings: 1
+    order: 104
+    nutrients: { calories_kcal: 97 }
+    notes: |-
+      A standard pour of an 80-proof spirit (rum, gin, vodka, whiskey) is 1.5 oz: ~97 kcal, essentially nothing else. A typical mixed drink has one shot (1 standard drink); strong pours or doubles are two.
+      Not counted toward Fluids: have a glass of water with it.
+      Count the mixer separately (OJ is on the list; tonic and cola are ~30-40 g sugar per can).
 
 targets:
   protein_g:
