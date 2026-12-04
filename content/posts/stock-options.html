@@ -4,36 +4,37 @@ posted_time: August 2020
 section: general
 order: 91002
 css: [options.css]
+scripts: [options.js]
 ---
 <div class="preface">
   <div class="preface-title">Companion</div>
   To <a href="/financial">Redefining Financial Literacy</a>.
 </div>
 
-<h2 class="section-heading">The words</h2>
+<h2 class="section-heading">The building blocks</h2>
 
-<div class="op-table-wrap">
-<table class="op-matrix">
-  <thead>
-    <tr>
-      <th class="op-corner"></th>
-      <th scope="col">CALL <small>the right to buy a stock</small></th>
-      <th scope="col">PUT <small>the right to sell a stock</small></th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <th scope="row">LONG <small>buying an option</small></th>
-      <td>You hold the right to buy</td>
-      <td>You hold the right to sell</td>
-    </tr>
-    <tr>
-      <th scope="row">SHORT <small>selling an option</small></th>
-      <td>You may have to sell</td>
-      <td>You may have to buy</td>
-    </tr>
-  </tbody>
-</table>
+<div class="op-builder" data-builder>
+  <div class="op-group" role="group" aria-label="Your side">
+    <div class="op-group-title">Your side <small>what you did with the option</small></div>
+    <button type="button" data-side="LONG" aria-pressed="true">LONG <small>buying an option</small></button>
+    <button type="button" data-side="SHORT" aria-pressed="false">SHORT <small>selling an option</small></button>
+  </div>
+  <div class="op-op" aria-hidden="true">+</div>
+  <div class="op-group" role="group" aria-label="The option">
+    <div class="op-group-title">The option <small>what it lets the holder do with the stock</small></div>
+    <button type="button" data-type="CALL" aria-pressed="true">CALL <small>the right to buy a stock</small></button>
+    <button type="button" data-type="PUT" aria-pressed="false">PUT <small>the right to sell a stock</small></button>
+  </div>
+  <div class="op-op" aria-hidden="true">=</div>
+  <div class="op-result" aria-live="polite">
+    <div class="op-result-name" data-out="name">LONG CALL</div>
+    <dl>
+      <dt>Outlook</dt><dd data-out="outlook">Bullish</dd>
+      <dt>Risk</dt><dd data-out="risk">Purchase Price</dd>
+      <dt>Reward</dt><dd data-out="reward">♾️</dd>
+    </dl>
+    <p class="op-result-how" data-out="how"><strong>A voucher to buy at the strike.</strong> You paid the premium; worth redeeming only if the stock is <em>above</em> the strike.</p>
+  </div>
 </div>
 
 <h2 class="section-heading">The four basic positions</h2>
@@ -41,13 +42,13 @@ css: [options.css]
 <div class="op-table-wrap">
 <table class="op-table">
   <thead>
-    <tr><th>Position</th><th>Type</th><th>Stock Outlook</th><th>Risk</th><th>Reward</th></tr>
+    <tr><th>Position</th><th>Type</th><th>Stock Outlook</th><th>Risk</th><th>Reward</th><th>How it works</th></tr>
   </thead>
   <tbody>
-    <tr><td>LONG</td><td>CALL</td><td>Bullish</td><td>Purchase Price</td><td>♾️</td></tr>
-    <tr><td>LONG</td><td>PUT</td><td>Bearish</td><td>Purchase Price</td><td>Stock Price ➡️ 0</td></tr>
-    <tr><td>SHORT</td><td>CALL</td><td>Neutral ~ Bearish</td><td>♾️</td><td>Premium received</td></tr>
-    <tr><td>SHORT</td><td>PUT</td><td>Neutral ~ Bullish</td><td>Stock Price ➡️ 0</td><td>Premium received</td></tr>
+    <tr data-pos="LONG CALL"><td>LONG</td><td>CALL</td><td>Bullish</td><td>Purchase Price</td><td>♾️</td><td><strong>A voucher to buy at the strike.</strong> You paid the premium; worth redeeming only if the stock is <em>above</em> the strike.</td></tr>
+    <tr data-pos="LONG PUT"><td>LONG</td><td>PUT</td><td>Bearish</td><td>Purchase Price</td><td>Stock Price ➡️ 0</td><td><strong>A voucher to sell at the strike.</strong> You paid the premium; worth redeeming only if the stock is <em>below</em> the strike.</td></tr>
+    <tr data-pos="SHORT CALL"><td>SHORT</td><td>CALL</td><td>Neutral ~ Bearish</td><td>♾️</td><td>Premium received</td><td><strong>You issued a buy voucher.</strong> You kept the premium; if the stock is <em>above</em> the strike, they redeem it and you must sell.</td></tr>
+    <tr data-pos="SHORT PUT"><td>SHORT</td><td>PUT</td><td>Neutral ~ Bullish</td><td>Stock Price ➡️ 0</td><td>Premium received</td><td><strong>You issued a sell voucher.</strong> You kept the premium; if the stock is <em>below</em> the strike, they redeem it and you must buy.</td></tr>
   </tbody>
 </table>
 </div>
@@ -80,3 +81,18 @@ css: [options.css]
   </mtable>
 </math>
 </div>
+
+<h2 class="section-heading">Under the hood</h2>
+
+<div class="op-layers">
+  <div class="op-layer op-layer-side">
+    <div class="op-layer-label"><strong>Your side</strong>: LONG (you bought the option) or SHORT (you sold it)</div>
+    <div class="op-layer op-layer-option">
+      <div class="op-layer-label"><strong>The option</strong>: CALL (the right to buy) or PUT (the right to sell), at the strike, until expiration</div>
+      <div class="op-layer op-layer-stock">
+        <div class="op-layer-label"><strong>The stock</strong></div>
+      </div>
+    </div>
+  </div>
+</div>
+<p class="op-caption">"Buy" and "sell" happen at two levels: LONG/SHORT is about the option; CALL/PUT is about the stock.</p>
