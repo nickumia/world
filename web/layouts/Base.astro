@@ -27,7 +27,8 @@ interface Props {
 const { title, commentsKey, css = [], fonts = [], scripts = [], comments = true } = Astro.props;
 
 const docTitle = title ? `${title} | Kamutiv Tech` : 'Kamutiv Tech';
-const path = Astro.url.pathname.replace(/(\/index)?(\.html)?\/?$/, '') || '/';
+// Home is "/index": GitHub's issue search ignores punctuation, so "[/]" could never be found again.
+const path = Astro.url.pathname.replace(/(\/index)?(\.html)?\/?$/, '') || '/index';
 const issueTerm = commentsKey ?? `[${path}]`;
 
 const year = new Date().getFullYear();
