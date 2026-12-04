@@ -38,6 +38,8 @@ const posts = defineCollection({
     title: z.string(),
     // utterances thread key; only for posts whose thread predates the default "[/url-path]" key.
     comments_key: z.string().optional(),
+    // false: no utterances comment box (e.g. policy pages).
+    comments: z.boolean().default(true),
     posted_time: z.union([z.string(), z.date()]).transform(String).default(''),
     section: z.enum(['kumia', 'nlp', 'travel', 'general']),
     order: z.number(),
