@@ -13,7 +13,7 @@ import YAML from 'yaml';
 
 const SRC = 'content/nutrition';
 const OUT = 'build/nutrition_knowledge.json';
-const NUTRIENTS = ['protein_g', 'calcium_mg', 'sodium_mg', 'potassium_mg', 'oxalate_mg', 'omega3_mg', 'vitamin_c_mg', 'b12_mcg', 'sugar_g', 'fluid_oz'];
+const NUTRIENTS = ['protein_g', 'calcium_mg', 'sodium_mg', 'potassium_mg', 'oxalate_mg', 'omega3_mg', 'vitamin_c_mg', 'b12_mcg', 'sugar_g', 'magnesium_mg', 'fiber_g', 'calories_kcal', 'fluid_oz'];
 const ITEM_KEYS = ['id', 'name', 'kind', 'unit', 'default_servings', 'order', 'nutrients', 'notes', 'archived'];
 // Targets on values computed from the day's totals rather than logged per item.
 const DERIVED = ['ca_ox_ratio'];

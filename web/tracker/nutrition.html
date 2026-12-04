@@ -93,7 +93,8 @@
         <!-- Plan (read-only: the plan lives in the repo) -->
         <section id="tab-plan" class="tab-panel">
             <div class="bg-white rounded-lg shadow-sm p-4 mb-4 text-sm">
-                <label for="weight" class="block font-medium text-gray-700">Body weight (lb) <span class="font-normal text-gray-400">(private, used for per-lb targets)</span></label>
+                <label for="weight" class="block font-medium text-gray-700">Reference body weight (lb) <span class="font-normal text-gray-400">(private)</span></label>
+                <p class="text-xs text-gray-500">Used for per-lb targets like protein. Update it now and then; it doesn't need to track daily swings.</p>
                 <div class="flex gap-2 mt-1">
                     <input id="weight" type="number" min="50" max="700" step="0.5" class="border rounded-md p-2 w-32">
                     <button id="save-weight" class="px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700">Save</button>
@@ -122,7 +123,8 @@
             ['protein_g', 'Protein', 'g', 'protein'], ['calcium_mg', 'Calcium', 'mg', 'calcium'], ['sodium_mg', 'Sodium', 'mg', 'sodium'],
             ['potassium_mg', 'Potassium', 'mg', 'potassium'], ['oxalate_mg', 'Oxalate (est.)', 'mg', 'oxalate'],
             ['omega3_mg', 'Omega-3 (EPA+DHA)', 'mg', 'omega-3'], ['vitamin_c_mg', 'Vitamin C', 'mg', 'vit C'],
-            ['b12_mcg', 'B12', 'mcg', 'B12'], ['sugar_g', 'Sugar', 'g', 'sugar'], ['fluid_oz', 'Fluids', 'oz', 'fluids'],
+            ['b12_mcg', 'B12', 'mcg', 'B12'], ['sugar_g', 'Sugar', 'g', 'sugar'], ['magnesium_mg', 'Magnesium', 'mg', 'Mg'],
+            ['fiber_g', 'Fiber', 'g', 'fiber'], ['calories_kcal', 'Calories', 'kcal', 'kcal'], ['fluid_oz', 'Fluids', 'oz', 'fluids'],
         ];
         const $ = (id) => document.getElementById(id);
         const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
