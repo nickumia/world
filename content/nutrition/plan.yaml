@@ -246,27 +246,31 @@ items:
       - Sugar: listed last among the actives, so a trace (logged 0.2 g).
       - Vitamin C (amla) and calcium (filler) are too small per dose to count.
 
-  # ---- pizza (cheese only; counted per slice)
+  # ---- pizza (whole slice: crust + sauce + cheese; 1/8 of a 14" hand-tossed pie)
   - id: pizza-light
     name: Pizza slice, light cheese
     unit: slice
     default_servings: 1
     order: 90
-    nutrients: { protein_g: 4, calcium_mg: 125, sodium_mg: 90, potassium_mg: 15, calories_kcal: 51, magnesium_mg: 4 }
+    nutrients: { protein_g: 11.5, calcium_mg: 140, sodium_mg: 600, potassium_mg: 205, oxalate_mg: 10, sugar_g: 4, fiber_g: 2, calories_kcal: 265, magnesium_mg: 25 }
     notes: &pizza |-
       How to tell the cheese level on a baked slice:
       - Light (~0.5-0.75 oz / 15-20 g): red sauce peeks through, thin blistered patches, little oil on top.
       - Standard (~1-1.5 oz / 28-42 g): even unbroken layer ~2-3 mm thick (two stacked quarters), clean cheese pull, slice holds its shape.
       - Heavy / extra (~2-3+ oz / 55-85 g+): 4-5 mm or more, orange oil pooling, tip droops, sauce hidden.
-      Counts the cheese only, as low-moisture mozzarella (see Low-moisture mozzarella). Crust + sauce add a few hundred mg sodium and ~100-150 mg potassium (tomato) per slice that aren't logged here.
-      Cheese calcium still binds oxalate if pizza is eaten near tofu.
+      Counts the whole slice, sized as 1/8 of a 14" hand-tossed pie (~110-140 g). Estimates, built as one base + the cheese:
+      - Crust (~75 g baked, white flour): ~200 kcal, 7 g protein, ~400 mg sodium, ~70 mg potassium, ~15 mg magnesium, ~1.5 g fiber, ~2 g sugar, ~6 mg oxalate.
+      - Sauce (~2 tbsp): ~15 kcal, ~110 mg sodium, ~120 mg potassium, ~2 g sugar, ~0.5 g fiber, ~4 mg oxalate (tomato).
+      - Cheese as low-moisture mozzarella (see Low-moisture mozzarella): light ~0.6 oz, standard ~1.3 oz, heavy ~2.6 oz.
+      Sodium is the big one: even a light slice is ~600 mg, mostly crust. Thin crust is roughly 1/3 less crust; NY/deep dish run larger, so count 1.5 slices.
+      Cheese calcium still binds oxalate if pizza is eaten near tofu, and it covers the slice's own ~10 mg.
 
   - id: pizza-standard
     name: Pizza slice, standard cheese
     unit: slice
     default_servings: 1
     order: 91
-    nutrients: { protein_g: 9, calcium_mg: 255, sodium_mg: 190, potassium_mg: 35, calories_kcal: 106, magnesium_mg: 9 }
+    nutrients: { protein_g: 16.5, calcium_mg: 270, sodium_mg: 700, potassium_mg: 225, oxalate_mg: 10, sugar_g: 4, fiber_g: 2, calories_kcal: 320, magnesium_mg: 30 }
     notes: *pizza
 
   - id: pizza-heavy
@@ -274,7 +278,7 @@ items:
     unit: slice
     default_servings: 1
     order: 92
-    nutrients: { protein_g: 18, calcium_mg: 510, sodium_mg: 375, potassium_mg: 70, calories_kcal: 213, magnesium_mg: 18 }
+    nutrients: { protein_g: 25.5, calcium_mg: 525, sodium_mg: 885, potassium_mg: 260, oxalate_mg: 10, sugar_g: 4, fiber_g: 2, calories_kcal: 430, magnesium_mg: 39 }
     notes: *pizza
 
   # ---- alcohol (NOT counted toward fluids: alcohol makes the kidneys dump water)
