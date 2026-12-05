@@ -66,23 +66,34 @@ items:
     unit: scoop
     default_servings: 0.5
     order: 30
-    nutrients: { protein_g: 24, sodium_mg: 330, calories_kcal: 120 }
+    nutrients: { protein_g: 24, sodium_mg: 330, potassium_mg: 30, calories_kcal: 120 }
     notes: |-
       Unflavored pea protein used as a dry coating on tofu before pan- or air-frying (½ scoop per 2 pieces).
-      Numbers are Anthony's (30 g scoop: 24 g protein, ~330 mg sodium, ~120 kcal); update when you settle on a brand. Naked Pea is the low-sodium option (~110 mg).
+      Numbers are Anthony's (30 g scoop: 24 g protein, ~330 mg sodium, ~120 kcal); update when you settle on a brand. Potassium (~30 mg/scoop) is an estimate: isolates keep little of the pea's potassium. Naked Pea is the low-sodium option (~110 mg).
       Low oxalate. Avoid chocolate/cocoa flavors (high oxalate). Clumps are harmless.
       ~3.5-4x more concentrated than whole split peas (1 scoop ≈ 1.7 cups cooked split peas).
 
   - id: beyond-sausage
-    name: Beyond Sausage
+    name: Beyond Sausage, Brat Original
     unit: link
     default_servings: 1
     order: 40
-    nutrients: { protein_g: 17, calcium_mg: 65, sodium_mg: 475, calories_kcal: 190, fiber_g: 1 }
-    notes: |-
-      17 g protein per link; pea/rice/faba/lentil base (soy-free, low-to-moderate oxalate). Sodium is listed anywhere from ~410 to 600 mg per link depending on source and formulation, logged as 475: check your package. ~180-210 kcal per link (logged 190), ~1 g fiber.
-      Plan is 1 link/day with the pea-coated tofu; 2 links (~34 g) is the no-powder alternative. The 2nd link adds ~$2.50/day and ~475 mg sodium.
+    nutrients: { protein_g: 17, calcium_mg: 70, sodium_mg: 460, potassium_mg: 240, calories_kcal: 210, fiber_g: 1 }
+    notes: &sausage |-
+      Beyond Sausage IV, 1 link (100 g), from the labels:
+      - Brat Original: 210 kcal, 17 g protein, 460 mg sodium, 70 mg calcium, 240 mg potassium, 1 g fiber, <1 g sugar.
+      - Hot Italian: 210 kcal, 17 g protein, 480 mg sodium, 100 mg calcium, 300 mg potassium, 1 g fiber, <1 g sugar.
+      Pea/brown-rice protein base (soy-free, low-to-moderate oxalate). Potassium comes partly from added "potassium salt", which counts the same.
+      Plan is 1 link/day with the pea-coated tofu; 2 links (~34 g) is the no-powder alternative. The 2nd link adds ~$2.50/day and ~460-480 mg sodium.
       On sausage days keep added salt minimal elsewhere.
+
+  - id: beyond-sausage-hot
+    name: Beyond Sausage, Hot Italian
+    unit: link
+    default_servings: 1
+    order: 41
+    nutrients: { protein_g: 17, calcium_mg: 100, sodium_mg: 480, potassium_mg: 300, calories_kcal: 210, fiber_g: 1 }
+    notes: *sausage
 
   # ---- carbs & fruit
   - id: white-rice
@@ -98,9 +109,9 @@ items:
     unit: roll
     default_servings: 1
     order: 51
-    nutrients: { protein_g: 6, calcium_mg: 1, sodium_mg: 330, fiber_g: 1, sugar_g: 1, calories_kcal: 150 }
+    nutrients: { protein_g: 6, calcium_mg: 1, sodium_mg: 330, potassium_mg: 65, fiber_g: 1, sugar_g: 1, calories_kcal: 150 }
     notes: |-
-      Reference: EuroClassic Cristal burger bun, 65 g: 150 kcal, 6 g protein, 330 mg sodium, 1 g fiber, ~1 g sugar, 1.5 g fat.
+      Reference: EuroClassic Cristal burger bun, 65 g: 150 kcal, 6 g protein, 330 mg sodium, 1 g fiber, ~1 g sugar, 1.5 g fat. Potassium (~65 mg) is a USDA estimate for a plain bun that size.
       Mom's homemade roll uses fewer ingredients; a plain roll of similar size should be close on everything except sodium, which depends on the salt she uses. Update this when the recipe is known.
       Wheat has some oxalate (low-moderate for white flour); not counted here.
 
@@ -241,13 +252,13 @@ items:
     unit: slice
     default_servings: 1
     order: 90
-    nutrients: { protein_g: 4, calcium_mg: 125, sodium_mg: 90, calories_kcal: 51, magnesium_mg: 4 }
+    nutrients: { protein_g: 4, calcium_mg: 125, sodium_mg: 90, potassium_mg: 15, calories_kcal: 51, magnesium_mg: 4 }
     notes: &pizza |-
       How to tell the cheese level on a baked slice:
       - Light (~0.5-0.75 oz / 15-20 g): red sauce peeks through, thin blistered patches, little oil on top.
       - Standard (~1-1.5 oz / 28-42 g): even unbroken layer ~2-3 mm thick (two stacked quarters), clean cheese pull, slice holds its shape.
       - Heavy / extra (~2-3+ oz / 55-85 g+): 4-5 mm or more, orange oil pooling, tip droops, sauce hidden.
-      Counts the cheese only, as low-moisture mozzarella (see Low-moisture mozzarella). Crust + sauce add a few hundred mg sodium per slice that isn't logged here.
+      Counts the cheese only, as low-moisture mozzarella (see Low-moisture mozzarella). Crust + sauce add a few hundred mg sodium and ~100-150 mg potassium (tomato) per slice that aren't logged here.
       Cheese calcium still binds oxalate if pizza is eaten near tofu.
 
   - id: pizza-standard
@@ -255,7 +266,7 @@ items:
     unit: slice
     default_servings: 1
     order: 91
-    nutrients: { protein_g: 9, calcium_mg: 255, sodium_mg: 190, calories_kcal: 106, magnesium_mg: 9 }
+    nutrients: { protein_g: 9, calcium_mg: 255, sodium_mg: 190, potassium_mg: 35, calories_kcal: 106, magnesium_mg: 9 }
     notes: *pizza
 
   - id: pizza-heavy
@@ -263,7 +274,7 @@ items:
     unit: slice
     default_servings: 1
     order: 92
-    nutrients: { protein_g: 18, calcium_mg: 510, sodium_mg: 375, calories_kcal: 213, magnesium_mg: 18 }
+    nutrients: { protein_g: 18, calcium_mg: 510, sodium_mg: 375, potassium_mg: 70, calories_kcal: 213, magnesium_mg: 18 }
     notes: *pizza
 
   # ---- alcohol (NOT counted toward fluids: alcohol makes the kidneys dump water)
@@ -340,7 +351,7 @@ targets:
     notes: Sodium pushes calcium into urine (+2,300 mg Na ≈ +40 mg urine Ca).
   potassium_mg:
     min: 3400
-    notes: US adequate intake for adult men (a population "enough" level, not a deficiency line; typical US intake is ~2,500-3,000). For stone formers more is better (offsets sodium, raises urine citrate), so treat it as a direction, not a pass/fail. Fruit (mango especially), OJ, milk and potatoes are the easy sources. Some items have no potassium on file (Beyond Sausage, pea protein, pizza), so the day total reads a bit low.
+    notes: US adequate intake for adult men (a population "enough" level, not a deficiency line; typical US intake is ~2,500-3,000). For stone formers more is better (offsets sodium, raises urine citrate), so treat it as a direction, not a pass/fail. Fruit (mango especially), OJ, milk and potatoes are the easy sources. Pizza counts the cheese only, so pizza days read a bit low.
   oxalate_mg:
     max: 50
     notes: Estimates (tofu's oxalate varies a lot by test). Keep the day under ~50 mg and pair what there is with calcium; see Ca:Ox.
@@ -367,9 +378,10 @@ targets:
   calories_kcal:
     notes: No target on purpose; shown so the bulk phase (+250-300 kcal/day) is visible when it comes.
   # derived: day's calcium ÷ oxalate (by weight)
+  # Display only (no range): with calcium ≥ 1,000 and oxalate ≤ 50 it can't
+  # drop below 20:1, so as a target it only repeated those two.
   ca_ox_ratio:
-    min: 4
-    notes: Calcium and oxalate bind 1:1 by molecule in the gut; ≥ 4:1 by weight leaves margin for everything else competing. Checked on the day's totals, so it only means something if the calcium is actually eaten with the oxalate (cheese or milk with tofu).
+    notes: Display only. Calcium and oxalate bind 1:1 by molecule in the gut, so a high ratio leaves calcium to spare; but it's the day's totals, so it can't show whether the calcium was eaten with the oxalate (cheese or milk with tofu), which is what matters. The calcium and oxalate targets do the real work.
   fluid_oz:
     min: 100
     max: 120
