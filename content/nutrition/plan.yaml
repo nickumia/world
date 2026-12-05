@@ -20,11 +20,11 @@ items:
     unit: piece
     default_servings: 2
     order: 10
-    nutrients: { protein_g: 11, calcium_mg: 260, sodium_mg: 20, oxalate_mg: 16, calories_kcal: 110, magnesium_mg: 40, fiber_g: 1.5 }
+    nutrients: { protein_g: 11, calcium_mg: 260, sodium_mg: 20, potassium_mg: 160, oxalate_mg: 16, calories_kcal: 110, magnesium_mg: 40, fiber_g: 1.5 }
     notes: |-
       House Foods Premium Firm (calcium sulfate set), 1 piece = 135 g; label: 11 g protein, 260 mg calcium, 20 mg sodium.
       Have it as 2 + 2 pieces at different meals rather than the whole pack at once: easier digestion, half the oxalate load per sitting, and ~25-40 g protein per sitting is the useful range.
-      Oxalate is an estimate (~30-100 mg per pack, logged as ~16 mg/piece). Magnesium and fiber are estimates too: USDA calcium-set firm tofu scaled to this brand's lower protein density (~40 mg Mg, ~1.5 g fiber per piece). Calories from the label (110).
+      Oxalate is an estimate (~30-100 mg per pack, logged as ~16 mg/piece). Potassium, magnesium and fiber are estimates too: USDA calcium-set tofu at this brand's protein density (~8 g/100 g) gives ~160 mg potassium, ~40 mg Mg, ~1.5 g fiber per piece. Calories from the label (110).
       The tofu's calcium is protective; the grit risk is soy oxalate + salt. Eat cheese (or milk) with it, and season with herbs/garlic/pepper/citrus rather than heavy salt or soy sauce.
       Give the pairing 3-5 days; persistent grit means something else is driving it (sodium, portion size).
 
@@ -325,10 +325,12 @@ items:
 
 targets:
   protein_g:
-    # per pound of body weight; the weight is a private setting on the page
-    min_per_lb: 0.7
-    max_per_lb: 0.85
-    notes: Body weight (lb) × 0.70-0.85 g/lb. Above ~1.0 g/lb no extra muscle, just more acid load (lower urine pH and citrate).
+    # per pound of body weight; the weight and the phase (maintain | growth)
+    # are private settings on the page. A target with maintain/growth ranges
+    # uses the one for the current phase.
+    maintain: { min_per_lb: 0.55, max_per_lb: 0.7 }
+    growth: { min_per_lb: 0.65, max_per_lb: 0.85 }
+    notes: Body weight (lb) × g/lb. Maintain 0.55-0.70 (≈ 1.2-1.5 g/kg, enough to hold muscle for an active adult). Growth 0.65-0.85 (≈ 1.4-1.9 g/kg; studies see gains level off around 0.73 g/lb, so the low end has some slack). Above ~1.0 g/lb no extra muscle, just more acid load (lower urine pH and citrate).
   calcium_mg:
     min: 1000
     max: 1500
@@ -338,7 +340,7 @@ targets:
     notes: Sodium pushes calcium into urine (+2,300 mg Na ≈ +40 mg urine Ca).
   potassium_mg:
     min: 3400
-    notes: US adequate intake for adult men. For stone formers more is better (offsets sodium, raises urine citrate), so no upper limit. Fruit (mango especially), OJ and milk are the easy sources.
+    notes: US adequate intake for adult men (a population "enough" level, not a deficiency line; typical US intake is ~2,500-3,000). For stone formers more is better (offsets sodium, raises urine citrate), so treat it as a direction, not a pass/fail. Fruit (mango especially), OJ, milk and potatoes are the easy sources. Some items have no potassium on file (Beyond Sausage, pea protein, pizza), so the day total reads a bit low.
   oxalate_mg:
     max: 50
     notes: Estimates (tofu's oxalate varies a lot by test). Keep the day under ~50 mg and pair what there is with calcium; see Ca:Ox.

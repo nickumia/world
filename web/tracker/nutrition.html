@@ -18,7 +18,7 @@
         /* 30-day chart. Categorical slots from the dataviz reference palette
            (validated light-mode set); each nutrient owns a slot for good. */
         .viz-root { --surface-1: #ffffff; --grid: #e5e7eb; --target: #9ca3af; --text-primary: #191919; --text-secondary: #666666;
-            --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; }
+            --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647; }
         .viz-root svg text { font-size: 11px; fill: var(--text-secondary); }
         .chip { border: 1px solid #d1d5db; border-radius: 999px; padding: 2px 10px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; color: #374151; background: #fff; }
         .chip[aria-pressed="true"] { border-color: #6b7280; background: #f3f4f6; }
@@ -99,6 +99,12 @@
                     <input id="weight" type="number" min="50" max="700" step="0.5" class="border rounded-md p-2 w-32">
                     <button id="save-weight" class="px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700">Save</button>
                 </div>
+                <label for="phase" class="block font-medium text-gray-700 mt-4">Phase</label>
+                <p class="text-xs text-gray-500">Picks which range applies to targets that have one per phase (protein).</p>
+                <select id="phase" class="border rounded-md p-2 mt-1">
+                    <option value="maintain">Maintain</option>
+                    <option value="growth">Growth</option>
+                </select>
             </div>
             <p class="text-xs text-gray-500 mb-3">Items, targets and notes come from <code>content/nutrition/</code> in the repo and update on deploy. Past days keep the numbers they were logged with.</p>
             <h2 class="text-lg font-semibold text-gray-900 mb-2">Daily targets</h2>
@@ -193,9 +199,13 @@
             return t;
         }
         // Targets can be absolute (min/max) or per pound of body weight
-        // (min_per_lb/max_per_lb × the private profile weight).
+        // (min_per_lb/max_per_lb × the private profile weight), and can give
+        // one range per phase (maintain/growth, from the private profile).
+        const PHASES = ['maintain', 'growth'];
+        const phase = () => (PHASES.includes(doc.profile?.phase) ? doc.profile.phase : 'growth');
+        const phaseRange = (t) => (t && t[phase()] ? { notes: t.notes, ...t[phase()] } : t);
         function effTarget(key) {
-            const t = doc.targets[key];
+            const t = phaseRange(doc.targets[key]);
             if (!t) return null;
             const w = doc.profile && doc.profile.weight_lb;
             const out = { notes: t.notes, min: t.min, max: t.max };
@@ -227,10 +237,13 @@
         // ---- 30-day chart
         // One axis only: a single nutrient plots in its own units with dotted
         // target lines; several plot as % of their target (100% = the target).
-        const CHART = [['protein_g', 1], ['calcium_mg', 2], ['sodium_mg', 3], ['fluid_oz', 4], ['omega3_mg', 5], ['b12_mcg', 6]];
+        // Omega-3 and B12 come almost entirely from supplements, so a line of
+        // them is flat; they're still tracked, just not charted.
+        const CHART = [['protein_g', 1], ['calcium_mg', 2], ['sodium_mg', 3], ['fluid_oz', 4],
+            ['potassium_mg', 5], ['oxalate_mg', 6], ['sugar_g', 7], ['magnesium_mg', 8]];
         const meta = Object.fromEntries(NUTRIENTS.map(([k, l, u]) => [k, { label: l.replace(/ \(.*\)/, ''), unit: u }]));
         let chartSel = ['protein_g', 'calcium_mg', 'sodium_mg', 'fluid_oz'];
-        try { const saved = JSON.parse(localStorage.getItem('nutrition_chart') || 'null'); if (Array.isArray(saved) && saved.length) chartSel = saved.filter((k) => CHART.some(([c]) => c === k)); } catch {}
+        try { const saved = JSON.parse(localStorage.getItem('nutrition_chart') || 'null'); if (Array.isArray(saved)) { const kept = saved.filter((k) => CHART.some(([c]) => c === k)); if (kept.length) chartSel = kept; } } catch {}
         const color = (k) => `var(--series-${CHART.find(([c]) => c === k)[1]})`;
         function refOf(k) { const t = effTarget(k); return t ? (t.min ?? t.max) : null; }
 
@@ -259,7 +272,7 @@
             const series = chartSel.map((k) => {
                 const ref = refOf(k);
                 const raw = dates.map((d) => (doc.days[d] ? dayTotals(doc.days[d])[k] : null));
-                // % mode caps at 300% so one huge value (e.g. B12 from a supplement) can't flatten the rest; the tooltip keeps the real %
+                // % mode caps at 300% so one huge value (e.g. oxalate on a high day, against its 50 mg cap) can't flatten the rest; the tooltip keeps the real %
                 const vals = single ? raw : raw.map((v) => (v == null || !ref ? null : Math.min(300, (v / ref) * 100)));
                 return { k, ref, raw, vals, skipped: !single && !ref };
             });
@@ -478,10 +491,14 @@
         function renderPlan() {
             const w = doc.profile && doc.profile.weight_lb;
             if (document.activeElement !== $('weight')) $('weight').value = w ?? '';
+            $('phase').value = phase();
             $('targets-list').innerHTML = [...NUTRIENTS, ['ca_ox_ratio', 'Ca : Ox ratio', ': 1']].filter(([k]) => doc.targets[k]).map(([k, l, u]) => {
-                const t = doc.targets[k], r = rangeText(k);
-                const perLb = t.min_per_lb != null || t.max_per_lb != null
-                    ? `<span class="text-gray-500">${[t.min_per_lb, t.max_per_lb].filter((x) => x != null).join('–')} ${u}/lb</span>` : '';
+                const t = phaseRange(doc.targets[k]), r = rangeText(k);
+                const perLbText = (x) => (x.min_per_lb != null || x.max_per_lb != null ? `${[x.min_per_lb, x.max_per_lb].filter((v) => v != null).join('–')} ${u}/lb` : '');
+                const phased = PHASES.every((p) => doc.targets[k][p]);
+                const perLb = phased
+                    ? `<span class="text-gray-500">${PHASES.map((p) => `${p === phase() ? '<b>' : ''}${p} ${perLbText(doc.targets[k][p])}${p === phase() ? '</b>' : ''}`).join(' · ')}</span>`
+                    : perLbText(t) ? `<span class="text-gray-500">${perLbText(t)}</span>` : '';
                 return `<div class="p-3"><div class="flex justify-between gap-3"><span class="font-medium">${esc(l)}</span>
                     <span>${r ? esc(r) + (r.startsWith('set') ? '' : ' ' + u) : '<span class="text-gray-400">no range</span>'} ${perLb}</span></div>
                     ${t.notes ? `<div class="text-xs text-gray-500 mt-1">${esc(t.notes)}</div>` : ''}</div>`;
@@ -496,6 +513,15 @@
         $('save-weight').addEventListener('click', () => {
             const v = $('weight').value;
             post({ action: 'save_profile', weight_lb: v === '' ? null : +v }).then(() => { renderAll(); status('Weight saved', 'ok'); }, () => {});
+        });
+        // Always send the weight too: a lambda from before phases clears the
+        // weight when weight_lb is missing.
+        $('phase').addEventListener('change', (e) => {
+            const w = doc.profile && doc.profile.weight_lb;
+            post({ action: 'save_profile', weight_lb: w ?? null, phase: e.target.value }).then(() => {
+                if (doc.profile?.phase !== e.target.value) { status('Phase not saved: the lambda needs a redeploy', 'error'); renderAll(); }
+                else { renderAll(); status('Phase saved', 'ok'); }
+            }, () => {});
         });
 
         // ---- Notes (tiny, escape-first markdown subset)

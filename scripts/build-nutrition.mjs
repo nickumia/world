@@ -17,7 +17,11 @@ const NUTRIENTS = ['protein_g', 'calcium_mg', 'sodium_mg', 'potassium_mg', 'oxal
 const ITEM_KEYS = ['id', 'name', 'kind', 'unit', 'default_servings', 'order', 'nutrients', 'notes', 'archived'];
 // Targets on values computed from the day's totals rather than logged per item.
 const DERIVED = ['ca_ox_ratio'];
-const TARGET_KEYS = ['min', 'max', 'min_per_lb', 'max_per_lb', 'notes'];
+const BOUNDS = ['min', 'max', 'min_per_lb', 'max_per_lb'];
+// A target can instead give one range per phase; the page uses the one for
+// the private profile's phase (maintain | growth).
+const PHASES = ['maintain', 'growth'];
+const TARGET_KEYS = [...BOUNDS, ...PHASES, 'notes'];
 
 const errors = [];
 const fail = (where, msg) => errors.push(`${where}: ${msg}`);
@@ -58,14 +62,24 @@ for (const [k, raw] of Object.entries(plan.targets || {})) {
   if (!NUTRIENTS.includes(k) && !DERIVED.includes(k)) { fail(where, 'unknown nutrient'); continue; }
   const t = { notes: (raw?.notes ?? '').trim() };
   for (const key of Object.keys(raw || {})) if (!TARGET_KEYS.includes(key)) fail(where, `unknown key "${key}"`);
-  for (const b of ['min', 'max', 'min_per_lb', 'max_per_lb']) {
-    if (raw?.[b] == null) continue;
-    if (!isNum(raw[b]) || raw[b] < 0) fail(where, `${b} must be a number ≥ 0`);
-    t[b] = raw[b];
-  }
-  if (t.min != null && t.max != null && t.min > t.max) fail(where, 'min is above max');
-  if (t.min_per_lb != null && t.max_per_lb != null && t.min_per_lb > t.max_per_lb) fail(where, 'min_per_lb is above max_per_lb');
-  if ((t.min != null || t.max != null) && (t.min_per_lb != null || t.max_per_lb != null)) fail(where, 'use either min/max or min_per_lb/max_per_lb, not both');
+  const phased = PHASES.filter((p) => raw?.[p] != null);
+  if (phased.length && BOUNDS.some((b) => raw?.[b] != null)) fail(where, `use either ${PHASES.join('/')} ranges or a single range, not both`);
+  if (phased.length && phased.length !== PHASES.length) fail(where, `give a range for every phase (${PHASES.join(', ')})`);
+  const range = (src, at, out) => {
+    if (typeof src !== 'object' || Array.isArray(src)) { fail(at, 'must be a map of bounds'); return out; }
+    for (const key of Object.keys(src)) if (!BOUNDS.includes(key)) fail(at, `unknown key "${key}"`);
+    for (const b of BOUNDS) {
+      if (src[b] == null) continue;
+      if (!isNum(src[b]) || src[b] < 0) fail(at, `${b} must be a number ≥ 0`);
+      out[b] = src[b];
+    }
+    if (out.min != null && out.max != null && out.min > out.max) fail(at, 'min is above max');
+    if (out.min_per_lb != null && out.max_per_lb != null && out.min_per_lb > out.max_per_lb) fail(at, 'min_per_lb is above max_per_lb');
+    if ((out.min != null || out.max != null) && (out.min_per_lb != null || out.max_per_lb != null)) fail(at, 'use either min/max or min_per_lb/max_per_lb, not both');
+    return out;
+  };
+  if (phased.length) for (const p of phased) t[p] = range(raw[p], `${where}.${p}`, {});
+  else { const { notes, ...bounds } = raw || {}; range(Object.fromEntries(Object.entries(bounds).filter(([b]) => BOUNDS.includes(b))), where, t); }
   targets[k] = t;
 }
 

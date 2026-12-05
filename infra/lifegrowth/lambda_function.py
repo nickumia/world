@@ -241,7 +241,8 @@ def lambda_handler(event, context):
 #                             content/nutrition/ in the repo and uploaded by CI
 #                             on deploy; read-only here.
 #   nutrition_data.json       personal: what was logged each day, plus a
-#                             private profile (body weight for per-lb targets).
+#                             private profile (body weight for per-lb targets,
+#                             phase: maintain | growth for phased targets).
 # Log entries snapshot the item's nutrients, so editing an item in the repo
 # later doesn't rewrite history.
 # ---------------------------------------------------------------------------
@@ -347,11 +348,18 @@ def apply_nutrition_action(doc, knowledge, body):
             del doc['days'][date]
 
     elif action == 'save_profile':
-        weight = body.get('weight_lb')
-        if weight in (None, ''):
-            doc['profile'].pop('weight_lb', None)
-        else:
-            doc['profile']['weight_lb'] = _num(weight, 'weight_lb', 50, 700)
+        # Only the fields sent are changed.
+        if 'weight_lb' in body:
+            weight = body.get('weight_lb')
+            if weight in (None, ''):
+                doc['profile'].pop('weight_lb', None)
+            else:
+                doc['profile']['weight_lb'] = _num(weight, 'weight_lb', 50, 700)
+        if 'phase' in body:
+            phase = body.get('phase')
+            if phase not in ('maintain', 'growth'):
+                raise ValueError('phase must be maintain or growth')
+            doc['profile']['phase'] = phase
 
     else:
         raise ValueError('Unknown action')
