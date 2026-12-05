@@ -109,11 +109,11 @@ items:
     unit: roll
     default_servings: 1
     order: 51
-    nutrients: { protein_g: 6, calcium_mg: 1, sodium_mg: 330, potassium_mg: 65, fiber_g: 1, sugar_g: 1, calories_kcal: 150 }
+    nutrients: { protein_g: 6, calcium_mg: 1, sodium_mg: 330, potassium_mg: 65, oxalate_mg: 5, fiber_g: 1, sugar_g: 1, calories_kcal: 150 }
     notes: |-
       Reference: EuroClassic Cristal burger bun, 65 g: 150 kcal, 6 g protein, 330 mg sodium, 1 g fiber, ~1 g sugar, 1.5 g fat. Potassium (~65 mg) is a USDA estimate for a plain bun that size.
       Mom's homemade roll uses fewer ingredients; a plain roll of similar size should be close on everything except sodium, which depends on the salt she uses. Update this when the recipe is known.
-      Wheat has some oxalate (low-moderate for white flour); not counted here.
+      Wheat has some oxalate (low-moderate for white flour): logged as an estimated ~5 mg, the same rate as a pizza crust.
 
   - id: hash-browns
     name: Hash browns (no salt added)
@@ -355,7 +355,7 @@ targets:
     notes: Sodium pushes calcium into urine (+2,300 mg Na ≈ +40 mg urine Ca).
   potassium_mg:
     min: 3400
-    notes: US adequate intake for adult men (a population "enough" level, not a deficiency line; typical US intake is ~2,500-3,000). For stone formers more is better (offsets sodium, raises urine citrate), so treat it as a direction, not a pass/fail. Fruit (mango especially), OJ, milk and potatoes are the easy sources. Pizza counts the cheese only, so pizza days read a bit low.
+    notes: US adequate intake for adult men (a population "enough" level, not a deficiency line; typical US intake is ~2,500-3,000). For stone formers more is better (offsets sodium, raises urine citrate), so treat it as a direction, not a pass/fail. Fruit (mango especially), OJ, milk and potatoes are the easy sources; tomato sauce helps a little (a pizza slice is ~200-260 mg).
   oxalate_mg:
     max: 50
     notes: Estimates (tofu's oxalate varies a lot by test). Keep the day under ~50 mg and pair what there is with calcium; see Ca:Ox.
