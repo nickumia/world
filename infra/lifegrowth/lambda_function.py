@@ -139,10 +139,13 @@ def lambda_handler(event, context):
             status, message = denied
             return {'statusCode': status, 'headers': headers, 'body': json.dumps({'error': message})}
 
-        # /nutrition is a separate tool sharing this lambda and its sign-in
+        # /nutrition and /checklist are separate tools sharing this lambda
+        # and its sign-in; /tracker is everything else.
         path = (event.get('resource') or event.get('path') or '').rstrip('/')
         if path.endswith('/nutrition'):
             return handle_nutrition(event, headers)
+        if path.endswith('/checklist'):
+            return handle_checklist(event, headers)
 
         # Handle POST requests
         if event['httpMethod'] == 'POST':
@@ -400,6 +403,173 @@ def handle_nutrition(event, headers):
     except Exception as e:
         print(f"Nutrition error: {type(e).__name__}: {e}")
         return {'statusCode': 500, 'headers': headers, 'body': json.dumps({'error': 'Internal server error'})}
+
+
+# ---------------------------------------------------------------------------
+# Recurring checklist (/checklist)
+#
+# checklist_data.json in the private bucket holds everything, items included:
+# nothing about the list lives in the repo. Each item:
+#   id, name, area, notes, energy (low|medium|high|null), minutes (int|null),
+#   recurrence: {type: interval, days: N}   every N days since last done
+#               {type: daily}               daily, no streaks
+#               {type: window, from: F, to: T}
+#                   monthly window from day F (1..28, or -1 = last day, -2 =
+#                   second to last, ...) to day T (1..31, clamped to the
+#                   month's length); if T comes before F it ends next month.
+#   since: optional YYYY-MM-DD counted as "last done" when nothing later
+#          was checked off here (starting point for new items)
+#   done: completion timestamps (UTC ISO), oldest first
+#   archived: hidden from the main list until unarchived
+# Timestamps are UTC so they can later be lined up with energy check-ins.
+# The page works out what's due in local calendar days.
+# ---------------------------------------------------------------------------
+import uuid
+
+CHECKLIST_FILE = 'checklist_data.json'
+ENERGY_LEVELS = ('low', 'medium', 'high')
+
+
+def _now_iso():
+    return datetime.utcnow().replace(microsecond=0).isoformat() + 'Z'
+
+
+def _int(value, name, lo, hi):
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f'{name} must be a whole number')
+    if not lo <= value <= hi:
+        raise ValueError(f'{name} must be between {lo} and {hi}')
+    return value
+
+
+def get_checklist_doc():
+    doc = _get_json(CHECKLIST_FILE, {})
+    return {'version': 1, 'items': doc.get('items', []), 'metadata': doc.get('metadata', {})}
+
+
+def save_checklist_doc(doc):
+    doc['metadata']['last_updated'] = _now_iso()
+    s3.put_object(Bucket=BUCKET_NAME, Key=CHECKLIST_FILE,
+                  Body=json.dumps(doc, indent=2), ContentType='application/json')
+
+
+def clean_recurrence(rec):
+    if not isinstance(rec, dict):
+        raise ValueError('recurrence is required')
+    kind = rec.get('type')
+    if kind == 'interval':
+        return {'type': 'interval', 'days': _int(rec.get('days'), 'days', 1, 3650)}
+    if kind == 'daily':
+        return {'type': 'daily'}
+    if kind == 'window':
+        start = _int(rec.get('from'), 'window start', -7, 28)
+        if start == 0:
+            raise ValueError('window start must be a day of the month or counted from its end')
+        return {'type': 'window', 'from': start, 'to': _int(rec.get('to'), 'window end', 1, 31)}
+    raise ValueError('recurrence type must be interval, daily or window')
+
+
+def clean_item_fields(item):
+    """The editable fields of an item, validated. Raises ValueError."""
+    if not isinstance(item, dict):
+        raise ValueError('item must be an object')
+    name = _text(item.get('name'), 'name', 120)
+    if not name:
+        raise ValueError('name is required')
+    energy = item.get('energy') or None
+    if energy is not None and energy not in ENERGY_LEVELS:
+        raise ValueError('energy must be low, medium or high')
+    minutes = item.get('minutes')
+    minutes = None if minutes in (None, '') else _int(minutes, 'minutes', 1, 1440)
+    since = item.get('since') or None
+    if since is not None:
+        since = _date(since)
+    return {
+        'name': name,
+        'area': _text(item.get('area'), 'area', 40),
+        'notes': _text(item.get('notes'), 'notes', 2000),
+        'energy': energy,
+        'minutes': minutes,
+        'recurrence': clean_recurrence(item.get('recurrence')),
+        'since': since,
+    }
+
+
+def _find_item(doc, item_id):
+    item = next((i for i in doc['items'] if i.get('id') == item_id), None)
+    if not item:
+        raise ValueError('Unknown item')
+    return item
+
+
+def apply_checklist_action(doc, body):
+    """Mutate the checklist doc for one POSTed action. Raises ValueError on bad input."""
+    action = body.get('action')
+
+    if action == 'save_item':
+        fields = clean_item_fields(body.get('item'))
+        item_id = (body.get('item') or {}).get('id')
+        if item_id:
+            _find_item(doc, item_id).update(fields)
+        else:
+            doc['items'].append({'id': uuid.uuid4().hex[:12], **fields, 'done': [],
+                                 'archived': False, 'created_at': _now_iso()})
+
+    elif action == 'done':
+        _find_item(doc, body.get('item_id'))['done'].append(_now_iso())
+
+    elif action == 'undo_done':
+        # Takes back one completion (the toast's Undo), matched exactly.
+        item = _find_item(doc, body.get('item_id'))
+        if body.get('at') not in item['done']:
+            raise ValueError('That completion is not in the history')
+        item['done'].remove(body.get('at'))
+
+    elif action == 'archive':
+        archived = body.get('archived')
+        if not isinstance(archived, bool):
+            raise ValueError('archived must be true or false')
+        _find_item(doc, body.get('item_id'))['archived'] = archived
+
+    elif action == 'delete_item':
+        item = _find_item(doc, body.get('item_id'))
+        doc['items'].remove(item)
+
+    else:
+        raise ValueError('Unknown action')
+
+
+def handle_checklist(event, headers):
+    return _handle_doc_tool(event, headers, 'Checklist', get_checklist_doc,
+                            save_checklist_doc, apply_checklist_action)
+
+
+def _handle_doc_tool(event, headers, label, load, save, apply):
+    """GET returns the doc; POST applies one action and returns the new doc."""
+    def reply(status, body):
+        return {'statusCode': status, 'headers': headers, 'body': json.dumps(body)}
+    try:
+        method = event['httpMethod']
+        if method == 'GET':
+            return reply(200, load())
+        if method != 'POST':
+            return reply(405, {'error': 'Method not allowed'})
+        try:
+            body = json.loads(event.get('body') or '{}')
+        except json.JSONDecodeError:
+            body = None
+        if not isinstance(body, dict):
+            return reply(400, {'error': 'Body must be a JSON object'})
+        doc = load()
+        try:
+            apply(doc, body)
+        except ValueError as e:
+            return reply(400, {'error': str(e)})
+        save(doc)
+        return reply(200, doc)
+    except Exception as e:
+        print(f"{label} error: {type(e).__name__}: {e}")
+        return reply(500, {'error': 'Internal server error'})
 
 
 def handle_post_request(body, headers):

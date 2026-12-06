@@ -5,5 +5,6 @@
 // Archived (still built and reachable by URL, just not listed): /tracker and
 // /analytics, the life growth tracker. See content/posts/retiring-the-life-tracker.html.
 export const tools = [
+  { name: 'Checklist', link: '/checklist', description: 'Recurring life maintenance: what has come around, no deadlines.' },
   { name: 'Nutrition', link: '/nutrition', description: 'Daily food & habit checklist, totals against targets, history.' },
 ];

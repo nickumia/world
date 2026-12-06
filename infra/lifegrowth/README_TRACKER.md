@@ -64,6 +64,19 @@ sign-in and the private bucket.
 
 POST actions: `log`, `note`, `save_profile`.
 
+## Checklist (`/checklist`)
+
+Recurring life maintenance, on the same lambda and sign-in. Everything,
+the items included, lives in `checklist_data.json` in the private bucket;
+the repo holds only the generic page and code. To load a starting list
+once, keep it in the gitignored `private/checklist-seed.json` and run
+`python3 scripts/seed-checklist.py --s3` (or `--local` for
+`npm run dev:local`). It refuses to replace a list that already has items.
+
+POST actions: `save_item`, `done`, `undo_done`, `archive`, `delete_item`.
+Item shape and recurrence rules are documented above `CHECKLIST_FILE` in
+`lambda_function.py`.
+
 ## Architecture
 
 - **Frontend**: Static HTML/CSS/JavaScript form

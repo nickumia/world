@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Checklist</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Energy runs cool -> warm; high is gold, never red. Fresh = recently
+           done. Nothing here signals "late": ready items just sort higher. */
+        :root { --low: #6f9fd8; --low-bg: #eaf1fa; --medium: #4fa79b; --medium-bg: #e6f3f1;
+                --high: #c99532; --high-bg: #faf1de; --fresh: #6fae78; --fresh-bg: #edf6ee;
+                --sand: #c7a97b; --page: #faf7f2; }
+        body { background: var(--page); }
+        .card { background: #fff; border: 1px solid #ece6dc; border-radius: .75rem; }
+        .pill { display: inline-flex; align-items: center; gap: .35rem; font-size: .72rem; line-height: 1;
+                padding: .3rem .55rem; border-radius: 999px; color: #4b5563; background: #f3f0ea; white-space: nowrap; }
+        .pill .dot { width: .5rem; height: .5rem; border-radius: 999px; }
+        .e-low { background: var(--low-bg); color: #2f5d8f; } .e-low .dot { background: var(--low); }
+        .e-medium { background: var(--medium-bg); color: #2c6b62; } .e-medium .dot { background: var(--medium); }
+        .e-high { background: var(--high-bg); color: #7d5a14; } .e-high .dot { background: var(--high); }
+        .row { display: flex; align-items: center; gap: .85rem; padding: .8rem 1rem; transition: background .5s; }
+        .row + .row { border-top: 1px solid #f1ece4; }
+        .row.flash { background: var(--fresh-bg); }
+        .row .bar { height: 3px; border-radius: 3px; background: #f1ece4; overflow: hidden; margin-top: .4rem; max-width: 12rem; }
+        .row .bar span { display: block; height: 100%; background: var(--sand); opacity: .55; border-radius: 3px; }
+        .row.fresh .bar span { background: var(--fresh); opacity: .7; }
+        /* The check-off button: an empty ring that fills and pops. */
+        .check { position: relative; flex: none; width: 2.1rem; height: 2.1rem; border-radius: 999px;
+                 border: 2px solid #d8cfc1; background: #fff; display: grid; place-items: center;
+                 transition: border-color .2s, background .25s, transform .15s; }
+        .check:hover { border-color: var(--fresh); }
+        .check svg { width: 1.1rem; height: 1.1rem; stroke: #fff; stroke-width: 3; fill: none;
+                     stroke-dasharray: 24; stroke-dashoffset: 24; transition: stroke-dashoffset .35s .1s; }
+        .row.fresh .check { border-color: var(--fresh); }
+        .check.on { background: var(--fresh); border-color: var(--fresh); }
+        .check.on svg { stroke-dashoffset: 0; }
+        .check.pop { animation: pop .45s ease-out; }
+        .check.pop::after { content: ''; position: absolute; inset: -2px; border-radius: 999px;
+                            border: 2px solid var(--fresh); animation: ring .6s ease-out forwards; }
+        @keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
+        @keyframes ring { from { transform: scale(1); opacity: .9; } to { transform: scale(2.3); opacity: 0; } }
+        .spark { position: absolute; width: 5px; height: 5px; border-radius: 999px; pointer-events: none;
+                 animation: spark .6s ease-out forwards; }
+        @keyframes spark { from { transform: translate(0, 0) scale(1); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(.3); opacity: 0; } }
+        .chip { border: 1px solid #e2dacd; border-radius: 999px; padding: .25rem .7rem; font-size: .8rem; color: #57534e; background: #fff; }
+        .chip[aria-pressed="true"] { border-color: #a8957a; background: #f5efe5; color: #292524; }
+        .seg { display: inline-flex; background: #efe9df; border-radius: .5rem; padding: 2px; }
+        .seg button { padding: .3rem .75rem; font-size: .8rem; border-radius: .4rem; color: #57534e; }
+        .seg button[aria-pressed="true"] { background: #fff; color: #1c1917; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+        dialog::backdrop { background: rgba(40, 30, 20, .35); }
+        dialog { border-radius: .9rem; padding: 0; width: min(32rem, calc(100% - 2rem)); }
+        .field label { display: block; font-size: .8rem; font-weight: 600; color: #44403c; margin-bottom: .25rem; }
+        .field input, .field select, .field textarea { width: 100%; border: 1px solid #ddd5c8; border-radius: .5rem; padding: .45rem .6rem; background: #fff; }
+        .daily { display: flex; align-items: center; gap: .7rem; padding: .7rem .9rem; }
+        #toast { transition: opacity .25s, transform .25s; }
+        #toast.hide { opacity: 0; transform: translate(-50%, 1rem); pointer-events: none; }
+        details > summary { list-style: none; cursor: pointer; }
+        details > summary::-webkit-details-marker { display: none; }
+        details[open] > summary .caret { transform: rotate(90deg); }
+        .caret { display: inline-block; transition: transform .15s; color: #a8a29e; }
+        @media (prefers-reduced-motion: reduce) { .check.pop, .check.pop::after, .spark { animation: none; } }
+    </style>
+</head>
+<body class="min-h-screen text-stone-800">
+    <!--NAVBAR-->
+    <!-- Generic page: the items themselves load from the private API after
+         sign-in. Nothing personal lives in this file. -->
+    <div class="container mx-auto px-4 py-6 max-w-3xl">
+        <div class="flex items-end justify-between gap-4 mb-5">
+            <div>
+                <h1 class="text-2xl font-semibold text-stone-900">Checklist</h1>
+                <p id="summary" class="text-stone-600 mt-1">&nbsp;</p>
+            </div>
+            <button id="add" class="shrink-0 px-4 py-2 rounded-lg text-white font-medium" style="background:var(--sand)">+ Add</button>
+        </div>
+
+        <div id="status" class="hidden mb-4 p-3 rounded-md text-sm"></div>
+
+        <section id="daily-wrap" class="hidden mb-5">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-2">Daily</h2>
+            <div id="daily" class="grid gap-2 sm:grid-cols-2"></div>
+        </section>
+
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3 text-sm">
+            <div class="seg" role="group" aria-label="View">
+                <button data-view="list">Everything</button>
+                <button data-view="area">By area</button>
+            </div>
+            <label class="flex items-center gap-2 text-stone-600">Sort
+                <select id="sort" class="border border-stone-300 rounded-md px-2 py-1 bg-white">
+                    <option value="time">What's ready</option>
+                    <option value="energy">Lowest energy first</option>
+                    <option value="quick">Quickest first</option>
+                </select>
+            </label>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 mb-4" role="group" aria-label="Filters">
+            <span class="text-xs text-stone-500 mr-1">Energy</span>
+            <button class="chip" data-energy="low" aria-pressed="false">Low</button>
+            <button class="chip" data-energy="medium" aria-pressed="false">Medium</button>
+            <button class="chip" data-energy="high" aria-pressed="false">High</button>
+            <span class="text-xs text-stone-500 ml-3 mr-1">Time</span>
+            <button class="chip" data-minutes="15" aria-pressed="false">≤ 15 min</button>
+            <button class="chip" data-minutes="30" aria-pressed="false">≤ 30 min</button>
+            <button class="chip" data-minutes="60" aria-pressed="false">≤ 1 hr</button>
+        </div>
+
+        <div id="list"></div>
+        <p id="empty" class="hidden text-center text-stone-500 py-10"></p>
+
+        <details id="archived-wrap" class="hidden mt-8">
+            <summary class="text-sm text-stone-500"><span class="caret">▸</span> Archived (<span id="archived-count"></span>)</summary>
+            <div id="archived" class="card mt-2"></div>
+        </details>
+    </div>
+
+    <dialog id="editor">
+        <form id="edit-form" method="dialog" class="p-5 space-y-4">
+            <h2 id="edit-title" class="text-lg font-semibold">Add item</h2>
+            <div class="field"><label for="f-name">Name</label><input id="f-name" required maxlength="120"></div>
+            <div class="field">
+                <label>Comes around</label>
+                <div class="seg" role="group" aria-label="Recurrence">
+                    <button type="button" data-rec="interval">Every N days</button>
+                    <button type="button" data-rec="daily">Daily</button>
+                    <button type="button" data-rec="window">Monthly window</button>
+                </div>
+                <div data-show="interval" class="mt-2 flex items-center gap-2 text-sm">
+                    every <input id="f-days" type="number" min="1" max="3650" value="7" class="!w-24"> days since it was last done
+                </div>
+                <div data-show="window" class="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                    from <select id="f-from" class="!w-auto"></select> to <select id="f-to" class="!w-auto"></select>
+                    <span class="text-stone-500 text-xs w-full">If the end comes before the start, it runs into the next month.</span>
+                </div>
+                <p data-show="daily" class="mt-2 text-sm text-stone-500">Shows in the Daily strip with “last touched”. No streaks.</p>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div class="field">
+                    <label>Energy</label>
+                    <div class="seg" role="group" aria-label="Energy">
+                        <button type="button" data-fenergy="">–</button>
+                        <button type="button" data-fenergy="low">Low</button>
+                        <button type="button" data-fenergy="medium">Med</button>
+                        <button type="button" data-fenergy="high">High</button>
+                    </div>
+                </div>
+                <div class="field"><label for="f-minutes">Minutes (rough)</label><input id="f-minutes" type="number" min="1" max="1440" placeholder="optional"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div class="field"><label for="f-area">Area</label><input id="f-area" list="areas" maxlength="40" placeholder="optional"><datalist id="areas"></datalist></div>
+                <div class="field"><label for="f-since">Last done, roughly</label><input id="f-since" type="date">
+                    <p class="text-xs text-stone-500 mt-1">Counts until you check it off here.</p></div>
+            </div>
+            <div class="field"><label for="f-notes">Notes</label><textarea id="f-notes" rows="2" maxlength="2000" placeholder="optional"></textarea></div>
+            <div id="f-history" class="hidden text-xs text-stone-500"></div>
+            <div class="flex flex-wrap items-center gap-2 pt-2">
+                <button type="submit" value="save" class="px-4 py-2 rounded-lg text-white font-medium" style="background:var(--sand)">Save</button>
+                <button type="button" id="f-cancel" class="px-3 py-2 rounded-lg text-stone-600 hover:bg-stone-100">Cancel</button>
+                <span class="flex-1"></span>
+                <button type="button" id="f-archive" class="hidden px-3 py-2 rounded-lg text-stone-600 hover:bg-stone-100">Archive</button>
+                <button type="button" id="f-delete" class="hidden px-3 py-2 rounded-lg text-stone-500 hover:bg-stone-100">Delete</button>
+                <span id="f-confirm" class="hidden text-sm">Delete for good?
+                    <button type="button" id="f-delete-yes" class="ml-1 px-2 py-1 rounded bg-stone-700 text-white">Yes, delete</button>
+                    <button type="button" id="f-delete-no" class="px-2 py-1 rounded hover:bg-stone-100">Keep</button></span>
+            </div>
+        </form>
+    </dialog>
+
+    <div id="toast" class="hide fixed left-1/2 bottom-6 -translate-x-1/2 bg-stone-800 text-white text-sm rounded-full pl-4 pr-2 py-2 shadow-lg flex items-center gap-3">
+        <span id="toast-msg"></span>
+        <button id="toast-undo" class="px-3 py-1 rounded-full bg-white/15 hover:bg-white/25">Undo</button>
+    </div>
+
+    <script>window.API_CONFIG = { ENDPOINT: '{{API_ENDPOINT}}' };</script>
+    <script>
+    (() => {
+        const API = window.API_CONFIG.ENDPOINT.replace(/\/tracker\/?$/, '') + '/checklist';
+        const $ = (id) => document.getElementById(id);
+        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+        const ENERGY = { low: 'Low', medium: 'Medium', high: 'High' };
+
+        let items = [];
+        const PREF_KEY = 'checklist_prefs';
+        const prefs = Object.assign({ view: 'list', sort: 'time', energy: [], minutes: null, collapsed: [] },
+            JSON.parse(localStorage.getItem(PREF_KEY) || '{}'));
+        const savePrefs = () => localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
+
+        // ---- Local calendar days ------------------------------------------------
+        // "It's been 9 days" counts dates on your own calendar, not 24-hour blocks:
+        // done at 11pm yesterday is 1 day ago at 8am today.
+        const dayOf = (y, m, d) => Math.round(Date.UTC(y, m, d) / 864e5);
+        const dayOfDate = (dt) => dayOf(dt.getFullYear(), dt.getMonth(), dt.getDate());
+        const dayOfIso = (s) => { const [y, m, d] = s.split('-').map(Number); return dayOf(y, m - 1, d); };
+        const dateOfDay = (n) => { const d = new Date(n * 864e5); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };
+        const fmtDay = (n) => dateOfDay(n).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        const isoOfDay = (n) => { const d = dateOfDay(n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+        const today = () => dayOfDate(new Date());
+        const doneDays = (it) => it.done.map((ts) => dayOfDate(new Date(ts)));
+        function lastDay(it) {
+            const days = doneDays(it);
+            if (it.since) days.push(dayOfIso(it.since));
+            return days.length ? Math.max(...days) : null;
+        }
+        const ago = (d) => d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
+
+        // Monthly window for the month starting at (y, m), as [startDay, endDay].
+        function windowIn(y, m, rec) {
+            const dim = (yy, mm) => new Date(yy, mm + 1, 0).getDate();
+            const start = rec.from > 0 ? dayOf(y, m, rec.from) : dayOf(y, m, dim(y, m) + 1 + rec.from);
+            const startDate = dateOfDay(start);
+            let ey = startDate.getFullYear(), em = startDate.getMonth();
+            if (rec.from < 0 || rec.to < rec.from) { em += 1; if (em > 11) { em = 0; ey += 1; } }
+            return [start, dayOf(ey, em, Math.min(rec.to, dim(ey, em)))];
+        }
+        const ordinal = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
+        const fromLabel = (f) => f > 0 ? `the ${ordinal(f)}` : f === -1 ? 'the last day' : `the ${ordinal(-f)}-to-last day`;
+        function windowLabel(rec) {
+            const wraps = rec.from < 0 || rec.to < rec.from;
+            return `${fromLabel(rec.from)} → the ${ordinal(rec.to)}${wraps ? ' of next month' : ''}`;
+        }
+
+        // Where an item stands today. ready: false = recently done ("fresh");
+        // score orders "what's ready" (higher = nearer the top).
+        function standing(it) {
+            const t = today(), rec = it.recurrence, last = lastDay(it);
+            if (rec.type === 'window') {
+                const now = dateOfDay(t);
+                let open = null, next = null;
+                for (let k = -1; k <= 2; k++) {
+                    const w = windowIn(now.getFullYear(), now.getMonth() + k, rec);
+                    if (w[0] <= t && t <= w[1]) open = w;
+                    if (w[0] > t && (!next || w[0] < next[0])) next = w;
+                }
+                if (open) {
+                    const doneIn = doneDays(it).some((d) => d >= open[0] && d <= open[1]);
+                    return doneIn
+                        ? { ready: false, score: 0, text: 'done for this window', sub: `window closes ${fmtDay(open[1])}`, fill: 1 }
+                        : { ready: true, score: 1.5 + (t - open[0]) * 0.01, text: 'window is open', sub: `until ${fmtDay(open[1])}`, fill: 1 };
+                }
+                const until = next[0] - t;
+                return { ready: false, score: Math.max(0, 0.9 - until / 30), fill: 0,
+                         text: `opens in ${plural(until, 'day')}`, sub: windowLabel(rec) + (last !== null ? ` · last done ${ago(t - last)}` : '') };
+            }
+            if (rec.type === 'daily') {
+                return last === null ? { ready: true, text: 'not touched yet' }
+                    : { ready: t - last > 0, text: t === last ? 'touched today' : `last touched ${ago(t - last)}` };
+            }
+            const n = rec.days;
+            if (last === null) return { ready: true, score: 2, text: 'not checked off here yet', sub: `every ${plural(n, 'day')}`, fill: 1 };
+            const d = t - last, left = n - d;
+            return {
+                ready: left <= 0, score: d / n, fill: Math.min(1, d / n),
+                text: d === 0 ? (doneDays(it).includes(t) ? 'done today' : 'counting from today') : `it's been ${plural(d, 'day')}`,
+                sub: `every ${plural(n, 'day')}` + (left > 0 ? ` · comes around in ${plural(left, 'day')}` : ''),
+            };
+        }
+
+        // ---- API ----------------------------------------------------------------
+        function showStatus(msg) {
+            const el = $('status');
+            el.textContent = msg; el.className = 'mb-4 p-3 rounded-md text-sm bg-amber-50 text-amber-900 border border-amber-200';
+            clearTimeout(showStatus.t); showStatus.t = setTimeout(() => el.classList.add('hidden'), 6000);
+        }
+        async function call(body) {
+            const res = await authFetch(API, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+            items = data.items || [];
+            return data;
+        }
+
+        // ---- Rendering ----------------------------------------------------------
+        const checkSvg = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        const energyPill = (e) => e ? `<span class="pill e-${e}"><span class="dot"></span>${ENERGY[e]}</span>` : '';
+        const minutesPill = (m) => m ? `<span class="pill">${m < 60 ? m + ' min' : (m / 60).toFixed(m % 60 ? 1 : 0) + ' hr'}</span>` : '';
+
+        function row(it) {
+            const s = standing(it), doneToday = lastDay(it) === today() && it.done.length;
+            return `<div class="row ${s.ready ? 'ready' : 'fresh'}" data-id="${it.id}">
+                <button class="check ${doneToday ? 'on' : ''}" data-check="${it.id}" aria-label="Check off ${esc(it.name)}">${checkSvg}</button>
+                <div class="flex-1 min-w-0">
+                    <div class="font-medium text-stone-900 truncate">${esc(it.name)}</div>
+                    <div class="text-sm text-stone-600">${esc(s.text)}${s.sub ? ` <span class="text-stone-400">· ${esc(s.sub)}</span>` : ''}</div>
+                    ${it.notes ? `<div class="text-xs text-stone-500 mt-0.5 truncate">${esc(it.notes)}</div>` : ''}
+                    <div class="bar"><span style="width:${Math.round((s.fill ?? 0) * 100)}%"></span></div>
+                </div>
+                <div class="hidden sm:flex flex-col items-end gap-1">${energyPill(it.energy)}${minutesPill(it.minutes)}</div>
+                <button class="p-2 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
+            </div>`;
+        }
+
+        function dailyCard(it) {
+            const s = standing(it), on = lastDay(it) === today() && it.done.length;
+            return `<div class="card daily" data-id="${it.id}">
+                <button class="check ${on ? 'on' : ''}" data-check="${it.id}" aria-label="Touch ${esc(it.name)}">${checkSvg}</button>
+                <div class="flex-1 min-w-0"><div class="font-medium truncate">${esc(it.name)}</div>
+                    <div class="text-xs text-stone-500">${esc(s.text)}</div></div>
+                <button class="p-1 text-stone-400 hover:text-stone-700" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
+            </div>`;
+        }
+
+        const energyRank = { low: 0, medium: 1, high: 2 };
+        function sorted(list) {
+            const sc = new Map(list.map((it) => [it.id, standing(it).score]));
+            const byReady = (a, b) => sc.get(b.id) - sc.get(a.id) || a.name.localeCompare(b.name);
+            const nullLast = (v) => v ?? Infinity;
+            return list.slice().sort((a, b) =>
+                prefs.sort === 'energy' ? nullLast(energyRank[a.energy]) - nullLast(energyRank[b.energy]) || byReady(a, b)
+                : prefs.sort === 'quick' ? nullLast(a.minutes) - nullLast(b.minutes) || byReady(a, b)
+                : byReady(a, b));
+        }
+        const passes = (it) => (!prefs.energy.length || prefs.energy.includes(it.energy))
+            && (!prefs.minutes || (it.minutes && it.minutes <= prefs.minutes));
+
+        function render() {
+            const active = items.filter((it) => !it.archived);
+            const daily = active.filter((it) => it.recurrence.type === 'daily');
+            const main = active.filter((it) => it.recurrence.type !== 'daily');
+            const archived = items.filter((it) => it.archived);
+
+            const fresh = main.filter((it) => !standing(it).ready).length;
+            const dailyDone = daily.filter((it) => lastDay(it) === today() && it.done.length).length;
+            $('summary').innerHTML = main.length
+                ? (fresh === main.length ? `<span style="color:var(--fresh)">✓</span> All ${main.length} caught up` : `${fresh} of ${main.length} caught up`)
+                  + (daily.length ? ` <span class="text-stone-400">·</span> daily ${dailyDone} of ${daily.length} today` : '')
+                : 'Nothing here yet. Add the first thing to keep in view.';
+
+            $('daily-wrap').classList.toggle('hidden', !daily.length);
+            $('daily').innerHTML = daily.sort((a, b) => a.name.localeCompare(b.name)).map(dailyCard).join('');
+
+            const shown = sorted(main.filter(passes));
+            if (prefs.view === 'area') {
+                const groups = new Map();
+                shown.forEach((it) => { const a = it.area || 'No area'; groups.set(a, [...(groups.get(a) || []), it]); });
+                const names = [...groups.keys()].sort((a, b) => (a === 'No area') - (b === 'No area') || a.localeCompare(b));
+                $('list').innerHTML = names.map((a) => {
+                    const g = groups.get(a), ready = g.filter((it) => standing(it).ready).length;
+                    return `<details class="mb-3" data-area="${esc(a)}" ${prefs.collapsed.includes(a) ? '' : 'open'}>
+                        <summary class="flex items-center gap-2 px-1 py-1 text-sm font-semibold text-stone-700">
+                            <span class="caret">▸</span>${esc(a)}
+                            <span class="font-normal text-stone-400">${g.length}${ready ? ` · ${ready} ready` : ''}</span></summary>
+                        <div class="card mt-1">${g.map(row).join('')}</div></details>`;
+                }).join('');
+            } else {
+                $('list').innerHTML = shown.length ? `<div class="card">${shown.map(row).join('')}</div>` : '';
+            }
+            $('empty').classList.toggle('hidden', !!shown.length || !main.length);
+            $('empty').textContent = 'Nothing matches these filters.';
+
+            $('archived-wrap').classList.toggle('hidden', !archived.length);
+            $('archived-count').textContent = archived.length;
+            $('archived').innerHTML = archived.sort((a, b) => a.name.localeCompare(b.name)).map((it) =>
+                `<div class="row"><div class="flex-1 text-stone-600">${esc(it.name)}</div>
+                 <button class="text-sm px-3 py-1 rounded-md hover:bg-stone-100" data-unarchive="${it.id}">Unarchive</button>
+                 <button class="p-2 rounded-md text-stone-400 hover:text-stone-700" data-edit="${it.id}" aria-label="Edit">✎</button></div>`).join('');
+
+            document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === prefs.view));
+            document.querySelectorAll('[data-energy]').forEach((b) => b.setAttribute('aria-pressed', prefs.energy.includes(b.dataset.energy)));
+            document.querySelectorAll('[data-minutes]').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.minutes) === prefs.minutes));
+            $('sort').value = prefs.sort;
+            $('areas').innerHTML = [...new Set(items.map((it) => it.area).filter(Boolean))].sort().map((a) => `<option value="${esc(a)}">`).join('');
+        }
+
+        // ---- Checking off -------------------------------------------------------
+        let toastTimer, undoFn;
+        function toast(msg, undo) {
+            $('toast-msg').textContent = msg; undoFn = undo;
+            $('toast-undo').classList.toggle('hidden', !undo);
+            $('toast').classList.remove('hide');
+            clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.add('hide'), 6000);
+        }
+        $('toast-undo').addEventListener('click', () => { $('toast').classList.add('hide'); undoFn && undoFn(); });
+
+        function celebrate(btn) {
+            btn.classList.add('on', 'pop');
+            btn.closest('.row, .daily')?.classList.add('flash');
+            const colors = ['var(--fresh)', 'var(--sand)', 'var(--medium)', 'var(--low)', 'var(--high)'];
+            for (let i = 0; i < 8; i++) {
+                const s = document.createElement('span'), a = (i / 8) * Math.PI * 2;
+                s.className = 'spark';
+                s.style.cssText = `left:calc(50% - 2.5px);top:calc(50% - 2.5px);background:${colors[i % 5]};--dx:${Math.cos(a) * 26}px;--dy:${Math.sin(a) * 26}px`;
+                btn.appendChild(s); setTimeout(() => s.remove(), 700);
+            }
+        }
+        const NICE = ['Nice.', 'Done.', 'That\'s taken care of.', 'Good one.', 'Lovely.'];
+
+        async function checkOff(id, btn) {
+            const it = items.find((x) => x.id === id);
+            if (lastDay(it) === today() && it.done.length) {
+                const at = it.done[it.done.length - 1];
+                toast(`${it.name}: already checked off today.`, () => undo(id, at));
+                return;
+            }
+            celebrate(btn);
+            try {
+                const before = new Set(it.done);
+                await call({ action: 'done', item_id: id });
+                const at = items.find((x) => x.id === id).done.find((ts) => !before.has(ts));
+                toast(`${NICE[Math.floor(Math.random() * NICE.length)]} ${it.name}`, () => undo(id, at));
+                setTimeout(render, 750);
+            } catch (e) { showStatus(e.message); render(); }
+        }
+        async function undo(id, at) {
+            try { await call({ action: 'undo_done', item_id: id, at }); render(); }
+            catch (e) { showStatus(e.message); }
+        }
+
+        document.addEventListener('click', (e) => {
+            const t = e.target.closest('button');
+            if (!t) return;
+            if (t.dataset.check) checkOff(t.dataset.check, t);
+            else if (t.dataset.edit) openEditor(items.find((x) => x.id === t.dataset.edit));
+            else if (t.dataset.unarchive) call({ action: 'archive', item_id: t.dataset.unarchive, archived: false }).then(render, (err) => showStatus(err.message));
+            else if (t.dataset.view) { prefs.view = t.dataset.view; savePrefs(); render(); }
+            else if (t.dataset.energy) {
+                const v = t.dataset.energy;
+                prefs.energy = prefs.energy.includes(v) ? prefs.energy.filter((x) => x !== v) : [...prefs.energy, v];
+                savePrefs(); render();
+            } else if (t.dataset.minutes) {
+                const v = Number(t.dataset.minutes); prefs.minutes = prefs.minutes === v ? null : v; savePrefs(); render();
+            }
+        });
+        $('sort').addEventListener('change', (e) => { prefs.sort = e.target.value; savePrefs(); render(); });
+        $('list').addEventListener('toggle', (e) => {
+            const a = e.target.dataset?.area; if (!a) return;
+            prefs.collapsed = prefs.collapsed.filter((x) => x !== a).concat(e.target.open ? [] : [a]); savePrefs();
+        }, true);
+
+        // ---- Add / edit ---------------------------------------------------------
+        let editing = null, recType = 'interval', fEnergy = '';
+        $('f-from').innerHTML = [...Array(28)].map((_, i) => `<option value="${i + 1}">the ${ordinal(i + 1)}</option>`).join('')
+            + [-1, -2, -3].map((v) => `<option value="${v}">${fromLabel(v)}</option>`).join('');
+        $('f-to').innerHTML = [...Array(31)].map((_, i) => `<option value="${i + 1}">the ${ordinal(i + 1)}</option>`).join('');
+
+        function setRec(type) {
+            recType = type;
+            document.querySelectorAll('[data-rec]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.rec === type));
+            document.querySelectorAll('[data-show]').forEach((el) => el.classList.toggle('hidden', el.dataset.show !== type));
+        }
+        function setEnergy(v) {
+            fEnergy = v;
+            document.querySelectorAll('[data-fenergy]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.fenergy === v));
+        }
+        document.querySelectorAll('[data-rec]').forEach((b) => b.addEventListener('click', () => setRec(b.dataset.rec)));
+        document.querySelectorAll('[data-fenergy]').forEach((b) => b.addEventListener('click', () => setEnergy(b.dataset.fenergy)));
+
+        function openEditor(it) {
+            editing = it || null;
+            const r = it?.recurrence || { type: 'interval', days: 7 };
+            $('edit-title').textContent = it ? 'Edit item' : 'Add item';
+            $('f-name').value = it?.name || '';
+            $('f-days').value = r.days || 7;
+            $('f-from').value = r.from ?? -1;
+            $('f-to').value = r.to ?? 2;
+            $('f-minutes').value = it?.minutes || '';
+            $('f-area').value = it?.area || '';
+            $('f-notes').value = it?.notes || '';
+            $('f-since').value = it?.since || '';
+            setRec(r.type); setEnergy(it?.energy || '');
+            const hist = (it?.done || []).slice(-6).reverse().map((ts) => new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }));
+            $('f-history').classList.toggle('hidden', !hist.length);
+            $('f-history').textContent = hist.length ? `Checked off here: ${hist.join(', ')}${it.done.length > 6 ? ', …' : ''}` : '';
+            $('f-archive').classList.toggle('hidden', !it);
+            $('f-archive').textContent = it?.archived ? 'Unarchive' : 'Archive';
+            $('f-delete').classList.toggle('hidden', !it);
+            $('f-confirm').classList.add('hidden');
+            $('editor').showModal();
+            $('f-name').focus();
+        }
+        $('add').addEventListener('click', () => openEditor(null));
+        $('f-cancel').addEventListener('click', () => $('editor').close());
+        $('f-archive').addEventListener('click', async () => {
+            try { await call({ action: 'archive', item_id: editing.id, archived: !editing.archived }); $('editor').close(); render(); }
+            catch (e) { showStatus(e.message); }
+        });
+        $('f-delete').addEventListener('click', () => { $('f-delete').classList.add('hidden'); $('f-confirm').classList.remove('hidden'); });
+        $('f-delete-no').addEventListener('click', () => { $('f-delete').classList.remove('hidden'); $('f-confirm').classList.add('hidden'); });
+        $('f-delete-yes').addEventListener('click', async () => {
+            try { await call({ action: 'delete_item', item_id: editing.id }); $('editor').close(); render(); }
+            catch (e) { showStatus(e.message); }
+        });
+        $('edit-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const recurrence = recType === 'interval' ? { type: 'interval', days: Number($('f-days').value) }
+                : recType === 'window' ? { type: 'window', from: Number($('f-from').value), to: Number($('f-to').value) }
+                : { type: 'daily' };
+            const item = {
+                id: editing?.id, name: $('f-name').value, recurrence, energy: fEnergy || null,
+                minutes: $('f-minutes').value ? Number($('f-minutes').value) : null,
+                area: $('f-area').value, notes: $('f-notes').value, since: $('f-since').value || null,
+            };
+            try { await call({ action: 'save_item', item }); $('editor').close(); render(); }
+            catch (err) { showStatus(err.message); }
+        });
+
+        // Re-render at midnight-ish and when coming back to the tab, so "today" stays true.
+        document.addEventListener('visibilitychange', () => { if (!document.hidden && items.length) render(); });
+
+        call().then(render, (e) => showStatus(e.message));
+    })();
+    </script>
+</body>
+</html>

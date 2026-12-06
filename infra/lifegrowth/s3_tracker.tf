@@ -326,6 +326,79 @@ resource "aws_api_gateway_integration_response" "nutrition_options" {
   depends_on = [aws_api_gateway_method_response.nutrition_options, aws_api_gateway_integration.nutrition_options]
 }
 
+# More tools on the same lambda, one API path each (/checklist, ...), routed
+# by path inside the lambda like /nutrition. Add a name to tool_paths for a
+# new tool. (/nutrition predates this block and keeps its own resources.)
+locals {
+  tool_paths = ["checklist"]
+  tool_methods = {
+    for pair in setproduct(local.tool_paths, local.http_methods) :
+    "${pair[0]}/${pair[1]}" => { tool = pair[0], method = pair[1] }
+  }
+  tool_lambda_methods = { for k, v in local.tool_methods : k => v if v.method != "OPTIONS" }
+}
+
+resource "aws_api_gateway_resource" "tool" {
+  for_each    = toset(local.tool_paths)
+  rest_api_id = aws_api_gateway_rest_api.life_tracker_api.id
+  parent_id   = aws_api_gateway_rest_api.life_tracker_api.root_resource_id
+  path_part   = each.key
+}
+
+resource "aws_api_gateway_method" "tool" {
+  for_each      = local.tool_methods
+  rest_api_id   = aws_api_gateway_rest_api.life_tracker_api.id
+  resource_id   = aws_api_gateway_resource.tool[each.value.tool].id
+  http_method   = each.value.method
+  authorization = "NONE"
+}
+
+resource "aws_api_gateway_integration" "tool" {
+  for_each                = local.tool_lambda_methods
+  rest_api_id             = aws_api_gateway_rest_api.life_tracker_api.id
+  resource_id             = aws_api_gateway_resource.tool[each.value.tool].id
+  http_method             = aws_api_gateway_method.tool[each.key].http_method
+  type                    = "AWS_PROXY"
+  integration_http_method = "POST"
+  uri                     = aws_lambda_function.life_tracker_lambda.invoke_arn
+}
+
+resource "aws_api_gateway_integration" "tool_options" {
+  for_each          = toset(local.tool_paths)
+  rest_api_id       = aws_api_gateway_rest_api.life_tracker_api.id
+  resource_id       = aws_api_gateway_resource.tool[each.key].id
+  http_method       = aws_api_gateway_method.tool["${each.key}/OPTIONS"].http_method
+  type              = "MOCK"
+  request_templates = { "application/json" = "{\"statusCode\": 200}" }
+}
+
+resource "aws_api_gateway_method_response" "tool_options" {
+  for_each    = toset(local.tool_paths)
+  rest_api_id = aws_api_gateway_rest_api.life_tracker_api.id
+  resource_id = aws_api_gateway_resource.tool[each.key].id
+  http_method = aws_api_gateway_method.tool["${each.key}/OPTIONS"].http_method
+  status_code = "200"
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Headers" = true
+    "method.response.header.Access-Control-Allow-Methods" = true
+    "method.response.header.Access-Control-Allow-Origin"  = true
+  }
+}
+
+resource "aws_api_gateway_integration_response" "tool_options" {
+  for_each    = toset(local.tool_paths)
+  rest_api_id = aws_api_gateway_rest_api.life_tracker_api.id
+  resource_id = aws_api_gateway_resource.tool[each.key].id
+  http_method = aws_api_gateway_method.tool["${each.key}/OPTIONS"].http_method
+  status_code = "200"
+  response_parameters = {
+    "method.response.header.Access-Control-Allow-Headers" = "'Content-Type,Authorization'"
+    "method.response.header.Access-Control-Allow-Methods" = "'GET,POST,OPTIONS'"
+    "method.response.header.Access-Control-Allow-Origin"  = "'*'"
+  }
+  depends_on = [aws_api_gateway_method_response.tool_options, aws_api_gateway_integration.tool_options]
+}
+
 resource "aws_api_gateway_deployment" "life_tracker_deployment" {
   rest_api_id = aws_api_gateway_rest_api.life_tracker_api.id
 
@@ -346,6 +419,12 @@ resource "aws_api_gateway_deployment" "life_tracker_deployment" {
       aws_api_gateway_integration.nutrition_options.id,
       aws_api_gateway_method_response.nutrition_options.id,
       aws_api_gateway_integration_response.nutrition_options.id,
+      values(aws_api_gateway_resource.tool)[*].id,
+      values(aws_api_gateway_method.tool)[*].id,
+      values(aws_api_gateway_integration.tool)[*].id,
+      values(aws_api_gateway_integration.tool_options)[*].id,
+      values(aws_api_gateway_method_response.tool_options)[*].id,
+      values(aws_api_gateway_integration_response.tool_options)[*].id,
     ]))
   }
 
