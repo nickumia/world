@@ -13,6 +13,9 @@ s3 = boto3.client('s3')
 BUCKET_NAME = os.environ.get('S3_BUCKET_NAME')
 DATA_FILE = 'life_tracker_data.json'
 DEBUG = os.environ.get('DEBUG', 'false').lower() == 'true'
+# The life tracker (/tracker) is archived: its data stays readable, but new
+# entries are refused unless Terraform sets tracker_accepts_entries = true.
+TRACKER_ACCEPTS_ENTRIES = os.environ.get('TRACKER_ACCEPTS_ENTRIES', 'false').lower() == 'true'
 
 # Google sign-in. Every non-OPTIONS request must carry
 #   Authorization: Bearer <Google ID token>
@@ -137,11 +140,15 @@ def lambda_handler(event, context):
             return {'statusCode': status, 'headers': headers, 'body': json.dumps({'error': message})}
 
         # /nutrition is a separate tool sharing this lambda and its sign-in
-        if (event.get('resource') or event.get('path') or '').rstrip('/').endswith('/nutrition'):
+        path = (event.get('resource') or event.get('path') or '').rstrip('/')
+        if path.endswith('/nutrition'):
             return handle_nutrition(event, headers)
 
         # Handle POST requests
         if event['httpMethod'] == 'POST':
+            if not TRACKER_ACCEPTS_ENTRIES:
+                return {'statusCode': 403, 'headers': headers,
+                        'body': json.dumps({'error': 'The life tracker is archived; new entries are turned off.'})}
             # AWS Lambda body parsing
             try:
                 body = json.loads(event['body'])

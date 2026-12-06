@@ -135,6 +135,8 @@ resource "aws_lambda_function" "life_tracker_lambda" {
       GOOGLE_CLIENT_ID = var.google_client_id
       ALLOWED_EMAILS   = join(",", var.allowed_emails)
       DEBUG            = "false"
+      # Archived life tracker: reads stay on, writes only when re-enabled.
+      TRACKER_ACCEPTS_ENTRIES = var.tracker_accepts_entries ? "true" : "false"
     }
   }
 

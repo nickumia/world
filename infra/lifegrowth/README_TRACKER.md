@@ -12,6 +12,15 @@ A simple web-based data entry system for tracking interactions, value statements
 > (`lifegrowth`) uses VCS-driven runs, set its working directory to
 > `infra/lifegrowth`.
 
+## Archived (December 2026)
+
+The life tracker itself (`/tracker`, `/analytics`) is retired and no longer
+listed on `/tools`. Its data and pages stay: reads work as before, behind
+sign-in. New entries are refused unless the Terraform variable
+`tracker_accepts_entries` is set to `true`, which needs no code change. The
+lambda keeps running either way because `/nutrition`, `/checklist` and
+`/energy` share it.
+
 ## Sign-in
 
 Only allow-listed Google accounts can use the API. The pages (`/tracker`,

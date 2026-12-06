@@ -21,6 +21,12 @@ variable "allowed_emails" {
   }
 }
 
+variable "tracker_accepts_entries" {
+  description = "The life tracker (/tracker) is archived. false: its data stays readable but new entries are refused. true: the forms work again."
+  type        = bool
+  default     = false
+}
+
 variable "environment" {
   description = "Environment name"
   type        = string
