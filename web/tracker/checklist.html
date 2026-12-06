@@ -8,7 +8,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         /* Energy runs cool -> warm; high is gold, never red. Fresh = recently
-           done. Nothing here signals "late": ready items just sort higher. */
+           done. Nothing here signals "late": open items just sort higher. */
         :root { --low: #6f9fd8; --low-bg: #eaf1fa; --medium: #4fa79b; --medium-bg: #e6f3f1;
                 --high: #c99532; --high-bg: #faf1de; --fresh: #6fae78; --fresh-bg: #edf6ee;
                 --sand: #c7a97b; --page: #faf7f2; }
@@ -49,6 +49,8 @@
         .seg { display: inline-flex; background: #efe9df; border-radius: .5rem; padding: 2px; }
         .seg button { padding: .3rem .75rem; font-size: .8rem; border-radius: .4rem; color: #57534e; }
         .seg button[aria-pressed="true"] { background: #fff; color: #1c1917; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+        .tab[aria-selected="true"] { background: #fff; color: #1c1917; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+        .panel { display: none; } .panel.active { display: block; }
         dialog::backdrop { background: rgba(40, 30, 20, .35); }
         dialog { border-radius: .9rem; padding: 0; width: min(32rem, calc(100% - 2rem)); }
         .field label { display: block; font-size: .8rem; font-weight: 600; color: #44403c; margin-bottom: .25rem; }
@@ -76,8 +78,14 @@
             <button id="add" class="shrink-0 px-4 py-2 rounded-lg text-white font-medium" style="background:var(--sand)">+ Add</button>
         </div>
 
+        <div class="flex gap-1 mb-5 bg-stone-200/70 rounded-lg p-1 text-sm font-medium" role="tablist">
+            <button class="tab flex-1 py-2 rounded-md" role="tab" data-tab="list">Checklist</button>
+            <button class="tab flex-1 py-2 rounded-md" role="tab" data-tab="history">History</button>
+        </div>
+
         <div id="status" class="hidden mb-4 p-3 rounded-md text-sm"></div>
 
+        <div id="panel-list" class="panel">
         <section id="daily-wrap" class="hidden mb-5">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-2">Daily</h2>
             <div id="daily" class="grid gap-2 sm:grid-cols-2"></div>
@@ -90,7 +98,7 @@
             </div>
             <label class="flex items-center gap-2 text-stone-600">Sort
                 <select id="sort" class="border border-stone-300 rounded-md px-2 py-1 bg-white">
-                    <option value="time">What's ready</option>
+                    <option value="time">What's open</option>
                     <option value="energy">Lowest energy first</option>
                     <option value="quick">Quickest first</option>
                 </select>
@@ -114,6 +122,17 @@
             <summary class="text-sm text-stone-500"><span class="caret">▸</span> Archived (<span id="archived-count"></span>)</summary>
             <div id="archived" class="card mt-2"></div>
         </details>
+        </div>
+
+        <div id="panel-history" class="panel">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-sm">
+                <label class="flex items-center gap-2 text-stone-600">Item
+                    <select id="history-item" class="border border-stone-300 rounded-md px-2 py-1 bg-white max-w-[16rem]"></select>
+                </label>
+                <span id="history-count" class="text-stone-500"></span>
+            </div>
+            <div id="history"></div>
+        </div>
     </div>
 
     <dialog id="editor">
@@ -205,6 +224,7 @@
             return days.length ? Math.max(...days) : null;
         }
         const ago = (d) => d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
+        const opensIn = (n) => n === 1 ? 'opens tomorrow' : `opens in ${plural(n, 'day')}`;
 
         // Monthly window for the month starting at (y, m), as [startDay, endDay].
         function windowIn(y, m, rec) {
@@ -222,8 +242,10 @@
             return `${fromLabel(rec.from)} → the ${ordinal(rec.to)}${wraps ? ' of next month' : ''}`;
         }
 
-        // Where an item stands today. ready: false = recently done ("fresh");
-        // score orders "what's ready" (higher = nearer the top).
+        // Where an item stands today, in one vocabulary everywhere: an item is
+        // "open" (its cycle or window has come around) or "done" (and then
+        // "opens in N days"). ready = open. score orders "what's open"
+        // (higher = nearer the top).
         function standing(it) {
             const t = today(), rec = it.recurrence, last = lastDay(it);
             if (rec.type === 'window') {
@@ -237,25 +259,23 @@
                 if (open) {
                     const doneIn = doneDays(it).some((d) => d >= open[0] && d <= open[1]);
                     return doneIn
-                        ? { ready: false, score: 0, text: 'done for this window', sub: `window closes ${fmtDay(open[1])}`, fill: 1 }
-                        : { ready: true, score: 1.5 + (t - open[0]) * 0.01, text: 'window is open', sub: `until ${fmtDay(open[1])}`, fill: 1 };
+                        ? { ready: false, score: 0, text: opensIn(next[0] - t), sub: windowLabel(rec), fill: 1 }
+                        : { ready: true, score: 1.5 + (t - open[0]) * 0.01, text: 'open', sub: `until ${fmtDay(open[1])}`, fill: 1 };
                 }
                 const until = next[0] - t;
                 return { ready: false, score: Math.max(0, 0.9 - until / 30), fill: 0,
-                         text: `opens in ${plural(until, 'day')}`, sub: windowLabel(rec) + (last !== null ? ` · last done ${ago(t - last)}` : '') };
+                         text: opensIn(until), sub: windowLabel(rec) + (last !== null ? ` · last done ${ago(t - last)}` : '') };
             }
             if (rec.type === 'daily') {
                 return last === null ? { ready: true, text: 'not touched yet' }
                     : { ready: t - last > 0, text: t === last ? 'touched today' : `last touched ${ago(t - last)}` };
             }
             const n = rec.days;
-            if (last === null) return { ready: true, score: 2, text: 'not checked off here yet', sub: `every ${plural(n, 'day')}`, fill: 1 };
+            if (last === null) return { ready: true, score: 2, text: 'open', sub: `not done yet · every ${plural(n, 'day')}`, fill: 1 };
             const d = t - last, left = n - d;
-            return {
-                ready: left <= 0, score: d / n, fill: Math.min(1, d / n),
-                text: d === 0 ? (doneDays(it).includes(t) ? 'done today' : 'counting from today') : `it's been ${plural(d, 'day')}`,
-                sub: `every ${plural(n, 'day')}` + (left > 0 ? ` · comes around in ${plural(left, 'day')}` : ''),
-            };
+            return left > 0
+                ? { ready: false, score: d / n, fill: d / n, text: opensIn(left), sub: `every ${plural(n, 'day')}` }
+                : { ready: true, score: d / n, fill: 1, text: 'open', sub: `last done ${ago(d)}` };
         }
 
         // ---- API ----------------------------------------------------------------
@@ -321,10 +341,10 @@
             const main = active.filter((it) => it.recurrence.type !== 'daily');
             const archived = items.filter((it) => it.archived);
 
-            const fresh = main.filter((it) => !standing(it).ready).length;
+            const fresh = main.filter((it) => !standing(it).ready).length, openCount = main.length - fresh;
             const dailyDone = daily.filter((it) => lastDay(it) === today() && it.done.length).length;
             $('summary').innerHTML = main.length
-                ? (fresh === main.length ? `<span style="color:var(--fresh)">✓</span> All ${main.length} caught up` : `${fresh} of ${main.length} caught up`)
+                ? (openCount ? `${openCount} open · ${fresh} done` : `<span style="color:var(--fresh)">✓</span> All ${main.length} done`)
                   + (daily.length ? ` <span class="text-stone-400">·</span> daily ${dailyDone} of ${daily.length} today` : '')
                 : 'Nothing here yet. Add the first thing to keep in view.';
 
@@ -337,11 +357,11 @@
                 shown.forEach((it) => { const a = it.area || 'No area'; groups.set(a, [...(groups.get(a) || []), it]); });
                 const names = [...groups.keys()].sort((a, b) => (a === 'No area') - (b === 'No area') || a.localeCompare(b));
                 $('list').innerHTML = names.map((a) => {
-                    const g = groups.get(a), ready = g.filter((it) => standing(it).ready).length;
+                    const g = groups.get(a), open = g.filter((it) => standing(it).ready).length;
                     return `<details class="mb-3" data-area="${esc(a)}" ${prefs.collapsed.includes(a) ? '' : 'open'}>
                         <summary class="flex items-center gap-2 px-1 py-1 text-sm font-semibold text-stone-700">
                             <span class="caret">▸</span>${esc(a)}
-                            <span class="font-normal text-stone-400">${g.length}${ready ? ` · ${ready} ready` : ''}</span></summary>
+                            <span class="font-normal text-stone-400">${g.length}${open ? ` · ${open} open` : ''}</span></summary>
                         <div class="card mt-1">${g.map(row).join('')}</div></details>`;
                 }).join('');
             } else {
@@ -361,8 +381,47 @@
             document.querySelectorAll('[data-energy]').forEach((b) => b.setAttribute('aria-pressed', prefs.energy.includes(b.dataset.energy)));
             document.querySelectorAll('[data-minutes]').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.minutes) === prefs.minutes));
             $('sort').value = prefs.sort;
+            if ($('panel-history').classList.contains('active')) renderHistory();
             $('areas').innerHTML = [...new Set(items.map((it) => it.area).filter(Boolean))].sort().map((a) => `<option value="${esc(a)}">`).join('');
         }
+
+        // ---- History ------------------------------------------------------------
+        // Every check-off made here, newest first, grouped by day; optionally one item.
+        // ("Last done, roughly" dates aren't check-offs, so they don't show.)
+        function renderHistory() {
+            const sel = $('history-item'), keep = sel.value;
+            sel.innerHTML = '<option value="">All items</option>' + items.slice().sort((a, b) => a.name.localeCompare(b.name))
+                .map((it) => `<option value="${it.id}">${esc(it.name)}${it.archived ? ' (archived)' : ''}</option>`).join('');
+            sel.value = items.some((it) => it.id === keep) ? keep : '';
+            const rows = items.filter((it) => !sel.value || it.id === sel.value)
+                .flatMap((it) => it.done.map((ts) => ({ it, time: new Date(ts) })))
+                .sort((a, b) => b.time - a.time);
+            $('history-count').textContent = rows.length ? plural(rows.length, 'check-off') : '';
+            const days = new Map();
+            rows.forEach((r) => {
+                const k = r.time.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+                days.set(k, [...(days.get(k) || []), r]);
+            });
+            $('history').innerHTML = rows.length ? [...days].map(([day, list]) => `
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500 mt-5 mb-2">${esc(day)}</h3>
+                <div class="card">${list.map((r) => `
+                    <div class="row"><span class="check on" aria-hidden="true">${checkSvg}</span>
+                        <div class="flex-1 min-w-0 font-medium text-stone-800 truncate">${esc(r.it.name)}</div>
+                        <span class="text-sm text-stone-500">${r.time.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span></div>`).join('')}
+                </div>`).join('')
+                : '<p class="text-center text-stone-500 py-10">Nothing checked off here yet.</p>';
+        }
+        $('history-item').addEventListener('change', renderHistory);
+
+        function setTab(name) {
+            document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', t.dataset.tab === name));
+            document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'panel-' + name));
+            $('add').classList.toggle('invisible', name !== 'list');
+            if (name === 'history') renderHistory();
+            window.history.replaceState(null, '', name === 'list' ? location.pathname : '#' + name);
+        }
+        document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => setTab(t.dataset.tab)));
+        setTab(location.hash === '#history' ? 'history' : 'list');
 
         // ---- Checking off -------------------------------------------------------
         let toastTimer, undoFn;
