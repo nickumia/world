@@ -7,10 +7,18 @@ A simple web-based data entry system for tracking interactions, value statements
 > e.g. a Google Cloud Functions version. The directory is now provider-neutral
 > (`infra/lifegrowth/`), and everything here is currently AWS only. If a second
 > provider is ever added, give each its own subdirectory, e.g. `aws/` and
-> `gcp/`. Runs from this directory with the CLI (`cloud {}` block in
-> `versions.tf`) don't care about the path. If the Terraform Cloud workspace
-> (`lifegrowth`) uses VCS-driven runs, set its working directory to
-> `infra/lifegrowth`.
+> `gcp/`.
+
+## Deploying (CI)
+
+Changes here deploy themselves: `.github/workflows/infra.yml` runs Terraform
+remotely in the Terraform Cloud workspace `kamutiv/lifegrowth` (state,
+variables and AWS credentials live there). A pull request touching
+`infra/lifegrowth/` gets a read-only plan in its checks; merging to `main`
+applies it. It can also be run by hand from the Actions tab (on `main`).
+It needs the repo secret `TF_API_TOKEN`, a Terraform Cloud token that can
+plan and apply in that workspace. Running `terraform plan` / `apply` from
+this directory with the CLI still works the same way.
 
 ## Archived (December 2026)
 

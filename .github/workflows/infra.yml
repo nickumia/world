@@ -1,0 +1,67 @@
+name: Infra (Terraform)
+
+# Terraform for infra/lifegrowth: the tools API (lambda, API Gateway) and the
+# private data bucket. Runs remotely in the Terraform Cloud workspace
+# kamutiv/lifegrowth (state, variables and AWS credentials live there).
+#   pull request touching infra/lifegrowth -> speculative plan (read-only)
+#   push to main touching infra/lifegrowth -> apply
+#   manual run (Actions tab), on main      -> apply
+# Needs the TF_API_TOKEN secret: a Terraform Cloud user or team token that
+# can run plans and applies in that workspace.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'infra/lifegrowth/**'
+      - '.github/workflows/infra.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'infra/lifegrowth/**'
+      - '.github/workflows/infra.yml'
+
+permissions:
+  contents: read
+
+# One run at a time against the workspace; never cancel an apply midway.
+concurrency:
+  group: terraform-lifegrowth
+  cancel-in-progress: false
+
+jobs:
+  terraform:
+    name: Terraform plan / apply
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/lifegrowth
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: setup terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          # Same version as the workspace runs.
+          terraform_version: 1.3.2
+          cli_config_credentials_token: ${{ secrets.TF_API_TOKEN }}
+          terraform_wrapper: false
+
+      - name: fmt
+        run: terraform fmt -check -diff
+
+      - name: init
+        run: terraform init -input=false
+
+      - name: validate
+        run: terraform validate -no-color
+
+      - name: plan
+        if: github.event_name == 'pull_request'
+        run: terraform plan -input=false -no-color
+
+      - name: apply
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: terraform apply -input=false -auto-approve -no-color
