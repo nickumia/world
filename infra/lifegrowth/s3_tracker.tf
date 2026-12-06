@@ -330,7 +330,7 @@ resource "aws_api_gateway_integration_response" "nutrition_options" {
 # by path inside the lambda like /nutrition. Add a name to tool_paths for a
 # new tool. (/nutrition predates this block and keeps its own resources.)
 locals {
-  tool_paths = ["checklist"]
+  tool_paths = ["checklist", "energy"]
   tool_methods = {
     for pair in setproduct(local.tool_paths, local.http_methods) :
     "${pair[0]}/${pair[1]}" => { tool = pair[0], method = pair[1] }

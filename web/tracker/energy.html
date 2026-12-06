@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Energy</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Steps run cool -> neutral -> warm (two hues and a sand midpoint);
+           nothing red. One line hue for the timeline. */
+        :root { --m2: #5b7fc7; --m1: #93b2e2; --z0: #d9cdbb; --p1: #e8c47c; --p2: #d39a35;
+                --line: #4f6fa8; --flow: #4fa79b; --page: #faf7f2; --sand: #c7a97b; }
+        body { background: var(--page); }
+        .card { background: #fff; border: 1px solid #ece6dc; border-radius: 1rem; }
+        .tab[aria-selected="true"] { background: #fff; color: #1c1917; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+        .panel { display: none; } .panel.active { display: block; }
+        .total { font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+        .orb { width: 13rem; height: 13rem; border-radius: 999px; background: radial-gradient(circle at 50% 35%, #fff, #fbf8f3);
+                display: flex; flex-direction: column; align-items: center; justify-content: center;
+                box-shadow: 0 0 0 10px rgba(199,169,123,.10), 0 0 0 22px rgba(199,169,123,.05), 0 12px 30px -12px rgba(120,90,40,.35); }
+        .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: .6rem; }
+        .step { position: relative; overflow: hidden; border-radius: 1.1rem; padding: 1.1rem .25rem .8rem; color: #1f2937;
+                display: flex; flex-direction: column; align-items: center; gap: .15rem;
+                box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 6px 14px -8px rgba(60,40,10,.35);
+                transition: transform .15s ease, box-shadow .15s ease, filter .15s; }
+        .step:hover { transform: translateY(-2px); box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 10px 18px -8px rgba(60,40,10,.4); }
+        .step:active { transform: translateY(0) scale(.97); }
+        .step:disabled { filter: saturate(.4) opacity(.6); transform: none; }
+        .step .n { font-size: 1.7rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+        .step .w { font-size: .7rem; opacity: .75; }
+        .s-m2 { background: linear-gradient(160deg, #7d9bd6, var(--m2)); color: #fff; }
+        .s-m1 { background: linear-gradient(160deg, #b3c9ec, var(--m1)); }
+        .s-z0 { background: linear-gradient(160deg, #ebe3d6, var(--z0)); }
+        .s-p1 { background: linear-gradient(160deg, #f2d9a6, var(--p1)); }
+        .s-p2 { background: linear-gradient(160deg, #e6b65e, var(--p2)); color: #fff; }
+        .ripple { position: absolute; border-radius: 999px; background: rgba(255,255,255,.55); transform: scale(0);
+                  animation: ripple .6s ease-out forwards; pointer-events: none; }
+        @keyframes ripple { to { transform: scale(4); opacity: 0; } }
+        .bump { animation: bump .5s ease-out; }
+        @keyframes bump { 0% { transform: scale(1); } 35% { transform: scale(1.12); } 100% { transform: scale(1); } }
+        .toggle { display: inline-flex; align-items: center; gap: .5rem; border: 1px solid #e2dacd; background: #fff;
+                  border-radius: 999px; padding: .35rem .8rem .35rem .4rem; font-size: .9rem; color: #57534e; }
+        .toggle .knob { width: 2.1rem; height: 1.25rem; border-radius: 999px; background: #e7e0d5; position: relative; transition: background .2s; }
+        .toggle .knob::after { content: ''; position: absolute; top: 2px; left: 2px; width: calc(1.25rem - 4px); height: calc(1.25rem - 4px);
+                               border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .2s; }
+        .toggle[aria-pressed="true"] { border-color: var(--flow); color: #24534c; }
+        .toggle[aria-pressed="true"] .knob { background: var(--flow); }
+        .toggle[aria-pressed="true"] .knob::after { transform: translateX(.85rem); }
+        .extra { font-size: .85rem; color: #78716c; border: 1px dashed #d6cdbf; border-radius: 999px; padding: .35rem .8rem; }
+        .extra[aria-expanded="true"] { border-style: solid; color: #44403c; background: #fff; }
+        textarea { width: 100%; border: 1px solid #ddd5c8; border-radius: .6rem; padding: .5rem .7rem; background: #fff; }
+        .chip { border: 1px solid #e2dacd; border-radius: 999px; padding: .2rem .7rem; font-size: .8rem; color: #57534e; background: #fff; }
+        .chip[aria-pressed="true"] { border-color: #a8957a; background: #f5efe5; color: #292524; }
+        .stepchip { display: inline-grid; place-items: center; min-width: 2.2rem; padding: .1rem .4rem; border-radius: .5rem; font-size: .8rem; font-weight: 600; }
+        #chart text { font-size: 11px; fill: #78716c; }
+        #toast { transition: opacity .25s, transform .25s; }
+        #toast.hide { opacity: 0; transform: translate(-50%, 1rem); pointer-events: none; }
+        @media (prefers-reduced-motion: reduce) { .ripple, .bump { animation: none; } .step:hover { transform: none; } }
+    </style>
+</head>
+<body class="min-h-screen text-stone-800">
+    <!--NAVBAR-->
+    <!-- Generic page: check-ins load from the private API after sign-in. -->
+    <div class="container mx-auto px-4 py-6 max-w-2xl">
+        <div class="flex gap-1 mb-6 bg-stone-200/70 rounded-lg p-1 text-sm font-medium" role="tablist">
+            <button class="tab flex-1 py-2 rounded-md" role="tab" data-tab="now">Check in</button>
+            <button class="tab flex-1 py-2 rounded-md" role="tab" data-tab="timeline">Timeline</button>
+        </div>
+        <div id="status" class="hidden mb-4 p-3 rounded-md text-sm bg-amber-50 text-amber-900 border border-amber-200"></div>
+
+        <section id="panel-now" class="panel">
+            <div class="flex flex-col items-center pt-6 pb-7">
+                <div class="orb">
+                    <div class="text-xs uppercase tracking-widest text-stone-500">Running total</div>
+                    <div id="total" class="total text-7xl font-semibold text-stone-900 mt-1">–</div>
+                </div>
+                <div id="last" class="text-sm text-stone-500 mt-8 text-center">&nbsp;</div>
+            </div>
+
+            <div id="anchor" class="hidden card p-6 text-center">
+                <p class="text-stone-700">Your first check-in sets the starting point: it counts as <b>0</b>, and each
+                    check-in after it is a step from the one before.</p>
+                <button data-step="0" class="step s-z0 mx-auto mt-5 px-8"><span class="n">0</span><span class="w">start here</span></button>
+            </div>
+
+            <div id="logger">
+                <p class="text-center text-stone-600 mb-3">Compared to your last check-in, how connected do you feel?</p>
+                <div class="flex flex-wrap items-center justify-center gap-2 mb-4">
+                    <button id="flow" class="toggle" aria-pressed="false"><span class="knob"></span>Flow</button>
+                    <button class="extra" data-extra="note" aria-expanded="false">+ note</button>
+                    <button class="extra" data-extra="texture" aria-expanded="false">+ texture</button>
+                </div>
+                <div id="extra-note" class="hidden mb-3"><textarea id="note" rows="2" maxlength="1000" placeholder="What's going on? (optional)"></textarea></div>
+                <div id="extra-texture" class="hidden mb-3"><textarea id="texture" rows="2" maxlength="1000" placeholder="An old sensory memory, a sense of wonder… (optional)"></textarea></div>
+                <div class="steps" role="group" aria-label="Step compared to last check-in">
+                    <button class="step s-m2" data-step="-2"><span class="n">−2</span><span class="w">much less</span></button>
+                    <button class="step s-m1" data-step="-1"><span class="n">−1</span><span class="w">less</span></button>
+                    <button class="step s-z0" data-step="0"><span class="n">0</span><span class="w">same</span></button>
+                    <button class="step s-p1" data-step="1"><span class="n">+1</span><span class="w">more</span></button>
+                    <button class="step s-p2" data-step="2"><span class="n">+2</span><span class="w">much more</span></button>
+                </div>
+                <p class="text-center text-xs text-stone-400 mt-3">One tap saves. Flow and notes are set before you tap.</p>
+            </div>
+        </section>
+
+        <section id="panel-timeline" class="panel">
+            <div class="card p-4 mb-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <h2 class="text-sm font-semibold text-stone-900">Running total</h2>
+                    <div class="flex gap-1" role="group" aria-label="Time range">
+                        <button class="chip" data-range="1">Today</button>
+                        <button class="chip" data-range="7">7 days</button>
+                        <button class="chip" data-range="30">30 days</button>
+                        <button class="chip" data-range="0">All</button>
+                    </div>
+                </div>
+                <div class="flex items-center gap-4 text-xs text-stone-500 mb-1">
+                    <span class="inline-flex items-center gap-1"><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" fill="var(--flow)" stroke="#fff" stroke-width="1.5"/></svg>flow</span>
+                    <span class="inline-flex items-center gap-1"><svg width="12" height="12"><circle cx="6" cy="6" r="4" fill="#fff" stroke="var(--line)" stroke-width="2"/></svg>no flow</span>
+                </div>
+                <div class="relative">
+                    <svg id="chart" class="w-full block" role="img" aria-label="Running total over time"></svg>
+                    <div id="tip" class="hidden absolute z-10 bg-white border border-stone-200 rounded-lg shadow-md px-3 py-2 text-xs text-stone-800 max-w-[16rem] pointer-events-none"></div>
+                </div>
+                <p id="chart-empty" class="hidden text-sm text-stone-500 py-8 text-center">No check-ins in this range.</p>
+            </div>
+            <div id="history"></div>
+        </section>
+    </div>
+
+    <div id="toast" class="hide fixed left-1/2 bottom-6 -translate-x-1/2 bg-stone-800 text-white text-sm rounded-full px-4 py-2 shadow-lg"></div>
+
+    <script>window.API_CONFIG = { ENDPOINT: '{{API_ENDPOINT}}' };</script>
+    <script>
+    (() => {
+        const API = window.API_CONFIG.ENDPOINT.replace(/\/tracker\/?$/, '') + '/energy';
+        const $ = (id) => document.getElementById(id);
+        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const signed = (n) => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
+        const STEP_BG = { '-2': 'var(--m2)', '-1': 'var(--m1)', '0': 'var(--z0)', '1': 'var(--p1)', '2': 'var(--p2)' };
+        const STEP_FG = { '-2': '#fff', '2': '#fff' };
+
+        let checkins = [];
+        let range = Number(localStorage.getItem('energy_range') ?? 7);
+        let busy = false;
+
+        // Running totals, oldest first. The first ever is the 0 anchor (stored as step 0).
+        function withTotals() {
+            let t = 0;
+            return checkins.map((c) => ({ ...c, total: (t += c.step), time: new Date(c.at) }));
+        }
+
+        function showStatus(msg) {
+            $('status').textContent = msg; $('status').classList.remove('hidden');
+            clearTimeout(showStatus.t); showStatus.t = setTimeout(() => $('status').classList.add('hidden'), 6000);
+        }
+        function toast(msg) {
+            $('toast').textContent = msg; $('toast').classList.remove('hide');
+            clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.add('hide'), 3000);
+        }
+        async function call(body) {
+            const res = await authFetch(API, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+            checkins = data.checkins || [];
+        }
+
+        function relTime(d) {
+            const mins = Math.round((Date.now() - d) / 60000);
+            if (mins < 1) return 'just now';
+            if (mins < 60) return `${mins} min ago`;
+            const h = Math.round(mins / 60);
+            if (h < 24) return `${h} hr ago`;
+            return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+        }
+
+        // ---- Check in -------------------------------------------------------------
+        function renderNow() {
+            const all = withTotals(), last = all[all.length - 1];
+            $('total').textContent = last ? signed(last.total) : '–';
+            $('last').innerHTML = last
+                ? `last check-in ${relTime(last.time)} · ${last.anchor ? 'starting point' : signed(last.step)}${last.flow ? ' · <span style="color:var(--flow)">flow</span>' : ''}`
+                : 'No check-ins yet.';
+            $('anchor').classList.toggle('hidden', !!last);
+            $('logger').classList.toggle('hidden', !last);
+        }
+
+        function ripple(btn, e) {
+            const r = btn.getBoundingClientRect(), size = Math.max(r.width, r.height);
+            const s = document.createElement('span');
+            s.className = 'ripple';
+            s.style.cssText = `width:${size}px;height:${size}px;left:${(e.clientX || r.left + r.width / 2) - r.left - size / 2}px;top:${(e.clientY || r.top + r.height / 2) - r.top - size / 2}px`;
+            btn.appendChild(s); setTimeout(() => s.remove(), 650);
+        }
+
+        async function checkIn(step, btn, e) {
+            if (busy) return;
+            busy = true; ripple(btn, e);
+            document.querySelectorAll('[data-step]').forEach((b) => (b.disabled = true));
+            try {
+                await call({ action: 'checkin', step, flow: $('flow').getAttribute('aria-pressed') === 'true',
+                             note: $('note').value, texture: $('texture').value });
+                $('flow').setAttribute('aria-pressed', 'false');
+                ['note', 'texture'].forEach((k) => { $(k).value = ''; $('extra-' + k).classList.add('hidden');
+                    document.querySelector(`[data-extra="${k}"]`).setAttribute('aria-expanded', 'false'); });
+                renderNow(); renderTimeline();
+                $('total').classList.remove('bump'); void $('total').offsetWidth; $('total').classList.add('bump');
+                const last = checkins[checkins.length - 1];
+                toast(last.anchor ? 'Starting point set.' : `Noted: ${signed(last.step)}${last.flow ? ' with flow' : ''}`);
+            } catch (err) { showStatus(err.message); }
+            finally { busy = false; document.querySelectorAll('[data-step]').forEach((b) => (b.disabled = false)); }
+        }
+
+        document.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', (e) => checkIn(Number(b.dataset.step), b, e)));
+        $('flow').addEventListener('click', () => $('flow').setAttribute('aria-pressed', $('flow').getAttribute('aria-pressed') !== 'true'));
+        document.querySelectorAll('[data-extra]').forEach((b) => b.addEventListener('click', () => {
+            const open = b.getAttribute('aria-expanded') !== 'true';
+            b.setAttribute('aria-expanded', open);
+            $('extra-' + b.dataset.extra).classList.toggle('hidden', !open);
+            if (open) $(b.dataset.extra).focus();
+        }));
+
+        // ---- Timeline ---------------------------------------------------------------
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const el = (tag, attrs) => { const n = document.createElementNS(svgNS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
+
+        function renderTimeline() {
+            document.querySelectorAll('[data-range]').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.range) === range));
+            const all = withTotals(), now = new Date();
+            const start = range === 1 ? new Date(now.getFullYear(), now.getMonth(), now.getDate())
+                : range ? new Date(now - range * 864e5) : (all[0]?.time || now);
+            const pts = all.filter((p) => p.time >= start);
+            const before = all.filter((p) => p.time < start).pop();
+            const svg = $('chart');
+            svg.innerHTML = '';
+            $('chart-empty').classList.toggle('hidden', !!pts.length);
+            svg.classList.toggle('hidden', !pts.length);
+            renderHistory(all);
+            if (!pts.length) return;
+
+            const W = svg.clientWidth || 600, H = 240, m = { t: 14, r: 14, b: 26, l: 34 };
+            svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+            const t0 = +start, t1 = Math.max(+now, t0 + 60000);
+            const vals = pts.map((p) => p.total).concat(before ? [before.total] : [], [0]);
+            let lo = Math.min(...vals), hi = Math.max(...vals);
+            if (hi - lo < 4) { const pad = (4 - (hi - lo)) / 2; lo -= pad; hi += pad; }
+            lo = Math.floor(lo); hi = Math.ceil(hi);
+            const x = (t) => m.l + ((t - t0) / (t1 - t0)) * (W - m.l - m.r);
+            const y = (v) => m.t + ((hi - v) / (hi - lo)) * (H - m.t - m.b);
+
+            // Grid: recessive, integer ticks, a firmer zero line.
+            const every = Math.max(1, Math.ceil((hi - lo) / 6));
+            for (let v = Math.ceil(lo / every) * every; v <= hi; v += every) {
+                svg.appendChild(el('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: v === 0 ? '#c9bfae' : '#efe9df', 'stroke-width': 1 }));
+                const t = el('text', { x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end' }); t.textContent = signed(v); svg.appendChild(t);
+            }
+            const fmtTick = (d) => range === 1 ? d.toLocaleTimeString(undefined, { hour: 'numeric' })
+                : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+            // Ticks on local midnights (hours for "Today"), at most ~6 of them.
+            const ticks = [];
+            if (range === 1) {
+                for (let h = 0; h <= 24; h += 6) { const t = +start + h * 36e5; if (t <= t1) ticks.push(t); }
+            } else {
+                const days = Math.ceil((t1 - t0) / 864e5), every = Math.max(1, Math.ceil(days / 6));
+                const d0 = new Date(t0); d0.setHours(0, 0, 0, 0); d0.setDate(d0.getDate() + 1);
+                for (const d = d0; +d <= t1; d.setDate(d.getDate() + every)) ticks.push(+d);
+            }
+            ticks.forEach((t) => {
+                svg.appendChild(el('line', { x1: x(t), x2: x(t), y1: H - m.b, y2: H - m.b + 4, stroke: '#d6cdbf' }));
+                const lbl = el('text', { x: x(t), y: H - 6, 'text-anchor': 'middle' });
+                lbl.textContent = fmtTick(new Date(t)); svg.appendChild(lbl);
+            });
+
+            // Step line: the total holds until the next check-in.
+            let d = '', prevY = null;
+            if (before) { d = `M${x(t0)},${y(before.total)}`; prevY = y(before.total); }
+            pts.forEach((p) => {
+                const px = x(+p.time), py = y(p.total);
+                d += d ? `L${px},${prevY}L${px},${py}` : `M${px},${py}`; prevY = py;
+            });
+            d += `L${x(t1)},${prevY}`;
+            svg.appendChild(el('path', { d, fill: 'none', stroke: 'var(--line)', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+
+            const cross = el('line', { y1: m.t, y2: H - m.b, stroke: '#a8a29e', 'stroke-dasharray': '3 3', visibility: 'hidden' });
+            svg.appendChild(cross);
+            pts.forEach((p) => svg.appendChild(p.flow
+                ? el('circle', { cx: x(+p.time), cy: y(p.total), r: 5, fill: 'var(--flow)', stroke: '#fff', 'stroke-width': 2 })
+                : el('circle', { cx: x(+p.time), cy: y(p.total), r: 4.5, fill: '#fff', stroke: 'var(--line)', 'stroke-width': 2 })));
+
+            // Hover / tap: nearest check-in by time.
+            const hit = el('rect', { x: m.l, y: 0, width: W - m.l - m.r, height: H, fill: 'transparent' });
+            svg.appendChild(hit);
+            const tip = $('tip');
+            const show = (ev) => {
+                const r = svg.getBoundingClientRect(), mx = (ev.clientX - r.left) * (W / r.width);
+                const p = pts.reduce((a, b) => Math.abs(x(+b.time) - mx) < Math.abs(x(+a.time) - mx) ? b : a);
+                const px = x(+p.time);
+                cross.setAttribute('x1', px); cross.setAttribute('x2', px); cross.setAttribute('visibility', 'visible');
+                tip.innerHTML = `<div class="text-stone-500">${p.time.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</div>
+                    <div class="font-semibold mt-0.5">Total ${signed(p.total)} <span class="font-normal text-stone-500">· ${p.anchor ? 'starting point' : 'step ' + signed(p.step)}${p.flow ? ' · flow' : ''}</span></div>
+                    ${p.note ? `<div class="mt-1">${esc(p.note)}</div>` : ''}${p.texture ? `<div class="mt-1 italic text-stone-600">${esc(p.texture)}</div>` : ''}`;
+                tip.classList.remove('hidden');
+                const left = (px / W) * r.width, tw = tip.offsetWidth;
+                tip.style.left = Math.min(Math.max(0, left - tw / 2), r.width - tw) + 'px';
+                tip.style.top = Math.max(0, (y(p.total) / H) * r.height - tip.offsetHeight - 12) + 'px';
+            };
+            const hide = () => { tip.classList.add('hidden'); cross.setAttribute('visibility', 'hidden'); };
+            hit.addEventListener('pointermove', show);
+            hit.addEventListener('pointerdown', show);
+            hit.addEventListener('pointerleave', hide);
+        }
+
+        // Newest first, grouped by day. Delete asks twice.
+        function renderHistory(all) {
+            const days = new Map();
+            all.slice().reverse().forEach((p) => {
+                const k = p.time.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+                days.set(k, [...(days.get(k) || []), p]);
+            });
+            $('history').innerHTML = [...days].map(([day, list]) => `
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500 mt-5 mb-2">${esc(day)}</h3>
+                <div class="card divide-y divide-stone-100">${list.map((p) => `
+                    <div class="flex items-start gap-3 px-4 py-3" data-row="${p.id}">
+                        <span class="stepchip" style="background:${STEP_BG[p.step]};color:${STEP_FG[p.step] || '#1f2937'}">${p.anchor ? '·' : signed(p.step)}</span>
+                        <div class="flex-1 min-w-0 text-sm">
+                            <div><span class="text-stone-500">${p.time.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>
+                                · total <b>${signed(p.total)}</b>${p.anchor ? ' · starting point' : ''}${p.flow ? ' · <span style="color:var(--flow)">flow</span>' : ''}</div>
+                            ${p.note ? `<div class="text-stone-700 mt-0.5">${esc(p.note)}</div>` : ''}
+                            ${p.texture ? `<div class="text-stone-600 italic mt-0.5">${esc(p.texture)}</div>` : ''}
+                        </div>
+                        <span class="shrink-0 text-xs">
+                            <button class="px-2 py-1 rounded text-stone-400 hover:text-stone-700 hover:bg-stone-100" data-del="${p.id}">Delete</button>
+                            <span class="hidden" data-confirm="${p.id}">Delete?
+                                <button class="ml-1 px-2 py-1 rounded bg-stone-700 text-white" data-del-yes="${p.id}">Yes</button>
+                                <button class="px-2 py-1 rounded hover:bg-stone-100" data-del-no="${p.id}">Keep</button></span>
+                        </span>
+                    </div>`).join('')}</div>`).join('');
+        }
+
+        $('history').addEventListener('click', async (e) => {
+            const b = e.target.closest('button'); if (!b) return;
+            const toggle = (id, confirming) => {
+                document.querySelector(`[data-del="${id}"]`).classList.toggle('hidden', confirming);
+                document.querySelector(`[data-confirm="${id}"]`).classList.toggle('hidden', !confirming);
+            };
+            if (b.dataset.del) toggle(b.dataset.del, true);
+            else if (b.dataset.delNo) toggle(b.dataset.delNo, false);
+            else if (b.dataset.delYes) {
+                try { await call({ action: 'delete', id: b.dataset.delYes }); renderNow(); renderTimeline(); toast('Check-in deleted.'); }
+                catch (err) { showStatus(err.message); }
+            }
+        });
+        document.querySelectorAll('[data-range]').forEach((b) => b.addEventListener('click', () => {
+            range = Number(b.dataset.range); localStorage.setItem('energy_range', range); renderTimeline();
+        }));
+
+        // ---- Tabs -------------------------------------------------------------------
+        function setTab(name) {
+            document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', t.dataset.tab === name));
+            document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'panel-' + name));
+            if (name === 'timeline') renderTimeline();
+            history.replaceState(null, '', name === 'now' ? location.pathname : '#' + name);
+        }
+        document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => setTab(t.dataset.tab)));
+        window.addEventListener('resize', () => { if ($('panel-timeline').classList.contains('active')) renderTimeline(); });
+        setInterval(() => checkins.length && renderNow(), 60000);
+
+        setTab(location.hash === '#timeline' ? 'timeline' : 'now');
+        call().then(() => { renderNow(); renderTimeline(); }, (e) => showStatus(e.message));
+    })();
+    </script>
+</body>
+</html>

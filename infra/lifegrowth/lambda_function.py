@@ -139,13 +139,15 @@ def lambda_handler(event, context):
             status, message = denied
             return {'statusCode': status, 'headers': headers, 'body': json.dumps({'error': message})}
 
-        # /nutrition and /checklist are separate tools sharing this lambda
+        # /nutrition, /checklist and /energy are separate tools sharing this lambda
         # and its sign-in; /tracker is everything else.
         path = (event.get('resource') or event.get('path') or '').rstrip('/')
         if path.endswith('/nutrition'):
             return handle_nutrition(event, headers)
         if path.endswith('/checklist'):
             return handle_checklist(event, headers)
+        if path.endswith('/energy'):
+            return handle_energy(event, headers)
 
         # Handle POST requests
         if event['httpMethod'] == 'POST':
@@ -570,6 +572,63 @@ def _handle_doc_tool(event, headers, label, load, save, apply):
     except Exception as e:
         print(f"{label} error: {type(e).__name__}: {e}")
         return reply(500, {'error': 'Internal server error'})
+
+
+# ---------------------------------------------------------------------------
+# Energy check-in (/energy)
+#
+# energy_data.json in the private bucket: a list of check-ins, oldest first.
+#   id, at (UTC ISO, set here: no backdating), step (-2..+2 compared to the
+#   check-in before), flow (bool, kept beside the step, not merged into it),
+#   note, texture (both optional), anchor (true on the very first one)
+# The very first check-in is the 0 anchor, so its step is stored as 0. The
+# running total is the sum of all steps, uncapped. Check-ins can be deleted
+# but not edited. UTC timestamps line up with checklist completions.
+# ---------------------------------------------------------------------------
+ENERGY_FILE = 'energy_data.json'
+
+
+def get_energy_doc():
+    doc = _get_json(ENERGY_FILE, {})
+    return {'version': 1, 'checkins': doc.get('checkins', []), 'metadata': doc.get('metadata', {})}
+
+
+def save_energy_doc(doc):
+    doc['metadata']['last_updated'] = _now_iso()
+    s3.put_object(Bucket=BUCKET_NAME, Key=ENERGY_FILE,
+                  Body=json.dumps(doc, indent=2), ContentType='application/json')
+
+
+def apply_energy_action(doc, body):
+    """Mutate the energy doc for one POSTed action. Raises ValueError on bad input."""
+    action = body.get('action')
+
+    if action == 'checkin':
+        flow = body.get('flow', False)
+        if not isinstance(flow, bool):
+            raise ValueError('flow must be true or false')
+        first = not doc['checkins']
+        step = 0 if first else _int(body.get('step'), 'step', -2, 2)
+        entry = {'id': uuid.uuid4().hex[:12], 'at': _now_iso(), 'step': step, 'flow': flow,
+                 'note': _text(body.get('note'), 'note', 1000),
+                 'texture': _text(body.get('texture'), 'texture', 1000)}
+        if first:
+            entry['anchor'] = True
+        doc['checkins'].append(entry)
+
+    elif action == 'delete':
+        entry = next((c for c in doc['checkins'] if c.get('id') == body.get('id')), None)
+        if not entry:
+            raise ValueError('Unknown check-in')
+        doc['checkins'].remove(entry)
+
+    else:
+        raise ValueError('Unknown action')
+
+
+def handle_energy(event, headers):
+    return _handle_doc_tool(event, headers, 'Energy', get_energy_doc,
+                            save_energy_doc, apply_energy_action)
 
 
 def handle_post_request(body, headers):

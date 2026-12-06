@@ -6,5 +6,6 @@
 // /analytics, the life growth tracker. See content/posts/retiring-the-life-tracker.html.
 export const tools = [
   { name: 'Checklist', link: '/checklist', description: 'Recurring life maintenance: what has come around, no deadlines.' },
+  { name: 'Energy', link: '/energy', description: 'Quick check-ins of how connected I feel, and the running total over time.' },
   { name: 'Nutrition', link: '/nutrition', description: 'Daily food & habit checklist, totals against targets, history.' },
 ];

@@ -77,6 +77,16 @@ POST actions: `save_item`, `done`, `undo_done`, `archive`, `delete_item`.
 Item shape and recurrence rules are documented above `CHECKLIST_FILE` in
 `lambda_function.py`.
 
+## Energy check-in (`/energy`)
+
+Quick check-ins of how connected I feel, compared to the last one: a step
+from -2 to +2, a flow yes/no beside it, optional note and texture. The
+first check-in ever is the 0 anchor; the running total is the sum of the
+steps. Stored in `energy_data.json` in the private bucket. Check-ins can be
+deleted (the page asks twice) but not edited or backdated.
+
+POST actions: `checkin`, `delete`.
+
 ## Architecture
 
 - **Frontend**: Static HTML/CSS/JavaScript form
