@@ -7,19 +7,12 @@
     <title>Checklist</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        /* Energy runs cool -> warm; high is gold, never red. Fresh = recently
-           done. Nothing here signals "late": open items just sort higher. */
-        :root { --low: #6f9fd8; --low-bg: #eaf1fa; --medium: #4fa79b; --medium-bg: #e6f3f1;
-                --high: #c99532; --high-bg: #faf1de; --fresh: #6fae78; --fresh-bg: #edf6ee;
+        /* Fresh = recently done. Nothing here signals "late": open items
+           just sort higher. */
+        :root { --fresh: #6fae78; --fresh-bg: #edf6ee;
                 --sand: #c7a97b; --page: #faf7f2; }
         body { background: var(--page); }
         .card { background: #fff; border: 1px solid #ece6dc; border-radius: .75rem; }
-        .pill { display: inline-flex; align-items: center; gap: .35rem; font-size: .72rem; line-height: 1;
-                padding: .3rem .55rem; border-radius: 999px; color: #4b5563; background: #f3f0ea; white-space: nowrap; }
-        .pill .dot { width: .5rem; height: .5rem; border-radius: 999px; }
-        .e-low { background: var(--low-bg); color: #2f5d8f; } .e-low .dot { background: var(--low); }
-        .e-medium { background: var(--medium-bg); color: #2c6b62; } .e-medium .dot { background: var(--medium); }
-        .e-high { background: var(--high-bg); color: #7d5a14; } .e-high .dot { background: var(--high); }
         .row { display: flex; align-items: center; gap: .85rem; padding: .8rem 1rem; transition: background .5s; }
         .row + .row { border-top: 1px solid #f1ece4; }
         .row.flash { background: var(--fresh-bg); }
@@ -91,23 +84,11 @@
             <div id="daily" class="grid gap-2 sm:grid-cols-2"></div>
         </section>
 
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3 text-sm">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 mb-4 text-sm">
             <div class="seg" role="group" aria-label="View">
                 <button data-view="list">Everything</button>
                 <button data-view="area">By area</button>
             </div>
-            <label class="flex items-center gap-2 text-stone-600">Sort
-                <select id="sort" class="border border-stone-300 rounded-md px-2 py-1 bg-white">
-                    <option value="time">What's open</option>
-                    <option value="energy">Lowest energy first</option>
-                </select>
-            </label>
-        </div>
-        <div class="flex flex-wrap items-center gap-2 mb-4" role="group" aria-label="Filters">
-            <span class="text-xs text-stone-500 mr-1">Energy</span>
-            <button class="chip" data-energy="low" aria-pressed="false">Low</button>
-            <button class="chip" data-energy="medium" aria-pressed="false">Medium</button>
-            <button class="chip" data-energy="high" aria-pressed="false">High</button>
         </div>
 
         <div id="list"></div>
@@ -150,15 +131,6 @@
                 </div>
                 <p data-show="daily" class="mt-2 text-sm text-stone-500">Shows in the Daily strip with “last touched”. No streaks.</p>
             </div>
-            <div class="field">
-                <label>Energy</label>
-                <div class="seg" role="group" aria-label="Energy">
-                    <button type="button" data-fenergy="">–</button>
-                    <button type="button" data-fenergy="low">Low</button>
-                    <button type="button" data-fenergy="medium">Med</button>
-                    <button type="button" data-fenergy="high">High</button>
-                </div>
-            </div>
             <div class="grid grid-cols-2 gap-4">
                 <div class="field"><label for="f-area">Area</label><input id="f-area" list="areas" maxlength="40" placeholder="optional"><datalist id="areas"></datalist></div>
                 <div class="field"><label for="f-since">Last done, roughly</label><input id="f-since" type="date">
@@ -191,14 +163,11 @@
         const $ = (id) => document.getElementById(id);
         const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-        const ENERGY = { low: 'Low', medium: 'Medium', high: 'High' };
 
         let items = [];
         const PREF_KEY = 'checklist_prefs';
-        const prefs = Object.assign({ view: 'list', sort: 'time', energy: [], collapsed: [] },
-            JSON.parse(localStorage.getItem(PREF_KEY) || '{}'));
-        delete prefs.minutes;                                 // time filter was removed
-        if (!['time', 'energy'].includes(prefs.sort)) prefs.sort = 'time';
+        const prefs = Object.assign({ view: 'list', collapsed: [] }, JSON.parse(localStorage.getItem(PREF_KEY) || '{}'));
+        ['minutes', 'energy', 'sort'].forEach((k) => delete prefs[k]);  // filters/sort that were removed
         const savePrefs = () => localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
 
         // ---- Local calendar days ------------------------------------------------
@@ -238,8 +207,9 @@
 
         // Where an item stands today, in one vocabulary everywhere: an item is
         // "open" (its cycle or window has come around) or "done" (and then
-        // "opens in N days"). ready = open. score orders "what's open"
-        // (higher = nearer the top).
+        // "opens in N days"). ready = open. score orders the list (higher =
+        // nearer the top): open items (> 0, longest open first), then done
+        // items by how soon they open (score = -days until open).
         function standing(it) {
             const t = today(), rec = it.recurrence, last = lastDay(it);
             if (rec.type === 'window') {
@@ -253,11 +223,11 @@
                 if (open) {
                     const doneIn = doneDays(it).some((d) => d >= open[0] && d <= open[1]);
                     return doneIn
-                        ? { ready: false, score: 0, text: opensIn(next[0] - t), sub: windowLabel(rec), fill: 1 }
+                        ? { ready: false, score: -(next[0] - t), text: opensIn(next[0] - t), sub: windowLabel(rec), fill: 1 }
                         : { ready: true, score: 1.5 + (t - open[0]) * 0.01, text: 'open', sub: `until ${fmtDay(open[1])}`, fill: 1 };
                 }
                 const until = next[0] - t;
-                return { ready: false, score: Math.max(0, 0.9 - until / 30), fill: 0,
+                return { ready: false, score: -until, fill: 0,
                          text: opensIn(until), sub: windowLabel(rec) + (last !== null ? ` · last done ${ago(t - last)}` : '') };
             }
             if (rec.type === 'daily') {
@@ -268,7 +238,7 @@
             if (last === null) return { ready: true, score: 2, text: 'open', sub: `not done yet · every ${plural(n, 'day')}`, fill: 1 };
             const d = t - last, left = n - d;
             return left > 0
-                ? { ready: false, score: d / n, fill: d / n, text: opensIn(left), sub: `every ${plural(n, 'day')}` }
+                ? { ready: false, score: -left, fill: d / n, text: opensIn(left), sub: `every ${plural(n, 'day')}` }
                 : { ready: true, score: d / n, fill: 1, text: 'open', sub: `last done ${ago(d)}` };
         }
 
@@ -288,7 +258,6 @@
 
         // ---- Rendering ----------------------------------------------------------
         const checkSvg = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-        const energyPill = (e) => e ? `<span class="pill e-${e}"><span class="dot"></span>${ENERGY[e]}</span>` : '';
 
         function row(it) {
             const s = standing(it), doneToday = lastDay(it) === today() && it.done.length;
@@ -300,7 +269,6 @@
                     ${it.notes ? `<div class="text-xs text-stone-500 mt-0.5 truncate">${esc(it.notes)}</div>` : ''}
                     <div class="bar"><span style="width:${Math.round((s.fill ?? 0) * 100)}%"></span></div>
                 </div>
-                <div class="hidden sm:flex flex-col items-end gap-1">${energyPill(it.energy)}</div>
                 <button class="p-2 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
             </div>`;
         }
@@ -315,16 +283,11 @@
             </div>`;
         }
 
-        const energyRank = { low: 0, medium: 1, high: 2 };
+        // Open items first, then whatever opens soonest; ties by name.
         function sorted(list) {
             const sc = new Map(list.map((it) => [it.id, standing(it).score]));
-            const byReady = (a, b) => sc.get(b.id) - sc.get(a.id) || a.name.localeCompare(b.name);
-            const nullLast = (v) => v ?? Infinity;
-            return list.slice().sort((a, b) =>
-                prefs.sort === 'energy' ? nullLast(energyRank[a.energy]) - nullLast(energyRank[b.energy]) || byReady(a, b)
-                : byReady(a, b));
+            return list.slice().sort((a, b) => sc.get(b.id) - sc.get(a.id) || a.name.localeCompare(b.name));
         }
-        const passes = (it) => !prefs.energy.length || prefs.energy.includes(it.energy);
 
         function render() {
             const active = items.filter((it) => !it.archived);
@@ -342,7 +305,7 @@
             $('daily-wrap').classList.toggle('hidden', !daily.length);
             $('daily').innerHTML = daily.sort((a, b) => a.name.localeCompare(b.name)).map(dailyCard).join('');
 
-            const shown = sorted(main.filter(passes));
+            const shown = sorted(main);
             if (prefs.view === 'area') {
                 const groups = new Map();
                 shown.forEach((it) => { const a = it.area || 'No area'; groups.set(a, [...(groups.get(a) || []), it]); });
@@ -369,8 +332,6 @@
                  <button class="p-2 rounded-md text-stone-400 hover:text-stone-700" data-edit="${it.id}" aria-label="Edit">✎</button></div>`).join('');
 
             document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === prefs.view));
-            document.querySelectorAll('[data-energy]').forEach((b) => b.setAttribute('aria-pressed', prefs.energy.includes(b.dataset.energy)));
-            $('sort').value = prefs.sort;
             if ($('panel-history').classList.contains('active')) renderHistory();
             $('areas').innerHTML = [...new Set(items.map((it) => it.area).filter(Boolean))].sort().map((a) => `<option value="${esc(a)}">`).join('');
         }
@@ -426,7 +387,7 @@
         function celebrate(btn) {
             btn.classList.add('on', 'pop');
             btn.closest('.row, .daily')?.classList.add('flash');
-            const colors = ['var(--fresh)', 'var(--sand)', 'var(--medium)', 'var(--low)', 'var(--high)'];
+            const colors = ['var(--fresh)', 'var(--sand)', '#4fa79b', '#6f9fd8', '#c99532'];
             for (let i = 0; i < 8; i++) {
                 const s = document.createElement('span'), a = (i / 8) * Math.PI * 2;
                 s.className = 'spark';
@@ -464,20 +425,14 @@
             else if (t.dataset.edit) openEditor(items.find((x) => x.id === t.dataset.edit));
             else if (t.dataset.unarchive) call({ action: 'archive', item_id: t.dataset.unarchive, archived: false }).then(render, (err) => showStatus(err.message));
             else if (t.dataset.view) { prefs.view = t.dataset.view; savePrefs(); render(); }
-            else if (t.dataset.energy) {
-                const v = t.dataset.energy;
-                prefs.energy = prefs.energy.includes(v) ? prefs.energy.filter((x) => x !== v) : [...prefs.energy, v];
-                savePrefs(); render();
-            }
         });
-        $('sort').addEventListener('change', (e) => { prefs.sort = e.target.value; savePrefs(); render(); });
         $('list').addEventListener('toggle', (e) => {
             const a = e.target.dataset?.area; if (!a) return;
             prefs.collapsed = prefs.collapsed.filter((x) => x !== a).concat(e.target.open ? [] : [a]); savePrefs();
         }, true);
 
         // ---- Add / edit ---------------------------------------------------------
-        let editing = null, recType = 'interval', fEnergy = '';
+        let editing = null, recType = 'interval';
         $('f-from').innerHTML = [...Array(28)].map((_, i) => `<option value="${i + 1}">the ${ordinal(i + 1)}</option>`).join('')
             + [-1, -2, -3].map((v) => `<option value="${v}">${fromLabel(v)}</option>`).join('');
         $('f-to').innerHTML = [...Array(31)].map((_, i) => `<option value="${i + 1}">the ${ordinal(i + 1)}</option>`).join('');
@@ -487,12 +442,7 @@
             document.querySelectorAll('[data-rec]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.rec === type));
             document.querySelectorAll('[data-show]').forEach((el) => el.classList.toggle('hidden', el.dataset.show !== type));
         }
-        function setEnergy(v) {
-            fEnergy = v;
-            document.querySelectorAll('[data-fenergy]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.fenergy === v));
-        }
         document.querySelectorAll('[data-rec]').forEach((b) => b.addEventListener('click', () => setRec(b.dataset.rec)));
-        document.querySelectorAll('[data-fenergy]').forEach((b) => b.addEventListener('click', () => setEnergy(b.dataset.fenergy)));
 
         function openEditor(it) {
             editing = it || null;
@@ -505,7 +455,7 @@
             $('f-area').value = it?.area || '';
             $('f-notes').value = it?.notes || '';
             $('f-since').value = it?.since || '';
-            setRec(r.type); setEnergy(it?.energy || '');
+            setRec(r.type);
             const hist = (it?.done || []).slice(-6).reverse().map((ts) => new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }));
             $('f-history').classList.toggle('hidden', !hist.length);
             $('f-history').textContent = hist.length ? `Checked off here: ${hist.join(', ')}${it.done.length > 6 ? ', …' : ''}` : '';
@@ -534,7 +484,7 @@
                 : recType === 'window' ? { type: 'window', from: Number($('f-from').value), to: Number($('f-to').value) }
                 : { type: 'daily' };
             const item = {
-                id: editing?.id, name: $('f-name').value, recurrence, energy: fEnergy || null,
+                id: editing?.id, name: $('f-name').value, recurrence,
                 area: $('f-area').value, notes: $('f-notes').value, since: $('f-since').value || null,
             };
             try { await call({ action: 'save_item', item }); $('editor').close(); render(); }

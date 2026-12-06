@@ -4,7 +4,7 @@
 The list itself is private and never committed: it lives in a gitignored
 JSON file (default private/checklist-seed.json) shaped like
     {"items": [{"name": ..., "recurrence": {...}, "area": ..., "notes": ...,
-                "energy": ..., "since": "YYYY-MM-DD"}]}
+                "since": "YYYY-MM-DD"}]}
 Each item is checked with the lambda's own validation before anything is
 written.
 

@@ -412,7 +412,7 @@ def handle_nutrition(event, headers):
 #
 # checklist_data.json in the private bucket holds everything, items included:
 # nothing about the list lives in the repo. Each item:
-#   id, name, area, notes, energy (low|medium|high|null),
+#   id, name, area, notes,
 #   recurrence: {type: interval, days: N}   every N days since last done
 #               {type: daily}               daily, no streaks
 #               {type: window, from: F, to: T}
@@ -429,7 +429,6 @@ def handle_nutrition(event, headers):
 import uuid
 
 CHECKLIST_FILE = 'checklist_data.json'
-ENERGY_LEVELS = ('low', 'medium', 'high')
 
 
 def _now_iso():
@@ -478,9 +477,6 @@ def clean_item_fields(item):
     name = _text(item.get('name'), 'name', 120)
     if not name:
         raise ValueError('name is required')
-    energy = item.get('energy') or None
-    if energy is not None and energy not in ENERGY_LEVELS:
-        raise ValueError('energy must be low, medium or high')
     since = item.get('since') or None
     if since is not None:
         since = _date(since)
@@ -488,7 +484,6 @@ def clean_item_fields(item):
         'name': name,
         'area': _text(item.get('area'), 'area', 40),
         'notes': _text(item.get('notes'), 'notes', 2000),
-        'energy': energy,
         'recurrence': clean_recurrence(item.get('recurrence')),
         'since': since,
     }
@@ -510,7 +505,8 @@ def apply_checklist_action(doc, body):
         item_id = (body.get('item') or {}).get('id')
         if item_id:
             existing = _find_item(doc, item_id)
-            existing.pop('minutes', None)  # time estimates were dropped (Dec 2026)
+            for dropped in ('minutes', 'energy'):  # fields removed in Dec 2026
+                existing.pop(dropped, None)
             existing.update(fields)
         else:
             doc['items'].append({'id': uuid.uuid4().hex[:12], **fields, 'done': [],
