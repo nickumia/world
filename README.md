@@ -30,7 +30,14 @@ npm install
 npm run dev        # http://localhost:4321, live reload
 npm run build      # renders diagrams, then builds dist/
 npm run preview    # serve dist/
+npm run dev:local  # dev server plus a local copy of the tools API (below)
 ```
+
+`npm run dev:local` previews the private tools (/nutrition, /checklist,
+/energy, ...) without deploying. It runs the real lambda from
+`infra/lifegrowth/` on :5000 (`scripts/dev-api.py`) with S3 swapped for the
+gitignored `.dev-data/` folder, and skips Google sign-in in dev mode only.
+Nothing talks to AWS. Delete `.dev-data/` to start fresh.
 
 ## Writing a post
 

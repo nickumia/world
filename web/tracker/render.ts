@@ -123,12 +123,21 @@ function authScript(clientId: string) {
 </script>`;
 }
 
+// `npm run dev:local` only: no Google sign-in, authFetch is plain fetch
+// against scripts/dev-api.py. Needs both `astro dev` and DEV_NO_AUTH=1, so a
+// production build can never include it.
+const devBar =
+  `<div id="auth-bar" class="px-6 py-2 text-sm text-amber-900 bg-amber-50 border-b">` +
+  `Local preview: sign-in skipped, data in .dev-data/</div>`;
+const devScript = `<script>window.authFetch = (url, opts) => fetch(url, opts);</script>`;
+
 export function renderTool(raw: string, title: string): Response {
   const endpoint = process.env.API_ENDPOINT || 'http://localhost:5000/tracker';
   const clientId = process.env.GOOGLE_CLIENT_ID || '';
+  const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
   const html = raw
-    .replace('<!--NAVBAR-->', navbar() + authBar(title))
-    .replace('</head>', authScript(clientId) + '\n</head>')
+    .replace('<!--NAVBAR-->', navbar() + (dev ? devBar : authBar(title)))
+    .replace('</head>', (dev ? devScript : authScript(clientId)) + '\n</head>')
     .replaceAll('{{API_ENDPOINT}}', endpoint);
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }

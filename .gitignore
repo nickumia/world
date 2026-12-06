@@ -147,6 +147,10 @@ mermaid/*.png
 
 tmp.sh
 
+# Local preview data (scripts/dev-api.py) and private seed files
+.dev-data/
+/private/
+
 # Astro build
 dist/
 .astro/

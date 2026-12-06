@@ -5,6 +5,7 @@
   "engines": { "node": ">=22.23.4" },
   "scripts": {
     "dev": "astro dev",
+    "dev:local": "bash scripts/dev-local.sh",
     "build": "npm run diagrams && npm run nutrition && astro build",
     "preview": "astro preview",
     "diagrams": "node scripts/render-mermaid.mjs",
