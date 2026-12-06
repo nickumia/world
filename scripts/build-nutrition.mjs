@@ -14,7 +14,7 @@ import YAML from 'yaml';
 const SRC = 'content/nutrition';
 const OUT = 'build/nutrition_knowledge.json';
 const NUTRIENTS = ['protein_g', 'calcium_mg', 'sodium_mg', 'potassium_mg', 'oxalate_mg', 'omega3_mg', 'vitamin_c_mg', 'b12_mcg', 'sugar_g', 'magnesium_mg', 'fiber_g', 'calories_kcal', 'fluid_oz'];
-const ITEM_KEYS = ['id', 'name', 'kind', 'unit', 'default_servings', 'order', 'nutrients', 'notes', 'archived'];
+const ITEM_KEYS = ['id', 'name', 'kind', 'unit', 'default_servings', 'section', 'order', 'nutrients', 'notes', 'archived'];
 // Targets on values computed from the day's totals rather than logged per item.
 const DERIVED = ['ca_ox_ratio'];
 const BOUNDS = ['min', 'max', 'min_per_lb', 'max_per_lb'];
@@ -36,7 +36,7 @@ const items = (plan.items || []).map((raw, n) => {
   for (const k of Object.keys(raw || {})) if (!ITEM_KEYS.includes(k)) fail(where, `unknown key "${k}"`);
   const it = {
     id: raw.id, name: raw.name, kind: raw.kind ?? 'food', unit: raw.unit ?? '',
-    default_servings: raw.default_servings ?? 1, order: raw.order ?? 0, nutrients: raw.nutrients ?? {},
+    default_servings: raw.default_servings ?? 1, section: raw.section ?? '', order: raw.order ?? 0, nutrients: raw.nutrients ?? {},
     notes: (raw.notes ?? '').trim(), archived: !!raw.archived,
   };
   if (typeof it.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(it.id)) fail(where, 'id must be lowercase letters, digits and dashes');
@@ -46,6 +46,7 @@ const items = (plan.items || []).map((raw, n) => {
   if (!['food', 'habit'].includes(it.kind)) fail(where, 'kind must be food or habit');
   if (typeof it.unit !== 'string' || it.unit.length > 30) fail(where, 'unit must be text (max 30 chars)');
   if (!isNum(it.default_servings) || it.default_servings < 0 || it.default_servings > 50) fail(where, 'default_servings must be 0-50');
+  if (typeof it.section !== 'string' || it.section.length > 30) fail(where, 'section must be text (max 30 chars)');
   if (!Number.isInteger(it.order)) fail(where, 'order must be a whole number');
   if (typeof it.notes !== 'string' || it.notes.length > 4000) fail(where, 'notes must be text (max 4000 chars)');
   if (it.kind === 'habit' && Object.keys(it.nutrients).length) fail(where, 'habits have no nutrients');

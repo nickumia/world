@@ -5,8 +5,9 @@
 #
 # items:   id (stable, lowercase-dashes: history refers to it, so don't rename;
 #          set archived: true to retire one), name, kind (food | habit), unit,
-#          default_servings (what one tap adds), order (position in the list),
-#          nutrients per serving, notes (the "why").
+#          default_servings (what one tap adds), section (heading it's listed
+#          under; sections show in the order of their first item), order
+#          (position in the list), nutrients per serving, notes (the "why").
 # nutrients: protein_g, calcium_mg, sodium_mg, potassium_mg, oxalate_mg,
 #          omega3_mg, vitamin_c_mg, b12_mcg, sugar_g, magnesium_mg, fiber_g,
 #          calories_kcal, fluid_oz
@@ -19,6 +20,7 @@ items:
     name: Tofu
     unit: piece
     default_servings: 2
+    section: Protein
     order: 10
     nutrients: { protein_g: 11, calcium_mg: 260, sodium_mg: 20, potassium_mg: 160, oxalate_mg: 16, calories_kcal: 110, magnesium_mg: 40, fiber_g: 1.5 }
     notes: |-
@@ -32,6 +34,7 @@ items:
     name: White cheddar
     unit: oz
     default_servings: 1
+    section: Protein
     order: 20
     nutrients: { protein_g: 7, calcium_mg: 194, sodium_mg: 200, potassium_mg: 22, b12_mcg: 0.3, calories_kcal: 110, magnesium_mg: 8 }
     notes: |-
@@ -43,6 +46,7 @@ items:
     name: Fresh mozzarella
     unit: oz
     default_servings: 2
+    section: Protein
     order: 21
     nutrients: { protein_g: 5, calcium_mg: 105, sodium_mg: 85, potassium_mg: 22, calories_kcal: 70, magnesium_mg: 6 }
     notes: |-
@@ -54,6 +58,7 @@ items:
     name: Low-moisture mozzarella
     unit: oz
     default_servings: 1
+    section: Protein
     order: 22
     nutrients: { protein_g: 7, calcium_mg: 205, sodium_mg: 150, potassium_mg: 27, b12_mcg: 0.6, calories_kcal: 85, magnesium_mg: 7 }
     notes: |-
@@ -65,6 +70,7 @@ items:
     name: Pea protein coating
     unit: scoop
     default_servings: 0.5
+    section: Protein
     order: 30
     nutrients: { protein_g: 24, sodium_mg: 330, potassium_mg: 30, calories_kcal: 120 }
     notes: |-
@@ -77,6 +83,7 @@ items:
     name: Beyond Sausage, Brat Original
     unit: link
     default_servings: 1
+    section: Protein
     order: 40
     nutrients: { protein_g: 17, calcium_mg: 70, sodium_mg: 460, potassium_mg: 240, calories_kcal: 210, fiber_g: 1 }
     notes: &sausage |-
@@ -91,6 +98,7 @@ items:
     name: Beyond Sausage, Hot Italian
     unit: link
     default_servings: 1
+    section: Protein
     order: 41
     nutrients: { protein_g: 17, calcium_mg: 100, sodium_mg: 480, potassium_mg: 300, calories_kcal: 210, fiber_g: 1 }
     notes: *sausage
@@ -100,6 +108,7 @@ items:
     name: White rice
     unit: cup cooked
     default_servings: 1
+    section: Carbs
     order: 50
     nutrients: { protein_g: 4, potassium_mg: 55, calories_kcal: 205, magnesium_mg: 19, fiber_g: 0.6 }
     notes: Simple low-oxalate carb (white > brown for oxalate). In bulk mode, an extra scoop is the easy calorie bump.
@@ -108,6 +117,7 @@ items:
     name: Bread roll
     unit: roll
     default_servings: 1
+    section: Carbs
     order: 51
     nutrients: { protein_g: 6, calcium_mg: 1, sodium_mg: 330, potassium_mg: 65, oxalate_mg: 5, fiber_g: 1, sugar_g: 1, calories_kcal: 150 }
     notes: |-
@@ -119,6 +129,7 @@ items:
     name: Hash browns (no salt added)
     unit: cup
     default_servings: 1
+    section: Carbs
     order: 52
     nutrients: { protein_g: 1, potassium_mg: 270, calcium_mg: 0, magnesium_mg: 15, oxalate_mg: 30, fiber_g: 2, sugar_g: 1, calories_kcal: 70 }
     notes: |-
@@ -131,6 +142,7 @@ items:
     name: Strawberry oatmeal crumble bar
     unit: bar
     default_servings: 1
+    section: Carbs
     order: 53
     nutrients: { protein_g: 2, sodium_mg: 95, potassium_mg: 73, oxalate_mg: 8, sugar_g: 13, fiber_g: 3, calories_kcal: 140 }
     notes: |-
@@ -143,7 +155,8 @@ items:
     name: Frozen mango
     unit: cup
     default_servings: 1
-    order: 60
+    section: Fruits
+    order: 70
     nutrients: { protein_g: 1, potassium_mg: 275, oxalate_mg: 1, vitamin_c_mg: 60, sugar_g: 22, calories_kcal: 99, magnesium_mg: 16, fiber_g: 2.6 }
     notes: |-
       Potassium + citrate with almost no oxalate (~1 mg). 1 cup ≈ 250-300 mg potassium, ~60 mg food vitamin C (collagen support for joints). Natural fruit sugar, no added sugar.
@@ -154,7 +167,8 @@ items:
     name: Blueberries
     unit: serving (½ cup)
     default_servings: 1
-    order: 61
+    section: Fruits
+    order: 71
     nutrients: { potassium_mg: 57, oxalate_mg: 3, vitamin_c_mg: 7, sugar_g: 7, calories_kcal: 42, magnesium_mg: 4, fiber_g: 1.8 }
     notes: Low oxalate (~2-4 mg per ½ cup, logged as 3), modest potassium. Easy to have daily.
 
@@ -162,7 +176,8 @@ items:
     name: Strawberries
     unit: serving (½ cup)
     default_servings: 1
-    order: 62
+    section: Fruits
+    order: 72
     nutrients: { potassium_mg: 116, oxalate_mg: 6, vitamin_c_mg: 45, sugar_g: 4, calories_kcal: 24, magnesium_mg: 10, fiber_g: 1.5 }
     notes: More potassium than blueberries but moderate oxalate (~2-10+ mg per ½ cup depending on the test, logged as 6). Keep to a small handful, ideally alongside dairy.
 
@@ -171,7 +186,8 @@ items:
     name: Sparkling water
     unit: can (12 oz)
     default_servings: 1
-    order: 70
+    section: Drinks
+    order: 60
     nutrients: { fluid_oz: 12 }
     notes: &fluids |-
       Target ~100-120 oz fluid/day so urine output is ≥ 2.5 L and stays pale. Every drink counts toward Fluids.
@@ -181,7 +197,8 @@ items:
     name: Water
     unit: glass (8 oz)
     default_servings: 1
-    order: 71
+    section: Drinks
+    order: 61
     nutrients: { fluid_oz: 8 }
     notes: *fluids
 
@@ -189,7 +206,8 @@ items:
     name: Orange juice
     unit: pour (4 oz)
     default_servings: 1
-    order: 72
+    section: Start the day
+    order: 1
     nutrients: { fluid_oz: 4, potassium_mg: 250, vitamin_c_mg: 62, sugar_g: 10, calories_kcal: 56, magnesium_mg: 14, fiber_g: 0.2 }
     notes: |-
       A usual pour is ~3-4 oz; tap + for more.
@@ -200,7 +218,8 @@ items:
     name: Milk
     unit: glass (8 oz)
     default_servings: 1
-    order: 73
+    section: Drinks
+    order: 62
     nutrients: { fluid_oz: 8, protein_g: 8, calcium_mg: 300, sodium_mg: 105, potassium_mg: 366, b12_mcg: 1.1, sugar_g: 12, calories_kcal: 122, magnesium_mg: 27 }
     notes: |-
       A glass with tofu does the same oxalate-binding job as cheese.
@@ -211,7 +230,8 @@ items:
     name: Half multivitamin
     unit: half tablet
     default_servings: 1
-    order: 80
+    section: Start the day
+    order: 2
     nutrients: { calcium_mg: 50, magnesium_mg: 20, vitamin_c_mg: 75, b12_mcg: 50 }
     notes: |-
       Half a tablet daily beats a whole one every other day: 75 mg vitamin C instead of a 150 mg spike, gentler on the bladder, steadier B12.
@@ -223,7 +243,8 @@ items:
     name: Algae omega-3
     unit: softgel
     default_servings: 2
-    order: 81
+    section: Supplements
+    order: 80
     nutrients: { omega3_mg: 510, calories_kcal: 10 }
     notes: |-
       Sports Research Vegan Omega-3 (blue "Algae Oil" badge): 2 softgels = 1,020 mg (700 DHA + 280 EPA). NOT the DHA-700 or Omega + D3 versions.
@@ -234,7 +255,8 @@ items:
     name: Digestive herbs
     unit: dose (2 tablets)
     default_servings: 1
-    order: 82
+    section: Supplements
+    order: 81
     nutrients: { sodium_mg: 120, sugar_g: 0.2, calories_kcal: 4 }
     notes: |-
       The biggest game changer for digestion: keeps dense plant protein moving and the stomach flat; keep them in bulk mode too.
@@ -251,7 +273,8 @@ items:
     name: Pizza slice, light cheese
     unit: slice
     default_servings: 1
-    order: 90
+    section: Protein
+    order: 42
     nutrients: { protein_g: 11.5, calcium_mg: 140, sodium_mg: 600, potassium_mg: 205, oxalate_mg: 10, sugar_g: 4, fiber_g: 2, calories_kcal: 265, magnesium_mg: 25 }
     notes: &pizza |-
       How to tell the cheese level on a baked slice:
@@ -269,7 +292,8 @@ items:
     name: Pizza slice, standard cheese
     unit: slice
     default_servings: 1
-    order: 91
+    section: Protein
+    order: 43
     nutrients: { protein_g: 16.5, calcium_mg: 270, sodium_mg: 700, potassium_mg: 225, oxalate_mg: 10, sugar_g: 4, fiber_g: 2, calories_kcal: 320, magnesium_mg: 30 }
     notes: *pizza
 
@@ -277,7 +301,8 @@ items:
     name: Pizza slice, heavy cheese
     unit: slice
     default_servings: 1
-    order: 92
+    section: Protein
+    order: 44
     nutrients: { protein_g: 25.5, calcium_mg: 525, sodium_mg: 885, potassium_mg: 260, oxalate_mg: 10, sugar_g: 4, fiber_g: 2, calories_kcal: 430, magnesium_mg: 39 }
     notes: *pizza
 
@@ -286,6 +311,7 @@ items:
     name: Soju
     unit: pour (4 oz)
     default_servings: 1
+    section: Drinks
     order: 100
     nutrients: { sugar_g: 1, calories_kcal: 115 }
     notes: |-
@@ -298,6 +324,7 @@ items:
     name: Sake
     unit: pour (4 oz)
     default_servings: 1
+    section: Drinks
     order: 101
     nutrients: { protein_g: 0.6, calcium_mg: 6, sodium_mg: 2, potassium_mg: 29, magnesium_mg: 7, calories_kcal: 157 }
     notes: |-
@@ -309,6 +336,7 @@ items:
     name: Light lager
     unit: can (12 oz)
     default_servings: 1
+    section: Drinks
     order: 102
     nutrients: { protein_g: 0.9, calcium_mg: 14, sodium_mg: 14, potassium_mg: 74, magnesium_mg: 18, oxalate_mg: 2, sugar_g: 0.3, calories_kcal: 103 }
     notes: |-
@@ -320,6 +348,7 @@ items:
     name: Hard cider
     unit: can (12 oz)
     default_servings: 1
+    section: Drinks
     order: 103
     nutrients: { sodium_mg: 14, potassium_mg: 192, sugar_g: 21, calories_kcal: 199 }
     notes: |-
@@ -331,6 +360,7 @@ items:
     name: Rum / gin (one shot)
     unit: shot (1.5 oz)
     default_servings: 1
+    section: Drinks
     order: 104
     nutrients: { calories_kcal: 97 }
     notes: |-

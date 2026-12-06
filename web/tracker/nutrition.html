@@ -387,8 +387,15 @@
             const section = (title, items, empty) => `<div class="bg-white rounded-lg shadow-sm">
                 <div class="flex justify-between px-4 py-2 border-b text-sm"><span class="font-semibold text-gray-900">${title}</span><span class="text-gray-500">${items.length}</span></div>
                 ${items.length ? `<ul class="divide-y">${items.map((i) => itemRow(i, dayData.entries[i.id])).join('')}</ul>` : `<div class="px-4 py-3 text-sm text-gray-500">${empty}</div>`}</div>`;
+            // "Add" is split by each item's section (plan.yaml), sections in
+            // the order of their first item, so the morning items lead.
+            const groups = new Map();
+            rest.forEach((i) => { const k = i.section || 'Other'; groups.set(k, [...(groups.get(k) || []), i]); });
+            const addLists = rest.length
+                ? [...groups].map(([name, items]) => section(esc(name), items, '')).join('')
+                : section('Add', rest, 'Everything is logged.');
             $('checklist').innerHTML = doc.items.length || logged.length
-                ? section('Today', logged, 'Nothing yet. Tap items below to add them.') + section('Add', rest, 'Everything is logged.')
+                ? section('Today', logged, 'Nothing yet. Tap items below to add them.') + addLists
                 : '<div class="bg-white rounded-lg shadow-sm p-4 text-sm text-gray-600">No items yet (content/nutrition/plan.yaml).</div>';
             const note = $('day-note');
             if (document.activeElement !== note) note.value = dayData.note || '';
