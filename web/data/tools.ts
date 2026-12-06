@@ -3,7 +3,7 @@
 // the tools' own navbar. Add new tools here.
 //
 // Archived (still built and reachable by URL, just not listed): /tracker and
-// /analytics, the life growth tracker. See content/posts/retiring-the-life-tracker.html.
+// /analytics, the life growth tracker. See content/posts/thoughts-on-life-tracking.html.
 export const tools = [
   { name: 'Checklist', link: '/checklist', description: 'Recurring life maintenance: what has come around, no deadlines.' },
   { name: 'Energy', link: '/energy', description: 'Quick check-ins of how connected I feel, and the running total over time.' },

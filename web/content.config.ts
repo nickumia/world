@@ -42,7 +42,13 @@ const posts = defineCollection({
     comments: z.boolean().default(true),
     posted_time: z.union([z.string(), z.date()]).transform(String).default(''),
     section: z.enum(['kumia', 'nlp', 'travel', 'general']),
-    order: z.number(),
+    // Home list position: 1 = oldest, higher = newer (the list shows highest
+    // first). A new post takes the next number after the newest. 100-430 is
+    // reserved for the spiritualtech "One Year Later" days: 100 + day number
+    // (100 = the series intro), so days sort by day, not by release date.
+    order: z.number().int(),
+    // Always first on the home list, whatever its order (the Ideas page).
+    pinned: z.boolean().default(false),
     body: z.string(),
     // draft: not built at all. unlisted: built and reachable by URL, but left off the home page list.
     draft: z.boolean().default(false),

@@ -11,11 +11,12 @@ const featuredIds = new Set(featured.map((f) => f.link));
 const explore = [
   ...posts
     .filter((p) => !p.data.unlisted) // built, but not in the list (privacy is re-added via extraListed)
-    .map((p) => ({ id: p.id, name: p.data.title, date: p.data.posted_time, order: p.data.order })),
-  ...extraListed.map((p) => ({ ...p, date: '' })),
+    .map((p) => ({ id: p.id, name: p.data.title, date: p.data.posted_time, order: p.data.order, pinned: p.data.pinned })),
+  ...extraListed.map((p) => ({ ...p, date: '', pinned: false })),
 ]
   .filter((p) => !featuredIds.has(p.id))
-  .sort((a, b) => a.order - b.order);
+  // Pinned first, then newest (highest order) first. See content.config.ts.
+  .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.order - a.order);
 
 const isExternal = (link: string) => link.startsWith('http');
 ---

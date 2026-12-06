@@ -48,8 +48,9 @@ Create `content/posts/<slug>.html`:
 title: My Post ✨
 posted_time: November 26th, 2026
 section: kumia          # kumia | nlp | travel | general
-order: 9274             # position in the home page list (ascending)
-# optional: subtitle, description, author, tags: [], draft: true (not built), unlisted: true (built, hidden from the home list), comments: false (no comment box)
+order: 458              # home list position: 1 = oldest; use the newest post's number + 1
+                        # (spiritualtech "One Year Later" days: 100 + day number)
+# optional: subtitle, description, author, tags: [], draft: true (not built), unlisted: true (built, hidden from the home list), comments: false (no comment box), pinned: true (always first on the home list)
 # optional per-page assets from public/: css: [vedic-knowledge.css], scripts: [career_day.js]
 ---
 <p>Post body as plain HTML.</p>

@@ -14,11 +14,11 @@ export const featured = [
 ];
 
 // Data-driven pages that appeared in the old "Explore More" list alongside
-// posts (from static.sh content_pages). Order values match static.sh.
+// posts. Same order scale as posts: 1 = oldest, higher = newer.
 export const extraListed = [
-  { id: 'natural', name: 'Natural', order: 91009 },
-  { id: 'language', name: 'Language', order: 91010 },
-  { id: 'processing', name: 'Processing', order: 91011 },
-  { id: 'kumia', name: 'Kumia', order: 91012 },
-  { id: 'privacy', name: 'Privacy', order: 91017 },
+  { id: 'natural', name: 'Natural', order: 9 },
+  { id: 'language', name: 'Language', order: 8 },
+  { id: 'processing', name: 'Processing', order: 7 },
+  { id: 'kumia', name: 'Kumia', order: 6 },
+  { id: 'privacy', name: 'Privacy', order: 1 },
 ];
