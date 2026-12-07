@@ -1,0 +1,104 @@
+name: Infra (Terraform)
+
+# Every folder under infra/ with a versions.tf is a stack with its own
+# Terraform Cloud workspace of the same name (kamutiv/<stack>), which holds
+# its state, variables and AWS credentials. A new stack needs no change here.
+#   pull request  -> speculative plan (read-only) for each changed stack
+#   push to main  -> apply each changed stack
+#   manual run    -> apply every stack (on main)
+# A change to this file counts as a change to every stack.
+# Needs the TF_API_TOKEN secret: a Terraform Cloud token that can plan and
+# apply in those workspaces.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'infra/**'
+      - '.github/workflows/infra.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'infra/**'
+      - '.github/workflows/infra.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  stacks:
+    name: Find changed stacks
+    runs-on: ubuntu-latest
+    outputs:
+      stacks: ${{ steps.find.outputs.stacks }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: find
+        id: find
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          all=$(for f in infra/*/versions.tf; do basename "$(dirname "$f")"; done)
+          if [ "$EVENT" = workflow_dispatch ] || [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ] \
+             || ! changed=$(git diff --name-only "$BASE" "$HEAD" 2>/dev/null); then
+            picked="$all"            # manual run, new branch, or unknown base
+          elif grep -qx '.github/workflows/infra.yml' <<<"$changed"; then
+            picked="$all"
+          else
+            picked=$(for s in $all; do grep -q "^infra/$s/" <<<"$changed" && echo "$s"; done)
+          fi
+          json=$(printf '%s\n' $picked | jq -Rnc '[inputs | select(length > 0)]')
+          echo "stacks: $json"
+          echo "stacks=$json" >> "$GITHUB_OUTPUT"
+
+  terraform:
+    name: ${{ matrix.stack }}
+    needs: stacks
+    if: needs.stacks.outputs.stacks != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: ${{ fromJSON(needs.stacks.outputs.stacks) }}
+    # One run at a time per workspace; never cancel an apply midway.
+    concurrency:
+      group: terraform-${{ matrix.stack }}
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: infra/${{ matrix.stack }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: setup terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          # Same version as the workspaces run (and each stack's required_version).
+          terraform_version: 1.17.3
+          cli_config_credentials_token: ${{ secrets.TF_API_TOKEN }}
+          terraform_wrapper: false
+
+      - name: fmt
+        run: terraform fmt -check -diff
+
+      - name: init
+        run: terraform init -input=false
+
+      - name: validate
+        run: terraform validate -no-color
+
+      - name: plan
+        if: github.event_name == 'pull_request'
+        run: terraform plan -input=false -no-color
+
+      - name: apply
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: terraform apply -input=false -auto-approve -no-color

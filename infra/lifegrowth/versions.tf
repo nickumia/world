@@ -1,6 +1,6 @@
 
 terraform {
-  # Matches the TF Cloud workspace and CI (.github/workflows/terraform-stack.yml).
+  # Matches the TF Cloud workspace and CI (.github/workflows/infra.yml).
   required_version = "~> 1.17.0"
 
   required_providers {

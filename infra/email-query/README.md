@@ -38,7 +38,7 @@ at least $5–6 a month). The cap and the closing date bound the damage instead.
 ## Deploy
 
 Terraform runs in Terraform Cloud, workspace **`kamutiv/email-query`**,
-through `.github/workflows/infra-email-query.yml` (plan on PRs, apply on main).
+through `.github/workflows/infra.yml` (plan on PRs, apply on main, per changed stack).
 One-time setup, before the first PR plan:
 
 1. In TF Cloud, create the workspace `email-query` (CLI-driven) and set its
