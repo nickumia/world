@@ -82,12 +82,3 @@
   .oyl-split { grid-template-columns: 1fr; }
   .oyl-panel { min-height: 0; }
 }
-
-/* list */
-.oyl-list { margin: 1.5rem 0; }
-.oyl-list summary { cursor: pointer; font-weight: 600; }
-.oyl-table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.9rem; }
-.oyl-table th, .oyl-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid #eee; vertical-align: top; }
-.oyl-table th { background: #f7f3ea; }
-.oyl-table td a { color: #1976d2; text-decoration: none; margin-right: 10px; display: inline-block; }
-.oyl-table tr.side-quest td { background: #f4fafb; font-style: italic; }

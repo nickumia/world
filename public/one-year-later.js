@@ -1,4 +1,4 @@
-// "One Year Later" calendar, day panel and list. Data: /one-year-later.json
+// "One Year Later" calendar and day panel (plain list if the CSS is missing). Data: /one-year-later.json
 // (web/pages/one-year-later.json.ts). Talks to the route map iframe #oyl-map.
 (function () {
   var app = document.getElementById('oyl-app');
@@ -17,7 +17,7 @@
   fetch('/one-year-later.json', { cache: 'no-cache' })
     .then(function (r) { return r.json(); })
     .then(render)
-    .catch(function () { app.innerHTML = '<p>Couldn’t load the trip calendar. Try refreshing.</p>'; });
+    .catch(function () { app.innerHTML = '<p>Couldn’t load the trip calendar. Try refreshing, or find each day’s reflection on the <a href="/">home page</a>.</p>'; });
 
   function render(data) {
     var days = data.days, posted = {}, byDate = {};
@@ -28,6 +28,27 @@
       if (x.sq) return 'sq';
       if (posted[x.day]) return 'posted';
       return x.videos.length ? 'videos' : 'quiet';
+    }
+
+    // Plain table of every day: what the page shows if public/one-year-later.css
+    // didn't load (an unstyled graph would just be a pile of blank buttons).
+    function listHtml() {
+      return '<table class="oyl-table"><thead><tr><th>Day</th><th>Date</th><th>Where</th><th>Videos</th></tr></thead><tbody>' +
+        days.filter(function (x) { return x.day || x.sqPart === null || /^1\//.test(x.sqPart || ''); }).map(function (x) {
+          var label = x.day ? (posted[x.day] ? '<a href="/spiritualtech/' + x.day + '">Day ' + x.day + '</a>' : 'Day ' + x.day) : 'Side Quest ' + x.sq;
+          var when = shortDate(x);
+          if (x.sq && x.sqPart) {
+            var end = days[x.i + Number(x.sqPart.split('/')[1]) - 1];
+            when += ' – ' + shortDate(end);
+          }
+          return '<tr' + (x.sq ? ' class="side-quest"' : '') + '><td>' + label + '</td><td>' + when + '</td><td>' + esc(x.places.split(' | ')[0] || x.state) +
+            '</td><td>' + vids(x).map(function (v) { return '<a href="https://youtu.be/' + v[0] + '" target="_blank" rel="noopener">' + esc(v[1]) + '</a>'; }).join('') + '</td></tr>';
+        }).join('') + '</tbody></table>';
+    }
+
+    if (!getComputedStyle(app).getPropertyValue('--oyl-posted').trim()) {
+      app.innerHTML = listHtml();
+      return;
     }
 
     var now = new Date();
@@ -47,7 +68,7 @@
     var legend = '<ul class="oyl-legend">' +
       '<li><i class="k-posted"></i>Reflection posted</li><li><i class="k-videos"></i>Videos</li>' +
       '<li><i class="k-quiet"></i>No videos</li><li><i class="k-sq"></i>Side quest (not a trip day)</li>' +
-      '<li><i class="k-today"></i>Today, a year (or two) on</li><li><i class="k-sel"></i>Selected</li></ul>';
+      '<li><i class="k-today"></i>Today, a year (or two) later</li><li><i class="k-sel"></i>Selected</li></ul>';
     function first0() { return parts(days[0].date); }
 
     // ---- contribution-style graph: one column per week, Sun..Sat down
@@ -80,22 +101,6 @@
     html += '<div class="oyl-split"><article class="oyl-panel" id="oyl-panel" aria-live="polite"></article>' +
       '<div class="oyl-map"><iframe id="oyl-map" src="/map/road-trip?day=' + startDay + '" title="Road trip route map" loading="lazy"></iframe></div></div>';
     app.innerHTML = html;
-
-    // ---- list (all days)
-    var list = document.getElementById('oyl-table');
-    if (list) {
-      list.innerHTML = '<table class="oyl-table"><thead><tr><th>Day</th><th>Date</th><th>Where</th><th>Videos</th></tr></thead><tbody>' +
-        days.filter(function (x) { return x.day || x.sqPart === null || /^1\//.test(x.sqPart || ''); }).map(function (x) {
-          var label = x.day ? (posted[x.day] ? '<a href="/spiritualtech/' + x.day + '">Day ' + x.day + '</a>' : 'Day ' + x.day) : 'Side Quest ' + x.sq;
-          var when = shortDate(x);
-          if (x.sq && x.sqPart) {
-            var end = days[x.i + Number(x.sqPart.split('/')[1]) - 1];
-            when += ' – ' + shortDate(end);
-          }
-          return '<tr' + (x.sq ? ' class="side-quest"' : '') + '><td>' + label + '</td><td>' + when + '</td><td>' + esc(x.places.split(' | ')[0] || x.state) +
-            '</td><td>' + vids(x).map(function (v) { return '<a href="https://youtu.be/' + v[0] + '" target="_blank" rel="noopener">' + esc(v[1]) + '</a>'; }).join('') + '</td></tr>';
-        }).join('') + '</tbody></table>';
-    }
 
     var panel = document.getElementById('oyl-panel');
     var graph = document.getElementById('oyl-cells');
