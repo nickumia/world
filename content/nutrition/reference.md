@@ -1,12 +1,36 @@
 # Why this exists
-Spiky stones = calcium oxalate. The plan keeps protein high for muscle while keeping urinary oxalate and calcium low: pair oxalate with food calcium, keep sodium moderate, drink a lot, add citrate and potassium.
+Spiky stones = calcium oxalate. The plan keeps protein high for muscle while keeping urine from getting concentrated enough to form stones.
 Informational, not medical advice. Numbers marked est. are estimates.
 
+# What matters (read this first)
+## How a stone forms
+- Calcium and oxalate bind 1:1. **In the gut that's good**: the pair leaves in stool and that oxalate never reaches the blood. **In urine that's bad**: when urine holds more calcium oxalate than it can keep dissolved, crystals form (the "grit and sand"), grow, clump and catch on the kidney wall. That's a stone.
+- What decides it is **concentration** (how much calcium and oxalate ÷ how much water carries it), pushed back by natural inhibitors in urine (**citrate**, **magnesium**).
+- Oxalate never binds to itself, and dissolved oxalate leaves harmlessly. The goal is keeping urine dilute, not zero oxalate. The body also makes about half of urine oxalate itself, so diet can't take it to zero anyway.
+## The big four (most of the protection; keep them on autopilot)
+- **Fluids ~100+ oz/day.** The biggest lever: dilutes everything. In a well-known trial, drinking more alone cut repeat stones about in half.
+- **Calcium with oxalate, same meal** (cheese with tofu). Binds oxalate in the gut. Never cut food calcium: less calcium in the gut lets more oxalate through, and oxalate drives stones harder than calcium.
+- **Moderate salt (≤ 2,300 mg; ~1,500 if easy).** Salt adds calcium to urine (~+40 mg per +2,300 mg sodium). It can't reach zero and shouldn't: the kidneys pass ~100-250 mg calcium/day regardless, and sodium is essential.
+- **Modest oxalate.** 2 tofu pieces a day, not 4; limit the high-oxalate foods below.
+## Fine-tuning (nice, not make-or-break)
+- **Potassium** raises urine citrate (the main inhibitor). **Magnesium** is another inhibitor and binds oxalate in the gut too.
+- **Vitamin C** stays under the 1,000 mg cap: big supplement doses turn into oxalate.
+- Ca:Ox, poppy seed math, exact potassium: details, not the plan.
+## Weight vs count (why poppy seeds aren't scary)
+- Binding is per molecule, not per mg. Calcium is light (~40), oxalate heavy (~88), so **1 mg oxalate needs only ~0.45 mg calcium** to be fully bound.
+- Poppy seeds: ~1,440 mg calcium vs ~1,620 mg oxalate per 100 g, which by count is ~2 calcium per oxalate. They carry enough calcium to bind their own oxalate twice over, so little is absorbed even though the tracker logs the full ~45 mg/tsp. Keep the usual sprinkle, ideally with cheese or milk. (Source-weighted oxalate: issue #181.)
+## Stop guessing (when things stabilize)
+- **Catch a stone** (strain urine) and have it analyzed: confirms what it's made of.
+- **24-hour urine test** (doctor-ordered home kit, e.g. Litholink) on an ordinary day: measures your actual volume, oxalate, calcium, citrate and risk, so targets can be set from your numbers. Log that day in the tracker to compare.
+- If diet isn't enough, there are standard medications (potassium citrate, thiazides). Using them isn't failing.
+## Get seen urgently
+- Fever or chills with stone pain, pain that painkillers don't control, vomiting that stops you keeping fluids down, or little or no urine.
+
 # Formulas
-- **Calcium : oxalate per meal** ≥ 3-4 : 1 by weight (dietary Ca mg ÷ oxalate mg). They bind 1:1 by molecule in the gut; the margin covers everything else competing.
+- **Calcium : oxalate:** a full molecular match is only ~0.45 : 1 by weight; ≥ 3-4 : 1 per meal leaves margin for calcium that's absorbed or tied up elsewhere. Shown on Today for reference, no target (a normal day lands far above it).
 - **Sodium → urine calcium:** every +2,300 mg sodium ≈ +40 mg calcium excreted in urine. Stones form when urine supersaturation > 1.0.
 - **Fluids:** ~100-120 oz (3-3.5 L) intake → ≥ 2.5 L (85 oz) urine/day, pale urine.
-- **Protein:** body weight (lb) × **0.70-0.85 g/lb** per day. Practical ceiling ≤ 1.0 g/lb.
+- **Protein:** body weight (lb) × **0.55-0.70 g/lb** (maintain) or **0.65-0.85 g/lb** (growth), picked by the Phase setting on Plan. Practical ceiling ≤ 1.0 g/lb.
 - **Per meal:** 25-40 g protein per sitting for muscle protein synthesis; split across 2-3 sittings.
 - **Muscle gain:** new lifter ~0.75-1.25 lb/month (8-14 lb/yr); experienced ~0.25-0.5 lb/month (3-6 lb/yr).
 - **Bulk surplus:** maintenance + 250-300 kcal/day ≈ +0.5 lb/week (≈ 1 extra scoop rice + 1 tbsp olive oil/butter, or a glass of milk).
@@ -39,14 +63,15 @@ Informational, not medical advice. Numbers marked est. are estimates.
 
 # Nutrition gaps (and what covers them)
 - **Omega-3 EPA/DHA:** algae oil.
-- **Potassium/citrate:** mango (+ berries); a small OJ or coconut water also helps.
+- **Potassium/citrate:** cantaloupe (best per calorie), mango, orange, grapes, Beyond Burger, dhal puri; a small OJ. Realistic day ~2,600-2,800 mg; treat 3,400 as a direction.
 - **B12 & iodine:** the half multivitamin (use iodized salt if it's ever dropped).
-- Iron, zinc, magnesium, calcium: well covered by tofu, cheese and sausage.
+- **Magnesium:** usually under target; tofu, dhal puri, cantaloupe and the multi help.
+- Iron, zinc, calcium: well covered by tofu, cheese, sausage and burger.
 - Cast iron cooking adds iron (roughly 1-5 mg per serving; more with wet, acidic or long-cooked food like curry, less in a well-seasoned pan). Nothing stone-related, and iron isn't tracked: with tofu (~2.7 mg/piece), sausage (~3.5 mg) and burger (~4 mg) it's well above the 8 mg/day men need and far under the 45 mg upper limit.
 
 # Low vs high oxalate cheat sheet
-- **Low:** mango, blueberries, melon, white rice, cheese/dairy, algae oil, pea protein (plain).
-- **Moderate:** strawberries (small portions), tofu (pair with calcium).
+- **Low:** mango, blueberries, melon, apple, grapes, white rice, popcorn, cheese/dairy, algae oil, pea protein (plain), Beyond products.
+- **Moderate:** strawberries (small portions), tofu (pair with calcium), orange, hash browns/potato, doubles (turmeric + geera), poppy seeds (high on paper, but self-paired with calcium).
 - **High, avoid/limit:** spinach, beets, sweet potatoes, Swiss chard, chia, flax, walnuts, cocoa/chocolate.
 
 # Joints
@@ -59,6 +84,6 @@ Informational, not medical advice. Numbers marked est. are estimates.
 - With 2 sausages: ~$10.75-12/day. (The cheaper pea-coating swap didn't work out: coating tofu was a no.)
 
 # Still to figure out
-- Whether the cheddar pairing stops the grit (give it 3-5 days).
+- Grit improved after cheddar with tofu + ~100 oz fluids + 2 tofu pieces; keep going. When things stabilize: stone analysis (if one is caught) and a 24-hour urine test.
 - A use for the pea protein powder, or drop it (coating tofu didn't work).
 - Ripple pea milk and yellow-pea pasta: to try.
