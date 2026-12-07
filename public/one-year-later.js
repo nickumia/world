@@ -48,8 +48,13 @@
       '<li><i class="k-quiet"></i>No videos</li><li><i class="k-sq"></i>Side quest (not a trip day)</li>' +
       '<li><i class="k-today"></i>Today, a year (or two) on</li></ul></div>';
 
+    // ---- condensed strip (always) + full year (on demand)
+    html += '<div class="oyl-stripbar"><button type="button" class="oyl-wkjump" data-step="-7" aria-label="Back a week">«</button>' +
+      '<div class="oyl-strip" id="oyl-strip"></div>' +
+      '<button type="button" class="oyl-wkjump" data-step="7" aria-label="Forward a week">»</button></div>' +
+      '<button type="button" class="oyl-toggle" id="oyl-toggle" aria-expanded="false">Show the whole year ▾</button>';
     // ---- months
-    html += '<div class="oyl-months">';
+    html += '<div class="oyl-months" id="oyl-months" hidden>';
     var first = parts(days[0].date), last = parts(days[days.length - 1].date);
     for (var y = first.y, m = first.m; y < last.y || (y === last.y && m <= last.m); m === 11 ? (m = 0, y++) : m++) {
       html += '<section class="oyl-month"><h4>' + MONTHS[m] + ' <span>' + y + '</span></h4><div class="oyl-wk">' +
@@ -90,11 +95,30 @@
     }
 
     var panel = document.getElementById('oyl-panel');
+    var strip = document.getElementById('oyl-strip');
+    var months = document.getElementById('oyl-months');
+    var toggle = document.getElementById('oyl-toggle');
+    function expand(open) {
+      months.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.textContent = open ? 'Hide the whole year ▴' : 'Show the whole year ▾';
+    }
+    function drawStrip(x) {
+      var lo = Math.max(0, Math.min(x.i - 7, days.length - 15)), out = '', lastM = -1;
+      for (var j = lo; j < Math.min(days.length, lo + 15); j++) {
+        var y = days[j], p = parts(y.date);
+        out += '<button type="button" class="c-' + kind(y) + (y === today ? ' is-today' : '') + (y === x ? ' is-sel' : '') + '" data-date="' + y.date + '" title="' + esc(name(y) + ' · ' + shortDate(y)) + '">' +
+          '<i>' + (p.m !== lastM ? MONTHS[p.m].slice(0, 3) + ' ' : '') + p.d + '</i><small>' + (y.day || y.sq) + '</small><b>' + y.wd.slice(0, 2) + '</b></button>';
+        lastM = p.m;
+      }
+      strip.innerHTML = out;
+    }
     var frame = document.getElementById('oyl-map');
     var current = null;
 
     function select(x, fromMap) {
       current = x;
+      drawStrip(x);
       app.querySelectorAll('.oyl-cells .is-sel').forEach(function (b) { b.classList.remove('is-sel'); });
       var cell = app.querySelector('.oyl-cells [data-date="' + x.date + '"]');
       if (cell) cell.classList.add('is-sel');
@@ -109,16 +133,25 @@
           return '<a href="https://youtu.be/' + t[0] + '" target="_blank" rel="noopener"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/' + t[0] + '/mqdefault.jpg"><span>' + esc(t[1]) + '</span></a>';
         }).join('') + '</div>' : (x.day ? '<p class="oyl-soon">No videos published for this day.</p>' : '')) +
         '<nav class="oyl-nav"><button type="button" data-step="-1">‹ Previous</button><button type="button" data-step="1">Next ›</button></nav>';
+      panel.classList.remove('oyl-flash');
+      void panel.offsetWidth;
+      panel.classList.add('oyl-flash');
       if (!fromMap && x.day && frame && frame.contentWindow) frame.contentWindow.postMessage({ type: 'oyl-day', day: x.day }, location.origin);
       try { history.replaceState(null, '', '#' + x.date); } catch (e) { /* ignore */ }
     }
 
     app.addEventListener('click', function (e) {
+      if (e.target.closest('#oyl-toggle')) { expand(months.hidden); return; }
       var t = e.target.closest('[data-date],[data-step]');
       if (!t) return;
       e.preventDefault();
+      var fromYear = !!t.closest('#oyl-months') || !!t.closest('.oyl-today-line');
       if (t.dataset.date) select(byDate[t.dataset.date]);
       else if (current) select(days[Math.min(Math.max(current.i + Number(t.dataset.step), 0), days.length - 1)]);
+      if (fromYear) {
+        expand(false);
+        strip.parentNode.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     });
     addEventListener('message', function (e) {
       if (e.origin === location.origin && e.data && e.data.type === 'oyl-select' && byDate[e.data.date]) select(byDate[e.data.date], true);

@@ -47,6 +47,27 @@
 .oyl-cells .is-today { box-shadow: inset 0 0 0 2px var(--oyl-today); }
 .oyl-cells .is-sel { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #3b2f1c; z-index: 1; }
 
+/* condensed strip */
+.oyl-stripbar { display: flex; align-items: center; gap: 6px; margin: 1.2rem 0 0.4rem; scroll-margin-top: 80px; }
+.oyl-strip { flex: 1; display: grid; grid-template-columns: repeat(15, minmax(38px, 1fr)); gap: 4px; overflow-x: auto; padding: 6px 4px; }
+.oyl-strip button {
+  border: 0; border-radius: 8px; padding: 5px 0 4px; display: flex; flex-direction: column; align-items: center;
+  line-height: 1.1; color: #3b2f1c; transition: transform 0.12s ease;
+}
+.oyl-strip button i { font-style: normal; font-size: 0.6rem; opacity: 0.7; white-space: nowrap; }
+.oyl-strip button small { font-size: 0.9rem; font-weight: 700; }
+.oyl-strip button b { font-size: 0.55rem; font-weight: 600; opacity: 0.55; text-transform: uppercase; }
+.oyl-strip button:hover { transform: translateY(-2px); }
+.oyl-strip .is-today { box-shadow: inset 0 0 0 2px var(--oyl-today); }
+.oyl-strip .is-sel { transform: scale(1.12); box-shadow: 0 0 0 2px #fff, 0 0 0 4px #3b2f1c; z-index: 1; }
+.oyl-wkjump { border: 1px solid var(--oyl-line); background: #fff; border-radius: 50%; width: 30px; height: 30px; color: #5a4520; flex: none; }
+.oyl-toggle { border: 0; background: none; color: #8a6a32; font-weight: 600; padding: 4px 0; margin-bottom: 0.4rem; }
+.oyl-toggle:hover { text-decoration: underline; }
+.oyl-months[hidden] { display: none; }
+@keyframes oyl-flash { from { background: #fbefd2; border-color: var(--oyl-posted); } to { background: #fffdf8; border-color: var(--oyl-line); } }
+.oyl-flash { animation: oyl-flash 0.9s ease-out; }
+@media (prefers-reduced-motion: reduce) { .oyl-flash { animation: none; } }
+
 /* day panel + map */
 .oyl-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 18px; align-items: stretch; margin-top: 0.5rem; }
 .oyl-panel { border: 1px solid var(--oyl-line); border-radius: 12px; padding: 16px 18px; background: #fffdf8; min-height: 420px; }
