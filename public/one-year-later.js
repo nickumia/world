@@ -115,6 +115,36 @@
     }
     var frame = document.getElementById('oyl-map');
     var current = null;
+    var previews = {};
+
+    // Opening of a posted reflection: its first paragraphs as text (no
+    // video embeds; the panel already shows those), cut at ~450 chars.
+    function loadPreview(x) {
+      var box = document.getElementById('oyl-preview');
+      if (!box) return;
+      function show(html) { if (current === x) box.innerHTML = html; }
+      if (previews[x.day]) return show(previews[x.day]);
+      fetch('/spiritualtech/' + x.day)
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(function (page) {
+          var doc = new DOMParser().parseFromString(page, 'text/html');
+          var body = doc.querySelector('.post-content');
+          var out = [], used = 0;
+          if (body) {
+            body.querySelectorAll('p, li').forEach(function (el) {
+              if (used >= 450 || el.closest('.trailer-box')) return;
+              var text = el.textContent.replace(/\s+/g, ' ').trim();
+              if (!text) return;
+              if (used + text.length > 450) text = text.slice(0, Math.max(80, 450 - used)).replace(/\s+\S*$/, '') + '\u2026';
+              used += text.length;
+              out.push((el.tagName === 'LI' ? '\u2022 ' : '') + esc(text));
+            });
+          }
+          previews[x.day] = out.length ? '<p>' + out.join('</p><p>') + '</p>' : '<p class="oyl-soon">This one is mostly videos.</p>';
+          show(previews[x.day]);
+        })
+        .catch(function () { show('<p class="oyl-soon">Couldn\u2019t load a preview.</p>'); });
+    }
 
     function select(x, fromMap) {
       current = x;
@@ -127,12 +157,14 @@
       panel.innerHTML =
         '<header><p class="oyl-kicker">' + esc(x.state || '') + '</p><h3>' + esc(name(x)) + '</h3><p class="oyl-date">' + esc(longDate(x)) + '</p></header>' +
         (places.length ? '<ul class="oyl-places">' + places.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : '') +
-        (x.day && posted[x.day] ? '<a class="oyl-read" href="/spiritualtech/' + x.day + '">Read the reflection →</a>'
+        (x.day && posted[x.day] ? '<div class="oyl-preview" id="oyl-preview"><p class="oyl-soon">Loading the reflection\u2026</p></div>' +
+          '<a class="oyl-read" href="/spiritualtech/' + x.day + '">Keep reading &amp; comment \u2192</a>'
           : x.day ? '<p class="oyl-soon">Reflection not posted yet.</p>' : '<p class="oyl-soon">Side-quest days didn’t count as trip days.</p>') +
         (v.length ? '<div class="oyl-thumbs">' + v.map(function (t) {
           return '<a href="https://youtu.be/' + t[0] + '" target="_blank" rel="noopener"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/' + t[0] + '/mqdefault.jpg"><span>' + esc(t[1]) + '</span></a>';
         }).join('') + '</div>' : (x.day ? '<p class="oyl-soon">No videos published for this day.</p>' : '')) +
         '<nav class="oyl-nav"><button type="button" data-step="-1">‹ Previous</button><button type="button" data-step="1">Next ›</button></nav>';
+      if (x.day && posted[x.day]) loadPreview(x);
       panel.classList.remove('oyl-flash');
       void panel.offsetWidth;
       panel.classList.add('oyl-flash');

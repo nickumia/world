@@ -76,6 +76,9 @@
 .oyl-panel h3 { margin: 2px 0 0; font-size: 1.5rem; }
 .oyl-date { margin: 0; color: #666; }
 .oyl-places { margin: 0 0 12px; padding-left: 1.1rem; font-size: 0.92rem; }
+.oyl-preview { position: relative; max-height: 11.5em; overflow: hidden; margin: 4px 0 6px; font-size: 0.95rem; line-height: 1.55; color: #333; }
+.oyl-preview p { margin: 0 0 0.6em; }
+.oyl-preview::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3em; background: linear-gradient(rgba(255, 253, 248, 0), #fffdf8); pointer-events: none; }
 .oyl-read { display: inline-block; margin: 2px 0 12px; padding: 7px 14px; border-radius: 999px; background: var(--oyl-posted); color: #fff; text-decoration: none; font-weight: 600; }
 .oyl-read:hover { background: #9c7232; }
 .oyl-soon { color: #888; font-style: italic; margin: 4px 0 12px; }
