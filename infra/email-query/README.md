@@ -42,7 +42,7 @@ through `.github/workflows/infra-email-query.yml` (plan on PRs, apply on main).
 One-time setup, before the first PR plan:
 
 1. In TF Cloud, create the workspace `email-query` (CLI-driven) and set its
-   Terraform version to **1.3.2** to match CI.
+   Terraform version to **1.17.3** to match CI.
 2. Give it AWS credentials, the same way `lifegrowth` has them (variable set
    or env vars `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`).
 3. Terraform variables: `google_client_id` (same value as lifegrowth) and

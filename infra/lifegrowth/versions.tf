@@ -1,5 +1,8 @@
 
 terraform {
+  # Matches the TF Cloud workspace and CI (.github/workflows/terraform-stack.yml).
+  required_version = "~> 1.17.0"
+
   required_providers {
     aws = {
       source  = "hashicorp/aws"
