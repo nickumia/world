@@ -151,6 +151,22 @@ items:
       Oxalate is an estimate (~8 mg): whole grains (oats, wheat) and strawberry are low-moderate. Fine as a snack, better alongside dairy.
       Mostly added sugar, so it eats into the sugar cap quickly; one bar is a treat, not a staple.
 
+  - id: dhal-puri
+    name: Dhal puri roti
+    unit: roti
+    default_servings: 1
+    section: Carbs
+    order: 54
+    nutrients: { protein_g: 10, calcium_mg: 65, sodium_mg: 465, potassium_mg: 290, oxalate_mg: 8, sugar_g: 2, fiber_g: 7.5, calories_kcal: 310, magnesium_mg: 37 }
+    notes: |-
+      Homemade Trinidadian dhal puri, estimated from the usual recipe at home proportions: 4 cups flour makes ~12, packed with as much split-pea filling as the dough holds (assumed ~1½ cups dry yellow split peas for the batch, ground with cumin/geera and garlic).
+      Per roti (~1/12 batch): ~42 g flour, ~25 g dry split peas, ~2 tsp oil brushed while cooking, and the batch's salt (~1 tsp dough + ~1 tsp filling) and baking powder (~2 tsp) split 12 ways.
+      - Split peas carry it: ~6 g of the protein, ~6 g fiber, ~240 mg potassium, ~28 mg magnesium.
+      - Sodium (~465 mg) is almost all the salt and baking powder: the number to adjust if the recipe is lighter or heavier on salt.
+      - Calcium (~65 mg) is mostly from the baking powder. Oxalate (~8 mg) is low-moderate: wheat ~5, split peas ~3.
+      - Calories move with the oil: each extra tablespoon across the batch adds ~10 kcal per roti.
+      Curries on the side count separately: aloo (potato) is high oxalate, so eat cheese or milk with it, like tofu; channa (chickpea) is moderate.
+
   - id: frozen-mango
     name: Frozen mango
     unit: cup
