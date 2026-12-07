@@ -81,6 +81,25 @@ Add `content/maps/<name>.json` and embed `<iframe src="/map/<name>">`:
 ] }
 ```
 
+### One Year Later (spiritualtech road trip)
+
+`/spiritualtech/one-year-later` is a contribution-style calendar of the trip
+(Aug 11, 2024 - Jul 7, 2025) with a day panel and the route map
+`/map/road-trip`, all drawn by `public/one-year-later.js` from
+`/one-year-later.json`.
+
+- **Day numbers skip side quests.** Side-quest days weren't trip days, so
+  Day N is not Aug 11 + N - 1. Look a date up in
+  `content/data/one-year-later.csv` (date, trip day, states, overlay places).
+- **Posting a day:** add `content/posts/spiritualtech/<N>.html` with
+  `order: 100 + N`. The calendar, panel preview and map link it
+  automatically (a day counts as posted when that file exists).
+- **Changing the data:** edit the CSV (or a day's `videos` in
+  `content/data/one-year-later.json`), then run
+  `python3 scripts/one_year_later.py` to rebuild the JSON. Map points are
+  geocoded once and cached in `one-year-later.geocache.json`; fix a wrong
+  point in the script's `OVERRIDES`.
+
 ## Deploy
 
 Pushes to `main` run `.github/workflows/update_offline.yml`: `npm ci`,
