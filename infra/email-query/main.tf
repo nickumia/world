@@ -1,0 +1,195 @@
+# Email sign-ups for talks (kamutiv.com/talk?t=<slug>), managed from the
+# private /talks tool. See README.md. Nothing here can reach the lifegrowth
+# data bucket: separate role, separate state.
+
+# ------------------------------------------------------------------ storage
+
+resource "aws_dynamodb_table" "talks" {
+  name         = "email-query-talks"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "slug"
+
+  attribute {
+    name = "slug"
+    type = "S"
+  }
+
+  server_side_encryption {
+    enabled = true
+  }
+
+  point_in_time_recovery {
+    enabled = true
+  }
+}
+
+resource "aws_dynamodb_table" "signups" {
+  name         = "email-query-signups"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "talk"
+  range_key    = "email"
+
+  attribute {
+    name = "talk"
+    type = "S"
+  }
+
+  attribute {
+    name = "email"
+    type = "S"
+  }
+
+  server_side_encryption {
+    enabled = true
+  }
+
+  point_in_time_recovery {
+    enabled = true
+  }
+}
+
+# Signs the form tickets (see email_query.py). Lives in the workspace state.
+resource "random_password" "ticket_secret" {
+  length  = 48
+  special = false
+}
+
+# ------------------------------------------------------------------ lambda
+
+resource "aws_iam_role" "email_query" {
+  name = "email_query_lambda_role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Action    = "sts:AssumeRole"
+      Effect    = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "email_query" {
+  name = "email_query_lambda_policy"
+  role = aws_iam_role.email_query.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "${aws_cloudwatch_log_group.email_query.arn}:*"
+      },
+      {
+        Effect = "Allow"
+        Action = [
+          "dynamodb:GetItem",
+          "dynamodb:PutItem",
+          "dynamodb:UpdateItem",
+          "dynamodb:DeleteItem",
+          "dynamodb:Query",
+          "dynamodb:Scan",
+          "dynamodb:BatchWriteItem",
+          "dynamodb:ConditionCheckItem",
+        ]
+        Resource = [aws_dynamodb_table.talks.arn, aws_dynamodb_table.signups.arn]
+      },
+    ]
+  })
+}
+
+# Created here (not by the lambda) so logs expire. Emails are never logged.
+resource "aws_cloudwatch_log_group" "email_query" {
+  name              = "/aws/lambda/email_query_api"
+  retention_in_days = 30
+}
+
+data "archive_file" "email_query" {
+  type        = "zip"
+  source_file = "${path.module}/email_query.py"
+  output_path = "${path.module}/email_query.zip"
+}
+
+resource "aws_lambda_function" "email_query" {
+  function_name    = "email_query_api"
+  role             = aws_iam_role.email_query.arn
+  handler          = "email_query.lambda_handler"
+  runtime          = "python3.12"
+  timeout          = 15
+  memory_size      = 256
+  filename         = data.archive_file.email_query.output_path
+  source_code_hash = data.archive_file.email_query.output_base64sha256
+
+  environment {
+    variables = {
+      TALKS_TABLE      = aws_dynamodb_table.talks.name
+      SIGNUPS_TABLE    = aws_dynamodb_table.signups.name
+      TICKET_SECRET    = random_password.ticket_secret.result
+      GOOGLE_CLIENT_ID = var.google_client_id
+      ALLOWED_EMAILS   = join(",", var.allowed_emails)
+    }
+  }
+
+  depends_on = [aws_cloudwatch_log_group.email_query]
+}
+
+# ------------------------------------------------------------------ API
+# HTTP API: CORS preflight and throttling are handled by API Gateway.
+
+resource "aws_apigatewayv2_api" "email_query" {
+  name          = "email-query"
+  protocol_type = "HTTP"
+
+  cors_configuration {
+    allow_origins = var.cors_origins
+    allow_methods = ["GET", "POST", "OPTIONS"]
+    allow_headers = ["content-type", "authorization"]
+    max_age       = 3600
+  }
+}
+
+resource "aws_apigatewayv2_integration" "email_query" {
+  api_id                 = aws_apigatewayv2_api.email_query.id
+  integration_type       = "AWS_PROXY"
+  integration_uri        = aws_lambda_function.email_query.invoke_arn
+  payload_format_version = "2.0"
+}
+
+resource "aws_apigatewayv2_route" "email_query" {
+  for_each  = toset(["GET /signup", "POST /signup", "GET /talks", "POST /talks"])
+  api_id    = aws_apigatewayv2_api.email_query.id
+  route_key = each.key
+  target    = "integrations/${aws_apigatewayv2_integration.email_query.id}"
+}
+
+resource "aws_apigatewayv2_stage" "email_query" {
+  api_id      = aws_apigatewayv2_api.email_query.id
+  name        = "$default"
+  auto_deploy = true
+
+  default_route_settings {
+    throttling_rate_limit  = var.throttle_rate
+    throttling_burst_limit = var.throttle_burst
+  }
+
+  # Anything that isn't a sign-up gets a much smaller share.
+  dynamic "route_settings" {
+    for_each = toset(["GET /talks", "POST /talks"])
+    content {
+      route_key              = route_settings.value
+      throttling_rate_limit  = 2
+      throttling_burst_limit = 10
+    }
+  }
+
+  depends_on = [aws_apigatewayv2_route.email_query]
+}
+
+resource "aws_lambda_permission" "email_query" {
+  statement_id  = "AllowExecutionFromAPIGateway"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.email_query.function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_apigatewayv2_api.email_query.execution_arn}/*/*"
+}

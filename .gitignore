@@ -147,6 +147,9 @@ mermaid/*.png
 
 tmp.sh
 
+# Lambda zips Terraform builds from the .py files
+infra/**/*.zip
+
 # Local preview data (scripts/dev-api.py) and private seed files
 .dev-data/
 /private/
