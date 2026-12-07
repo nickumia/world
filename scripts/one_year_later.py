@@ -72,13 +72,20 @@ OVERRIDES = {
 }
 
 # Side quests are off the route but still go on the map. One spot per quest,
-# except Vietnam (H), which follows each day's caption. A missing letter means
-# the location isn't known yet: the map says "location not noted".
-SIDE_QUESTS = {
-    'C': (40.7608, -111.8910, 'Salt Lake City, UT'),
-    'E': (34.7015, -83.7313, 'Helen, GA'),
-    'F': (40.7891, -73.1350, 'Long Island, NY'),
-    'I': (40.7891, -73.1350, 'Long Island, NY'),
+# except Vietnam (H), which follows each day's caption. Several spots (D) are
+# all marked and framed together. A missing letter means the location isn't
+# known yet: the map says "location not noted".
+LONG_ISLAND = (40.7891, -73.1350, 'Long Island, NY')
+SOUTH_FLORIDA = (26.1224, -80.1373, 'South Florida')
+SIDE_QUESTS = {  # letter -> one or more spots
+    'A': [LONG_ISLAND],
+    'B': [(28.5383, -81.3792, 'Orlando, FL')],
+    'C': [(40.7608, -111.8910, 'Salt Lake City, UT')],
+    'D': [LONG_ISLAND, SOUTH_FLORIDA],
+    'E': [(34.7015, -83.7313, 'Helen, GA')],
+    'F': [LONG_ISLAND],
+    'G': [SOUTH_FLORIDA],
+    'I': [LONG_ISLAND],
 }
 VIETNAM = [  # (caption keyword, name shown, lat, lng)
     ('Phu Quoc', 'Phu Quoc', 10.2270, 103.9638), ('Hanoi', 'Hanoi', 21.0285, 105.8542),
@@ -154,8 +161,10 @@ for r in csv.DictReader(CSV.open()):
             elif days and days[-1].get('sq') == 'H' and 'lat' in days[-1]:
                 d.update(lat=days[-1]['lat'], lng=days[-1]['lng'], where=days[-1]['where'])
         elif q in SIDE_QUESTS:
-            la, ln, where = SIDE_QUESTS[q]
-            d.update(lat=la, lng=ln, where=where)
+            spots = SIDE_QUESTS[q]
+            d.update(lat=spots[0][0], lng=spots[0][1], where=' + '.join(sp[2] for sp in spots))
+            if len(spots) > 1:
+                d['spots'] = [[la, ln] for la, ln, _ in spots]
     if m:
         pt = None
         if d['day'] in OVERRIDES:

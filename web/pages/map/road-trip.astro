@@ -16,7 +16,7 @@ const stops = days
 // Side-quest days: off the route, own markers; no lat/lng = location not noted.
 const side = days
   .filter((d) => d.sq)
-  .map((d) => ({ sq: d.sq, part: d.sqPart, date: d.date, wd: d.wd, where: d.where ?? '', lat: d.lat, lng: d.lng }));
+  .map((d) => ({ sq: d.sq, part: d.sqPart, date: d.date, wd: d.wd, where: d.where ?? '', lat: d.lat, lng: d.lng, spots: d.spots }));
 ---
 <!doctype html>
 <html lang="en">
@@ -40,7 +40,8 @@ const side = days
       const el = document.getElementById('map')!;
       const stops: Stop[] = JSON.parse(el.dataset.stops!);
       const posted = new Set<number>(JSON.parse(el.dataset.posted!));
-      type Side = { sq: string; part: string | null; date: string; wd: string; where: string; lat?: number; lng?: number };
+      type Side = { sq: string; part: string | null; date: string; wd: string; where: string; lat?: number; lng?: number; spots?: [number, number][] };
+      const spotsOf = (s: Side): [number, number][] => s.spots ?? (s.lat != null && s.lng != null ? [[s.lat, s.lng]] : []);
       const side: Side[] = JSON.parse(el.dataset.side!);
       const TEAL = '#2f8a9b';
       const slider = document.getElementById('slider') as HTMLInputElement;
@@ -80,16 +81,22 @@ const side = days
 
       // Side quests: teal, unconnected to the route.
       const sideSpots = new Map<string, Side[]>();
+      const spotName = new Map<string, string>();
       for (const s of side) {
-        if (s.lat == null || s.lng == null) continue;
-        const k = `${s.lat.toFixed(2)},${s.lng.toFixed(2)}`;
-        sideSpots.set(k, [...(sideSpots.get(k) ?? []), s]);
+        const pts = spotsOf(s);
+        const names = s.where.split(' + ');
+        pts.forEach((p, i) => {
+          const k = `${p[0].toFixed(2)},${p[1].toFixed(2)}`;
+          sideSpots.set(k, [...(sideSpots.get(k) ?? []), s]);
+          spotName.set(k, names[i] ?? s.where);
+        });
       }
-      for (const group of sideSpots.values()) {
+      for (const [k, group] of sideSpots) {
         const g0 = group[0];
-        const m = L.circleMarker([g0.lat!, g0.lng!], { radius: 5, color: '#fff', weight: 2, fillColor: TEAL, fillOpacity: 1 }).addTo(map);
+        const [la, ln] = k.split(',').map(Number);
+        const m = L.circleMarker([la, ln], { radius: 5, color: '#fff', weight: 2, fillColor: TEAL, fillOpacity: 1 }).addTo(map);
         const quests = [...new Set(group.map((s) => s.sq))].join(', ');
-        m.bindTooltip(`Side Quest ${quests} \u00b7 ${esc(g0.where)}`, { direction: 'top', offset: [0, -4] });
+        m.bindTooltip(`Side Quest ${quests} \u00b7 ${esc(spotName.get(k)!)}`, { direction: 'top', offset: [0, -4] });
         m.on('click', () => setDate(g0.date, true));
       }
 
@@ -126,9 +133,15 @@ const side = days
         if (!s) return;
         const part = s.part ? ` (day ${s.part.replace('/', ' of ')})` : '';
         const when = fmt(s.date, s.wd);
-        if (s.lat != null && s.lng != null) {
-          here.setLatLng([s.lat, s.lng]).setOpacity(1);
-          if (!map.getBounds().contains([s.lat, s.lng])) map.flyTo([s.lat, s.lng], Math.min(map.getZoom(), 5), { duration: 1.2 });
+        const pts = spotsOf(s);
+        if (pts.length > 1) {
+          // several places (e.g. a move): mark the first, frame them all
+          here.setLatLng(pts[0]).setOpacity(1);
+          map.flyToBounds(L.latLngBounds(pts), { padding: [50, 50], maxZoom: 6, duration: 1.2 });
+          label.innerHTML = `<b>Side Quest ${s.sq}${part}</b> \u00b7 ${when}<br><span>${esc(s.where)}</span>`;
+        } else if (pts.length) {
+          here.setLatLng(pts[0]).setOpacity(1);
+          if (!map.getBounds().contains(pts[0])) map.flyTo(pts[0], Math.min(map.getZoom(), 5), { duration: 1.2 });
           label.innerHTML = `<b>Side Quest ${s.sq}${part}</b> \u00b7 ${when}<br><span>${esc(s.where)}</span>`;
         } else {
           here.setOpacity(0);

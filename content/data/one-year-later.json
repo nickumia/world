@@ -43,16 +43,16 @@
 "sq": null,
 "sqPart": null,
 "state": "Florida",
-"places": "",
+"places": "Orlando, FL | Clermont, FL",
 "videos": [
 [
 "LpUE-xthQZ8",
 "Building Momentum"
 ]
 ],
-"lat": 28.5421,
-"lng": -81.379,
-"approx": true
+"lat": 28.5552,
+"lng": -81.7669,
+"approx": false
 },
 {
 "date": "2024-08-14",
@@ -376,7 +376,10 @@
 "sqPart": "1/2",
 "state": "",
 "places": "",
-"videos": []
+"videos": [],
+"lat": 40.7891,
+"lng": -73.135,
+"where": "Long Island, NY"
 },
 {
 "date": "2024-09-01",
@@ -386,7 +389,10 @@
 "sqPart": "2/2",
 "state": "",
 "places": "",
-"videos": []
+"videos": [],
+"lat": 40.7891,
+"lng": -73.135,
+"where": "Long Island, NY"
 },
 {
 "date": "2024-09-02",
@@ -2566,7 +2572,10 @@
 "sqPart": "1/6",
 "state": "Nevada",
 "places": "A Glimpse of Life After the Trip?",
-"videos": []
+"videos": [],
+"lat": 28.5383,
+"lng": -81.3792,
+"where": "Orlando, FL"
 },
 {
 "date": "2024-12-09",
@@ -2576,7 +2585,10 @@
 "sqPart": "2/6",
 "state": "Nevada",
 "places": "A Glimpse of Life After the Trip?",
-"videos": []
+"videos": [],
+"lat": 28.5383,
+"lng": -81.3792,
+"where": "Orlando, FL"
 },
 {
 "date": "2024-12-10",
@@ -2586,7 +2598,10 @@
 "sqPart": "3/6",
 "state": "",
 "places": "A Glimpse of Life After the Trip?",
-"videos": []
+"videos": [],
+"lat": 28.5383,
+"lng": -81.3792,
+"where": "Orlando, FL"
 },
 {
 "date": "2024-12-11",
@@ -2596,7 +2611,10 @@
 "sqPart": "4/6",
 "state": "",
 "places": "A Glimpse of Life After the Trip?",
-"videos": []
+"videos": [],
+"lat": 28.5383,
+"lng": -81.3792,
+"where": "Orlando, FL"
 },
 {
 "date": "2024-12-12",
@@ -2606,7 +2624,10 @@
 "sqPart": "5/6",
 "state": "",
 "places": "A Glimpse of Life After the Trip?",
-"videos": []
+"videos": [],
+"lat": 28.5383,
+"lng": -81.3792,
+"where": "Orlando, FL"
 },
 {
 "date": "2024-12-13",
@@ -2616,7 +2637,10 @@
 "sqPart": "6/6",
 "state": "California",
 "places": "A Glimpse of Life After the Trip?",
-"videos": []
+"videos": [],
+"lat": 28.5383,
+"lng": -81.3792,
+"where": "Orlando, FL"
 },
 {
 "date": "2024-12-14",
@@ -3756,7 +3780,20 @@
 "sqPart": "1/4",
 "state": "Minnesota",
 "places": "Relocating...",
-"videos": []
+"videos": [],
+"lat": 40.7891,
+"lng": -73.135,
+"where": "Long Island, NY + South Florida",
+"spots": [
+[
+40.7891,
+-73.135
+],
+[
+26.1224,
+-80.1373
+]
+]
 },
 {
 "date": "2025-01-30",
@@ -3766,7 +3803,20 @@
 "sqPart": "2/4",
 "state": "",
 "places": "Relocating...",
-"videos": []
+"videos": [],
+"lat": 40.7891,
+"lng": -73.135,
+"where": "Long Island, NY + South Florida",
+"spots": [
+[
+40.7891,
+-73.135
+],
+[
+26.1224,
+-80.1373
+]
+]
 },
 {
 "date": "2025-01-31",
@@ -3776,7 +3826,20 @@
 "sqPart": "3/4",
 "state": "",
 "places": "Relocating...",
-"videos": []
+"videos": [],
+"lat": 40.7891,
+"lng": -73.135,
+"where": "Long Island, NY + South Florida",
+"spots": [
+[
+40.7891,
+-73.135
+],
+[
+26.1224,
+-80.1373
+]
+]
 },
 {
 "date": "2025-02-01",
@@ -3786,7 +3849,20 @@
 "sqPart": "4/4",
 "state": "Minnesota",
 "places": "Relocating...",
-"videos": []
+"videos": [],
+"lat": 40.7891,
+"lng": -73.135,
+"where": "Long Island, NY + South Florida",
+"spots": [
+[
+40.7891,
+-73.135
+],
+[
+26.1224,
+-80.1373
+]
+]
 },
 {
 "date": "2025-02-02",
@@ -5357,7 +5433,10 @@
 "sqPart": "1/4",
 "state": "Ohio",
 "places": "Family Pooja",
-"videos": []
+"videos": [],
+"lat": 26.1224,
+"lng": -80.1373,
+"where": "South Florida"
 },
 {
 "date": "2025-04-07",
@@ -5367,7 +5446,10 @@
 "sqPart": "2/4",
 "state": "",
 "places": "Family Pooja",
-"videos": []
+"videos": [],
+"lat": 26.1224,
+"lng": -80.1373,
+"where": "South Florida"
 },
 {
 "date": "2025-04-08",
@@ -5377,7 +5459,10 @@
 "sqPart": "3/4",
 "state": "",
 "places": "Family Pooja",
-"videos": []
+"videos": [],
+"lat": 26.1224,
+"lng": -80.1373,
+"where": "South Florida"
 },
 {
 "date": "2025-04-09",
@@ -5387,7 +5472,10 @@
 "sqPart": "4/4",
 "state": "",
 "places": "Family Pooja",
-"videos": []
+"videos": [],
+"lat": 26.1224,
+"lng": -80.1373,
+"where": "South Florida"
 },
 {
 "date": "2025-04-10",

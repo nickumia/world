@@ -22,6 +22,7 @@ export interface TripDay {
   lng?: number;
   approx?: boolean; // no named place that day; point carried over / state centre
   where?: string; // side-quest days: where the point is ("Long Island, NY")
+  spots?: [number, number][]; // side quests in more than one place (D: Long Island + South Florida)
 }
 
 export function loadOneYearLater() {
