@@ -1,0 +1,132 @@
+---
+// SpiritualTech road trip route (Aug 2024 - Jul 2025), one point per trip day.
+// Embedded in the "One Year Later" series page; also works on its own.
+//   /map/road-trip?day=116   start on a given trip day
+// The parent page can move it with postMessage({ type: 'oyl-day', day: 116 });
+// clicking a stop posts { type: 'oyl-select', date } back to the parent.
+// Data: web/data/oneYearLater.ts (side-quest days are off the route).
+import 'leaflet/dist/leaflet.css';
+import { loadOneYearLater } from '../../data/oneYearLater';
+
+const { days, posted } = loadOneYearLater();
+const stops = days
+  .filter((d) => d.day && d.lat != null)
+  .map((d) => ({ day: d.day, date: d.date, wd: d.wd, state: d.state, places: d.places, lat: d.lat, lng: d.lng, approx: !!d.approx, v: d.videos.length }));
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Road Trip Route | Map</title>
+  </head>
+  <body>
+    <div id="map" data-stops={JSON.stringify(stops)} data-posted={JSON.stringify(posted)}></div>
+    <div class="scrub">
+      <button type="button" id="prev" aria-label="Previous day">‹</button>
+      <input id="slider" type="range" min="1" max={stops.length} value="1" aria-label="Trip day" />
+      <button type="button" id="next" aria-label="Next day">›</button>
+      <div id="label" aria-live="polite"></div>
+    </div>
+    <script>
+      import L from 'leaflet';
+
+      type Stop = { day: number; date: string; wd: string; state: string; places: string; lat: number; lng: number; approx: boolean; v: number };
+      const el = document.getElementById('map')!;
+      const stops: Stop[] = JSON.parse(el.dataset.stops!);
+      const posted = new Set<number>(JSON.parse(el.dataset.posted!));
+      const slider = document.getElementById('slider') as HTMLInputElement;
+      const label = document.getElementById('label')!;
+      const GOLD = '#b8893f';
+
+      const map = L.map(el, { scrollWheelZoom: false, zoomSnap: 0.25 });
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        maxZoom: 18,
+        subdomains: 'abcd',
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank">CARTO</a>',
+      }).addTo(map);
+
+      const ll = (s: Stop) => [s.lat, s.lng] as [number, number];
+      L.polyline(stops.map(ll), { color: '#9a9a9a', weight: 2, dashArray: '4 6', opacity: 0.8 }).addTo(map);
+      const travelled = L.polyline([], { color: GOLD, weight: 3.5, opacity: 0.95 }).addTo(map);
+
+      const fmt = (iso: string, wd: string) => {
+        const [y, m, d] = iso.split('-').map(Number);
+        return `${wd}, ${new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
+      };
+      const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+      // One marker per place (days spent in the same spot share it).
+      const groups = new Map<string, Stop[]>();
+      for (const s of stops) {
+        const k = `${s.lat.toFixed(2)},${s.lng.toFixed(2)}`;
+        groups.set(k, [...(groups.get(k) ?? []), s]);
+      }
+      for (const group of groups.values()) {
+        const any = group.some((s) => posted.has(s.day));
+        const m = L.circleMarker(ll(group[0]), {
+          radius: any ? 6 : 4, color: GOLD, weight: 2, fillColor: any ? GOLD : '#fff', fillOpacity: 1,
+        }).addTo(map);
+        m.bindTooltip(group.length > 1 ? `Days ${group[0].day}–${group[group.length - 1].day}` : `Day ${group[0].day}`, { direction: 'top', offset: [0, -4] });
+        m.on('click', () => setDay(group[0].day, true));
+      }
+
+      const here = L.marker([0, 0], {
+        icon: L.divIcon({ className: 'here', html: '<span></span>', iconSize: [18, 18] }),
+        keyboard: false, interactive: false, zIndexOffset: 1000,
+      }).addTo(map);
+
+      function setDay(day: number, fromMap = false) {
+        const i = Math.min(Math.max(day, 1), stops.length) - 1;
+        const s = stops[i];
+        slider.value = String(i + 1);
+        travelled.setLatLngs(stops.slice(0, i + 1).map(ll));
+        here.setLatLng(ll(s));
+        if (!map.getBounds().pad(-0.1).contains(ll(s))) map.panTo(ll(s), { animate: true });
+        const place = s.places ? esc(s.places.split(' | ').slice(-1)[0]) : esc(s.state);
+        const link = posted.has(s.day) ? ` · <a href="/spiritualtech/${s.day}" target="_top">read</a>` : '';
+        label.innerHTML = `<b>Day ${s.day}</b> · ${fmt(s.date, s.wd)}${link}<br><span>${place}${s.approx ? ' (approx.)' : ''}</span>`;
+        if (fromMap && parent !== window) parent.postMessage({ type: 'oyl-select', date: s.date }, location.origin);
+      }
+
+      slider.addEventListener('input', () => setDay(+slider.value, true));
+      document.getElementById('prev')!.addEventListener('click', () => setDay(+slider.value - 1, true));
+      document.getElementById('next')!.addEventListener('click', () => setDay(+slider.value + 1, true));
+      addEventListener('message', (e) => {
+        if (e.origin === location.origin && e.data?.type === 'oyl-day') setDay(e.data.day);
+      });
+
+      // Frame the lower 48; Alaska (lat > 50) is a pan away.
+      map.fitBounds(L.latLngBounds(stops.filter((s) => s.lat < 50).map(ll)), { padding: [20, 20] });
+
+      // Start on ?day=N, else on today's date one (or more) years on, else Day 1.
+      const q = Number(new URLSearchParams(location.search).get('day'));
+      const now = new Date();
+      const md = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      setDay(q || stops.find((s) => s.date.slice(5) === md)?.day || 1);
+    </script>
+    <style is:global>
+      html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; background: #f6f4ef; }
+      #map { position: absolute; inset: 0 0 64px 0; }
+      .scrub {
+        position: absolute; left: 0; right: 0; bottom: 0; height: 64px; box-sizing: border-box;
+        display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; gap: 2px 8px;
+        align-items: center; padding: 6px 12px; background: #fff; border-top: 1px solid #e6dfd2; font-size: 13px;
+      }
+      .scrub input { width: 100%; accent-color: #b8893f; }
+      .scrub button {
+        width: 28px; height: 28px; border-radius: 50%; border: 1px solid #d8cdb8; background: #fff;
+        color: #7a5c28; font-size: 18px; line-height: 1; cursor: pointer;
+      }
+      #label { grid-column: 1 / -1; text-align: center; color: #333; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #label span { color: #666; }
+      #label a { color: #0d6efd; }
+      .here span {
+        display: block; width: 18px; height: 18px; border-radius: 50%; background: #0d6efd; border: 3px solid #fff;
+        box-sizing: border-box; box-shadow: 0 0 0 0 rgba(13, 110, 253, 0.5); animation: pulse 1.8s infinite;
+      }
+      @keyframes pulse { 70% { box-shadow: 0 0 0 14px rgba(13, 110, 253, 0); } 100% { box-shadow: 0 0 0 0 rgba(13, 110, 253, 0); } }
+      @media (prefers-reduced-motion: reduce) { .here span { animation: none; } }
+    </style>
+  </body>
+</html>
