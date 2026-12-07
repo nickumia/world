@@ -16,7 +16,7 @@ python3 scripts/dev-api.py "$@" &
 api=$!
 trap 'kill $api 2>/dev/null; npx astro dev stop >/dev/null 2>&1 || true' EXIT INT TERM
 
-API_ENDPOINT=http://localhost:5000/tracker DEV_NO_AUTH=1 npx astro dev
+API_ENDPOINT=http://localhost:5000/tracker EMAIL_QUERY_ENDPOINT=http://localhost:5000 DEV_NO_AUTH=1 npx astro dev
 # Astro 7 backgrounds the dev server when there's no terminal; if it did,
 # follow its logs so Ctrl-C still stops both.
 if npx astro dev status 2>/dev/null | grep -q background; then
