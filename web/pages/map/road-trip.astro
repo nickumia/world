@@ -40,10 +40,9 @@ const stops = days
       const GOLD = '#b8893f';
 
       const map = L.map(el, { scrollWheelZoom: false, zoomSnap: 0.25 });
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 18,
-        subdomains: 'abcd',
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions" target="_blank">CARTO</a>',
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
       }).addTo(map);
 
       const ll = (s: Stop) => [s.lat, s.lng] as [number, number];
@@ -108,6 +107,8 @@ const stops = days
     <style is:global>
       html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; background: #f6f4ef; }
       #map { position: absolute; inset: 0 0 64px 0; }
+      /* muted OSM tiles so the gold route stands out */
+      .leaflet-tile-pane { filter: grayscale(0.85) brightness(1.06) contrast(0.9); }
       .scrub {
         position: absolute; left: 0; right: 0; bottom: 0; height: 64px; box-sizing: border-box;
         display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; gap: 2px 8px;
