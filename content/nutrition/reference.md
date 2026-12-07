@@ -42,6 +42,7 @@ Informational, not medical advice. Numbers marked est. are estimates.
 - **Potassium/citrate:** mango (+ berries); a small OJ or coconut water also helps.
 - **B12 & iodine:** the half multivitamin (use iodized salt if it's ever dropped).
 - Iron, zinc, magnesium, calcium: well covered by tofu, cheese and sausage.
+- Cast iron cooking adds iron (roughly 1-5 mg per serving; more with wet, acidic or long-cooked food like curry, less in a well-seasoned pan). Nothing stone-related, and iron isn't tracked: with tofu (~2.7 mg/piece), sausage (~3.5 mg) and burger (~4 mg) it's well above the 8 mg/day men need and far under the 45 mg upper limit.
 
 # Low vs high oxalate cheat sheet
 - **Low:** mango, blueberries, melon, white rice, cheese/dairy, algae oil, pea protein (plain).

@@ -104,8 +104,23 @@ items:
     notes: *sausage
 
   # ---- carbs & fruit
-  - id: lightlife-smart-bacon
+  - id: lightlife-smart-bacon-slice
     name: Lightlife Smart Bacon
+    unit: slice
+    default_servings: 2
+    section: Protein
+    order: 42
+    nutrients: { protein_g: 2.5, calcium_mg: 5, sodium_mg: 145, potassium_mg: 50, oxalate_mg: 1, calories_kcal: 20 }
+    notes: |-
+      Lightlife Smart Bacon, per slice (10 g); the label is per 2 slices (20 g): 40 kcal, 5 g protein, 2 g fat, 290 mg sodium, <1 g carbs, 0 g fiber/sugar, 10 mg calcium, 100 mg potassium, 0.5 mg iron.
+      Wheat gluten + soy protein isolate base. Oxalate is an estimate (~1 mg/slice): protein isolates and gluten keep little of the bean or grain's oxalate.
+      Salty for its size: ~58 mg sodium per gram of protein, about 2× Beyond Sausage (~27) and ~7× tofu with cheddar (~8), so 2-4 slices is a side, not the protein of the meal. Crisp it in a skillet with a light oil coat (label's preferred method).
+
+  # Replaced by lightlife-smart-bacon-slice (one slice per tap); kept so days
+  # logged in 2-slice servings still show the right unit.
+  - id: lightlife-smart-bacon
+    name: Lightlife Smart Bacon (2-slice servings)
+    archived: true
     unit: 2 slices
     default_servings: 1
     section: Protein
@@ -149,6 +164,19 @@ items:
       Reference: EuroClassic Cristal burger bun, 65 g: 150 kcal, 6 g protein, 330 mg sodium, 1 g fiber, ~1 g sugar, 1.5 g fat. Potassium (~65 mg) is a USDA estimate for a plain bun that size.
       Mom's homemade roll uses fewer ingredients; a plain roll of similar size should be close on everything except sodium, which depends on the salt she uses. Update this when the recipe is known.
       Wheat has some oxalate (low-moderate for white flour): logged as an estimated ~5 mg, the same rate as a pizza crust.
+
+  - id: poppy-seeds
+    name: Poppy seeds
+    unit: tsp
+    default_servings: 1
+    section: Carbs
+    order: 51
+    nutrients: { protein_g: 0.5, calcium_mg: 43, sodium_mg: 1, potassium_mg: 22, oxalate_mg: 45, sugar_g: 0.1, fiber_g: 0.6, calories_kcal: 16, magnesium_mg: 10 }
+    notes: |-
+      Poppy seeds on bread, per level teaspoon (~3 g). USDA per tsp: ~16 kcal, 0.5 g protein, 0.6 g fiber, ~43 mg calcium, ~10 mg magnesium, ~22 mg potassium.
+      Oxalate is the reason to log them: ~1,620 mg per 100 g (Oxalate Health Foundation table, McCormick poppy seeds), so ~45 mg per teaspoon: about the whole 50 mg daily cap. A tablespoon is ~135 mg.
+      Much of a poppy seed's calcium is already bound to its own oxalate as crystals, so some of it likely passes through unabsorbed, but how much isn't known: logged as the full total.
+      Measure once how much ends up on a roll (shake a typical amount onto a plate, scoop it with a teaspoon) and tap + to match. Eat them with cheese or milk, like tofu, and on poppy-seed days keep the rest of the oxalate low.
 
   - id: hash-browns
     name: Hash browns (no salt added)
