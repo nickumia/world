@@ -27,6 +27,18 @@ variable "tracker_accepts_entries" {
   default     = false
 }
 
+variable "throttle_rate" {
+  description = "Steady requests per second across the whole tools API"
+  type        = number
+  default     = 2
+}
+
+variable "throttle_burst" {
+  description = "Requests allowed in a burst above the steady rate"
+  type        = number
+  default     = 10
+}
+
 variable "environment" {
   description = "Environment name"
   type        = string

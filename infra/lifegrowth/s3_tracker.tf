@@ -456,6 +456,21 @@ resource "aws_api_gateway_stage" "life_tracker_stage" {
   }
 }
 
+# Rate limit for every method on the stage. Without this the API sits on
+# the account default (10,000 req/s), and each request runs the lambda even
+# when sign-in then refuses it. One person's tools need a handful of
+# requests at a time (analytics sends 3 at once).
+resource "aws_api_gateway_method_settings" "life_tracker_throttle" {
+  rest_api_id = aws_api_gateway_rest_api.life_tracker_api.id
+  stage_name  = aws_api_gateway_stage.life_tracker_stage.stage_name
+  method_path = "*/*"
+
+  settings {
+    throttling_rate_limit  = var.throttle_rate
+    throttling_burst_limit = var.throttle_burst
+  }
+}
+
 # Lambda permission for API Gateway
 resource "aws_lambda_permission" "life_tracker_api_permission" {
   statement_id  = "AllowExecutionFromAPIGateway"
