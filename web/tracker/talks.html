@@ -64,7 +64,9 @@
                         <button id="d-copy-link" class="btn">Copy</button>
                     </div>
                     <div class="flex flex-wrap gap-2">
-                        <button id="d-present" class="btn btn-main">Show QR full screen</button>
+                        <button id="d-copy-qr" class="btn btn-main">Copy QR image</button>
+                        <button id="d-download-qr" class="btn">Download PNG</button>
+                        <button id="d-present" class="btn">Show full screen</button>
                         <button id="d-toggle" class="btn"></button>
                         <button id="d-extend" class="btn">Keep open 7 more days</button>
                     </div>
@@ -133,6 +135,30 @@
         function qrSvg(text) {
             const qr = qrcode(0, 'M'); qr.addData(text); qr.make();
             return qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+        }
+
+        // A slide-ready image: the QR code with the short link under it (for
+        // anyone who can't scan), on white, big enough to stay sharp when
+        // stretched across a slide. Drawn module by module, so no blur.
+        function qrPng(link) {
+            const qr = qrcode(0, 'M'); qr.addData(link); qr.make();
+            const n = qr.getModuleCount(), quiet = 4, cell = Math.floor(1200 / (n + quiet * 2));
+            const side = cell * (n + quiet * 2), label = link.replace(/^https?:\/\//, '');
+            const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+            let font = Math.round(side / 16);
+            ctx.font = `600 ${font}px ui-monospace, Menlo, Consolas, monospace`;
+            while (ctx.measureText(label).width > side - cell * 4 && font > 12) {
+                font -= 2; ctx.font = `600 ${font}px ui-monospace, Menlo, Consolas, monospace`;
+            }
+            canvas.width = side; canvas.height = side + Math.round(font * 1.6);
+            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#000';
+            for (let r = 0; r < n; r++) for (let c = 0; c < n; c++)
+                if (qr.isDark(r, c)) ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
+            ctx.font = `600 ${font}px ui-monospace, Menlo, Consolas, monospace`;
+            ctx.fillStyle = '#333'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(label, side / 2, side + font * 0.6); // below the quiet zone, so it can't upset scanning
+            return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
         }
 
         function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -212,6 +238,22 @@
         $('d-toggle').addEventListener('click', () => update({ open: !current.open }, current.open ? 'Sign-ups closed' : 'Sign-ups reopened'));
         $('d-extend').addEventListener('click', () => update({ days: 7, open: true }, 'Open for 7 more days'));
         $('d-copy-link').addEventListener('click', () => navigator.clipboard.writeText($('d-link').value).then(() => toast('Link copied')));
+        $('d-copy-qr').addEventListener('click', async () => {
+            // Hand the clipboard a promise: Safari only allows writes started
+            // directly by the click.
+            try {
+                await navigator.clipboard.write([new ClipboardItem({ 'image/png': qrPng(linkFor(current.slug)) })]);
+                toast('QR image copied: paste it into your last slide');
+            } catch {
+                toast('This browser blocked copying images, downloading instead');
+                $('d-download-qr').click();
+            }
+        });
+        $('d-download-qr').addEventListener('click', async () => {
+            const a = el('a'); a.href = URL.createObjectURL(await qrPng(linkFor(current.slug)));
+            a.download = current.slug + '-qr.png'; a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        });
         $('d-copy-emails').addEventListener('click', () => {
             if (!signups.length) return toast('No emails yet');
             navigator.clipboard.writeText(signups.map((s) => s.email).join(', ')).then(() => toast(signups.length + ' emails copied'));
