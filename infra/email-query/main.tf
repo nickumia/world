@@ -3,6 +3,11 @@
 # data bucket: separate role, separate state.
 
 # ------------------------------------------------------------------ storage
+# On-demand billing: no charge while idle. Encryption at rest uses DynamoDB's
+# AWS-owned key, which is free. server_side_encryption enabled = true would
+# switch to the AWS-managed KMS key, which bills KMS requests. It has to say
+# false: removing the block keeps whatever key is already in place.
+# PITR is billed on table size (cents per GB); these tables hold kilobytes.
 
 resource "aws_dynamodb_table" "talks" {
   name         = "email-query-talks"
@@ -14,8 +19,9 @@ resource "aws_dynamodb_table" "talks" {
     type = "S"
   }
 
+  # false = the AWS-owned key, not "unencrypted" (see note above).
   server_side_encryption {
-    enabled = true
+    enabled = false
   }
 
   point_in_time_recovery {
@@ -39,8 +45,9 @@ resource "aws_dynamodb_table" "signups" {
     type = "S"
   }
 
+  # false = the AWS-owned key, not "unencrypted" (see note above).
   server_side_encryption {
-    enabled = true
+    enabled = false
   }
 
   point_in_time_recovery {
