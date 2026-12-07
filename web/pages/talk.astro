@@ -1,0 +1,109 @@
+---
+// Public sign-up form for a talk: kamutiv.com/talk?t=<slug>, usually reached
+// from a QR code on the last slide. People leave their email to get the
+// talk's materials. Talks and their lists are managed on /talks (private);
+// the API is infra/email-query. One static page serves every talk, so a new
+// talk needs no deploy.
+import Base from '../layouts/Base.astro';
+
+const endpoint = (process.env.EMAIL_QUERY_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
+---
+<Base title="Talk materials" comments={false}>
+  <meta slot="head" name="robots" content="noindex" />
+  <main class="container talk ui">
+    <p class="talk-kicker">Talk materials</p>
+    <h1 id="talk-title">Loading…</h1>
+
+    <form id="talk-form" hidden novalidate>
+      <p class="talk-sub">Leave your email and I'll send you the slides and materials from this talk.</p>
+      <label for="talk-email">Email</label>
+      <input id="talk-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" required />
+      <label for="talk-name">Name <span class="talk-optional">(optional)</span></label>
+      <input id="talk-name" name="name" type="text" autocomplete="name" maxlength="100" />
+      <!-- Honeypot: hidden from people, filled in by bots. -->
+      <div class="talk-hp" aria-hidden="true">
+        <label for="talk-website">Website</label>
+        <input id="talk-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+      </div>
+      <button id="talk-submit" type="submit">Send me the materials</button>
+      <p class="talk-fine">Your email is used only to send you this talk's materials. It isn't shared or added to any mailing list.</p>
+    </form>
+
+    <p id="talk-msg" class="talk-msg" role="status" aria-live="polite"></p>
+  </main>
+</Base>
+
+<script is:inline define:vars={{ endpoint }}>
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    const slug = new URLSearchParams(location.search).get('t') || '';
+    const form = $('talk-form'), msg = $('talk-msg'), btn = $('talk-submit');
+    let ticket = '', ticketAt = 0;
+
+    const say = (text, kind) => { msg.textContent = text; msg.dataset.kind = kind || ''; };
+
+    async function load() {
+      if (!slug) { $('talk-title').textContent = 'No talk selected'; say('Scan the code on the slide, or check the link you were given.', 'error'); return; }
+      try {
+        const res = await fetch(endpoint + '/signup?t=' + encodeURIComponent(slug));
+        const data = await res.json();
+        if (!res.ok) { $('talk-title').textContent = 'Talk not found'; say(data.error || 'Something went wrong.', 'error'); return; }
+        $('talk-title').textContent = data.title;
+        document.title = data.title + ' | Kamutiv Tech';
+        if (!data.open) { say('Sign-ups for this talk are closed.', 'error'); return; }
+        ticket = data.ticket; ticketAt = Date.now();
+        form.hidden = false;
+      } catch {
+        $('talk-title').textContent = 'Talk materials';
+        say('Could not reach the server. Check your connection and reload.', 'error');
+      }
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = $('talk-email').value.trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) { say('That email address doesn\'t look right.', 'error'); $('talk-email').focus(); return; }
+      btn.disabled = true; say('Sending…');
+      // The server refuses forms sent within 3s of loading (bot check); with
+      // autofill a person can be that quick, so just wait out the rest.
+      const wait = ticketAt + 3500 - Date.now();
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      const body = JSON.stringify({ t: slug, ticket, email, name: $('talk-name').value, website: $('talk-website').value });
+      // A whole room submits at once; ride out API Gateway throttling (429).
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          const res = await fetch(endpoint + '/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+          if (res.status === 429 || res.status >= 500) { await new Promise((r) => setTimeout(r, 800 * 2 ** attempt + Math.random() * 500)); continue; }
+          const data = await res.json();
+          if (res.ok) { form.hidden = true; say('Thanks! You\'re on the list for this talk.', 'ok'); return; }
+          say(data.error || 'Something went wrong.', 'error'); btn.disabled = false; return;
+        } catch {
+          await new Promise((r) => setTimeout(r, 800 * 2 ** attempt));
+        }
+      }
+      say('The server is busy. Wait a moment and press the button again.', 'error');
+      btn.disabled = false;
+    });
+
+    load();
+  })();
+</script>
+
+<style>
+  .talk { max-width: 30rem; padding: 2.5rem 1rem 3rem; }
+  .talk-kicker { color: var(--text-secondary); text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; margin: 0; }
+  .talk h1 { margin: .25rem 0 1rem; }
+  .talk-sub { margin-bottom: 1.25rem; }
+  .talk form label { display: block; font-weight: 600; margin: .9rem 0 .3rem; }
+  .talk-optional { font-weight: 400; color: var(--text-secondary); }
+  .talk form input { width: 100%; box-sizing: border-box; font: inherit; font-size: 1.05rem; padding: .65rem .75rem; border: 1px solid var(--divider); border-radius: .5rem; }
+  .talk form input:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
+  .talk-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+  .talk button { margin-top: 1.4rem; width: 100%; padding: .8rem; font-size: 1.05rem; font-weight: 600; color: #fff; background: var(--primary); border: 0; border-radius: .5rem; }
+  .talk button:hover { background: #b8986a; }
+  .talk button:disabled { opacity: .6; cursor: wait; }
+  .talk-fine { margin-top: 1rem; font-size: .85rem; color: var(--text-secondary); }
+  .talk-msg { margin-top: 1rem; font-weight: 600; }
+  .talk-msg[data-kind="ok"] { color: #2f7a3e; }
+  .talk-msg[data-kind="error"] { color: #a33a2a; }
+</style>

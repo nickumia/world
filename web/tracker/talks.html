@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Talks</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root { --sand: #c7a97b; --page: #faf7f2; }
+        body { background: var(--page); }
+        .card { background: #fff; border: 1px solid #ece6dc; border-radius: .75rem; }
+        .field label { display: block; font-size: .8rem; font-weight: 600; color: #44403c; margin-bottom: .25rem; }
+        .field input { width: 100%; border: 1px solid #ddd5c8; border-radius: .5rem; padding: .45rem .6rem; background: #fff; }
+        .btn { border: 1px solid #ddd5c8; border-radius: .5rem; padding: .4rem .8rem; font-size: .875rem; background: #fff; color: #292524; }
+        .btn:hover { background: #f5efe5; }
+        .btn-main { background: var(--sand); border-color: var(--sand); color: #fff; font-weight: 600; }
+        .btn-main:hover { background: #b8986a; }
+        .btn-danger { color: #a33a2a; border-color: #e7c4bd; }
+        .btn-danger:hover { background: #fbeeeb; }
+        .pill { font-size: .75rem; border-radius: 999px; padding: .1rem .55rem; }
+        .pill.open { background: #edf6ee; color: #2f7a3e; }
+        .pill.shut { background: #f1ece4; color: #78716c; }
+        .talk-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1rem; cursor: pointer; }
+        .talk-row + .talk-row { border-top: 1px solid #f1ece4; }
+        .talk-row:hover { background: #fcfaf6; }
+        .qr svg { width: 100%; height: auto; }
+        #present { position: fixed; inset: 0; background: #fff; z-index: 50; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; padding: 2rem; }
+        #present.on { display: flex; }
+        #present .qr { width: min(70vh, 80vw); }
+        #toast { transition: opacity .25s, transform .25s; }
+        #toast.hide { opacity: 0; transform: translate(-50%, 1rem); pointer-events: none; }
+    </style>
+    <!--QRCODE-->
+</head>
+<body class="text-stone-800">
+    <!--NAVBAR-->
+    <div class="container mx-auto max-w-3xl px-4 py-8 space-y-6">
+        <div>
+            <h1 class="text-2xl font-semibold">Talks</h1>
+            <p class="text-sm text-stone-500">Email lists for talk materials. Each talk gets its own link and QR code; people at the talk leave their email at <span class="font-mono">/talk</span>. Nothing is ever emailed automatically.</p>
+        </div>
+
+        <!-- List view -->
+        <section id="list-view" class="space-y-6">
+            <form id="create-form" class="card p-4 grid gap-3 sm:grid-cols-[1fr_6rem_6rem_auto] items-end">
+                <div class="field"><label for="new-title">New talk</label><input id="new-title" maxlength="120" placeholder="Title, as people will see it" required></div>
+                <div class="field"><label for="new-days">Open (days)</label><input id="new-days" type="number" min="1" max="60" value="7"></div>
+                <div class="field"><label for="new-cap">Max sign-ups</label><input id="new-cap" type="number" min="1" max="5000" value="500"></div>
+                <button class="btn btn-main" type="submit">Create</button>
+            </form>
+            <div id="talks" class="card"><p class="p-4 text-sm text-stone-500">Loading…</p></div>
+        </section>
+
+        <!-- Detail view -->
+        <section id="detail-view" class="space-y-6" hidden>
+            <button id="back" class="text-sm text-stone-500 hover:text-stone-800">← All talks</button>
+            <div class="card p-5 grid gap-5 sm:grid-cols-[1fr_11rem]">
+                <div class="space-y-3 min-w-0">
+                    <div class="flex items-center gap-2"><h2 id="d-title" class="text-xl font-semibold"></h2><span id="d-state" class="pill"></span></div>
+                    <p class="text-sm text-stone-600"><span id="d-count"></span> · <span id="d-closes"></span></p>
+                    <div class="flex gap-2 items-center">
+                        <input id="d-link" class="flex-1 min-w-0 font-mono text-sm border border-stone-200 rounded-md px-2 py-1 bg-stone-50" readonly>
+                        <button id="d-copy-link" class="btn">Copy</button>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button id="d-present" class="btn btn-main">Show QR full screen</button>
+                        <button id="d-toggle" class="btn"></button>
+                        <button id="d-extend" class="btn">Keep open 7 more days</button>
+                    </div>
+                </div>
+                <div id="d-qr" class="qr"></div>
+            </div>
+
+            <div class="card">
+                <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-stone-100">
+                    <h3 class="font-semibold">Sign-ups</h3>
+                    <div class="flex gap-2">
+                        <button id="d-copy-emails" class="btn">Copy emails (for Bcc)</button>
+                        <button id="d-csv" class="btn">Download CSV</button>
+                    </div>
+                </div>
+                <div id="d-signups" class="text-sm"></div>
+            </div>
+
+            <div class="card p-4 flex flex-wrap items-center justify-between gap-3">
+                <p class="text-sm text-stone-600">Once the materials are sent, delete the list. This removes the talk, its link and every email on it, for good.</p>
+                <button id="d-delete" class="btn btn-danger">Delete talk and list</button>
+            </div>
+        </section>
+    </div>
+
+    <div id="present" role="dialog" aria-label="QR code">
+        <p id="p-title" class="text-3xl font-semibold text-center"></p>
+        <div id="p-qr" class="qr"></div>
+        <p id="p-link" class="font-mono text-xl text-stone-600 text-center break-all"></p>
+        <p class="text-sm text-stone-400">Press Esc or click to close</p>
+    </div>
+
+    <div id="toast" class="hide fixed bottom-6 left-1/2 -translate-x-1/2 bg-stone-800 text-white text-sm px-4 py-2 rounded-lg"></div>
+
+    <script>
+    (() => {
+        const API = '{{EMAIL_QUERY_ENDPOINT}}'.replace(/\/$/, '') + '/talks';
+        const $ = (id) => document.getElementById(id);
+        const DAY = 86400;
+        let current = null, signups = [];
+
+        function toast(text) {
+            const t = $('toast'); t.textContent = text; t.classList.remove('hide');
+            clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.add('hide'), 2200);
+        }
+
+        async function api(body, query) {
+            const url = API + (query ? '?' + new URLSearchParams(query) : '');
+            const res = await authFetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
+            return data;
+        }
+
+        const linkFor = (slug) => location.origin + '/talk?t=' + slug;
+        const date = (ts) => new Date(ts * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        const when = (ts) => new Date(ts * 1000).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+        function state(t, now) {
+            if (!t.open) return ['Closed', 'shut'];
+            if (t.closes_at <= now) return ['Expired', 'shut'];
+            if (t.count >= t.cap) return ['Full', 'shut'];
+            return ['Open', 'open'];
+        }
+
+        function qrSvg(text) {
+            const qr = qrcode(0, 'M'); qr.addData(text); qr.make();
+            return qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+        }
+
+        function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+        // ---------------------------------------------------------------- list
+        async function showList() {
+            current = null;
+            $('detail-view').hidden = true; $('list-view').hidden = false;
+            history.replaceState(null, '', location.pathname);
+            const box = $('talks');
+            try {
+                const { talks, now } = await api(null);
+                box.replaceChildren();
+                if (!talks.length) { box.append(el('p', 'p-4 text-sm text-stone-500', 'No talks yet. Create one above before your next talk.')); return; }
+                for (const t of talks) {
+                    const [label, cls] = state(t, now);
+                    const row = el('div', 'talk-row');
+                    const left = el('div', 'min-w-0');
+                    left.append(el('div', 'font-medium truncate', t.title), el('div', 'text-xs text-stone-500', 'Created ' + date(t.created_at)));
+                    const right = el('div', 'flex items-center gap-3 flex-none');
+                    right.append(el('span', 'text-sm text-stone-600', t.count + ' / ' + t.cap), el('span', 'pill ' + cls, label));
+                    row.append(left, right);
+                    row.addEventListener('click', () => showTalk(t.slug));
+                    box.append(row);
+                }
+            } catch (e) { box.replaceChildren(el('p', 'p-4 text-sm text-red-700', e.message)); }
+        }
+
+        $('create-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                const { talk } = await api({ action: 'create', title: $('new-title').value, days: $('new-days').value, cap: $('new-cap').value });
+                $('new-title').value = '';
+                showTalk(talk.slug);
+            } catch (err) { toast(err.message); }
+        });
+
+        // ---------------------------------------------------------------- detail
+        async function showTalk(slug) {
+            try {
+                const data = await api(null, { t: slug });
+                current = data.talk; signups = data.signups;
+                history.replaceState(null, '', location.pathname + '?t=' + slug);
+                renderTalk(data.now);
+                $('list-view').hidden = true; $('detail-view').hidden = false;
+            } catch (e) { toast(e.message); showList(); }
+        }
+
+        function renderTalk(now) {
+            const t = current, link = linkFor(t.slug);
+            const [label, cls] = state(t, now);
+            $('d-title').textContent = t.title;
+            $('d-state').textContent = label; $('d-state').className = 'pill ' + cls;
+            $('d-count').textContent = t.count + ' of ' + t.cap + ' sign-ups';
+            $('d-closes').textContent = (t.closes_at > now ? 'closes ' : 'closed ') + when(t.closes_at);
+            $('d-link').value = link;
+            $('d-qr').innerHTML = qrSvg(link);
+            $('d-toggle').textContent = t.open ? 'Close sign-ups' : 'Reopen sign-ups';
+
+            const box = $('d-signups'); box.replaceChildren();
+            if (!signups.length) { box.append(el('p', 'p-4 text-stone-500', 'No sign-ups yet.')); return; }
+            const table = el('table', 'w-full');
+            for (const s of signups) {
+                const tr = el('tr', 'border-t border-stone-100 first:border-0');
+                tr.append(el('td', 'px-4 py-2 font-mono break-all', s.email), el('td', 'px-4 py-2', s.name), el('td', 'px-4 py-2 text-stone-500 whitespace-nowrap text-right', when(s.created_at)));
+                table.append(tr);
+            }
+            box.append(table);
+        }
+
+        async function update(fields, done) {
+            try { current = (await api({ action: 'update', t: current.slug, ...fields })).talk; toast(done); showTalk(current.slug); }
+            catch (e) { toast(e.message); }
+        }
+
+        $('back').addEventListener('click', showList);
+        $('d-toggle').addEventListener('click', () => update({ open: !current.open }, current.open ? 'Sign-ups closed' : 'Sign-ups reopened'));
+        $('d-extend').addEventListener('click', () => update({ days: 7, open: true }, 'Open for 7 more days'));
+        $('d-copy-link').addEventListener('click', () => navigator.clipboard.writeText($('d-link').value).then(() => toast('Link copied')));
+        $('d-copy-emails').addEventListener('click', () => {
+            if (!signups.length) return toast('No emails yet');
+            navigator.clipboard.writeText(signups.map((s) => s.email).join(', ')).then(() => toast(signups.length + ' emails copied'));
+        });
+
+        // Names are typed by strangers: quote every cell, and defuse anything a
+        // spreadsheet would run as a formula.
+        function cell(v) {
+            v = String(v ?? '');
+            if (/^[=+\-@\t\r]/.test(v)) v = "'" + v;
+            return '"' + v.replace(/"/g, '""') + '"';
+        }
+        $('d-csv').addEventListener('click', () => {
+            const rows = [['email', 'name', 'signed_up']].concat(signups.map((s) => [s.email, s.name, new Date(s.created_at * 1000).toISOString()]));
+            const blob = new Blob([rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n'], { type: 'text/csv' });
+            const a = el('a'); a.href = URL.createObjectURL(blob); a.download = current.slug + '.csv'; a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        });
+
+        $('d-delete').addEventListener('click', async () => {
+            const typed = prompt('This deletes "' + current.title + '" and all ' + current.count + ' emails on it, for good.\n\nType DELETE to confirm.');
+            if (typed !== 'DELETE') return;
+            try { await api({ action: 'delete', t: current.slug }); toast('Deleted'); showList(); }
+            catch (e) { toast(e.message); }
+        });
+
+        // ---------------------------------------------------------------- present
+        function present(on) {
+            if (on) {
+                const link = linkFor(current.slug);
+                $('p-title').textContent = current.title;
+                $('p-qr').innerHTML = qrSvg(link);
+                $('p-link').textContent = link.replace(/^https?:\/\//, '');
+            }
+            $('present').classList.toggle('on', on);
+        }
+        $('d-present').addEventListener('click', () => present(true));
+        $('present').addEventListener('click', () => present(false));
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') present(false); });
+
+        const start = new URLSearchParams(location.search).get('t');
+        start ? showTalk(start) : showList();
+    })();
+    </script>
+</body>
+</html>

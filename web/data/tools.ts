@@ -7,5 +7,6 @@
 export const tools = [
   { name: 'Checklist', link: '/checklist', description: 'Recurring life maintenance: what has come around, no deadlines.' },
   { name: 'Energy', link: '/energy', description: 'Quick check-ins of how connected I feel, and the running total over time.' },
+  { name: 'Talks', link: '/talks', description: 'Email lists for talk materials: one link and QR code per talk.' },
   { name: 'Nutrition', link: '/nutrition', description: 'Daily food & habit checklist, totals against targets, history.' },
 ];

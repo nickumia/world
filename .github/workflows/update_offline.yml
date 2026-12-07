@@ -39,6 +39,8 @@ jobs:
         env:
           API_ENDPOINT: ${{ secrets.API_ENDPOINT }}
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          # infra/email-query's api_endpoint output (public /talk form, private /talks).
+          EMAIL_QUERY_ENDPOINT: ${{ vars.EMAIL_QUERY_ENDPOINT }}
         run: npm run build
 
       - name: Configure AWS credentials
