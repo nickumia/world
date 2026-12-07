@@ -1,42 +1,38 @@
-name: Infra (Terraform)
+name: Terraform stack
 
-# Terraform for infra/lifegrowth: the tools API (lambda, API Gateway) and the
-# private data bucket. Runs remotely in the Terraform Cloud workspace
-# kamutiv/lifegrowth (state, variables and AWS credentials live there).
-#   pull request touching infra/lifegrowth -> speculative plan (read-only)
-#   push to main touching infra/lifegrowth -> apply
-#   manual run (Actions tab), on main      -> apply
+# Reusable: plan or apply one folder under infra/, each with its own
+# Terraform Cloud workspace (state, variables and AWS credentials live
+# there). Called by infra-<stack>.yml:
+#   pull request -> speculative plan (read-only)
+#   push to main / manual run on main -> apply
 # Needs the TF_API_TOKEN secret: a Terraform Cloud user or team token that
-# can run plans and applies in that workspace.
+# can run plans and applies in the stack's workspace.
 
 on:
-  workflow_dispatch:
-  pull_request:
-    paths:
-      - 'infra/lifegrowth/**'
-      - '.github/workflows/infra.yml'
-  push:
-    branches:
-      - main
-    paths:
-      - 'infra/lifegrowth/**'
-      - '.github/workflows/infra.yml'
+  workflow_call:
+    inputs:
+      stack:
+        description: Folder under infra/ (and its TF Cloud workspace)
+        required: true
+        type: string
+    secrets:
+      TF_API_TOKEN:
+        required: true
 
 permissions:
   contents: read
 
-# One run at a time against the workspace; never cancel an apply midway.
-concurrency:
-  group: terraform-lifegrowth
-  cancel-in-progress: false
-
 jobs:
   terraform:
-    name: Terraform plan / apply
+    name: Terraform plan / apply (${{ inputs.stack }})
     runs-on: ubuntu-latest
+    # One run at a time per workspace; never cancel an apply midway.
+    concurrency:
+      group: terraform-${{ inputs.stack }}
+      cancel-in-progress: false
     defaults:
       run:
-        working-directory: infra/lifegrowth
+        working-directory: infra/${{ inputs.stack }}
     steps:
       - name: checkout
         uses: actions/checkout@v4
@@ -44,7 +40,7 @@ jobs:
       - name: setup terraform
         uses: hashicorp/setup-terraform@v3
         with:
-          # Same version as the workspace runs.
+          # Same version as the workspaces run.
           terraform_version: 1.3.2
           cli_config_credentials_token: ${{ secrets.TF_API_TOKEN }}
           terraform_wrapper: false

@@ -1,0 +1,30 @@
+name: Infra (email-query)
+
+# infra/email-query: talk sign-ups (its own lambda, HTTP API and DynamoDB tables).
+# TF Cloud workspace kamutiv/email-query. See terraform-stack.yml.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'infra/email-query/**'
+      - '.github/workflows/infra-email-query.yml'
+      - '.github/workflows/terraform-stack.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'infra/email-query/**'
+      - '.github/workflows/infra-email-query.yml'
+      - '.github/workflows/terraform-stack.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    uses: ./.github/workflows/terraform-stack.yml
+    with:
+      stack: email-query
+    secrets:
+      TF_API_TOKEN: ${{ secrets.TF_API_TOKEN }}
