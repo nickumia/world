@@ -1,0 +1,6 @@
+.oyl-table-wrap { overflow-x: auto; }
+.oyl-table { width: 100%; border-collapse: collapse; margin: 20px 0; font-family: Arial, sans-serif; }
+.oyl-table th, .oyl-table td { padding: 12px; text-align: left; border: 1px solid #ddd; vertical-align: top; }
+.oyl-table th { background-color: #f2f2f2; }
+.oyl-table a { color: #1976d2; text-decoration: none; margin-right: 10px; }
+.oyl-table tr.side-quest td { background-color: #fafafa; font-style: italic; }
