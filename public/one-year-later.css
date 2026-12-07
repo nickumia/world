@@ -67,6 +67,8 @@
 .oyl-preview::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3em; background: linear-gradient(rgba(255, 253, 248, 0), #fffdf8); pointer-events: none; }
 .oyl-read { display: inline-block; margin: 2px 0 12px; padding: 7px 14px; border-radius: 999px; background: var(--oyl-posted); color: #fff; text-decoration: none; font-weight: 600; }
 .oyl-read:hover { background: #9c7232; }
+/* beat .post-content a { color: var(--primary) } from global.css */
+.post-content .oyl-read, .post-content .oyl-read:visited, .post-content .oyl-read:hover { color: #fff; text-decoration: none; }
 .oyl-soon { color: #888; font-style: italic; margin: 4px 0 12px; }
 .oyl-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 .oyl-thumbs a { text-decoration: none; color: #333; font-size: 0.8rem; line-height: 1.25; }
