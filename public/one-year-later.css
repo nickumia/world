@@ -61,7 +61,11 @@
 .oyl-kicker { margin: 0; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: #a08350; }
 .oyl-panel h3 { margin: 2px 0 0; font-size: 1.5rem; }
 .oyl-date { margin: 0; color: #666; }
-.oyl-places { margin: 0 0 12px; padding-left: 1.1rem; font-size: 0.92rem; }
+.oyl-places { margin: 0 0 12px; padding: 0; list-style: none; font-size: 0.92rem; }
+.oyl-places li { position: relative; padding-left: 1.3em; margin-bottom: 2px; }
+.oyl-places li::before { content: ''; position: absolute; left: 0.2em; top: 0.45em; width: 0.55em; height: 0.55em; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); background: var(--oyl-posted); }
+.oyl-places li.none { color: #999; font-style: italic; }
+.oyl-places li.none::before { background: #ccc; }
 .oyl-preview { position: relative; max-height: 11.5em; overflow: hidden; margin: 4px 0 6px; font-size: 0.95rem; line-height: 1.55; color: #333; }
 .oyl-preview p { margin: 0 0 0.6em; }
 .oyl-preview::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3em; background: linear-gradient(rgba(255, 253, 248, 0), #fffdf8); pointer-events: none; }

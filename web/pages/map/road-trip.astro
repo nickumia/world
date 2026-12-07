@@ -1,8 +1,9 @@
 ---
 // SpiritualTech road trip route (Aug 2024 - Jul 2025), one point per trip day.
 // Embedded in the "One Year Later" series page; also works on its own.
-//   /map/road-trip?day=116   start on a given trip day
-// The parent page can move it with postMessage({ type: 'oyl-day', day: 116 });
+//   /map/road-trip?day=116   start on a given trip day (or ?date=YYYY-MM-DD)
+// The parent page can move it with postMessage({ type: 'oyl-day', day: 116 })
+// or { type: 'oyl-date', date: '2025-04-29' } (side-quest days too);
 // clicking a stop posts { type: 'oyl-select', date } back to the parent.
 // Data: web/data/oneYearLater.ts (side-quest days are off the route).
 import 'leaflet/dist/leaflet.css';
@@ -12,6 +13,10 @@ const { days, posted } = loadOneYearLater();
 const stops = days
   .filter((d) => d.day && d.lat != null)
   .map((d) => ({ day: d.day, date: d.date, wd: d.wd, state: d.state, places: d.places, lat: d.lat, lng: d.lng, approx: !!d.approx, v: d.videos.length }));
+// Side-quest days: off the route, own markers; no lat/lng = location not noted.
+const side = days
+  .filter((d) => d.sq)
+  .map((d) => ({ sq: d.sq, part: d.sqPart, date: d.date, wd: d.wd, where: d.where ?? '', lat: d.lat, lng: d.lng }));
 ---
 <!doctype html>
 <html lang="en">
@@ -21,7 +26,7 @@ const stops = days
     <title>Road Trip Route | Map</title>
   </head>
   <body>
-    <div id="map" data-stops={JSON.stringify(stops)} data-posted={JSON.stringify(posted)}></div>
+    <div id="map" data-stops={JSON.stringify(stops)} data-side={JSON.stringify(side)} data-posted={JSON.stringify(posted)}></div>
     <div class="scrub">
       <button type="button" id="prev" aria-label="Previous day">‹</button>
       <input id="slider" type="range" min="1" max={stops.length} value="1" aria-label="Trip day" />
@@ -35,6 +40,9 @@ const stops = days
       const el = document.getElementById('map')!;
       const stops: Stop[] = JSON.parse(el.dataset.stops!);
       const posted = new Set<number>(JSON.parse(el.dataset.posted!));
+      type Side = { sq: string; part: string | null; date: string; wd: string; where: string; lat?: number; lng?: number };
+      const side: Side[] = JSON.parse(el.dataset.side!);
+      const TEAL = '#2f8a9b';
       const slider = document.getElementById('slider') as HTMLInputElement;
       const label = document.getElementById('label')!;
       const GOLD = '#b8893f';
@@ -70,6 +78,21 @@ const stops = days
         m.on('click', () => setDay(group[0].day, true));
       }
 
+      // Side quests: teal, unconnected to the route.
+      const sideSpots = new Map<string, Side[]>();
+      for (const s of side) {
+        if (s.lat == null || s.lng == null) continue;
+        const k = `${s.lat.toFixed(2)},${s.lng.toFixed(2)}`;
+        sideSpots.set(k, [...(sideSpots.get(k) ?? []), s]);
+      }
+      for (const group of sideSpots.values()) {
+        const g0 = group[0];
+        const m = L.circleMarker([g0.lat!, g0.lng!], { radius: 5, color: '#fff', weight: 2, fillColor: TEAL, fillOpacity: 1 }).addTo(map);
+        const quests = [...new Set(group.map((s) => s.sq))].join(', ');
+        m.bindTooltip(`Side Quest ${quests} \u00b7 ${esc(g0.where)}`, { direction: 'top', offset: [0, -4] });
+        m.on('click', () => setDate(g0.date, true));
+      }
+
       const here = L.marker([0, 0], {
         icon: L.divIcon({ className: 'here', html: '<span></span>', iconSize: [18, 18] }),
         keyboard: false, interactive: false, zIndexOffset: 1000,
@@ -80,8 +103,11 @@ const stops = days
         const s = stops[i];
         slider.value = String(i + 1);
         travelled.setLatLngs(stops.slice(0, i + 1).map(ll));
-        here.setLatLng(ll(s));
-        if (!map.getBounds().pad(-0.1).contains(ll(s))) map.panTo(ll(s), { animate: true });
+        here.setLatLng(ll(s)).setOpacity(1);
+        if (!map.getBounds().pad(-0.1).contains(ll(s))) {
+          if (map.getBounds().pad(2).contains(ll(s))) map.panTo(ll(s), { animate: true });
+          else map.flyTo(ll(s), 5, { duration: 1.2 });
+        }
         const place = s.places ? esc(s.places.split(' | ').slice(-1)[0]) : esc(s.state);
         const link = posted.has(s.day) ? ` · <a href="/spiritualtech/${s.day}" target="_top">read</a>` : '';
         label.innerHTML = `<b>Day ${s.day}</b> · ${fmt(s.date, s.wd)}${link}<br><span>${place}${s.approx ? ' (approx.)' : ''}</span>`;
@@ -91,8 +117,30 @@ const stops = days
       slider.addEventListener('input', () => setDay(+slider.value, true));
       document.getElementById('prev')!.addEventListener('click', () => setDay(+slider.value - 1, true));
       document.getElementById('next')!.addEventListener('click', () => setDay(+slider.value + 1, true));
+      // Any date: trip days go through setDay; side-quest days fly to their spot
+      // (or say the location isn't noted) and leave the route where it was.
+      function setDate(date: string, fromMap = false) {
+        const trip = stops.find((s) => s.date === date);
+        if (trip) return setDay(trip.day, fromMap);
+        const s = side.find((x) => x.date === date);
+        if (!s) return;
+        const part = s.part ? ` (day ${s.part.replace('/', ' of ')})` : '';
+        const when = fmt(s.date, s.wd);
+        if (s.lat != null && s.lng != null) {
+          here.setLatLng([s.lat, s.lng]).setOpacity(1);
+          if (!map.getBounds().contains([s.lat, s.lng])) map.flyTo([s.lat, s.lng], Math.min(map.getZoom(), 5), { duration: 1.2 });
+          label.innerHTML = `<b>Side Quest ${s.sq}${part}</b> \u00b7 ${when}<br><span>${esc(s.where)}</span>`;
+        } else {
+          here.setOpacity(0);
+          label.innerHTML = `<b>Side Quest ${s.sq}${part}</b> \u00b7 ${when}<br><span>Location not noted</span>`;
+        }
+        if (fromMap && parent !== window) parent.postMessage({ type: 'oyl-select', date: s.date }, location.origin);
+      }
+
       addEventListener('message', (e) => {
-        if (e.origin === location.origin && e.data?.type === 'oyl-day') setDay(e.data.day);
+        if (e.origin !== location.origin) return;
+        if (e.data?.type === 'oyl-day') setDay(e.data.day);
+        if (e.data?.type === 'oyl-date') setDate(e.data.date);
       });
 
       // Frame the lower 48; Alaska (lat > 50) is a pan away.
@@ -102,7 +150,9 @@ const stops = days
       const q = Number(new URLSearchParams(location.search).get('day'));
       const now = new Date();
       const md = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-      setDay(q || stops.find((s) => s.date.slice(5) === md)?.day || 1);
+      const qd = new URLSearchParams(location.search).get('date');
+      if (qd && !stops.some((s) => s.date === qd)) setDate(qd);
+      else setDay(q || stops.find((s) => s.date === qd || s.date.slice(5) === md)?.day || 1);
     </script>
     <style is:global>
       html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; background: #f6f4ef; }

@@ -9,7 +9,8 @@ Coords: each trip day gets one point, the last place in its overlay text that
         geocodes (OpenStreetMap Nominatim, 1 request/s). Answers are cached in
         content/data/one-year-later.geocache.json, so reruns are offline unless
         a place is new. Days with no usable place keep the previous day's point
-        ("approx": true). Side-quest days get no point (they're off the route).
+        ("approx": true). Side-quest days get a point from SIDE_QUESTS / VIETNAM
+        (shown off the route), or none if the location isn't known.
 """
 import csv, json, re, time, urllib.parse, urllib.request
 from pathlib import Path
@@ -70,6 +71,22 @@ OVERRIDES = {
     290: (28.5383, -81.3792, True),
 }
 
+# Side quests are off the route but still go on the map. One spot per quest,
+# except Vietnam (H), which follows each day's caption. A missing letter means
+# the location isn't known yet: the map says "location not noted".
+SIDE_QUESTS = {
+    'C': (40.7608, -111.8910, 'Salt Lake City, UT'),
+    'E': (34.7015, -83.7313, 'Helen, GA'),
+    'F': (40.7891, -73.1350, 'Long Island, NY'),
+    'I': (40.7891, -73.1350, 'Long Island, NY'),
+}
+VIETNAM = [  # (caption keyword, name shown, lat, lng)
+    ('Phu Quoc', 'Phu Quoc', 10.2270, 103.9638), ('Hanoi', 'Hanoi', 21.0285, 105.8542),
+    ('Marble Mountain', 'Marble Mountains', 16.0037, 108.2636), ('Ba Na', 'Ba Na Hills', 15.9977, 107.9880),
+    ('Da Nang', 'Da Nang', 16.0544, 108.2022), ('Cu Chi', 'Cu Chi Tunnels', 11.1418, 106.4626),
+    ('Saigon', 'Saigon', 10.7769, 106.7009),
+]
+
 cache = json.loads(CACHE.read_text()) if CACHE.exists() else {}
 last_call = 0.0
 
@@ -126,6 +143,19 @@ for r in csv.DictReader(CSV.open()):
     d = {'date': r['Date'], 'wd': r['Weekday'], 'day': int(m.group(1)) if m else None,
          'sq': sq.group(1) if sq else None, 'sqPart': f'{sq.group(2)}/{sq.group(3)}' if sq and sq.group(2) else None,
          'state': ' / '.join(states), 'places': places, 'videos': old.get(r['Date'], {}).get('videos', [])}
+    if sq:
+        q = sq.group(1)
+        if q == 'H':
+            # last place named in the caption ("Saigon - Da Nang" ended in Da Nang)
+            hits = [(places.rfind(k), name, la, ln) for k, name, la, ln in VIETNAM if k in places]
+            if hits:
+                _, name, la, ln = max(hits)
+                d.update(lat=la, lng=ln, where=f'{name}, Vietnam')
+            elif days and days[-1].get('sq') == 'H' and 'lat' in days[-1]:
+                d.update(lat=days[-1]['lat'], lng=days[-1]['lng'], where=days[-1]['where'])
+        elif q in SIDE_QUESTS:
+            la, ln, where = SIDE_QUESTS[q]
+            d.update(lat=la, lng=ln, where=where)
     if m:
         pt = None
         if d['day'] in OVERRIDES:

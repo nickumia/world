@@ -3307,7 +3307,10 @@
 "sqPart": null,
 "state": "Idaho",
 "places": "",
-"videos": []
+"videos": [],
+"lat": 40.7608,
+"lng": -111.891,
+"where": "Salt Lake City, UT"
 },
 {
 "date": "2025-01-11",
@@ -4879,7 +4882,10 @@
 "sqPart": null,
 "state": "",
 "places": "Financial Retreat, Helen, GA",
-"videos": []
+"videos": [],
+"lat": 34.7015,
+"lng": -83.7313,
+"where": "Helen, GA"
 },
 {
 "date": "2025-03-16",
@@ -5033,7 +5039,10 @@
 "sqPart": "1/4",
 "state": "",
 "places": "Eli's 1st Birthday, Long Island, NY",
-"videos": []
+"videos": [],
+"lat": 40.7891,
+"lng": -73.135,
+"where": "Long Island, NY"
 },
 {
 "date": "2025-03-23",
@@ -5043,7 +5052,10 @@
 "sqPart": "2/4",
 "state": "",
 "places": "Eli's 1st Birthday, Long Island, NY",
-"videos": []
+"videos": [],
+"lat": 40.7891,
+"lng": -73.135,
+"where": "Long Island, NY"
 },
 {
 "date": "2025-03-24",
@@ -5053,7 +5065,10 @@
 "sqPart": "3/4",
 "state": "",
 "places": "Eli's 1st Birthday, Long Island, NY",
-"videos": []
+"videos": [],
+"lat": 40.7891,
+"lng": -73.135,
+"where": "Long Island, NY"
 },
 {
 "date": "2025-03-25",
@@ -5063,7 +5078,10 @@
 "sqPart": "4/4",
 "state": "Pennsylvania",
 "places": "Eli's 1st Birthday, Long Island, NY",
-"videos": []
+"videos": [],
+"lat": 40.7891,
+"lng": -73.135,
+"where": "Long Island, NY"
 },
 {
 "date": "2025-03-26",
@@ -5715,7 +5733,10 @@
 "sqPart": "1/14",
 "state": "New York",
 "places": "NY-Tokyo-Saigon",
-"videos": []
+"videos": [],
+"lat": 10.7769,
+"lng": 106.7009,
+"where": "Saigon, Vietnam"
 },
 {
 "date": "2025-04-25",
@@ -5725,7 +5746,10 @@
 "sqPart": "2/14",
 "state": "",
 "places": "Cu Chi Tunnels, Vietnam",
-"videos": []
+"videos": [],
+"lat": 11.1418,
+"lng": 106.4626,
+"where": "Cu Chi Tunnels, Vietnam"
 },
 {
 "date": "2025-04-26",
@@ -5735,7 +5759,10 @@
 "sqPart": "3/14",
 "state": "",
 "places": "Saigon - Da Nang, Vietnam",
-"videos": []
+"videos": [],
+"lat": 16.0544,
+"lng": 108.2022,
+"where": "Da Nang, Vietnam"
 },
 {
 "date": "2025-04-27",
@@ -5745,7 +5772,10 @@
 "sqPart": "4/14",
 "state": "",
 "places": "",
-"videos": []
+"videos": [],
+"lat": 16.0544,
+"lng": 108.2022,
+"where": "Da Nang, Vietnam"
 },
 {
 "date": "2025-04-28",
@@ -5755,7 +5785,10 @@
 "sqPart": "5/14",
 "state": "",
 "places": "Da Nang, Vietnam",
-"videos": []
+"videos": [],
+"lat": 16.0544,
+"lng": 108.2022,
+"where": "Da Nang, Vietnam"
 },
 {
 "date": "2025-04-29",
@@ -5765,7 +5798,10 @@
 "sqPart": "6/14",
 "state": "",
 "places": "Sun World (Part I & II), Ba Na Hills, Vietnam",
-"videos": []
+"videos": [],
+"lat": 15.9977,
+"lng": 107.988,
+"where": "Ba Na Hills, Vietnam"
 },
 {
 "date": "2025-04-30",
@@ -5775,7 +5811,10 @@
 "sqPart": "7/14",
 "state": "",
 "places": "",
-"videos": []
+"videos": [],
+"lat": 15.9977,
+"lng": 107.988,
+"where": "Ba Na Hills, Vietnam"
 },
 {
 "date": "2025-05-01",
@@ -5785,7 +5824,10 @@
 "sqPart": "8/14",
 "state": "",
 "places": "Marble Mountain, Da Nang, Vietnam",
-"videos": []
+"videos": [],
+"lat": 16.0544,
+"lng": 108.2022,
+"where": "Da Nang, Vietnam"
 },
 {
 "date": "2025-05-02",
@@ -5795,7 +5837,10 @@
 "sqPart": "9/14",
 "state": "",
 "places": "Hanoi, Vietnam",
-"videos": []
+"videos": [],
+"lat": 21.0285,
+"lng": 105.8542,
+"where": "Hanoi, Vietnam"
 },
 {
 "date": "2025-05-03",
@@ -5805,7 +5850,10 @@
 "sqPart": "10/14",
 "state": "",
 "places": "Hanoi, Vietnam",
-"videos": []
+"videos": [],
+"lat": 21.0285,
+"lng": 105.8542,
+"where": "Hanoi, Vietnam"
 },
 {
 "date": "2025-05-04",
@@ -5815,7 +5863,10 @@
 "sqPart": "11/14",
 "state": "",
 "places": "Hanoi, Vietnam",
-"videos": []
+"videos": [],
+"lat": 21.0285,
+"lng": 105.8542,
+"where": "Hanoi, Vietnam"
 },
 {
 "date": "2025-05-05",
@@ -5825,7 +5876,10 @@
 "sqPart": "12/14",
 "state": "",
 "places": "Phu Quoc, Vietnam",
-"videos": []
+"videos": [],
+"lat": 10.227,
+"lng": 103.9638,
+"where": "Phu Quoc, Vietnam"
 },
 {
 "date": "2025-05-06",
@@ -5835,7 +5889,10 @@
 "sqPart": "13/14",
 "state": "",
 "places": "Phu Quoc, Vietnam",
-"videos": []
+"videos": [],
+"lat": 10.227,
+"lng": 103.9638,
+"where": "Phu Quoc, Vietnam"
 },
 {
 "date": "2025-05-07",
@@ -5845,7 +5902,10 @@
 "sqPart": "14/14",
 "state": "",
 "places": "Phu Quoc, Vietnam | Saigon, Vietnam",
-"videos": []
+"videos": [],
+"lat": 10.7769,
+"lng": 106.7009,
+"where": "Saigon, Vietnam"
 },
 {
 "date": "2025-05-08",
@@ -6223,7 +6283,10 @@
 "sqPart": "1/5",
 "state": "New York",
 "places": "Relaxing with the Sis",
-"videos": []
+"videos": [],
+"lat": 40.7891,
+"lng": -73.135,
+"where": "Long Island, NY"
 },
 {
 "date": "2025-05-27",
@@ -6233,7 +6296,10 @@
 "sqPart": "2/5",
 "state": "New York",
 "places": "Relaxing with the Sis",
-"videos": []
+"videos": [],
+"lat": 40.7891,
+"lng": -73.135,
+"where": "Long Island, NY"
 },
 {
 "date": "2025-05-28",
@@ -6243,7 +6309,10 @@
 "sqPart": "3/5",
 "state": "New York",
 "places": "Relaxing with the Sis",
-"videos": []
+"videos": [],
+"lat": 40.7891,
+"lng": -73.135,
+"where": "Long Island, NY"
 },
 {
 "date": "2025-05-29",
@@ -6253,7 +6322,10 @@
 "sqPart": "4/5",
 "state": "New York",
 "places": "Relaxing with the Sis",
-"videos": []
+"videos": [],
+"lat": 40.7891,
+"lng": -73.135,
+"where": "Long Island, NY"
 },
 {
 "date": "2025-05-30",
@@ -6263,7 +6335,10 @@
 "sqPart": "5/5",
 "state": "New York",
 "places": "Relaxing with the Sis",
-"videos": []
+"videos": [],
+"lat": 40.7891,
+"lng": -73.135,
+"where": "Long Island, NY"
 },
 {
 "date": "2025-05-31",

@@ -21,6 +21,7 @@ export interface TripDay {
   lat?: number;
   lng?: number;
   approx?: boolean; // no named place that day; point carried over / state centre
+  where?: string; // side-quest days: where the point is ("Long Island, NY")
 }
 
 export function loadOneYearLater() {

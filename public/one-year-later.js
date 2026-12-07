@@ -55,7 +55,6 @@
     var md = String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
     var today = days.filter(function (x) { return x.date.slice(5) === md; })[0];
     var initial = byDate[location.hash.slice(1)] || today || days[0];
-    var startDay = initial.day || (days.slice(0, initial.i).reverse().filter(function (x) { return x.day; })[0] || days[0]).day;
 
     // ---- summary + legend
     var tripDays = days.filter(function (x) { return x.day; }).length;
@@ -99,7 +98,7 @@
 
     // ---- day panel + map
     html += '<div class="oyl-split"><article class="oyl-panel" id="oyl-panel" aria-live="polite"></article>' +
-      '<div class="oyl-map"><iframe id="oyl-map" src="/map/road-trip?day=' + startDay + '" title="Road trip route map" loading="lazy"></iframe></div></div>';
+      '<div class="oyl-map"><iframe id="oyl-map" src="/map/road-trip?date=' + initial.date + '" title="Road trip route map" loading="lazy"></iframe></div></div>';
     app.innerHTML = html;
 
     var panel = document.getElementById('oyl-panel');
@@ -151,9 +150,10 @@
       }
       var v = vids(x);
       var places = x.places ? x.places.split(' | ') : [];
+      if (x.where && places.join(' ').indexOf(x.where.split(',')[0]) < 0) places.push(x.where);
       panel.innerHTML =
         '<header><p class="oyl-kicker">' + esc(x.state || '') + '</p><h3>' + esc(name(x)) + '</h3><p class="oyl-date">' + esc(longDate(x)) + '</p></header>' +
-        (places.length ? '<ul class="oyl-places">' + places.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul>' : '') +
+        '<ul class="oyl-places">' + (places.length ? places.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') : '<li class="none">No location noted</li>') + '</ul>' +
         (x.day && posted[x.day] ? '<div class="oyl-preview" id="oyl-preview"><p class="oyl-soon">Loading the reflection\u2026</p></div>' +
           '<a class="oyl-read" href="/spiritualtech/' + x.day + '">Keep reading &amp; comment \u2192</a>'
           : x.day ? '<p class="oyl-soon">Reflection not posted yet.</p>' : '<p class="oyl-soon">Side-quest days didn’t count as trip days.</p>') +
@@ -165,7 +165,7 @@
       panel.classList.remove('oyl-flash');
       void panel.offsetWidth;
       panel.classList.add('oyl-flash');
-      if (!fromMap && x.day && frame && frame.contentWindow) frame.contentWindow.postMessage({ type: 'oyl-day', day: x.day }, location.origin);
+      if (!fromMap && frame && frame.contentWindow) frame.contentWindow.postMessage({ type: 'oyl-date', date: x.date }, location.origin);
       try { history.replaceState(null, '', '#' + x.date); } catch (e) { /* ignore */ }
     }
 
