@@ -179,6 +179,33 @@ items:
       - Calories move with the oil: each extra tablespoon across the batch adds ~10 kcal per roti.
       Curries on the side count separately: aloo (potato) is high oxalate, so eat cheese or milk with it, like tofu; channa (chickpea) is moderate.
 
+  - id: doubles
+    name: Doubles
+    unit: double
+    default_servings: 1
+    section: Carbs
+    order: 55
+    nutrients: { protein_g: 8.5, calcium_mg: 35, sodium_mg: 650, potassium_mg: 230, oxalate_mg: 15, sugar_g: 4, fiber_g: 4, calories_kcal: 300, magnesium_mg: 35 }
+    notes: |-
+      Trinidadian doubles, 1 double (2 small bara + curried channa + chutneys). Estimate: published recipes range ~220-560 kcal and ~630-1,000 mg sodium per double depending on size, so this is a middle, street-sized one:
+      - Bara (~30 g flour, fried): ~170 kcal with the oil it soaks up, ~3 g protein.
+      - Channa (~⅓ cup curried chickpeas): ~5 g protein, ~4 g fiber, ~160 mg potassium, ~27 mg magnesium.
+      - Chutneys (tamarind, mango, cucumber, pepper): a few g of sugar, a little potassium.
+      Sodium (~650 mg) is the salted channa + bara + chutney; vendor doubles can run to ~1,000. Two doubles is already ~1,300 mg, over half the cap.
+      Oxalate (~15 mg) is an estimate: chickpeas are low-moderate, but the turmeric (in bara and channa) and geera are high-oxalate spices, so heavily spiced channa runs higher. Eat with cheese or milk nearby, like tofu.
+
+  - id: popcorn
+    name: Popcorn (theme-park style)
+    unit: cup popped
+    default_servings: 4
+    section: Carbs
+    order: 56
+    nutrients: { protein_g: 1, sodium_mg: 100, potassium_mg: 25, oxalate_mg: 2, fiber_g: 1.1, calories_kcal: 55, magnesium_mg: 12 }
+    notes: |-
+      Oil-popped, salted, "movie theater" popcorn (what the theme-park carts sell plain), per cup popped (~11 g): ~55 kcal, ~1 g protein, ~1.1 g fiber, ~100 mg sodium (USDA oil-popped salted; cart popcorn with popcorn salt can run higher).
+      A park "cup" or souvenir bucket holds roughly 8-16 cups, so tap + to match. Butter topping adds ~30-40 kcal per cup; flavored kinds (caramel, kettle corn) add sugar, cheese kinds add sodium.
+      Low oxalate (~2 mg/cup) and a whole grain: an easy fiber add.
+
   - id: frozen-mango
     name: Frozen mango
     unit: cup
@@ -234,6 +261,28 @@ items:
       A whole orange is a better pick than the same potassium from juice: more fiber, less sugar per serving.
 
   # ---- drinks (all count toward fluids)
+  - id: cantaloupe
+    name: Cantaloupe
+    unit: cup cubed
+    default_servings: 1
+    section: Fruits
+    order: 75
+    nutrients: { protein_g: 1.3, calcium_mg: 14, potassium_mg: 430, oxalate_mg: 1, vitamin_c_mg: 59, sugar_g: 13, calories_kcal: 54, magnesium_mg: 19, fiber_g: 1.4 }
+    notes: |-
+      USDA raw cantaloupe, 1 cup cubed (160 g): ~54 kcal, ~430 mg potassium, ~59 mg vitamin C, ~13 g natural sugar, 1.4 g fiber.
+      The best potassium per calorie on the list: ~1.5× mango's potassium for about half the calories and sugar, with ~1 mg oxalate. Mostly water, so it helps fluids a little too (not counted).
+
+  - id: grapes
+    name: Grapes
+    unit: cup
+    default_servings: 1
+    section: Fruits
+    order: 76
+    nutrients: { protein_g: 1.1, calcium_mg: 15, potassium_mg: 290, oxalate_mg: 2, vitamin_c_mg: 5, sugar_g: 23, calories_kcal: 104, magnesium_mg: 11, fiber_g: 1.4 }
+    notes: |-
+      USDA red or green grapes, 1 cup (~151 g): ~104 kcal, ~290 mg potassium, ~23 g natural sugar, 1.4 g fiber.
+      Low oxalate (~1-3 mg), decent potassium, but the most sugar per cup of the fruits here, so it adds up with mango and OJ.
+
   - id: sparkling-water
     name: Sparkling water
     unit: can (12 oz)
