@@ -25,6 +25,10 @@
         .chip .key { width: 14px; height: 2px; border-radius: 2px; display: inline-block; }
         .chip[aria-pressed="false"] .key { opacity: .35; }
         #chart-tip { pointer-events: none; }
+        /* per-item nutrient line: scrolls sideways instead of cutting off */
+        .nutri-line { overflow-x: auto; white-space: nowrap; scrollbar-width: thin; padding-bottom: 2px; }
+        .nutri-line::-webkit-scrollbar { height: 4px; }
+        .nutri-line::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 2px; }
     </style>
 </head>
 <body class="bg-gray-50 min-h-screen">
@@ -414,7 +418,7 @@
                     <input type="checkbox" class="check w-5 h-5 accent-green-600" ${checked ? 'checked' : ''} aria-label="${esc(item.name)}">
                     <div class="flex-1 min-w-0">
                         <div class="font-medium ${checked ? 'text-gray-900' : 'text-gray-700'}">${esc(item.name)}${item.archived ? ' <span class="text-xs text-gray-400">(archived)</span>' : ''}</div>
-                        ${summary ? `<div class="text-xs text-gray-500 truncate">per ${esc(item.unit || 'serving')}: ${esc(summary)}</div>` : ''}
+                        ${summary ? `<div class="nutri-line text-xs text-gray-500" tabindex="0" title="Scroll for more">per ${esc(item.unit || 'serving')}: ${esc(summary)}</div>` : ''}
                     </div>
                     ${isHabit ? '' : `<div class="stepper flex items-center gap-1 text-sm">
                         <button class="dec rounded bg-gray-100 hover:bg-gray-200" aria-label="Fewer">−</button>

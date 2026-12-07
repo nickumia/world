@@ -22,11 +22,11 @@ items:
     default_servings: 2
     section: Protein
     order: 10
-    nutrients: { protein_g: 11, calcium_mg: 260, sodium_mg: 20, potassium_mg: 160, oxalate_mg: 16, calories_kcal: 110, magnesium_mg: 40, fiber_g: 1.5 }
+    nutrients: { protein_g: 11, calcium_mg: 260, sodium_mg: 20, potassium_mg: 190, oxalate_mg: 16, calories_kcal: 110, magnesium_mg: 40, fiber_g: 3 }
     notes: |-
-      House Foods Premium Firm (calcium sulfate set), 1 piece = 135 g; label: 11 g protein, 260 mg calcium, 20 mg sodium.
+      House Foods Premium Firm (calcium sulfate set), 1 piece = 135 g (4 per 538 g pack). Label per piece: 110 kcal, 11 g protein, 20 mg sodium, 3 g fiber, 0 g sugar, calcium 20% DV (260 mg), potassium 4% DV (~190 mg; the % rounds, so ~165-210), iron 15% DV (not tracked).
       Have it as 2 + 2 pieces at different meals rather than the whole pack at once: easier digestion, half the oxalate load per sitting, and ~25-40 g protein per sitting is the useful range.
-      Oxalate is an estimate (~30-100 mg per pack, logged as ~16 mg/piece). Potassium, magnesium and fiber are estimates too: USDA calcium-set tofu at this brand's protein density (~8 g/100 g) gives ~160 mg potassium, ~40 mg Mg, ~1.5 g fiber per piece. Calories from the label (110).
+      Oxalate isn't on any US label, so it's an estimate: logged as ~16 mg/piece (~64 mg/pack). Harvard's oxalate table puts tofu at ~13 mg per ½ cup (~14 mg per piece); lab tests of different tofu brands range from a few mg to well over 100 mg per serving, so treat it as a middle guess. Magnesium (~40 mg) is an estimate from USDA calcium-set tofu at this brand's protein density (~8 g/100 g).
       The tofu's calcium is protective; the grit risk is soy oxalate + salt. Eat cheese (or milk) with it, and season with herbs/garlic/pepper/citrus rather than heavy salt or soy sauce.
       Give the pairing 3-5 days; persistent grit means something else is driving it (sodium, portion size).
 
@@ -180,6 +180,30 @@ items:
     order: 72
     nutrients: { potassium_mg: 116, oxalate_mg: 6, vitamin_c_mg: 45, sugar_g: 4, calories_kcal: 24, magnesium_mg: 10, fiber_g: 1.5 }
     notes: More potassium than blueberries but moderate oxalate (~2-10+ mg per ½ cup depending on the test, logged as 6). Keep to a small handful, ideally alongside dairy.
+
+  - id: apple
+    name: Apple
+    unit: medium (~180 g)
+    default_servings: 1
+    section: Fruits
+    order: 73
+    nutrients: { protein_g: 0.5, calcium_mg: 11, potassium_mg: 195, oxalate_mg: 1, vitamin_c_mg: 8, sugar_g: 19, calories_kcal: 95, magnesium_mg: 9, fiber_g: 4.4 }
+    notes: |-
+      USDA raw apple with skin, 1 medium (~182 g): ~95 kcal, ~195 mg potassium, 4.4 g fiber, ~19 g natural sugar, ~8 mg vitamin C.
+      Very low oxalate (~1-2 mg). Keep the skin on: most of the fiber is there.
+      Easy potassium and fiber with almost no oxalate, but it's the most sugar per piece of the fruits here.
+
+  - id: orange
+    name: Orange
+    unit: medium (~130 g)
+    default_servings: 1
+    section: Fruits
+    order: 74
+    nutrients: { protein_g: 1.2, calcium_mg: 52, potassium_mg: 237, oxalate_mg: 10, vitamin_c_mg: 70, sugar_g: 12, calories_kcal: 62, magnesium_mg: 13, fiber_g: 3.1 }
+    notes: |-
+      USDA raw orange, 1 medium (~131 g): ~62 kcal, ~237 mg potassium, ~70 mg vitamin C, ~12 g natural sugar, 3.1 g fiber, ~52 mg calcium.
+      Citrate (a stone inhibitor) like OJ, plus the fiber OJ loses. Oxalate is an estimate: published values for a whole orange run from a few mg to ~25 mg (most of it in the pith and membranes), logged as 10. Lower than that if you leave the white pith.
+      A whole orange is a better pick than the same potassium from juice: more fiber, less sugar per serving.
 
   # ---- drinks (all count toward fluids)
   - id: sparkling-water
