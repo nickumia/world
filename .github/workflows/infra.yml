@@ -52,7 +52,7 @@ jobs:
           elif grep -qx '.github/workflows/infra.yml' <<<"$changed"; then
             picked="$all"
           else
-            picked=$(for s in $all; do grep -q "^infra/$s/" <<<"$changed" && echo "$s"; done)
+            picked=$(for s in $all; do if grep -q "^infra/$s/" <<<"$changed"; then echo "$s"; fi; done)
           fi
           json=$(printf '%s\n' $picked | jq -Rnc '[inputs | select(length > 0)]')
           echo "stacks: $json"
