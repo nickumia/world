@@ -25,7 +25,7 @@ items:
     nutrients: { protein_g: 11, calcium_mg: 260, sodium_mg: 20, potassium_mg: 190, oxalate_mg: 16, calories_kcal: 110, magnesium_mg: 40, fiber_g: 3 }
     notes: |-
       House Foods Premium Firm (calcium sulfate set), 1 piece = 135 g (4 per 538 g pack). Label per piece: 110 kcal, 11 g protein, 20 mg sodium, 3 g fiber, 0 g sugar, calcium 20% DV (260 mg), potassium 4% DV (~190 mg; the % rounds, so ~165-210), iron 15% DV (not tracked).
-      Have it as 2 + 2 pieces at different meals rather than the whole pack at once: easier digestion, half the oxalate load per sitting, and ~25-40 g protein per sitting is the useful range.
+      Plan is 2 pieces a day (cut from 4: at 4, oxalate ran ~70 mg and calcium ~1,650 mg, both over). The other 2 pieces' protein comes from the Beyond Burger / Sausage rotation.
       Oxalate isn't on any US label, so it's an estimate: logged as ~16 mg/piece (~64 mg/pack). Harvard's oxalate table puts tofu at ~13 mg per ½ cup (~14 mg per piece); lab tests of different tofu brands range from a few mg to well over 100 mg per serving, so treat it as a middle guess. Magnesium (~40 mg) is an estimate from USDA calcium-set tofu at this brand's protein density (~8 g/100 g).
       The tofu's calcium is protective; the grit risk is soy oxalate + salt. Eat cheese (or milk) with it, and season with herbs/garlic/pepper/citrus rather than heavy salt or soy sauce.
       Give the pairing 3-5 days; persistent grit means something else is driving it (sodium, portion size).
@@ -67,14 +67,14 @@ items:
       Same oxalate-binding job as cheddar per oz, with a bit less sodium.
 
   - id: pea-protein-coating
-    name: Pea protein coating
+    name: Pea protein powder
     unit: scoop
     default_servings: 0.5
     section: Protein
     order: 30
     nutrients: { protein_g: 24, sodium_mg: 330, potassium_mg: 30, calories_kcal: 120 }
     notes: |-
-      Unflavored pea protein used as a dry coating on tofu before pan- or air-frying (½ scoop per 2 pieces).
+      Unflavored pea protein. Tried as a dry coating on tofu before frying: didn't work, so it's not in the daily plan. Kept in case another use turns up (the Beyond Burger covers the protein instead).
       Numbers are Anthony's (30 g scoop: 24 g protein, ~330 mg sodium, ~120 kcal); update when you settle on a brand. Potassium (~30 mg/scoop) is an estimate: isolates keep little of the pea's potassium. Naked Pea is the low-sodium option (~110 mg).
       Low oxalate. Avoid chocolate/cocoa flavors (high oxalate). Clumps are harmless.
       ~3.5-4x more concentrated than whole split peas (1 scoop ≈ 1.7 cups cooked split peas).
@@ -91,7 +91,7 @@ items:
       - Brat Original: 210 kcal, 17 g protein, 460 mg sodium, 70 mg calcium, 240 mg potassium, 1 g fiber, <1 g sugar.
       - Hot Italian: 210 kcal, 17 g protein, 480 mg sodium, 100 mg calcium, 300 mg potassium, 1 g fiber, <1 g sugar.
       Pea/brown-rice protein base (soy-free, low-to-moderate oxalate). Potassium comes partly from added "potassium salt", which counts the same.
-      Plan is 1 link/day with the pea-coated tofu; 2 links (~34 g) is the no-powder alternative. The 2nd link adds ~$2.50/day and ~460-480 mg sodium.
+      Plan is 1 link/day. With tofu down to 2 pieces, rotate a Beyond Burger in rather than a 2nd link: a 2nd link adds ~$2.50/day and ~460-480 mg sodium.
       On sausage days keep added salt minimal elsewhere.
 
   - id: beyond-sausage-hot
@@ -115,6 +115,19 @@ items:
       Lightlife Smart Bacon, 2 slices (20 g), from the label: 40 kcal, 5 g protein, 2 g fat, 290 mg sodium, <1 g carbs, 0 g fiber/sugar, 10 mg calcium, 100 mg potassium, 0.5 mg iron.
       Wheat gluten + soy protein isolate base. Oxalate is an estimate (~2 mg): protein isolates and gluten keep little of the bean or grain's oxalate.
       Salty for its size: ~58 mg sodium per gram of protein, about 2× Beyond Sausage (~27) and ~7× tofu with cheddar (~8), so 2-4 slices is a side, not the protein of the meal. Crisp it in a skillet with a light oil coat (label's preferred method).
+
+  - id: beyond-burger
+    name: Beyond Burger
+    unit: patty
+    default_servings: 1
+    section: Protein
+    order: 43
+    nutrients: { protein_g: 21, calcium_mg: 120, sodium_mg: 310, potassium_mg: 370, oxalate_mg: 3, fiber_g: 2, calories_kcal: 230 }
+    notes: |-
+      Beyond Burger (avocado oil), 1 patty (113 g / 4 oz raw), from the label: 230 kcal, 21 g protein, 14 g fat (2 g sat), 310 mg sodium, 8 g carbs, 2 g fiber, 0 g sugar, 120 mg calcium, 370 mg potassium, 4 mg iron.
+      Same pea + brown rice protein base as the sausages (plus red lentil and faba protein), soy- and gluten-free. Oxalate is an estimate (~3 mg): protein isolates keep little of the legume's oxalate; the beet juice is only for color.
+      The tofu-cut rotation: one patty replaces 2 tofu pieces' protein (~22 g) with less sodium per gram of protein than the sausage (~15 vs ~27 mg) and a good chunk of potassium.
+      Pan-fry ~4 min per side or grill; the label says not to microwave or air-fry.
 
   - id: white-rice
     name: White rice

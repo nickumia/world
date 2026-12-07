@@ -16,10 +16,10 @@ Informational, not medical advice. Numbers marked est. are estimates.
 ## Morning
 - Sparkling water. Don't take the multivitamin alone with orange juice on an empty stomach (that was the morning "purge": B-vitamin overflow + vitamin C).
 ## Midday (meal 1)
-- 2 pieces tofu (pea-protein coated) + 1 oz white cheddar right before/after + 16-20 oz water. Light salt.
+- 2 pieces tofu + 1 oz white cheddar right before/after + 16-20 oz water. Light salt.
 - Sun 10-15 min, 3x/week.
 ## Afternoon (meal 2)
-- 2 pieces tofu (coated) + 1 oz white cheddar + water.
+- 1 Beyond Burger (or, some days, a 2nd Beyond Sausage) + water. Cheddar optional now: no tofu to pair it with, but it's protein.
 ## Evening
 - 1 Beyond Sausage + white rice + frozen mango + ½ multivitamin + 2 algae omega-3 softgels + digestive herbs.
 ## Before bed
@@ -55,8 +55,9 @@ Informational, not medical advice. Numbers marked est. are estimates.
 
 # Cost (Dec 2026)
 - Tofu ~$3/pack, Beyond Sausage ~$10/4 links, Cabot cheddar ~$3-4.50/8 oz, frozen mango ~$3.40-5.70/16 oz, rice ~$0.20/day, omega-3 ~$0.90/day, ½ multi ~$0.15/day.
-- With 2 sausages: ~$10.75-12/day. Swapping 1 sausage for ½ scoop ×2 pea coating saves ~$1.50/day (~$40-50/month) and ~450 mg sodium.
+- With 2 sausages: ~$10.75-12/day. (The cheaper pea-coating swap didn't work out: coating tofu was a no.)
 
 # Still to figure out
 - Whether the cheddar pairing stops the grit (give it 3-5 days).
-- Pea protein brand (Anthony's = cheapest, Naked Pea = lowest sodium, NOW = Informed-Sport tested).
+- A use for the pea protein powder, or drop it (coating tofu didn't work).
+- Ripple pea milk and yellow-pea pasta: to try.
