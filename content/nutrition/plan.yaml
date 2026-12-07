@@ -104,6 +104,18 @@ items:
     notes: *sausage
 
   # ---- carbs & fruit
+  - id: lightlife-smart-bacon
+    name: Lightlife Smart Bacon
+    unit: 2 slices
+    default_servings: 1
+    section: Protein
+    order: 42
+    nutrients: { protein_g: 5, calcium_mg: 10, sodium_mg: 290, potassium_mg: 100, oxalate_mg: 2, calories_kcal: 40 }
+    notes: |-
+      Lightlife Smart Bacon, 2 slices (20 g), from the label: 40 kcal, 5 g protein, 2 g fat, 290 mg sodium, <1 g carbs, 0 g fiber/sugar, 10 mg calcium, 100 mg potassium, 0.5 mg iron.
+      Wheat gluten + soy protein isolate base. Oxalate is an estimate (~2 mg): protein isolates and gluten keep little of the bean or grain's oxalate.
+      Salty for its size: ~58 mg sodium per gram of protein, about 2× Beyond Sausage (~27) and ~7× tofu with cheddar (~8), so 2-4 slices is a side, not the protein of the meal. Crisp it in a skillet with a light oil coat (label's preferred method).
+
   - id: white-rice
     name: White rice
     unit: cup cooked
