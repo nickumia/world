@@ -43,35 +43,38 @@
       (today ? '<p class="oyl-today-line">On this date: <a href="#" data-date="' + today.date + '">' + esc(name(today)) + '</a> · ' + esc(longDate(today)) + '</p>' : '') +
       '<p class="oyl-progress"><b>' + nPosted + '</b> of ' + tripDays + ' days reflected on</p>' +
       '<div class="oyl-bar"><span style="width:' + (100 * nPosted / tripDays).toFixed(1) + '%"></span></div>' +
-      '<ul class="oyl-legend">' +
+      '</div>';
+    var legend = '<ul class="oyl-legend">' +
       '<li><i class="k-posted"></i>Reflection posted</li><li><i class="k-videos"></i>Videos</li>' +
       '<li><i class="k-quiet"></i>No videos</li><li><i class="k-sq"></i>Side quest (not a trip day)</li>' +
-      '<li><i class="k-today"></i>Today, a year (or two) on</li></ul></div>';
+      '<li><i class="k-today"></i>Today, a year (or two) on</li><li><i class="k-sel"></i>Selected</li></ul>';
+    function first0() { return parts(days[0].date); }
 
-    // ---- condensed strip (always) + full year (on demand)
-    html += '<div class="oyl-stripbar"><button type="button" class="oyl-wkjump" data-step="-7" aria-label="Back a week">«</button>' +
-      '<div class="oyl-strip" id="oyl-strip"></div>' +
-      '<button type="button" class="oyl-wkjump" data-step="7" aria-label="Forward a week">»</button></div>' +
-      '<button type="button" class="oyl-toggle" id="oyl-toggle" aria-expanded="false">Show the whole year ▾</button>';
-    // ---- months
-    html += '<div class="oyl-months" id="oyl-months" hidden>';
-    var first = parts(days[0].date), last = parts(days[days.length - 1].date);
-    for (var y = first.y, m = first.m; y < last.y || (y === last.y && m <= last.m); m === 11 ? (m = 0, y++) : m++) {
-      html += '<section class="oyl-month"><h4>' + MONTHS[m] + ' <span>' + y + '</span></h4><div class="oyl-wk">' +
-        'SMTWTFS'.split('').map(function (c) { return '<b>' + c + '</b>'; }).join('') + '</div><div class="oyl-cells">';
-      var lead = new Date(y, m, 1).getDay(), n = new Date(y, m + 1, 0).getDate();
-      for (var k = 0; k < lead; k++) html += '<span></span>';
-      for (var d = 1; d <= n; d++) {
-        var iso = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
-        var x = byDate[iso];
-        if (!x) { html += '<span class="off">' + d + '</span>'; continue; }
-        var tag = x.day ? x.day : x.sq;
-        html += '<button type="button" class="c-' + kind(x) + (x === today ? ' is-today' : '') + '" data-date="' + iso + '" ' +
-          'title="' + esc(name(x) + ' · ' + shortDate(x)) + '"><em>' + d + '</em><small>' + tag + '</small></button>';
+    // ---- contribution-style graph: one column per week, Sun..Sat down
+    var start = new Date(first0().y, first0().m, first0().d - new Date(first0().y, first0().m, first0().d).getDay());
+    var lastP = parts(days[days.length - 1].date);
+    var end = new Date(lastP.y, lastP.m, lastP.d + (6 - new Date(lastP.y, lastP.m, lastP.d).getDay()));
+    var cells = '', labels = '', week = 0, seenMonth = -1;
+    for (var t = new Date(start); t <= end; t.setDate(t.getDate() + 1)) {
+      var iso = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+      if (t.getDay() === 0 && t > start) week++;
+      var x = byDate[iso];
+      if (x && (x.date.slice(8) <= '07' || x.i === 0) && t.getMonth() !== seenMonth) {
+        // label the week that holds the 1st (or the trip's first day) of each month
+        seenMonth = t.getMonth();
+        labels += '<span style="grid-column:' + (week + 1) + '">' + MONTHS[seenMonth].slice(0, 3) + (seenMonth === 0 || !labels ? ' ’' + String(t.getFullYear()).slice(2) : '') + '</span>';
       }
-      html += '</div></section>';
+      cells += x
+        ? '<button type="button" class="c-' + kind(x) + (x === today ? ' is-today' : '') + '" data-date="' + iso + '" aria-label="' + esc(name(x) + ', ' + shortDate(x)) + '" title="' + esc(name(x) + ' · ' + shortDate(x) + (x.places ? ' · ' + x.places.split(' | ')[0] : '')) + '"></button>'
+        : '<span></span>';
     }
-    html += '</div>';
+    var weeks = week + 1;
+    html += '<div class="oyl-graph-wrap" id="oyl-graph-wrap"><div class="oyl-graph" style="--weeks:' + weeks + '">' +
+      '<div class="oyl-mlabels">' + labels + '</div>' +
+      '<div class="oyl-dlabels"><span></span><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span></div>' +
+      '<div class="oyl-cells" id="oyl-cells" tabindex="0" aria-label="Trip days; arrow keys move between days">' + cells + '</div>' +
+      '</div></div>';
+    html += legend;
 
     // ---- day panel + map
     html += '<div class="oyl-split"><article class="oyl-panel" id="oyl-panel" aria-live="polite"></article>' +
@@ -95,24 +98,8 @@
     }
 
     var panel = document.getElementById('oyl-panel');
-    var strip = document.getElementById('oyl-strip');
-    var months = document.getElementById('oyl-months');
-    var toggle = document.getElementById('oyl-toggle');
-    function expand(open) {
-      months.hidden = !open;
-      toggle.setAttribute('aria-expanded', String(open));
-      toggle.textContent = open ? 'Hide the whole year ▴' : 'Show the whole year ▾';
-    }
-    function drawStrip(x) {
-      var lo = Math.max(0, Math.min(x.i - 7, days.length - 15)), out = '', lastM = -1;
-      for (var j = lo; j < Math.min(days.length, lo + 15); j++) {
-        var y = days[j], p = parts(y.date);
-        out += '<button type="button" class="c-' + kind(y) + (y === today ? ' is-today' : '') + (y === x ? ' is-sel' : '') + '" data-date="' + y.date + '" title="' + esc(name(y) + ' · ' + shortDate(y)) + '">' +
-          '<i>' + (p.m !== lastM ? MONTHS[p.m].slice(0, 3) + ' ' : '') + p.d + '</i><small>' + (y.day || y.sq) + '</small><b>' + y.wd.slice(0, 2) + '</b></button>';
-        lastM = p.m;
-      }
-      strip.innerHTML = out;
-    }
+    var graph = document.getElementById('oyl-cells');
+    var wrap = document.getElementById('oyl-graph-wrap');
     var frame = document.getElementById('oyl-map');
     var current = null;
     var previews = {};
@@ -148,10 +135,15 @@
 
     function select(x, fromMap) {
       current = x;
-      drawStrip(x);
-      app.querySelectorAll('.oyl-cells .is-sel').forEach(function (b) { b.classList.remove('is-sel'); });
-      var cell = app.querySelector('.oyl-cells [data-date="' + x.date + '"]');
-      if (cell) cell.classList.add('is-sel');
+      var was = graph.querySelector('.is-sel');
+      if (was) was.classList.remove('is-sel');
+      var cell = graph.querySelector('[data-date="' + x.date + '"]');
+      if (cell) {
+        cell.classList.add('is-sel');
+        // keep the selected week in view when the graph scrolls sideways (phones)
+        var l = cell.offsetLeft, w = wrap.clientWidth;
+        if (l < wrap.scrollLeft + 40 || l > wrap.scrollLeft + w - 40) wrap.scrollLeft = l - w / 2;
+      }
       var v = vids(x);
       var places = x.places ? x.places.split(' | ') : [];
       panel.innerHTML =
@@ -172,18 +164,21 @@
       try { history.replaceState(null, '', '#' + x.date); } catch (e) { /* ignore */ }
     }
 
+    function step(n) {
+      if (current) select(days[Math.min(Math.max(current.i + n, 0), days.length - 1)]);
+    }
     app.addEventListener('click', function (e) {
-      if (e.target.closest('#oyl-toggle')) { expand(months.hidden); return; }
       var t = e.target.closest('[data-date],[data-step]');
       if (!t) return;
       e.preventDefault();
-      var fromYear = !!t.closest('#oyl-months') || !!t.closest('.oyl-today-line');
       if (t.dataset.date) select(byDate[t.dataset.date]);
-      else if (current) select(days[Math.min(Math.max(current.i + Number(t.dataset.step), 0), days.length - 1)]);
-      if (fromYear) {
-        expand(false);
-        strip.parentNode.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+      else step(Number(t.dataset.step));
+    });
+    graph.addEventListener('keydown', function (e) {
+      var n = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[e.key];
+      if (!n) return;
+      e.preventDefault();
+      step(n);
     });
     addEventListener('message', function (e) {
       if (e.origin === location.origin && e.data && e.data.type === 'oyl-select' && byDate[e.data.date]) select(byDate[e.data.date], true);
