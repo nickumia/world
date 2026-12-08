@@ -248,6 +248,21 @@ items:
       A park "cup" or souvenir bucket holds roughly 8-16 cups, so tap + to match. Butter topping adds ~30-40 kcal per cup; flavored kinds (caramel, kettle corn) add sugar, cheese kinds add sodium.
       Low oxalate (~2 mg/cup) and a whole grain: an easy fiber add.
 
+  - id: french-fries
+    name: French fries
+    unit: oz
+    default_servings: 4
+    section: Carbs
+    order: 57
+    nutrients: { protein_g: 1, calcium_mg: 5, sodium_mg: 60, potassium_mg: 165, oxalate_mg: 12, vitamin_c_mg: 1.3, sugar_g: 0.1, fiber_g: 1.1, calories_kcal: 88, magnesium_mg: 10 }
+    notes: |-
+      Per ounce (28 g) so + / − match the portion you get. Ticking it adds 4 oz (a typical medium).
+      Portion guide (fast food): small ~2.5-3 oz, medium ~4 oz, large ~5.5 oz; a restaurant side ~4-6 oz; a loose handful ~1 oz.
+      Averages per oz (USDA restaurant fries, salted): ~88 kcal, 1 g protein, 1.1 g fiber, ~165 mg potassium, ~10 mg magnesium, ~60 mg sodium.
+      - Sodium varies the most: lightly salted ~30 mg/oz, heavily salted or seasoned (Cajun, etc.) ~120+ mg/oz, unsalted ~0. Ask for no salt and add your own to cut it.
+      - Potatoes are high oxalate: logged as an estimate ~12 mg/oz (~48 mg for a medium), more for skin-on fries. Eat with cheese or milk, and on fries days go easy on tofu / hash browns.
+      - The upside: a medium is ~650 mg potassium, one of the bigger potassium sources on the list.
+
   - id: frozen-mango
     name: Frozen mango
     unit: cup

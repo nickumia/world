@@ -51,15 +51,15 @@
                 <button id="prev-day" class="px-3 py-1 rounded hover:bg-gray-200" aria-label="Previous day">&larr;</button>
                 <div class="text-center">
                     <input type="date" id="day" class="bg-transparent text-lg font-semibold text-gray-900 text-center">
-                    <div><button id="go-today" class="text-xs text-blue-600 hover:underline">Jump to today</button></div>
+                    <div class="flex items-center justify-center gap-2 text-xs h-6">
+                        <button id="go-today" class="text-blue-600 hover:underline">Jump to today</button>
+                        <button id="eat-toggle" class="text-gray-400 hover:text-gray-700" title="Eaten earlier? Set the time before tapping" aria-label="Set when it was eaten" aria-expanded="false"><svg viewBox="0 0 24 24" class="w-4 h-4 fill-current"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7z"/></svg></button>
+                        <span id="eat-box" class="hidden items-center gap-1 text-gray-500">eaten at
+                            <input type="time" id="eat-time" class="border rounded px-1 py-0 text-gray-800">
+                            <button id="eat-now" class="text-gray-400 hover:text-gray-700 px-1" title="Back to now" aria-label="Back to now">✕</button></span>
+                    </div>
                 </div>
                 <button id="next-day" class="px-3 py-1 rounded hover:bg-gray-200" aria-label="Next day">&rarr;</button>
-            </div>
-            <div class="flex items-center justify-center gap-2 -mt-2 mb-4 text-xs text-gray-500">
-                <label for="eat-time">Eaten at</label>
-                <input type="time" id="eat-time" class="border rounded px-1 py-0.5 text-gray-800">
-                <button id="eat-now" class="text-blue-600 hover:underline">now</button>
-                <span id="eat-hint"></span>
             </div>
             <div id="totals" class="bg-white rounded-lg shadow-sm p-4 mb-4 grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm"></div>
             <div class="viz-root bg-white rounded-lg shadow-sm p-4 mb-4">
@@ -643,20 +643,26 @@
             if (v) return new Date(`${day}T${v}:00`).toISOString();
             return day === localDate(new Date()) ? new Date().toISOString() : null;
         }
+        // Tucked behind a clock icon next to "Jump to today"; stays open while
+        // a time is set so it's obvious taps aren't logging as "now".
+        let eatOpen = false;
         function renderEatHint() {
-            const v = $('eat-time').value, isToday = day === localDate(new Date());
-            $('eat-now').classList.toggle('hidden', !v);
-            $('eat-hint').textContent = v ? 'taps log at this time' : isToday ? '(blank = now)' : '(blank = untimed on past days)';
+            const v = $('eat-time').value, show = eatOpen || !!v;
+            $('eat-box').classList.toggle('hidden', !show); $('eat-box').classList.toggle('inline-flex', show);
+            $('eat-toggle').classList.toggle('hidden', show);
+            $('eat-toggle').setAttribute('aria-expanded', String(show));
+            $('eat-toggle').title = day === localDate(new Date()) ? 'Eaten earlier? Set the time before tapping (default: now)' : 'Set when it was eaten (past days are untimed otherwise)';
         }
+        $('eat-toggle').addEventListener('click', () => { eatOpen = true; renderEatHint(); $('eat-time').focus(); });
         $('eat-time').addEventListener('input', renderEatHint);
-        $('eat-now').addEventListener('click', () => { $('eat-time').value = ''; renderEatHint(); });
+        $('eat-now').addEventListener('click', () => { $('eat-time').value = ''; eatOpen = false; renderEatHint(); });
 
 
         // ---- Today
         function renderToday() {
             renderEatHint();
             $('day').value = day;
-            $('go-today').classList.toggle('invisible', day === localDate(new Date()));
+            $('go-today').classList.toggle('hidden', day === localDate(new Date()));
             const dayData = doc.days[day] || { entries: {}, note: '' };
             const totals = dayTotals(dayData);
             const { timed, untimed } = dayChunks(day);
@@ -763,10 +769,10 @@
                 li.querySelector('.why-text').classList.toggle('hidden');
             }
         });
-        $('day').addEventListener('change', (e) => { if (e.target.value) { day = e.target.value; $('eat-time').value = ''; renderToday(); } });
-        $('prev-day').addEventListener('click', () => { day = shiftDay(day, -1); $('eat-time').value = ''; renderToday(); });
-        $('next-day').addEventListener('click', () => { day = shiftDay(day, 1); $('eat-time').value = ''; renderToday(); });
-        $('go-today').addEventListener('click', () => { day = localDate(new Date()); $('eat-time').value = ''; renderToday(); });
+        $('day').addEventListener('change', (e) => { if (e.target.value) { day = e.target.value; $('eat-time').value = ''; eatOpen = false; renderToday(); } });
+        $('prev-day').addEventListener('click', () => { day = shiftDay(day, -1); $('eat-time').value = ''; eatOpen = false; renderToday(); });
+        $('next-day').addEventListener('click', () => { day = shiftDay(day, 1); $('eat-time').value = ''; eatOpen = false; renderToday(); });
+        $('go-today').addEventListener('click', () => { day = localDate(new Date()); $('eat-time').value = ''; eatOpen = false; renderToday(); });
         $('day-note').addEventListener('change', (e) => {
             post({ action: 'note', date: day, note: e.target.value }).then(() => status('Note saved', 'ok'), () => {});
         });
