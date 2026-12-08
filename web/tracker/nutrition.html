@@ -72,7 +72,7 @@
                     <svg id="tl" class="w-full block" role="img" aria-label="Rough amount of each nutrient still being absorbed over the last 24 hours and the next 6"></svg>
                     <div id="tl-tip" class="hidden absolute z-10 bg-white border rounded-md shadow-md px-3 py-2 text-xs text-gray-800"></div>
                 </div>
-                <p class="text-xs text-gray-500 mt-2">Rough model of what's still being digested or absorbed from each sitting (not measured). Shaded = projection. Dots on the baseline = sittings.</p>
+                <p class="text-xs text-gray-500 mt-2">Rough model of what's still being digested or absorbed from each sitting (not measured); fluids show what you drank in the previous 3 h. Shaded = projection. Dots on the baseline = sittings.</p>
             </div>
             <div id="meals" class="bg-white rounded-lg shadow-sm mb-4 text-sm"></div>
             <div id="checklist" class="space-y-4"></div>
@@ -394,10 +394,13 @@
         // Rough gut kinetics (hours): each dose stays whole for `lag`, then is
         // absorbed evenly over `dur`. Protein is a queue instead: whole-food
         // protein digests at ~`rate` g/h, so meals close together stack up.
+        // Fluids are a pace instead (`window`): oz drunk in the previous 3 h,
+        // since water absorbs within the hour and a curve of that is a blip.
         // Order-of-magnitude only; see the Notes tab ("Timing") for sources.
+        const WAKING_H = 16;               // fluids target spread over waking hours
         const KIN = {
             protein_g: { rate: 5 }, calcium_mg: { lag: 0.5, dur: 3 }, sodium_mg: { lag: 0.25, dur: 1.5 },
-            fluid_oz: { lag: 0.1, dur: 1 }, potassium_mg: { lag: 0.25, dur: 2 }, oxalate_mg: { lag: 0.5, dur: 3 },
+            fluid_oz: { window: 3 }, potassium_mg: { lag: 0.25, dur: 2 }, oxalate_mg: { lag: 0.5, dur: 3 },
             sugar_g: { lag: 0.1, dur: 1.5 }, magnesium_mg: { lag: 1, dur: 4 },
         };
         const NEXT_PROTEIN_H = 3.5;        // spacing between protein sittings
@@ -471,6 +474,7 @@
         function inGut(k, chunks, ts) {
             const doses = chunks.map((c) => ({ t: c.t, a: (c.per[k] || 0) * c.servings })).filter((d) => d.a > 0).sort((a, b) => a.t - b.t);
             const kin = KIN[k];
+            if (kin.window) return ts.map((t) => doses.reduce((sum, d) => sum + (d.t <= t && d.t > t - kin.window * HOUR ? d.a : 0), 0));
             if (kin.rate) {
                 const step = ts.length > 1 ? ts[1] - ts[0] : 10 * MIN, out = [];
                 let rem = 0, i = 0, t = Math.min(doses[0]?.t ?? ts[0], ts[0]);
@@ -501,7 +505,7 @@
             }
             if (isToday) {
                 const recent = chunksBetween(now - 3 * HOUR, now).filter((c) => c.t >= now - 3 * HOUR).reduce((a, c) => a + (c.per.fluid_oz || 0) * c.servings, 0);
-                h.fluid_oz = `last 3 h: ${fmt(recent)} oz`;
+                h.fluid_oz = `${fmt(recent)} oz in the last 3 h`;
             }
             const bigCa = sittings.filter((s) => s.tot.calcium_mg > CALCIUM_SITTING_MG).length;
             if (bigCa) h.calcium_mg = `${bigCa} sitting${bigCa > 1 ? 's' : ''} > ${CALCIUM_SITTING_MG} mg (less absorbed)`;
@@ -567,7 +571,8 @@
             const chunks = chunksBetween(from, to);
             const single = tlSel.length === 1;
             const series = tlSel.map((k) => {
-                const raw = inGut(k, chunks, ts), ref = refOf(k);
+                // fluids compare to a 3-hour share of the day's target
+                const raw = inGut(k, chunks, ts), ref = refOf(k) && KIN[k].window ? (refOf(k) * KIN[k].window) / WAKING_H : refOf(k);
                 const vals = single ? raw : raw.map((v) => (ref ? Math.min(300, (v / ref) * 100) : null));
                 return { k, raw, vals, ref, skipped: !single && !ref };
             });
@@ -576,7 +581,9 @@
             const x = (t) => L + ((t - from) / (to - from)) * (W - L - R);
             const y = (v) => T + (1 - v / yMax) * (H - T - B);
             const unit = single ? meta[tlSel[0]].unit : '%';
-            $('tl-mode').textContent = single ? `${meta[tlSel[0]].label} still being absorbed (${unit})` : '% of daily target still being absorbed';
+            $('tl-mode').textContent = single
+                ? (KIN[tlSel[0]].window ? `${meta[tlSel[0]].label} drunk in the previous ${KIN[tlSel[0]].window} h (${unit})` : `${meta[tlSel[0]].label} still being absorbed (${unit})`)
+                : `% of daily target still being absorbed${tlSel.some((k) => KIN[k].window) ? ' · fluids: last 3 h vs a 3 h share' : ''}`;
 
             let g = `<rect x="${x(now)}" y="${T}" width="${x(to) - x(now)}" height="${H - T - B}" fill="var(--grid)" opacity=".45"/>`;
             for (let i = 0; i <= 4; i++) {
@@ -607,6 +614,11 @@
                 if (ni >= 0 && s.vals[ni] != null) { g += `<circle cx="${x(ts[ni])}" cy="${y(s.vals[ni])}" r="4" fill="${color(s.k)}" stroke="var(--surface-1)" stroke-width="2"/>`; ends.push({ k: s.k, y: y(s.vals[ni]) }); }
             });
             ends.sort((a, b) => a.y - b.y).forEach((e, i, arr) => { if (i && e.y - arr[i - 1].y < 13) e.y = arr[i - 1].y + 13; });
+            // lines bunched at 0 push labels off the bottom: pull just that tail back up
+            for (let i = ends.length - 1; i >= 0; i--) {
+                const cap = i === ends.length - 1 ? H - B : ends[i + 1].y - 13;
+                if (ends[i].y > cap) ends[i].y = cap;
+            }
             ends.forEach((e) => {
                 g += `<line x1="${W - R + 6}" x2="${W - R + 16}" y1="${e.y}" y2="${e.y}" stroke="${color(e.k)}" stroke-width="2" stroke-linecap="round"/>`;
                 g += `<text x="${W - R + 20}" y="${e.y + 4}" style="fill:var(--text-primary)">${esc(meta[e.k].label)}</text>`;
@@ -614,7 +626,7 @@
             sittingsOf(chunks.filter((c) => c.t >= from && c.t <= to)).forEach((s) => { g += `<circle cx="${x(s.t)}" cy="${H - B}" r="3" fill="var(--text-secondary)"/>`; });
             const skipped = series.filter((s) => s.skipped).map((s) => meta[s.k].label);
             if (skipped.length) g += `<text x="${L}" y="${T + 12}">${esc(skipped.join(', '))}: set your weight on Plan to chart</text>`;
-            if (!chunks.length) g += `<text x="${(L + W - R) / 2}" y="${(T + H - B) / 2}" text-anchor="middle">No timed meals in this window yet</text>`;
+            if (!chunks.length) g += `<text x="${(L + W - R) / 2}" y="${(T + H - B) / 2}" text-anchor="middle">Nothing timed in this window yet (untimed entries are listed under Meals)</text>`;
             g += `<line id="tl-cross" class="hidden" y1="${T}" y2="${H - B}" stroke="#9ca3af" stroke-width="1"/>`;
             g += `<rect id="tl-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>`;
             svg.innerHTML = g;
