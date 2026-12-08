@@ -1,0 +1,225 @@
+---
+// Life hacks, read-only, from content/hacks.yaml (see the README's "Life
+// hacks" section). Everything renders server-side, so the page works with JS
+// off; the script only adds search and filters. Filter state lives in the
+// hash as "#?q=...&section=...&status=..."; a plain "#<id>" links one card.
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+
+const STATUS_LABEL: Record<string, string> = {
+  idea: 'Idea',
+  tried: 'Tried',
+  tested: 'Tested',
+  'didnt-work': "Didn't work",
+};
+
+const hacks = (await getCollection('hacks')).map((h) => h.data).sort((a, b) => a.position - b.position);
+
+// Sections in the order of their first entry.
+const sections: { name: string; items: typeof hacks }[] = [];
+for (const h of hacks) {
+  let s = sections.find((x) => x.name === h.section);
+  if (!s) sections.push((s = { name: h.section, items: [] }));
+  s.items.push(h);
+}
+const statuses = Object.keys(STATUS_LABEL).filter((s) => hacks.some((h) => h.status === s));
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const searchText = (h: (typeof hacks)[number]) =>
+  [h.title, h.problem, h.how, ...h.works_on, ...h.tags, h.notes ?? '', h.caution ?? ''].join(' ').toLowerCase();
+const fmtDate = (d: string) =>
+  new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+---
+<Base title="Life Hacks" comments={false}>
+  <main class="container hacks ui">
+    <h1>Life Hacks</h1>
+    <p class="sub">Small tricks I've found and don't want to forget.</p>
+
+    <div class="controls" id="controls" hidden>
+      <input id="q" type="search" placeholder="Search hacks…" aria-label="Search hacks" autocomplete="off" />
+      {sections.length > 1 && (
+        <div class="chips" role="group" aria-label="Section">
+          <button type="button" class="chip" data-kind="section" data-value="" aria-pressed="true">All</button>
+          {sections.map((s) => (
+            <button type="button" class="chip" data-kind="section" data-value={s.name} aria-pressed="false">{s.name}</button>
+          ))}
+        </div>
+      )}
+      {statuses.length > 1 && (
+        <div class="chips" role="group" aria-label="Status">
+          <button type="button" class="chip" data-kind="status" data-value="" aria-pressed="true">Any status</button>
+          {statuses.map((s) => (
+            <button type="button" class="chip" data-kind="status" data-value={s} aria-pressed="false">{STATUS_LABEL[s]}</button>
+          ))}
+        </div>
+      )}
+      <p class="count" id="count" aria-live="polite"></p>
+    </div>
+
+    {sections.map((s) => (
+      <section class="group" data-section={s.name}>
+        <h2 id={`section-${slug(s.name)}`}>{s.name}</h2>
+        {s.items.map((h) => (
+          <article
+            class:list={['card', `status-${h.status}`]}
+            id={h.id}
+            data-section={h.section}
+            data-status={h.status}
+            data-search={searchText(h)}
+          >
+            <header>
+              <h3><a href={`#${h.id}`}>{h.title}</a></h3>
+              <span class:list={['badge', `badge-${h.status}`]}>{STATUS_LABEL[h.status]}</span>
+            </header>
+            <p class="problem">{h.problem}</p>
+            <p class="how">{h.how}</p>
+            {h.works_on.length > 0 && (
+              <div class="works">
+                <span class="label">Works on</span>
+                <ul class="tags">{h.works_on.map((w) => <li>{w}</li>)}</ul>
+              </div>
+            )}
+            {h.caution && <p class="caution"><strong>Careful:</strong> {h.caution}</p>}
+            {h.notes && <p class="notes">{h.notes}</p>}
+            <p class="meta">
+              {h.tested && <span>Last tried {fmtDate(h.tested)}</span>}
+              {h.tags.length > 0 && <span>{h.tags.map((t) => `#${t}`).join(' ')}</span>}
+            </p>
+          </article>
+        ))}
+      </section>
+    ))}
+    <p class="empty" id="empty" hidden>No hacks match.</p>
+  </main>
+</Base>
+
+<script>
+  const controls = document.getElementById('controls')!;
+  const q = document.getElementById('q') as HTMLInputElement;
+  const count = document.getElementById('count')!;
+  const empty = document.getElementById('empty')!;
+  const cards = [...document.querySelectorAll<HTMLElement>('.card')];
+  const groups = [...document.querySelectorAll<HTMLElement>('.group')];
+  const chips = [...document.querySelectorAll<HTMLButtonElement>('.chip')];
+  const state = { q: '', section: '', status: '' };
+
+  controls.hidden = false;
+
+  function readHash() {
+    const h = location.hash;
+    if (!h.startsWith('#?')) return;
+    const p = new URLSearchParams(h.slice(2));
+    state.q = p.get('q') ?? '';
+    state.section = p.get('section') ?? '';
+    state.status = p.get('status') ?? '';
+  }
+
+  function writeHash() {
+    const p = new URLSearchParams();
+    if (state.q) p.set('q', state.q);
+    if (state.section) p.set('section', state.section);
+    if (state.status) p.set('status', state.status);
+    const s = p.toString();
+    const url = location.pathname + location.search + (s ? '#?' + s : '');
+    history.replaceState(null, '', url);
+  }
+
+  function apply() {
+    const terms = state.q.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const c of cards) {
+      const ok =
+        (!state.section || c.dataset.section === state.section) &&
+        (!state.status || c.dataset.status === state.status) &&
+        terms.every((t) => c.dataset.search!.includes(t));
+      c.hidden = !ok;
+      if (ok) shown++;
+    }
+    for (const g of groups) g.hidden = !g.querySelector('.card:not([hidden])');
+    for (const b of chips) {
+      b.setAttribute('aria-pressed', String(state[b.dataset.kind as 'section' | 'status'] === b.dataset.value));
+    }
+    if (q.value !== state.q) q.value = state.q;
+    count.textContent = `Showing ${shown} of ${cards.length}`;
+    empty.hidden = shown > 0;
+  }
+
+  q.addEventListener('input', () => {
+    state.q = q.value.trim() ? q.value : '';
+    writeHash();
+    apply();
+  });
+  for (const b of chips) {
+    b.addEventListener('click', () => {
+      state[b.dataset.kind as 'section' | 'status'] = b.dataset.value ?? '';
+      writeHash();
+      apply();
+    });
+  }
+  window.addEventListener('hashchange', () => {
+    if (location.hash.startsWith('#?') || !location.hash) {
+      state.q = state.section = state.status = '';
+      readHash();
+      apply();
+    }
+  });
+
+  readHash();
+  apply();
+</script>
+
+<style>
+  .hacks { max-width: 44rem; padding: 1.5rem 1rem 3rem; }
+  .sub { color: var(--text-secondary); }
+
+  .controls { position: sticky; top: 0; z-index: 2; background: #fff; padding: 0.5rem 0 0.25rem; margin-bottom: 0.5rem; border-bottom: 1px solid var(--divider); }
+  .controls[hidden] { display: none; }
+  #q {
+    width: 100%; font: inherit; font-size: 1.05rem; padding: 0.65rem 0.8rem;
+    border: 1px solid var(--divider); border-radius: 10px; background: #fafafa;
+  }
+  #q:focus { outline: 2px solid var(--primary); outline-offset: 1px; background: #fff; }
+  .chips { display: flex; gap: 0.4rem; overflow-x: auto; padding: 0.5rem 0 0.1rem; scrollbar-width: none; }
+  .chip {
+    flex: none; border: 1px solid var(--divider); background: #fff; color: var(--text);
+    border-radius: 999px; padding: 0.35rem 0.85rem; font-size: 0.95rem; min-height: 2.25rem;
+  }
+  .chip[aria-pressed='true'] { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .count { margin: 0.35rem 0 0; font-size: 0.85rem; color: var(--text-secondary); }
+
+  .group { margin-top: 1.5rem; }
+  .group[hidden] { display: none; }
+  .group h2 { font-size: 1.35rem; color: var(--primary); border-bottom: 2px solid var(--primary-light); padding-bottom: 0.25rem; }
+
+  .card {
+    border: 1px solid var(--divider); border-radius: 12px; padding: 1rem 1rem 0.6rem; margin: 0.9rem 0;
+    background: #fff; scroll-margin-top: 9rem; font-family: var(--body-font);
+  }
+  .card[hidden] { display: none; }
+  .card:target { border-color: var(--primary); box-shadow: 0 0 0 3px var(--secondary); }
+  .card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
+  .card h3 { font-size: 1.15rem; font-weight: 600; margin: 0; font-family: var(--ui-font); }
+  .card h3 a { color: var(--text); text-decoration: none; }
+  .card h3 a:hover { text-decoration: underline; }
+  .problem { color: var(--text-secondary); font-style: italic; margin: 0.35rem 0 0.6rem; }
+  .how { white-space: pre-line; font-size: 1.05rem; line-height: 1.55; }
+
+  .badge { flex: none; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.02em; padding: 0.2rem 0.55rem; border-radius: 999px; font-family: var(--ui-font); }
+  .badge-tested { background: #e3f1e5; color: #276437; }
+  .badge-tried { background: #e6eefb; color: #2b4f8a; }
+  .badge-idea { background: #f3eefe; color: #5b4593; }
+  .badge-didnt-work { background: #eee; color: #666; }
+  .status-didnt-work { background: #fafafa; }
+  .status-didnt-work > :not(header), .status-didnt-work h3 a { color: #7a7a7a; }
+
+  .works { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.75rem; }
+  .label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); }
+  .tags { display: flex; flex-wrap: wrap; gap: 0.35rem; list-style: none; padding: 0; margin: 0; }
+  .tags li { background: #fbf6ee; border: 1px solid var(--primary-light); border-radius: 999px; padding: 0.1rem 0.6rem; font-size: 0.9rem; }
+
+  .caution { background: #fff8e1; border-left: 3px solid var(--secondary); padding: 0.5rem 0.75rem; border-radius: 0 8px 8px 0; font-size: 0.95rem; }
+  .notes { font-size: 0.95rem; color: var(--text-secondary); }
+  .meta { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.8rem; color: var(--text-secondary); margin: 0; }
+  .meta:empty { display: none; }
+  .empty { color: var(--text-secondary); text-align: center; margin-top: 2rem; }
+</style>

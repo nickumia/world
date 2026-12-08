@@ -1,0 +1,32 @@
+# Life hacks: small tricks worth remembering, shown read-only at /hacks.
+# Validated at build time (web/content.config.ts): a missing field, a bad
+# status or a duplicate id fails `npm run build`.
+#
+# hacks:   a list; append new entries at the end of their section's group.
+#   id:        stable, lowercase-dashes (the card's #anchor); never rename
+#   title:     short name
+#   section:   free-text heading (Cleaning, Kitchen, Travel, Tech, ...);
+#              sections show in the order of their first entry
+#   problem:   one line: what it solves
+#   how:       the steps, a short paragraph (|- block)
+#   works_on:  list of things it has actually been tested on
+#   status:    idea | tried | tested | didnt-work
+#   tested:    date last tried, YYYY-MM-DD (optional)
+#   added:     date added, YYYY-MM-DD
+#   notes:     optional; caution: optional; tags: optional list
+
+hacks:
+  # ---- Cleaning
+  - id: ice-salt-soap-glass
+    title: Ice + salt + soap scrub for narrow glass
+    section: Cleaning
+    problem: Buildup inside glass containers you can't reach into
+    how: |-
+      Add crushed ice, a spoonful of coarse salt and a drop of dish soap.
+      Cover, then swirl hard. The ice and salt scrub the walls; the soap
+      lifts the film.
+    works_on: [calcium buildup]
+    status: tested
+    tested: 2026-12-08
+    added: 2026-12-08
+    notes: Not tried yet on coffee/tea stains.

@@ -64,4 +64,48 @@ const posts = defineCollection({
   }),
 });
 
-export const collections = { posts };
+// Life hacks: one YAML file (content/hacks.yaml), shown at /hacks. The loader
+// rejects duplicate ids (Astro would silently keep the last one).
+const HACKS_FILE = new URL('../content/hacks.yaml', import.meta.url);
+
+async function loadHacks() {
+  const doc = parseYaml(await readFile(HACKS_FILE, 'utf8'));
+  if (!doc || !Array.isArray(doc.hacks)) throw new Error('content/hacks.yaml: expected a `hacks:` list');
+  const seen = new Set<string>();
+  return doc.hacks.map((h: Record<string, unknown>, i: number) => {
+    const id = h?.id;
+    if (typeof id !== 'string' || !id) throw new Error(`content/hacks.yaml: entry ${i + 1} has no id`);
+    if (seen.has(id)) throw new Error(`content/hacks.yaml: duplicate id "${id}"`);
+    seen.add(id);
+    // Keep the file position so the page can show entries in file order.
+    return { ...h, position: i };
+  });
+}
+
+const isoDate = z
+  .union([z.string(), z.date()])
+  .transform((d) => (d instanceof Date ? d.toISOString().slice(0, 10) : d))
+  .pipe(z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'use YYYY-MM-DD'));
+
+const hacks = defineCollection({
+  loader: loadHacks,
+  schema: z
+    .object({
+      id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'lowercase-dashes'),
+      position: z.number().int(),
+      title: z.string().min(1),
+      section: z.string().min(1),
+      problem: z.string().min(1),
+      how: z.string().min(1),
+      works_on: z.array(z.string()),
+      status: z.enum(['idea', 'tried', 'tested', 'didnt-work']),
+      tested: isoDate.optional(),
+      added: isoDate,
+      notes: z.string().optional(),
+      caution: z.string().optional(),
+      tags: z.array(z.string()).default([]),
+    })
+    .strict(),
+});
+
+export const collections = { posts, hacks };

@@ -100,6 +100,27 @@ Add `content/maps/<name>.json` and embed `<iframe src="/map/<name>">`:
   geocoded once and cached in `one-year-later.geocache.json`; fix a wrong
   point in the script's `OVERRIDES`.
 
+## Life hacks
+
+`/hacks` (`web/pages/hacks.astro`) is a public, read-only list of small life
+hacks built from `content/hacks.yaml`. The build fails on a missing field, a
+bad status or a duplicate id (schema in `web/content.config.ts`).
+
+Fields: `id` (stable, lowercase-dashes, never renamed; also the card's
+`#anchor`), `title`, `section` (free-text heading; sections show in the order
+of their first entry), `problem` (one line), `how` (steps, `|-` block),
+`works_on` (list of what it's actually been tested on), `status`
+(`idea | tried | tested | didnt-work`), `added` (YYYY-MM-DD); optional
+`tested` (date last tried), `notes`, `caution`, `tags`.
+
+Filtered views can be linked: `/hacks#?section=Cleaning&status=tested&q=ice`.
+
+**Rule for future sessions:** when told "new hack: ...", append an entry (in
+its section's group). If it's the same hack tried on something new, update the
+existing entry instead: add to `works_on`, bump `tested`, and adjust `status`.
+Keep the user's wording for anything that's a result, and ask before marking
+something `tested` that they didn't say they tested.
+
 ## Deploy
 
 Pushes to `main` run `.github/workflows/update_offline.yml`: `npm ci`,
