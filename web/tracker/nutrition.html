@@ -72,7 +72,7 @@
                     <svg id="tl" class="w-full block" role="img" aria-label="Rough amount of each nutrient still being absorbed over the last 24 hours and the next 6"></svg>
                     <div id="tl-tip" class="hidden absolute z-10 bg-white border rounded-md shadow-md px-3 py-2 text-xs text-gray-800"></div>
                 </div>
-                <p class="text-xs text-gray-500 mt-2">Rough model of what's still being digested or absorbed from each sitting (not measured); fluids show what you drank in the previous 3 h. Shaded = projection. Dots on the baseline = sittings.</p>
+                <p class="text-xs text-gray-500 mt-2">Rough model of what's still being digested or absorbed from each sitting (not measured); fluids show a hydration trend (each drink fades out over 3 h). Shaded = projection. Dots on the baseline = sittings.</p>
             </div>
             <div id="meals" class="bg-white rounded-lg shadow-sm mb-4 text-sm"></div>
             <div id="checklist" class="space-y-4"></div>
@@ -394,13 +394,14 @@
         // Rough gut kinetics (hours): each dose stays whole for `lag`, then is
         // absorbed evenly over `dur`. Protein is a queue instead: whole-food
         // protein digests at ~`rate` g/h, so meals close together stack up.
-        // Fluids are a pace instead (`window`): oz drunk in the previous 3 h,
-        // since water absorbs within the hour and a curve of that is a blip.
+        // Fluids are a hydration trend instead (`window` + `decay`): each drink
+        // counts in full when drunk and fades to 0 over 3 h, since water
+        // absorbs within the hour and a curve of that is a blip.
         // Order-of-magnitude only; see the Notes tab ("Timing") for sources.
         const WAKING_H = 16;               // fluids target spread over waking hours
         const KIN = {
             protein_g: { rate: 5 }, calcium_mg: { lag: 0.5, dur: 3 }, sodium_mg: { lag: 0.25, dur: 1.5 },
-            fluid_oz: { window: 3 }, potassium_mg: { lag: 0.25, dur: 2 }, oxalate_mg: { lag: 0.5, dur: 3 },
+            fluid_oz: { window: 3, decay: true }, potassium_mg: { lag: 0.25, dur: 2 }, oxalate_mg: { lag: 0.5, dur: 3 },
             sugar_g: { lag: 0.1, dur: 1.5 }, magnesium_mg: { lag: 1, dur: 4 },
         };
         const NEXT_PROTEIN_H = 3.5;        // spacing between protein sittings
@@ -474,7 +475,10 @@
         function inGut(k, chunks, ts) {
             const doses = chunks.map((c) => ({ t: c.t, a: (c.per[k] || 0) * c.servings })).filter((d) => d.a > 0).sort((a, b) => a.t - b.t);
             const kin = KIN[k];
-            if (kin.window) return ts.map((t) => doses.reduce((sum, d) => sum + (d.t <= t && d.t > t - kin.window * HOUR ? d.a : 0), 0));
+            if (kin.window) return ts.map((t) => doses.reduce((sum, d) => {
+                const age = (t - d.t) / (kin.window * HOUR);
+                return sum + (age >= 0 && age < 1 ? d.a * (kin.decay ? 1 - age : 1) : 0);
+            }, 0));
             if (kin.rate) {
                 const step = ts.length > 1 ? ts[1] - ts[0] : 10 * MIN, out = [];
                 let rem = 0, i = 0, t = Math.min(doses[0]?.t ?? ts[0], ts[0]);
@@ -582,8 +586,8 @@
             const y = (v) => T + (1 - v / yMax) * (H - T - B);
             const unit = single ? meta[tlSel[0]].unit : '%';
             $('tl-mode').textContent = single
-                ? (KIN[tlSel[0]].window ? `${meta[tlSel[0]].label} drunk in the previous ${KIN[tlSel[0]].window} h (${unit})` : `${meta[tlSel[0]].label} still being absorbed (${unit})`)
-                : `% of daily target still being absorbed${tlSel.some((k) => KIN[k].window) ? ' · fluids: last 3 h vs a 3 h share' : ''}`;
+                ? (KIN[tlSel[0]].window ? `${meta[tlSel[0]].label} trend: recent drinks, each fading over ${KIN[tlSel[0]].window} h (${unit})` : `${meta[tlSel[0]].label} still being absorbed (${unit})`)
+                : `% of daily target still being absorbed${tlSel.some((k) => KIN[k].window) ? ' · fluids: recent drinks fading over 3 h, vs a 3 h share' : ''}`;
 
             let g = `<rect x="${x(now)}" y="${T}" width="${x(to) - x(now)}" height="${H - T - B}" fill="var(--grid)" opacity=".45"/>`;
             for (let i = 0; i <= 4; i++) {
