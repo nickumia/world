@@ -327,6 +327,25 @@ def _date(value):
     return value
 
 
+MAX_EVENTS = 200
+
+
+def _eaten_at(value, date):
+    """Optional ISO time the serving was eaten; None means untimed."""
+    if value in (None, ''):
+        return None
+    if not isinstance(value, str) or len(value) > 40:
+        raise ValueError('at must be an ISO time')
+    try:
+        t = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    except ValueError:
+        raise ValueError('at must be an ISO time')
+    # The day key is local; allow for any timezone offset around it.
+    if abs((t.date() - datetime.strptime(date, '%Y-%m-%d').date()).days) > 1:
+        raise ValueError('at must be on (or next to) the logged date')
+    return value
+
+
 def apply_nutrition_action(doc, knowledge, body):
     """Mutate the personal doc for one POSTed action. Raises ValueError on bad input."""
     action = body.get('action')
@@ -337,16 +356,26 @@ def apply_nutrition_action(doc, knowledge, body):
         if not item:
             raise ValueError('Unknown item')
         servings = _num(body.get('servings'), 'servings', 0, 50)
+        at = _eaten_at(body.get('at'), date)
         day = doc['days'].setdefault(date, {'entries': {}, 'note': ''})
         if servings == 0:
             day['entries'].pop(item['id'], None)
         else:
+            prev = day['entries'].get(item['id']) or {}
+            # Each change is an event (when it was eaten, +/- servings), so
+            # the page can group meals into sittings. Entries from before
+            # events existed start with their total as one untimed event.
+            events = list(prev.get('events') or ([{'at': None, 'servings': prev['servings']}] if prev.get('servings') else []))
+            delta = round(servings - (prev.get('servings') or 0), 4)
+            if delta:
+                events.append({'at': at, 'servings': delta})
             day['entries'][item['id']] = {
                 'servings': servings,
                 'per': dict(item.get('nutrients', {})),
                 'name': item['name'],
                 'unit': item.get('unit', ''),
-                'logged_at': datetime.utcnow().isoformat(),
+                'logged_at': prev.get('logged_at') or datetime.utcnow().isoformat(),
+                'events': events[-MAX_EVENTS:],
             }
         if not day['entries'] and not day.get('note'):
             del doc['days'][date]

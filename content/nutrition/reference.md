@@ -26,6 +26,14 @@ Informational, not medical advice. Numbers marked est. are estimates.
 ## Get seen urgently
 - Fever or chills with stone pain, pain that painkillers don't control, vomiting that stops you keeping fluids down, or little or no urine.
 
+# Timing (meals, hints, the 24 h chart)
+- **Each tap is timed.** Set "Eaten at" before tapping when logging after the fact; blank = now. Taps within 45 min form one sitting (cheese 15-20 min after tofu counts as the same meal).
+- **Protein per sitting:** ~0.4-0.55 g/kg (~26-36 g at 146 lb) is the useful dose for muscle (Schoenfeld & Aragon 2018). Not a cap: the gut absorbs nearly all of it, bigger meals just take longer and work a little less per gram (Trommelen 2023: 100 g still useful). Space protein sittings ~3-4 h (Areta 2013: 20 g every 3 h beat 2 big or 8 small).
+- **Calcium per sitting:** the share absorbed drops above ~500 mg at once. **Vitamin C:** absorption saturates above ~200 mg at once.
+- **Ca:Ox per sitting** (worst case): green ≥ 2 : 1 by weight (~4× what binding needs), amber down to a bare 1:1 molecular match (0.45 : 1), red below. This is the same-meal check the daily ratio can't do. The day-level "covered" rule stays 4 : 1.
+- **Fluids:** spread through the day; "last 3 h" shows the recent pace.
+- **The chart is a rough model**, not a measurement: each dose stays whole for a short lag, then absorbs evenly (water ~1 h, sugar/sodium ~1.5 h, potassium ~2 h, calcium/oxalate ~3 h, magnesium ~4 h); protein digests as a queue at ~5 g/h, so close meals stack. Good for "is something still going in, and when does it taper", not for exact amounts.
+
 # Formulas
 - **Calcium : oxalate:** a full molecular match is only ~0.45 : 1 by weight; ≥ 3-4 : 1 per meal leaves margin for calcium that's absorbed or tied up elsewhere. Shown on Today for reference, no target (a normal day lands far above it).
 - **Sodium → urine calcium:** every +2,300 mg sodium ≈ +40 mg calcium excreted in urine. Stones form when urine supersaturation > 1.0.

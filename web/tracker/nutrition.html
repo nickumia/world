@@ -24,7 +24,7 @@
         .chip[aria-pressed="true"] { border-color: #6b7280; background: #f3f4f6; }
         .chip .key { width: 14px; height: 2px; border-radius: 2px; display: inline-block; }
         .chip[aria-pressed="false"] .key { opacity: .35; }
-        #chart-tip { pointer-events: none; }
+        #chart-tip, #tl-tip { pointer-events: none; }
         /* per-item nutrient line: scrolls sideways instead of cutting off */
         .nutri-line { overflow-x: auto; white-space: nowrap; scrollbar-width: thin; padding-bottom: 2px; }
         .nutri-line::-webkit-scrollbar { height: 4px; }
@@ -47,17 +47,6 @@
 
         <!-- Today -->
         <section id="tab-today" class="tab-panel">
-            <div class="viz-root bg-white rounded-lg shadow-sm p-4 mb-4">
-                <div class="flex items-baseline justify-between mb-2">
-                    <h2 class="text-sm font-semibold text-gray-900">Last 30 days</h2>
-                    <span id="chart-mode" class="text-xs text-gray-500"></span>
-                </div>
-                <div id="chart-chips" class="flex flex-wrap gap-2 mb-3" role="group" aria-label="Lines to show"></div>
-                <div class="relative">
-                    <svg id="chart" class="w-full block" role="img" aria-label="Daily totals for the last 30 days against targets"></svg>
-                    <div id="chart-tip" class="hidden absolute z-10 bg-white border rounded-md shadow-md px-3 py-2 text-xs text-gray-800"></div>
-                </div>
-            </div>
             <div class="flex items-center justify-between mb-4">
                 <button id="prev-day" class="px-3 py-1 rounded hover:bg-gray-200" aria-label="Previous day">&larr;</button>
                 <div class="text-center">
@@ -66,7 +55,26 @@
                 </div>
                 <button id="next-day" class="px-3 py-1 rounded hover:bg-gray-200" aria-label="Next day">&rarr;</button>
             </div>
+            <div class="flex items-center justify-center gap-2 -mt-2 mb-4 text-xs text-gray-500">
+                <label for="eat-time">Eaten at</label>
+                <input type="time" id="eat-time" class="border rounded px-1 py-0.5 text-gray-800">
+                <button id="eat-now" class="text-blue-600 hover:underline">now</button>
+                <span id="eat-hint"></span>
+            </div>
             <div id="totals" class="bg-white rounded-lg shadow-sm p-4 mb-4 grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm"></div>
+            <div class="viz-root bg-white rounded-lg shadow-sm p-4 mb-4">
+                <div class="flex items-baseline justify-between mb-2 gap-2">
+                    <h2 class="text-sm font-semibold text-gray-900">Last 24 h · next 6 h</h2>
+                    <span id="tl-mode" class="text-xs text-gray-500 text-right"></span>
+                </div>
+                <div id="tl-chips" class="flex flex-wrap gap-2 mb-3" role="group" aria-label="Nutrients to show"></div>
+                <div class="relative">
+                    <svg id="tl" class="w-full block" role="img" aria-label="Rough amount of each nutrient still being absorbed over the last 24 hours and the next 6"></svg>
+                    <div id="tl-tip" class="hidden absolute z-10 bg-white border rounded-md shadow-md px-3 py-2 text-xs text-gray-800"></div>
+                </div>
+                <p class="text-xs text-gray-500 mt-2">Rough model of what's still being digested or absorbed from each sitting (not measured). Shaded = projection. Dots on the baseline = sittings.</p>
+            </div>
+            <div id="meals" class="bg-white rounded-lg shadow-sm mb-4 text-sm"></div>
             <div id="checklist" class="space-y-4"></div>
             <div class="bg-white rounded-lg shadow-sm p-4 mt-4">
                 <label for="day-note" class="block text-sm font-medium text-gray-700 mb-1">How did today go?</label>
@@ -84,6 +92,17 @@
                     <option value="90">Last 90 days</option>
                     <option value="365">Last year</option>
                 </select>
+            </div>
+            <div class="viz-root bg-white rounded-lg shadow-sm p-4 mb-4">
+                <div class="flex items-baseline justify-between mb-2">
+                    <h2 class="text-sm font-semibold text-gray-900">Last 30 days</h2>
+                    <span id="chart-mode" class="text-xs text-gray-500"></span>
+                </div>
+                <div id="chart-chips" class="flex flex-wrap gap-2 mb-3" role="group" aria-label="Lines to show"></div>
+                <div class="relative">
+                    <svg id="chart" class="w-full block" role="img" aria-label="Daily totals for the last 30 days against targets"></svg>
+                    <div id="chart-tip" class="hidden absolute z-10 bg-white border rounded-md shadow-md px-3 py-2 text-xs text-gray-800"></div>
+                </div>
             </div>
             <div id="history-summary" class="bg-white rounded-lg shadow-sm p-4 mb-4 text-sm"></div>
             <div class="bg-white rounded-lg shadow-sm overflow-x-auto">
@@ -204,8 +223,7 @@
             for (const [id, e] of Object.entries(dayData?.entries || {})) {
                 const per = e.per || {};
                 for (const [k, v] of Object.entries(per)) if (k in t) t[k] += v * e.servings;
-                const max = per.oxalate_max_mg ?? doc.items.find((i) => i.id === id)?.nutrients?.oxalate_max_mg;
-                t.oxalate_worst_mg += Math.max(max ?? 0, per.oxalate_mg ?? 0) * e.servings;
+                t.oxalate_worst_mg += oxWorstPer(id, per) * e.servings;
             }
             return t;
         }
@@ -368,15 +386,282 @@
         });
         $('chart').addEventListener('pointerleave', () => { $('chart-tip').classList.add('hidden'); $('chart-cross')?.classList.add('hidden'); });
         $('chart').addEventListener('click', (ev) => { if (chartData && ev.target.id === 'chart-hit') { day = chartData.dates[chartIndex(ev)]; renderToday(); } });
-        window.addEventListener('resize', () => { if (doc) renderChart(); });
+        window.addEventListener('resize', () => { if (doc) { renderChart(); renderTimeline(); } });
+        // ---- Timing: each tap is an event (when eaten, +/- servings). Events
+        // become chunks, chunks within 45 min form a sitting, and a rough model
+        // says how much of each nutrient is still being digested/absorbed.
+        const MIN = 60e3, HOUR = 60 * MIN, SITTING_MS = 45 * MIN;
+        // Rough gut kinetics (hours): each dose stays whole for `lag`, then is
+        // absorbed evenly over `dur`. Protein is a queue instead: whole-food
+        // protein digests at ~`rate` g/h, so meals close together stack up.
+        // Order-of-magnitude only; see the Notes tab ("Timing") for sources.
+        const KIN = {
+            protein_g: { rate: 5 }, calcium_mg: { lag: 0.5, dur: 3 }, sodium_mg: { lag: 0.25, dur: 1.5 },
+            fluid_oz: { lag: 0.1, dur: 1 }, potassium_mg: { lag: 0.25, dur: 2 }, oxalate_mg: { lag: 0.5, dur: 3 },
+            sugar_g: { lag: 0.1, dur: 1.5 }, magnesium_mg: { lag: 1, dur: 4 },
+        };
+        const NEXT_PROTEIN_H = 3.5;        // spacing between protein sittings
+        const PROTEIN_SITTING_MIN_G = 10;  // smaller isn't a protein "meal"
+        const CALCIUM_SITTING_MG = 500;    // absorption share drops above this at once
+        const VITC_SITTING_MG = 200;       // absorption saturates above this at once
+        // Per sitting, worst-case Ca:Ox by weight: ≥ 2 is ~4× what binding
+        // needs (green); 0.45 is a bare 1:1 molecular match (amber above,
+        // red below). The day-level "covered" rule (covered_ca_ox) is stricter.
+        const SITTING_CA_OX_OK = 2, CA_OX_MATCH = 0.45;
+        const oxWorstPer = (id, per) => Math.max(per.oxalate_max_mg ?? doc.items.find((i) => i.id === id)?.nutrients?.oxalate_max_mg ?? 0, per.oxalate_mg ?? 0);
+        // Per-sitting protein dose for muscle: ~0.4-0.55 g/kg (Schoenfeld & Aragon 2018).
+        function proteinDose() {
+            const kg = doc.profile?.weight_lb ? doc.profile.weight_lb / 2.2046 : null;
+            return kg ? [Math.round(0.4 * kg), Math.round(0.55 * kg)] : [25, 35];
+        }
+        const clock = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+        // One day's entries as chunks: timed (eaten at t) and untimed (logged
+        // before times were kept, or on a past day without a time). A "-"
+        // takes servings back from the most recent "+".
+        function dayChunks(d) {
+            const timed = [], untimed = [];
+            for (const [id, e] of Object.entries(doc.days[d]?.entries || {})) {
+                const evs = Array.isArray(e.events) && e.events.length ? e.events : [{ at: null, servings: e.servings }];
+                const stack = [];
+                for (const ev of evs) {
+                    if (ev.servings > 0) { stack.push({ at: ev.at, servings: ev.servings }); continue; }
+                    let left = -ev.servings;
+                    while (left > 1e-9 && stack.length) {
+                        const top = stack[stack.length - 1], take = Math.min(top.servings, left);
+                        top.servings -= take; left -= take;
+                        if (top.servings <= 1e-9) stack.pop();
+                    }
+                }
+                const sum = stack.reduce((a, c) => a + c.servings, 0);
+                if (e.servings - sum > 1e-9) stack.push({ at: null, servings: e.servings - sum });
+                for (const c of stack) {
+                    const t = c.at ? Date.parse(c.at) : NaN;
+                    (Number.isNaN(t) ? untimed : timed).push({ id, name: e.name, per: e.per || {}, servings: c.servings, t, day: d });
+                }
+            }
+            return { timed, untimed };
+        }
+        function chunkTotals(chunks) {
+            const t = Object.fromEntries(NUTRIENTS.map(([k]) => [k, 0]));
+            t.oxalate_worst_mg = 0;
+            for (const c of chunks) {
+                for (const [k, v] of Object.entries(c.per)) if (k in t) t[k] += v * c.servings;
+                t.oxalate_worst_mg += oxWorstPer(c.id, c.per) * c.servings;
+            }
+            return t;
+        }
+        function sittingsOf(chunks) {
+            const out = [];
+            for (const c of [...chunks].sort((a, b) => a.t - b.t)) {
+                const last = out[out.length - 1];
+                if (last && c.t - last.t <= SITTING_MS) last.chunks.push(c);
+                else out.push({ t: c.t, chunks: [c] });
+            }
+            out.forEach((s) => { s.tot = chunkTotals(s.chunks); });
+            return out;
+        }
+        // Timed chunks for the days around [from, to].
+        function chunksBetween(from, to) {
+            const out = [];
+            for (let d = localDate(new Date(from - 24 * HOUR)); d <= localDate(new Date(to)); d = shiftDay(d, 1)) out.push(...dayChunks(d).timed);
+            return out.filter((c) => c.t >= from - 24 * HOUR && c.t <= to);
+        }
+        // Amount of nutrient k still being digested/absorbed at each time in ts.
+        function inGut(k, chunks, ts) {
+            const doses = chunks.map((c) => ({ t: c.t, a: (c.per[k] || 0) * c.servings })).filter((d) => d.a > 0).sort((a, b) => a.t - b.t);
+            const kin = KIN[k];
+            if (kin.rate) {
+                const step = ts.length > 1 ? ts[1] - ts[0] : 10 * MIN, out = [];
+                let rem = 0, i = 0, t = Math.min(doses[0]?.t ?? ts[0], ts[0]);
+                for (const target of ts) {
+                    for (; t <= target; t += step) {
+                        while (i < doses.length && doses[i].t <= t) rem += doses[i++].a;
+                        rem = Math.max(0, rem - kin.rate * (step / HOUR));
+                    }
+                    out.push(rem);
+                }
+                return out;
+            }
+            return ts.map((t) => doses.reduce((sum, d) => {
+                const h = (t - d.t) / HOUR;
+                return sum + (h < 0 ? 0 : h < kin.lag ? d.a : d.a * Math.max(0, 1 - (h - kin.lag) / kin.dur));
+            }, 0));
+        }
+
+        // Hints for the selected day's totals (protein spacing, fluid pace,
+        // per-sitting calcium / vitamin C). Only "now"-type hints on today.
+        function dayHints(sittings) {
+            const now = Date.now(), isToday = day === localDate(new Date()), h = {};
+            const prot = sittings.filter((s) => s.tot.protein_g >= PROTEIN_SITTING_MIN_G && s.t <= now);
+            if (prot.length) {
+                const last = prot[prot.length - 1], next = last.t + NEXT_PROTEIN_H * HOUR;
+                const lastTxt = `last ${fmt(last.tot.protein_g)} g at ${clock(last.t)}`;
+                h.protein_g = !isToday ? lastTxt : next > now ? `next protein ≥ ${clock(next)}` : `protein ok now (${lastTxt})`;
+            }
+            if (isToday) {
+                const recent = chunksBetween(now - 3 * HOUR, now).filter((c) => c.t >= now - 3 * HOUR).reduce((a, c) => a + (c.per.fluid_oz || 0) * c.servings, 0);
+                h.fluid_oz = `last 3 h: ${fmt(recent)} oz`;
+            }
+            const bigCa = sittings.filter((s) => s.tot.calcium_mg > CALCIUM_SITTING_MG).length;
+            if (bigCa) h.calcium_mg = `${bigCa} sitting${bigCa > 1 ? 's' : ''} > ${CALCIUM_SITTING_MG} mg (less absorbed)`;
+            const bigC = sittings.filter((s) => s.tot.vitamin_c_mg > VITC_SITTING_MG).length;
+            if (bigC) h.vitamin_c_mg = `${bigC} sitting${bigC > 1 ? 's' : ''} > ${VITC_SITTING_MG} mg`;
+            const unpaired = sittings.filter((s) => s.tot.oxalate_mg >= 5 && s.tot.calcium_mg / s.tot.oxalate_worst_mg < SITTING_CA_OX_OK).length;
+            if (unpaired) h.oxalate_mg = `${unpaired} sitting${unpaired > 1 ? 's' : ''} short on calcium`;
+            return h;
+        }
+
+        // Meals card: one row per sitting on the selected day.
+        function renderMeals(sittings, untimed) {
+            const [lo, hi] = proteinDose();
+            const names = (chunks) => chunks.map((c) => `${esc(c.name)}${c.servings !== 1 ? ' ×' + fmt(c.servings) : ''}`).join(', ');
+            const row = (time, chunks, tot) => {
+                const bits = [];
+                if (tot.protein_g >= 1) {
+                    const p = tot.protein_g, tag = p < PROTEIN_SITTING_MIN_G ? '' : p < lo ? ' <span class="text-amber-600">light</span>' : p <= hi ? ' <span class="text-green-700">good dose</span>' : ' <span class="text-gray-500">big meal</span>';
+                    bits.push(`<b>${fmt(p)} g</b> protein${tag}`);
+                }
+                if (tot.oxalate_mg >= 5) {
+                    const worst = tot.calcium_mg / tot.oxalate_worst_mg, st = worst >= SITTING_CA_OX_OK ? 'text-green-700' : worst >= CA_OX_MATCH ? 'text-amber-600' : 'text-red-600';
+                    const wtxt = tot.oxalate_worst_mg > tot.oxalate_mg + 0.5 ? ` (worst ${fmt(worst)} : 1)` : '';
+                    bits.push(`<span class="${st}">Ca:Ox ${fmt(tot.calcium_mg / tot.oxalate_mg)} : 1${wtxt}</span>`);
+                }
+                if (tot.calcium_mg > CALCIUM_SITTING_MG) bits.push(`<span class="text-amber-600">${fmt(tot.calcium_mg)} mg calcium at once</span>`);
+                if (tot.vitamin_c_mg > VITC_SITTING_MG) bits.push(`<span class="text-amber-600">${fmt(tot.vitamin_c_mg)} mg vit C at once</span>`);
+                if (tot.fluid_oz) bits.push(`${fmt(tot.fluid_oz)} oz fluid`);
+                return `<li class="px-4 py-2 flex gap-3"><span class="w-20 shrink-0 whitespace-nowrap text-gray-500">${time}</span>
+                    <div class="min-w-0"><div class="text-gray-800">${names(chunks)}</div><div class="text-xs text-gray-600">${bits.join(' · ')}</div></div></li>`;
+            };
+            const rows = sittings.map((s) => row(clock(s.t), s.chunks, s.tot));
+            if (untimed.length) rows.push(row('untimed', untimed, chunkTotals(untimed)));
+            $('meals').innerHTML = `<div class="flex justify-between px-4 py-2 border-b"><span class="font-semibold text-gray-900">Meals</span>
+                <span class="text-xs text-gray-500">protein ${lo}–${hi} g per sitting · ~${NEXT_PROTEIN_H} h apart</span></div>
+                ${rows.length ? `<ul class="divide-y">${rows.join('')}</ul>` : '<div class="px-4 py-3 text-gray-500">No meals yet.</div>'}`;
+        }
+
+        // 30-hour chart: last 24 h + next 6 h of "still being absorbed".
+        // Same one-axis rule and fixed colors as the 30-day chart: one
+        // nutrient plots in its units; several as % of their daily target.
+        let tlSel = ['protein_g', 'calcium_mg', 'oxalate_mg', 'fluid_oz'];
+        try { const saved = JSON.parse(localStorage.getItem('nutrition_tl') || 'null'); if (Array.isArray(saved)) { const kept = saved.filter((k) => KIN[k]); if (kept.length) tlSel = kept; } } catch {}
+        $('tl-chips').addEventListener('click', (e) => {
+            const b = e.target.closest('.chip'); if (!b) return;
+            const k = b.dataset.k;
+            tlSel = tlSel.includes(k) ? tlSel.filter((x) => x !== k) : CHART.map(([c]) => c).filter((c) => tlSel.includes(c) || c === k);
+            if (!tlSel.length) tlSel = [k];
+            try { localStorage.setItem('nutrition_tl', JSON.stringify(tlSel)); } catch {}
+            renderTimeline();
+        });
+        let tlData = null;
+        function renderTimeline() {
+            $('tl-chips').innerHTML = CHART.map(([k]) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${tlSel.includes(k)}">
+                <span class="key" style="background:${color(k)}"></span>${esc(meta[k].label)}</button>`).join('');
+            const svg = $('tl');
+            const W = Math.max(320, svg.clientWidth || 640), H = 200, L = 44, R = 78, T = 10, B = 24;
+            svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
+            const isToday = day === localDate(new Date());
+            const now = isToday ? Date.now() : new Date(shiftDay(day, 1) + 'T00:00:00').getTime();
+            const from = now - 24 * HOUR, to = now + 6 * HOUR, step = 10 * MIN;
+            const ts = []; for (let t = from; t <= to; t += step) ts.push(t);
+            const chunks = chunksBetween(from, to);
+            const single = tlSel.length === 1;
+            const series = tlSel.map((k) => {
+                const raw = inGut(k, chunks, ts), ref = refOf(k);
+                const vals = single ? raw : raw.map((v) => (ref ? Math.min(300, (v / ref) * 100) : null));
+                return { k, raw, vals, ref, skipped: !single && !ref };
+            });
+            const maxVal = Math.max(...series.flatMap((s) => s.vals.filter((v) => v != null)), single ? 1 : 20);
+            const yMax = niceMax(maxVal * 1.08);
+            const x = (t) => L + ((t - from) / (to - from)) * (W - L - R);
+            const y = (v) => T + (1 - v / yMax) * (H - T - B);
+            const unit = single ? meta[tlSel[0]].unit : '%';
+            $('tl-mode').textContent = single ? `${meta[tlSel[0]].label} still being absorbed (${unit})` : '% of daily target still being absorbed';
+
+            let g = `<rect x="${x(now)}" y="${T}" width="${x(to) - x(now)}" height="${H - T - B}" fill="var(--grid)" opacity=".45"/>`;
+            for (let i = 0; i <= 4; i++) {
+                const v = (yMax / 4) * i, yy = y(v);
+                g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="var(--grid)" stroke-width="1"/>`;
+                g += `<text x="${L - 6}" y="${yy + 4}" text-anchor="end">${fmt(v)}${unit === '%' ? '%' : ''}</text>`;
+            }
+            // time labels at 6-hour marks
+            const first = new Date(from); first.setMinutes(0, 0, 0); first.setHours(Math.ceil((first.getHours() + (from > first.getTime() ? 1 : 0)) / 6) * 6);
+            for (let t = first.getTime(); t <= to; t += 6 * HOUR) {
+                g += `<text x="${x(t)}" y="${H - 6}" text-anchor="middle">${new Date(t).toLocaleTimeString([], { hour: 'numeric' })}</text>`;
+            }
+            g += `<line x1="${x(now)}" x2="${x(now)}" y1="${T}" y2="${H - B}" stroke="var(--target)" stroke-width="1.5" stroke-dasharray="2 4" stroke-linecap="round"/>`;
+            g += `<text x="${x(now) + 4}" y="${T + 10}">${isToday ? 'now' : 'midnight'}</text>`;
+            // next-protein marker
+            const prot = sittingsOf(chunks.filter((c) => c.t <= now)).filter((s) => s.tot.protein_g >= PROTEIN_SITTING_MIN_G).pop();
+            if (prot && tlSel.includes('protein_g') && isToday) {
+                const nt = prot.t + NEXT_PROTEIN_H * HOUR;
+                if (nt > from && nt < to) g += `<line x1="${x(nt)}" x2="${x(nt)}" y1="${T + 14}" y2="${H - B}" stroke="${color('protein_g')}" stroke-width="1.5" stroke-dasharray="1 3" stroke-linecap="round"/><text x="${x(nt) + 4}" y="${T + 24}">next protein</text>`;
+            }
+            const ends = [];
+            series.filter((s) => !s.skipped).forEach((s) => {
+                const path = (pred) => { let d = '', pen = false; s.vals.forEach((v, i) => { if (v == null || !pred(ts[i])) { pen = false; return; } d += `${pen ? 'L' : 'M'}${x(ts[i]).toFixed(1)},${y(v).toFixed(1)}`; pen = true; }); return d; };
+                const past = path((t) => t <= now), future = path((t) => t >= now);
+                if (past) g += `<path d="${past}" fill="none" stroke="${color(s.k)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+                if (future) g += `<path d="${future}" fill="none" stroke="${color(s.k)}" stroke-width="2" stroke-dasharray="4 4" stroke-linejoin="round" stroke-linecap="round"/>`;
+                const ni = ts.findIndex((t) => t >= now);
+                if (ni >= 0 && s.vals[ni] != null) { g += `<circle cx="${x(ts[ni])}" cy="${y(s.vals[ni])}" r="4" fill="${color(s.k)}" stroke="var(--surface-1)" stroke-width="2"/>`; ends.push({ k: s.k, y: y(s.vals[ni]) }); }
+            });
+            ends.sort((a, b) => a.y - b.y).forEach((e, i, arr) => { if (i && e.y - arr[i - 1].y < 13) e.y = arr[i - 1].y + 13; });
+            ends.forEach((e) => {
+                g += `<line x1="${W - R + 6}" x2="${W - R + 16}" y1="${e.y}" y2="${e.y}" stroke="${color(e.k)}" stroke-width="2" stroke-linecap="round"/>`;
+                g += `<text x="${W - R + 20}" y="${e.y + 4}" style="fill:var(--text-primary)">${esc(meta[e.k].label)}</text>`;
+            });
+            sittingsOf(chunks.filter((c) => c.t >= from && c.t <= to)).forEach((s) => { g += `<circle cx="${x(s.t)}" cy="${H - B}" r="3" fill="var(--text-secondary)"/>`; });
+            const skipped = series.filter((s) => s.skipped).map((s) => meta[s.k].label);
+            if (skipped.length) g += `<text x="${L}" y="${T + 12}">${esc(skipped.join(', '))}: set your weight on Plan to chart</text>`;
+            if (!chunks.length) g += `<text x="${(L + W - R) / 2}" y="${(T + H - B) / 2}" text-anchor="middle">No timed meals in this window yet</text>`;
+            g += `<line id="tl-cross" class="hidden" y1="${T}" y2="${H - B}" stroke="#9ca3af" stroke-width="1"/>`;
+            g += `<rect id="tl-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>`;
+            svg.innerHTML = g;
+            tlData = { ts, series, x, from, to, L, R, W, single, now };
+        }
+        $('tl').addEventListener('pointermove', (ev) => {
+            if (!tlData || ev.target.id !== 'tl-hit') return;
+            const { ts, series, x, from, to, L, R, W, single, now } = tlData;
+            const r = $('tl').getBoundingClientRect(), px = ((ev.clientX - r.left) / r.width) * W;
+            const t = from + Math.max(0, Math.min(1, (px - L) / (W - L - R))) * (to - from);
+            const i = Math.max(0, Math.min(ts.length - 1, Math.round((t - from) / (ts[1] - ts[0]))));
+            const cross = $('tl-cross'); cross.classList.remove('hidden'); cross.setAttribute('x1', x(ts[i])); cross.setAttribute('x2', x(ts[i]));
+            const lines = series.filter((s) => !s.skipped).map((s) => `<div class="flex items-center gap-2"><span class="inline-block w-3 h-0.5" style="background:${color(s.k)}"></span>${esc(meta[s.k].label)}: <b>${fmt(s.raw[i])} ${meta[s.k].unit}</b>${!single && s.ref ? ` <span class="text-gray-500">(${fmt((s.raw[i] / s.ref) * 100)}%)</span>` : ''}</div>`).join('');
+            const tip = $('tl-tip');
+            tip.innerHTML = `<div class="font-semibold mb-1">${clock(ts[i])}${ts[i] > now ? ' (projected)' : ''}</div>${lines}`;
+            tip.classList.remove('hidden');
+            const left = (x(ts[i]) / W) * r.width;
+            tip.style.left = Math.min(left + 12, r.width - tip.offsetWidth - 4) + 'px'; tip.style.top = '8px';
+        });
+        $('tl').addEventListener('pointerleave', () => { $('tl-tip').classList.add('hidden'); $('tl-cross')?.classList.add('hidden'); });
+
+        // "Eaten at": empty = now (today) / untimed (past days). Cleared when
+        // the day changes so a stale time doesn't stick.
+        function eatenAt() {
+            const v = $('eat-time').value;
+            if (v) return new Date(`${day}T${v}:00`).toISOString();
+            return day === localDate(new Date()) ? new Date().toISOString() : null;
+        }
+        function renderEatHint() {
+            const v = $('eat-time').value, isToday = day === localDate(new Date());
+            $('eat-now').classList.toggle('hidden', !v);
+            $('eat-hint').textContent = v ? 'taps log at this time' : isToday ? '(blank = now)' : '(blank = untimed on past days)';
+        }
+        $('eat-time').addEventListener('input', renderEatHint);
+        $('eat-now').addEventListener('click', () => { $('eat-time').value = ''; renderEatHint(); });
+
 
         // ---- Today
         function renderToday() {
-            renderChart();
+            renderEatHint();
             $('day').value = day;
             $('go-today').classList.toggle('invisible', day === localDate(new Date()));
             const dayData = doc.days[day] || { entries: {}, note: '' };
             const totals = dayTotals(dayData);
+            const { timed, untimed } = dayChunks(day);
+            const sittings = sittingsOf(timed);
+            const hints = dayHints(sittings);
 
             const cells = NUTRIENTS.filter(([k]) => totals[k] > 0 || doc.targets[k]).map(([k, label, unit]) => {
                 const st = targetState(k, totals[k], totals);
@@ -384,7 +669,7 @@
                 const sub = st === 'covered' ? `covered by calcium · target ${rangeText(k)} ${unit}` : rangeText(k) ? 'target ' + rangeText(k) + ' ' + unit : '&nbsp;';
                 return `<div title="${esc(tgt?.notes || '')}"><div class="text-gray-500">${esc(label)}</div>
                     <div class="font-semibold ${STATE_CLASS[st]}">${fmt(totals[k])} ${unit}</div>
-                    <div class="text-xs text-gray-400">${sub}</div></div>`;
+                    <div class="text-xs text-gray-400">${sub}</div>${hints[k] ? `<div class="text-xs text-blue-700">${esc(hints[k])}</div>` : ''}</div>`;
             });
             if (totals.oxalate_mg > 0 || doc.targets.ca_ox_ratio) {
                 const ratio = totals.oxalate_mg > 0 ? totals.calcium_mg / totals.oxalate_mg : null;
@@ -395,6 +680,8 @@
                     <div class="text-xs text-gray-400">${worstCaOx(totals) != null && totals.oxalate_worst_mg > totals.oxalate_mg + 0.5 ? 'worst case ' + fmt(worstCaOx(totals)) + ' : 1' : r ? 'target ' + r + ' : 1' : 'calcium ÷ oxalate'}</div></div>`);
             }
             $('totals').innerHTML = cells.join('') || '<div class="col-span-full text-gray-500">Nothing logged yet.</div>';
+            renderMeals(sittings, untimed);
+            renderTimeline();
 
             // Two lists: what's been logged today (in the order it was added),
             // then everything else to add from. An item lives in exactly one.
@@ -448,10 +735,15 @@
         function setServings(id, servings) {
             const dayData = doc.days[day] || (doc.days[day] = { entries: {}, note: '' });
             const item = doc.items.find((i) => i.id === id);
-            if (servings > 0) dayData.entries[id] = { ...(dayData.entries[id] || { logged_at: new Date().toISOString() }), servings, per: item.nutrients || {}, name: item.name, unit: item.unit };
-            else delete dayData.entries[id];
+            const at = eatenAt(), prev = dayData.entries[id];
+            if (servings > 0) {
+                const events = [...(prev?.events || (prev ? [{ at: null, servings: prev.servings }] : []))];
+                const delta = Math.round((servings - (prev?.servings || 0)) * 1e4) / 1e4;
+                if (delta) events.push({ at, servings: delta });
+                dayData.entries[id] = { ...(prev || { logged_at: new Date().toISOString() }), servings, per: item.nutrients || {}, name: item.name, unit: item.unit, events };
+            } else delete dayData.entries[id];
             renderToday();  // optimistic; the server's copy replaces it when the save lands
-            post({ action: 'log', date: day, item_id: id, servings }).then(renderToday, () => {});
+            post({ action: 'log', date: day, item_id: id, servings, at }).then(renderToday, () => {});
         }
         $('checklist').addEventListener('click', (e) => {
             const li = e.target.closest('li[data-id]');
@@ -471,16 +763,17 @@
                 li.querySelector('.why-text').classList.toggle('hidden');
             }
         });
-        $('day').addEventListener('change', (e) => { if (e.target.value) { day = e.target.value; renderToday(); } });
-        $('prev-day').addEventListener('click', () => { day = shiftDay(day, -1); renderToday(); });
-        $('next-day').addEventListener('click', () => { day = shiftDay(day, 1); renderToday(); });
-        $('go-today').addEventListener('click', () => { day = localDate(new Date()); renderToday(); });
+        $('day').addEventListener('change', (e) => { if (e.target.value) { day = e.target.value; $('eat-time').value = ''; renderToday(); } });
+        $('prev-day').addEventListener('click', () => { day = shiftDay(day, -1); $('eat-time').value = ''; renderToday(); });
+        $('next-day').addEventListener('click', () => { day = shiftDay(day, 1); $('eat-time').value = ''; renderToday(); });
+        $('go-today').addEventListener('click', () => { day = localDate(new Date()); $('eat-time').value = ''; renderToday(); });
         $('day-note').addEventListener('change', (e) => {
             post({ action: 'note', date: day, note: e.target.value }).then(() => status('Note saved', 'ok'), () => {});
         });
 
         // ---- History
         function renderHistory() {
+            renderChart();
             const n = +$('history-range').value;
             const today = localDate(new Date());
             const keys = NUTRIENTS.filter(([k]) => doc.targets[k] || Object.values(doc.days).some((d) => dayTotals(d)[k] > 0));
