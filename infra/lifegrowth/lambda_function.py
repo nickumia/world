@@ -444,6 +444,9 @@ def handle_nutrition(event, headers):
 #   id, name, area, notes,
 #   recurrence: {type: interval, days: N}   every N days since last done
 #               {type: daily}               daily, no streaks
+#               {type: once}                one-off reminder: shown at the top
+#                                           until checked off, which archives
+#                                           it (undo brings it back)
 #               {type: window, from: F, to: T}
 #                   monthly window from day F (1..28, or -1 = last day, -2 =
 #                   second to last, ...) to day T (1..31, clamped to the
@@ -491,12 +494,14 @@ def clean_recurrence(rec):
         return {'type': 'interval', 'days': _int(rec.get('days'), 'days', 1, 3650)}
     if kind == 'daily':
         return {'type': 'daily'}
+    if kind == 'once':
+        return {'type': 'once'}
     if kind == 'window':
         start = _int(rec.get('from'), 'window start', -7, 28)
         if start == 0:
             raise ValueError('window start must be a day of the month or counted from its end')
         return {'type': 'window', 'from': start, 'to': _int(rec.get('to'), 'window end', 1, 31)}
-    raise ValueError('recurrence type must be interval, daily or window')
+    raise ValueError('recurrence type must be interval, daily, window or once')
 
 
 def clean_item_fields(item):
@@ -542,7 +547,10 @@ def apply_checklist_action(doc, body):
                                  'archived': False, 'created_at': _now_iso()})
 
     elif action == 'done':
-        _find_item(doc, body.get('item_id'))['done'].append(_now_iso())
+        item = _find_item(doc, body.get('item_id'))
+        item['done'].append(_now_iso())
+        if item['recurrence']['type'] == 'once':
+            item['archived'] = True     # a one-off is finished once it's done
 
     elif action == 'undo_done':
         # Takes back one completion (the toast's Undo), matched exactly.
@@ -550,6 +558,8 @@ def apply_checklist_action(doc, body):
         if body.get('at') not in item['done']:
             raise ValueError('That completion is not in the history')
         item['done'].remove(body.get('at'))
+        if item['recurrence']['type'] == 'once' and not item['done']:
+            item['archived'] = False    # undoing a one-off brings it back
 
     elif action == 'archive':
         archived = body.get('archived')

@@ -79,6 +79,16 @@
         <div id="status" class="hidden mb-4 p-3 rounded-md text-sm"></div>
 
         <div id="panel-list" class="panel">
+        <section class="mb-5">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-2">One-offs</h2>
+            <div id="once" class="card mb-2 empty:hidden"></div>
+            <form id="once-add" class="flex gap-2">
+                <input id="once-name" maxlength="120" autocomplete="off" placeholder="Something to not forget…"
+                       class="flex-1 min-w-0 border border-stone-300 rounded-lg px-3 py-2 bg-white text-sm">
+                <button class="shrink-0 px-3 py-2 rounded-lg text-sm font-medium border border-stone-300 bg-white hover:bg-stone-50">Add</button>
+            </form>
+        </section>
+
         <section id="daily-wrap" class="hidden mb-5">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-2">Daily</h2>
             <div id="daily" class="grid gap-2 sm:grid-cols-2"></div>
@@ -121,6 +131,7 @@
                     <button type="button" data-rec="interval">Every N days</button>
                     <button type="button" data-rec="daily">Daily</button>
                     <button type="button" data-rec="window">Monthly window</button>
+                    <button type="button" data-rec="once">One-off</button>
                 </div>
                 <div data-show="interval" class="mt-2 flex items-center gap-2 text-sm">
                     every <input id="f-days" type="number" min="1" max="3650" value="7" class="!w-24"> days since it was last done
@@ -130,6 +141,7 @@
                     <span class="text-stone-500 text-xs w-full">If the end comes before the start, it runs into the next month.</span>
                 </div>
                 <p data-show="daily" class="mt-2 text-sm text-stone-500">Shows in the Daily strip with “last touched”. No streaks.</p>
+                <p data-show="once" class="mt-2 text-sm text-stone-500">Shows at the top until you check it off; then it moves to Archived.</p>
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div class="field"><label for="f-area">Area</label><input id="f-area" list="areas" maxlength="40" placeholder="optional"><datalist id="areas"></datalist></div>
@@ -230,6 +242,10 @@
                 return { ready: false, score: -until, fill: 0,
                          text: opensIn(until), sub: windowLabel(rec) + (last !== null ? ` · last done ${ago(t - last)}` : '') };
             }
+            if (rec.type === 'once') {
+                const d = t - dayOfDate(new Date(it.created_at || Date.now()));
+                return { ready: true, score: 3, text: `added ${ago(d)}` };
+            }
             if (rec.type === 'daily') {
                 return last === null ? { ready: true, text: 'not touched yet' }
                     : { ready: t - last > 0, text: t === last ? 'touched today' : `last touched ${ago(t - last)}` };
@@ -273,6 +289,18 @@
             </div>`;
         }
 
+        function onceRow(it) {
+            return `<div class="row" data-id="${it.id}">
+                <button class="check" data-check="${it.id}" aria-label="Check off ${esc(it.name)}">${checkSvg}</button>
+                <div class="flex-1 min-w-0">
+                    <div class="font-medium text-stone-900 truncate">${esc(it.name)}</div>
+                    <div class="text-sm text-stone-500">${esc(standing(it).text)}</div>
+                    ${it.notes ? `<div class="text-xs text-stone-500 mt-0.5 truncate">${esc(it.notes)}</div>` : ''}
+                </div>
+                <button class="p-2 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
+            </div>`;
+        }
+
         function dailyCard(it) {
             const s = standing(it), on = lastDay(it) === today() && it.done.length;
             return `<div class="card daily" data-id="${it.id}">
@@ -292,7 +320,8 @@
         function render() {
             const active = items.filter((it) => !it.archived);
             const daily = active.filter((it) => it.recurrence.type === 'daily');
-            const main = active.filter((it) => it.recurrence.type !== 'daily');
+            const once = active.filter((it) => it.recurrence.type === 'once');
+            const main = active.filter((it) => !['daily', 'once'].includes(it.recurrence.type));
             const archived = items.filter((it) => it.archived);
 
             const fresh = main.filter((it) => !standing(it).ready).length, openCount = main.length - fresh;
@@ -300,7 +329,10 @@
             $('summary').innerHTML = main.length
                 ? (openCount ? `${openCount} open · ${fresh} done` : `<span style="color:var(--fresh)">✓</span> All ${main.length} done`)
                   + (daily.length ? ` <span class="text-stone-400">·</span> daily ${dailyDone} of ${daily.length} today` : '')
-                : 'Nothing here yet. Add the first thing to keep in view.';
+                : (once.length || daily.length ? '' : 'Nothing here yet. Add the first thing to keep in view.');
+
+            // One-offs: oldest first, so the long-waiting ones stay on top.
+            $('once').innerHTML = once.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).map(onceRow).join('');
 
             $('daily-wrap').classList.toggle('hidden', !daily.length);
             $('daily').innerHTML = daily.sort((a, b) => a.name.localeCompare(b.name)).map(dailyCard).join('');
@@ -327,7 +359,8 @@
             $('archived-wrap').classList.toggle('hidden', !archived.length);
             $('archived-count').textContent = archived.length;
             $('archived').innerHTML = archived.sort((a, b) => a.name.localeCompare(b.name)).map((it) =>
-                `<div class="row"><div class="flex-1 text-stone-600">${esc(it.name)}</div>
+                `<div class="row"><div class="flex-1 text-stone-600">${esc(it.name)}${it.recurrence.type === 'once' && it.done.length
+                    ? ` <span class="text-xs text-stone-400">· one-off, done ${new Date(it.done[it.done.length - 1]).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>` : ''}</div>
                  <button class="text-sm px-3 py-1 rounded-md hover:bg-stone-100" data-unarchive="${it.id}">Unarchive</button>
                  <button class="p-2 rounded-md text-stone-400 hover:text-stone-700" data-edit="${it.id}" aria-label="Edit">✎</button></div>`).join('');
 
@@ -399,7 +432,7 @@
 
         async function checkOff(id, btn) {
             const it = items.find((x) => x.id === id);
-            if (lastDay(it) === today() && it.done.length) {
+            if (it.recurrence.type !== 'once' && lastDay(it) === today() && it.done.length) {
                 const at = it.done[it.done.length - 1];
                 toast(`${it.name}: already checked off today.`, () => undo(id, at));
                 return;
@@ -467,6 +500,13 @@
             $('f-name').focus();
         }
         $('add').addEventListener('click', () => openEditor(null));
+        $('once-add').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = $('once-name').value.trim();
+            if (!name) return;
+            try { await call({ action: 'save_item', item: { name, recurrence: { type: 'once' } } }); $('once-name').value = ''; render(); }
+            catch (err) { showStatus(err.message); }
+        });
         $('f-cancel').addEventListener('click', () => $('editor').close());
         $('f-archive').addEventListener('click', async () => {
             try { await call({ action: 'archive', item_id: editing.id, archived: !editing.archived }); $('editor').close(); render(); }
@@ -482,7 +522,7 @@
             e.preventDefault();
             const recurrence = recType === 'interval' ? { type: 'interval', days: Number($('f-days').value) }
                 : recType === 'window' ? { type: 'window', from: Number($('f-from').value), to: Number($('f-to').value) }
-                : { type: 'daily' };
+                : { type: recType };  // daily | once
             const item = {
                 id: editing?.id, name: $('f-name').value, recurrence,
                 area: $('f-area').value, notes: $('f-notes').value, since: $('f-since').value || null,
