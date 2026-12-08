@@ -2,12 +2,13 @@
 // Home page (port of jsx/home_main.js). Served as both / and /index.
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import { featured, extraListed } from '../data/featured';
+import { featured, extraListed, quickLinks } from '../data/featured';
 
 const posts = await getCollection('posts', ({ data }) => !data.draft);
-const featuredIds = new Set(featured.map((f) => f.link));
+const featuredIds = new Set([...featured, ...quickLinks].map((f) => f.link));
 
-// Same list static.sh built: every content page in order, minus featured.
+// Same list static.sh built: every content page in order, minus featured
+// tiles and quick links.
 const explore = [
   ...posts
     .filter((p) => !p.data.unlisted) // built, but not in the list (privacy is re-added via extraListed)
@@ -27,6 +28,10 @@ const isExternal = (link: string) => link.startsWith('http');
       True victory isn't about winning against someone strong.<br />
       True victory is about defending what's most important to you.
     </h2>
+
+    <nav class="quick-links" aria-label="Quick links">
+      {quickLinks.map((q) => <a href={`/${q.link}`}>{q.title}</a>)}
+    </nav>
 
     <div class="tiles">
       {featured.map((tile) => (
@@ -76,6 +81,13 @@ const isExternal = (link: string) => link.startsWith('http');
     text-align: center; font-weight: 600; font-size: 1.5rem; line-height: 1.334;
     letter-spacing: 0.5px; color: rgba(0, 0, 0, 0.87); margin-bottom: 48px;
   }
+
+  .quick-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin: -16px 0 32px; }
+  .quick-links a {
+    padding: 6px 18px; border: 1px solid var(--primary-light); border-radius: 999px;
+    color: var(--primary); font-weight: 600; text-decoration: none; transition: background 150ms, color 150ms;
+  }
+  .quick-links a:hover { background: var(--primary); color: #fff; }
 
   .tiles { display: flex; flex-wrap: wrap; }
   .tile {

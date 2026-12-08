@@ -47,7 +47,7 @@ const posts = defineCollection({
     // reserved for the spiritualtech "One Year Later" days: 100 + day number
     // (100 = the series intro), so days sort by day, not by release date.
     order: z.number().int(),
-    // Always first on the home list, whatever its order (the Ideas page).
+    // Always first on the home list, whatever its order.
     pinned: z.boolean().default(false),
     body: z.string(),
     // draft: not built at all. unlisted: built and reachable by URL, but left off the home page list.

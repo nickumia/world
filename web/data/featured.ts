@@ -13,6 +13,14 @@ export const featured = [
   { url: '/static/img/spiritual_background.jpg', title: 'Hinduism + Spiritual Resources', width: '35%', link: 'spiritual' },
 ];
 
+// Small pill links under the home tagline: reference pages worth reaching
+// without scrolling past the tiles. Listed here, they're left out of the
+// "Explore More" list (like featured tiles).
+export const quickLinks = [
+  { title: 'Ideas', link: 'ideas' },
+  { title: 'Hacks', link: 'hacks' },
+];
+
 // Data-driven pages that appeared in the old "Explore More" list alongside
 // posts. Same order scale as posts: 1 = oldest, higher = newer.
 export const extraListed = [
