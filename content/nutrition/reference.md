@@ -11,7 +11,7 @@ Informational, not medical advice. Numbers marked est. are estimates.
 - **Fluids ~100+ oz/day.** The biggest lever: dilutes everything. In a well-known trial, drinking more alone cut repeat stones about in half.
 - **Calcium with oxalate, same meal** (cheese with tofu). Binds oxalate in the gut. Never cut food calcium: less calcium in the gut lets more oxalate through, and oxalate drives stones harder than calcium.
 - **Moderate salt (≤ 2,300 mg; ~1,500 if easy).** Salt adds calcium to urine (~+40 mg per +2,300 mg sodium). It can't reach zero and shouldn't: the kidneys pass ~100-250 mg calcium/day regardless, and sodium is essential.
-- **Modest oxalate.** 2 tofu pieces a day, not 4; limit the high-oxalate foods below.
+- **Modest oxalate.** 2 tofu pieces a day, not 4; limit the high-oxalate foods below. Tofu is the one big unknown (a few mg to 100+ per piece); its own calcium covers even the worst case several times over, which lowers absorption but doesn't stop it (4 pieces with cheese still gave grit). On Today, oxalate over 50 shows gray "covered by calcium" when the worst-case Ca:Ox is still ≥ 4:1, red when it isn't. Without tofu, 50 is a real limit.
 ## Fine-tuning (nice, not make-or-break)
 - **Potassium** raises urine citrate (the main inhibitor). **Magnesium** is another inhibitor and binds oxalate in the gut too.
 - **Vitamin C** stays under the 1,000 mg cap: big supplement doses turn into oxalate.

@@ -197,8 +197,15 @@
         // ---- Totals
         function dayTotals(dayData) {
             const t = Object.fromEntries(NUTRIENTS.map(([k]) => [k, 0]));
-            for (const e of Object.values(dayData?.entries || {})) {
-                for (const [k, v] of Object.entries(e.per || {})) if (k in t) t[k] += v * e.servings;
+            // Worst-case oxalate: each item at its oxalate_max_mg (tofu varies a
+            // lot). Entries logged before an item had a max use the item's
+            // current one, so old days aren't judged on the optimistic number.
+            t.oxalate_worst_mg = 0;
+            for (const [id, e] of Object.entries(dayData?.entries || {})) {
+                const per = e.per || {};
+                for (const [k, v] of Object.entries(per)) if (k in t) t[k] += v * e.servings;
+                const max = per.oxalate_max_mg ?? doc.items.find((i) => i.id === id)?.nutrients?.oxalate_max_mg;
+                t.oxalate_worst_mg += Math.max(max ?? 0, per.oxalate_mg ?? 0) * e.servings;
             }
             return t;
         }
@@ -220,14 +227,22 @@
             }
             return out;
         }
-        function targetState(key, value) {
+        // Oxalate over its max is 'covered' (gray, not red) when the day's
+        // worst-case Ca:Ox still clears covered_ca_ox: the calcium can bind it
+        // even if the variable items (tofu) were at their worst.
+        const worstCaOx = (totals) => (totals && totals.oxalate_worst_mg > 0 ? totals.calcium_mg / totals.oxalate_worst_mg : null);
+        function targetState(key, value, totals) {
             const tg = effTarget(key);
             if (!tg || (tg.min == null && tg.max == null)) return 'none';
-            if (tg.max != null && value > tg.max) return 'over';
+            if (tg.max != null && value > tg.max) {
+                const need = key === 'oxalate_mg' ? doc.targets.oxalate_mg?.covered_ca_ox : null;
+                return need != null && (worstCaOx(totals) ?? 0) >= need ? 'covered' : 'over';
+            }
             if (tg.min != null && value < tg.min) return 'under';
             return 'ok';
         }
-        const STATE_CLASS = { ok: 'text-green-700', under: 'text-amber-600', over: 'text-red-600', none: 'text-gray-800' };
+        const STATE_CLASS = { ok: 'text-green-700', under: 'text-amber-600', over: 'text-red-600', covered: 'text-gray-500', none: 'text-gray-800' };
+        const inTarget = (st) => st === 'ok' || st === 'covered';
         function rangeText(key) {
             const tg = effTarget(key);
             if (!tg) return '';
@@ -364,11 +379,12 @@
             const totals = dayTotals(dayData);
 
             const cells = NUTRIENTS.filter(([k]) => totals[k] > 0 || doc.targets[k]).map(([k, label, unit]) => {
-                const st = targetState(k, totals[k]);
+                const st = targetState(k, totals[k], totals);
                 const tgt = doc.targets[k];
+                const sub = st === 'covered' ? `covered by calcium · target ${rangeText(k)} ${unit}` : rangeText(k) ? 'target ' + rangeText(k) + ' ' + unit : '&nbsp;';
                 return `<div title="${esc(tgt?.notes || '')}"><div class="text-gray-500">${esc(label)}</div>
                     <div class="font-semibold ${STATE_CLASS[st]}">${fmt(totals[k])} ${unit}</div>
-                    <div class="text-xs text-gray-400">${rangeText(k) ? 'target ' + rangeText(k) + ' ' + unit : '&nbsp;'}</div></div>`;
+                    <div class="text-xs text-gray-400">${sub}</div></div>`;
             });
             if (totals.oxalate_mg > 0 || doc.targets.ca_ox_ratio) {
                 const ratio = totals.oxalate_mg > 0 ? totals.calcium_mg / totals.oxalate_mg : null;
@@ -376,7 +392,7 @@
                 const r = rangeText('ca_ox_ratio');
                 cells.push(`<div title="${esc(doc.targets.ca_ox_ratio?.notes || 'Dietary calcium ÷ oxalate for the day')}"><div class="text-gray-500">Ca : Ox</div>
                     <div class="font-semibold ${STATE_CLASS[st]}">${ratio == null ? '—' : fmt(ratio) + ' : 1'}</div>
-                    <div class="text-xs text-gray-400">${r ? 'target ' + r + ' : 1' : 'calcium ÷ oxalate'}</div></div>`);
+                    <div class="text-xs text-gray-400">${worstCaOx(totals) != null && totals.oxalate_worst_mg > totals.oxalate_mg + 0.5 ? 'worst case ' + fmt(worstCaOx(totals)) + ' : 1' : r ? 'target ' + r + ' : 1' : 'calcium ÷ oxalate'}</div></div>`);
             }
             $('totals').innerHTML = cells.join('') || '<div class="col-span-full text-gray-500">Nothing logged yet.</div>';
 
@@ -478,11 +494,11 @@
                 const t = dayTotals(dd);
                 const count = Object.keys(dd.entries).length;
                 if (count) inRange.logged++;
-                keys.forEach(([k]) => { inRange.sums[k] += t[k]; if (targetState(k, t[k]) === 'ok') inRange.hits[k]++; });
+                keys.forEach(([k]) => { inRange.sums[k] += t[k]; if (inTarget(targetState(k, t[k], t))) inRange.hits[k]++; });
                 rows.push(`<tr class="border-b hover:bg-gray-50 cursor-pointer" data-day="${d}">
                     <td class="p-2 whitespace-nowrap">${d}</td>
                     <td class="p-2 text-gray-600">${count}</td>
-                    ${keys.map(([k]) => `<td class="p-2 ${STATE_CLASS[targetState(k, t[k])]}">${t[k] ? fmt(t[k]) : '·'}</td>`).join('')}
+                    ${keys.map(([k]) => { const st = targetState(k, t[k], t); return `<td class="p-2 ${STATE_CLASS[st]}"${st === 'covered' ? ' title="Over, but covered by calcium (worst case)"' : ''}>${t[k] ? fmt(t[k]) : '·'}</td>`; }).join('')}
                     <td class="p-2 text-gray-500 max-w-[12rem] truncate" title="${esc(dd.note)}">${esc(dd.note)}</td></tr>`);
             }
             $('history-body').innerHTML = rows.join('');

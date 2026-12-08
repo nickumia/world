@@ -22,11 +22,12 @@ items:
     default_servings: 2
     section: Protein
     order: 10
-    nutrients: { protein_g: 11, calcium_mg: 260, sodium_mg: 20, potassium_mg: 190, oxalate_mg: 16, calories_kcal: 110, magnesium_mg: 40, fiber_g: 3 }
+    nutrients: { protein_g: 11, calcium_mg: 260, sodium_mg: 20, potassium_mg: 190, oxalate_mg: 16, oxalate_max_mg: 100, calories_kcal: 110, magnesium_mg: 40, fiber_g: 3 }
     notes: |-
       House Foods Premium Firm (calcium sulfate set), 1 piece = 135 g (4 per 538 g pack). Label per piece: 110 kcal, 11 g protein, 20 mg sodium, 3 g fiber, 0 g sugar, calcium 20% DV (260 mg), potassium 4% DV (~190 mg; the % rounds, so ~165-210), iron 15% DV (not tracked).
       Plan is 2 pieces a day (cut from 4: at 4 pieces, tofu alone is ~64 mg oxalate and ~1,040 mg calcium, which pushes the day over both targets). The other 2 pieces' protein comes from the Beyond Burger / Sausage rotation.
-      Oxalate isn't on any US label, so it's an estimate: logged as ~16 mg/piece (~64 mg/pack). Harvard's oxalate table puts tofu at ~13 mg per ½ cup (~14 mg per piece); lab tests of different tofu brands range from a few mg to well over 100 mg per serving, so treat it as a middle guess. Magnesium (~40 mg) is an estimate from USDA calcium-set tofu at this brand's protein density (~8 g/100 g).
+      Oxalate isn't on any US label, so it's an estimate: logged as ~16 mg/piece (~64 mg/pack). Harvard's oxalate table puts tofu at ~13 mg per ½ cup (~14 mg per piece); lab tests of different tofu brands range from a few mg to well over 100 mg per serving, so treat it as a middle guess. Worst case is logged as 100 mg/piece (oxalate_max_mg), which lived experience (grit at 4 pieces) says is realistic; the page's worst-case Ca:Ox uses it.
+      Calcium-set tofu pairs itself: 260 mg calcium per piece is ~6× what even 100 mg oxalate needs to bind. That lowers how much gets absorbed, it doesn't stop it: at 4 pieces with cheese there was still grit, and it cleared at 2 pieces with ~100 oz fluids. Magnesium (~40 mg) is an estimate from USDA calcium-set tofu at this brand's protein density (~8 g/100 g).
       The tofu's calcium is protective; the grit risk is soy oxalate + salt. Eat cheese (or milk) with it, and season with herbs/garlic/pepper/citrus rather than heavy salt or soy sauce.
       Give the pairing 3-5 days; persistent grit means something else is driving it (sodium, portion size).
 
@@ -530,7 +531,10 @@ targets:
     notes: US adequate intake for adult men (a population "enough" level, not a deficiency line; typical US intake is ~2,500-3,000). For stone formers more is better (offsets sodium, raises urine citrate), so treat it as a direction, not a pass/fail. Fruit (mango especially), OJ, milk and potatoes are the easy sources; tomato sauce helps a little (a pizza slice is ~200-260 mg).
   oxalate_mg:
     max: 50
-    notes: Estimates of total oxalate (tofu's varies a lot by test). What counts is the oxalate absorbed into urine, so pair what there is with calcium at the same meal. Self-paired sources like poppy seeds read high here but absorb little (issue #181). Keep the day around 50 mg.
+    # over 50 shows gray "covered by calcium" (not red) when the day's
+    # worst-case Ca:Ox (using each item's oxalate_max_mg) is still ≥ 4:1
+    covered_ca_ox: 4
+    notes: Estimates of total oxalate (tofu's varies a lot by test). What counts is the oxalate absorbed into urine, so pair what there is with calcium at the same meal. Over 50 turns gray ("covered by calcium") instead of red when, even at worst case (tofu at 100 mg/piece), the day has ≥ 4:1 calcium by weight (~9× what binding needs). Covered means less gets absorbed, not none, so fluids still carry it. Red means over 50 without that cover. Self-paired sources like poppy seeds are issue #181.
   omega3_mg:
     min: 500
     max: 3000
@@ -557,7 +561,7 @@ targets:
   # Display only (no range): with calcium ≥ 1,000 and oxalate ≤ 50 it can't
   # drop below 20:1, so as a target it only repeated those two.
   ca_ox_ratio:
-    notes: Display only. Calcium and oxalate bind 1:1 by molecule in the gut, so a high ratio leaves calcium to spare; but it's the day's totals, so it can't show whether the calcium was eaten with the oxalate (cheese or milk with tofu), which is what matters. The calcium and oxalate targets do the real work.
+    notes: Display only, with the worst case alongside (each item at its oxalate_max_mg, e.g. tofu at 100 mg/piece); the worst case decides whether oxalate over 50 is "covered". Calcium and oxalate bind 1:1 by molecule in the gut, so a high ratio leaves calcium to spare; but it's the day's totals, so it can't show whether the calcium was eaten with the oxalate (cheese or milk with tofu), which is what matters. The calcium and oxalate targets do the real work.
   fluid_oz:
     min: 100
     max: 120

@@ -13,7 +13,9 @@ import YAML from 'yaml';
 
 const SRC = 'content/nutrition';
 const OUT = 'build/nutrition_knowledge.json';
-const NUTRIENTS = ['protein_g', 'calcium_mg', 'sodium_mg', 'potassium_mg', 'oxalate_mg', 'omega3_mg', 'vitamin_c_mg', 'b12_mcg', 'sugar_g', 'magnesium_mg', 'fiber_g', 'calories_kcal', 'fluid_oz'];
+// oxalate_max_mg: optional worst-case oxalate for items whose oxalate varies a
+// lot (tofu); the page uses it for the worst-case Ca:Ox.
+const NUTRIENTS = ['protein_g', 'calcium_mg', 'sodium_mg', 'potassium_mg', 'oxalate_mg', 'oxalate_max_mg', 'omega3_mg', 'vitamin_c_mg', 'b12_mcg', 'sugar_g', 'magnesium_mg', 'fiber_g', 'calories_kcal', 'fluid_oz'];
 const ITEM_KEYS = ['id', 'name', 'kind', 'unit', 'default_servings', 'section', 'order', 'nutrients', 'notes', 'archived'];
 // Targets on values computed from the day's totals rather than logged per item.
 const DERIVED = ['ca_ox_ratio'];
@@ -21,7 +23,9 @@ const BOUNDS = ['min', 'max', 'min_per_lb', 'max_per_lb'];
 // A target can instead give one range per phase; the page uses the one for
 // the private profile's phase (maintain | growth).
 const PHASES = ['maintain', 'growth'];
-const TARGET_KEYS = [...BOUNDS, ...PHASES, 'notes'];
+// covered_ca_ox (oxalate only): over the max shows as "covered by calcium"
+// (gray) instead of red when the day's worst-case Ca:Ox is at least this.
+const TARGET_KEYS = [...BOUNDS, ...PHASES, 'covered_ca_ox', 'notes'];
 
 const errors = [];
 const fail = (where, msg) => errors.push(`${where}: ${msg}`);
@@ -54,6 +58,7 @@ const items = (plan.items || []).map((raw, n) => {
     if (!NUTRIENTS.includes(k)) fail(where, `unknown nutrient "${k}" (use ${NUTRIENTS.join(', ')})`);
     else if (!isNum(v) || v < 0) fail(where, `${k} must be a number ≥ 0`);
   }
+  if (it.nutrients.oxalate_max_mg != null && !(it.nutrients.oxalate_max_mg >= (it.nutrients.oxalate_mg ?? 0))) fail(where, 'oxalate_max_mg must be ≥ oxalate_mg');
   return it;
 });
 
@@ -79,6 +84,11 @@ for (const [k, raw] of Object.entries(plan.targets || {})) {
     if ((out.min != null || out.max != null) && (out.min_per_lb != null || out.max_per_lb != null)) fail(at, 'use either min/max or min_per_lb/max_per_lb, not both');
     return out;
   };
+  if (raw?.covered_ca_ox != null) {
+    if (k !== 'oxalate_mg') fail(where, 'covered_ca_ox only applies to oxalate_mg');
+    else if (!isNum(raw.covered_ca_ox) || raw.covered_ca_ox <= 0) fail(where, 'covered_ca_ox must be a number > 0');
+    else t.covered_ca_ox = raw.covered_ca_ox;
+  }
   if (phased.length) for (const p of phased) t[p] = range(raw[p], `${where}.${p}`, {});
   else { const { notes, ...bounds } = raw || {}; range(Object.fromEntries(Object.entries(bounds).filter(([b]) => BOUNDS.includes(b))), where, t); }
   targets[k] = t;
