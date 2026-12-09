@@ -12,7 +12,7 @@ variable "recipients" {
 variable "domain" {
   description = "Domain the email comes from; its DNS must be a Route 53 zone in this account"
   type        = string
-  default     = "kamutiv.com"
+  default     = "setsunaya.com"
 }
 
 variable "sender_name" {

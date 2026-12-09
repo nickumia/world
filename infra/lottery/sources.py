@@ -17,7 +17,7 @@ import ssl
 import urllib.request
 import zlib
 
-USER_AGENT = "kamutiv-daily-numbers/1.0"
+USER_AGENT = "setsunaya-daily-numbers/1.0"
 
 # files.floridalottery.com only offers TLS 1.2 with AES128-GCM-SHA256 (RSA key
 # exchange), which Python's default cipher list leaves out. Add just that one

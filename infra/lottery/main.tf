@@ -14,7 +14,7 @@ locals {
 # Well under 1 MB in total.
 
 resource "aws_s3_bucket" "data" {
-  bucket = "kamutiv-daily-numbers"
+  bucket = "setsunaya-daily-numbers"
 }
 
 resource "aws_s3_bucket_public_access_block" "data" {

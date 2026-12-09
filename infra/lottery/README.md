@@ -70,12 +70,15 @@ setup, before the first PR plan:
 1. In TF Cloud, create the workspace `lottery` (CLI-driven) and set its
    Terraform version to **1.17.3**.
 2. Attach the "AWS Credentials" variable set. Those keys need SES, Route 53
-   (record changes in the `kamutiv.com` zone), EventBridge Scheduler, Lambda,
+   (record changes in the `setsunaya.com` zone), EventBridge Scheduler, Lambda,
    IAM, S3 and CloudWatch Logs.
 3. Terraform variable `recipients` (HCL, **sensitive**), for example
    `["someone@example.com"]`. You can add your own address to get a copy.
-4. If `kamutiv.com` is already an SES identity in this account, import it
-   first: `terraform import aws_sesv2_email_identity.domain kamutiv.com`.
+   The stack only looks the zone up and adds its own 3 DKIM records, so it
+   doesn't conflict with `infra/site`, which manages the zone itself (see the
+   domain migration guide). Mail goes out as `numbers@setsunaya.com`.
+4. If `setsunaya.com` is already an SES identity in this account, import it
+   first: `terraform import aws_sesv2_email_identity.domain setsunaya.com`.
 
 After the first apply:
 
@@ -83,7 +86,7 @@ After the first apply:
   Request" email and must click the link once.** The account is assumed to be
   in the SES sandbox, which can only send to verified addresses. Warn the
   recipient so it doesn't look like spam.
-- DKIM for `kamutiv.com` usually verifies within an hour (up to 72 h).
+- DKIM for `setsunaya.com` usually verifies within an hour (up to 72 h).
 - Test without waiting for 9am:
   ```
   aws lambda invoke --function-name daily_numbers --cli-binary-format raw-in-base64-out \
