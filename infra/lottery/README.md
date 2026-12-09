@@ -1,0 +1,113 @@
+# lottery: the daily numbers email
+
+A 9am ET email with lottery stats and NFL guesses. Plan and background:
+issue #180.
+
+| When | Section |
+|---|---|
+| NFL game days | Each game: kickoff, Vegas line, each starting QB's passing-yards guess with a range that should catch about half of outcomes, and the 3 players most likely to score a touchdown |
+| Morning after a game day | How those guesses did, game by game, plus the season record (QBs inside the range; touchdown picks that scored vs. how many the percentages predicted) |
+| Mon, Wed, Sat | Powerball: last draw, most and least drawn since the Oct 2015 rules, last 100 draws, longest waits, pairs, red ball |
+| Every day | Florida evening draws: Fantasy 5, Pick 3 and Pick 4, with their stats |
+
+`daily.py` builds and sends the email, `sources.py` downloads the data,
+`lotto.py` and `nfl.py` do the math. Standard library only (plus boto3,
+which the Lambda runtime includes).
+
+## Data (all public, no keys)
+
+| What | Where | Notes |
+|---|---|---|
+| Powerball | NY Open Data `d6yy-54nr` | Same numbers in every state |
+| Fantasy 5, Pick 3, Pick 4 | `files.floridalottery.com/exptkt/{ff,p3,p4}.pdf` | Rebuilt nightly around 4am ET. Read without a PDF library (plain text in ASCII85 + Flate streams). Fantasy 5 rows don't say midday or evening: the evening draw is listed first each date. The server only speaks TLS 1.2 with one old cipher, which `sources.py` allows for that host only |
+| NFL games, lines, box scores | ESPN's public site API | `dates=` is Eastern time |
+| NFL player stats by game | nflverse `stats_player_week_<season>.csv.gz` | Refreshed daily |
+
+## How the NFL guesses work
+
+- **Starting QB**: whoever started his team's last game.
+- **Passing yards**: 60% season average and 40% last 3 games, pulled toward
+  the league average by 3 games' worth, times how the opponent's pass
+  defense compares with the league. The range is ±0.67 of his usual
+  game-to-game swing, about half of outcomes.
+- **Touchdowns**: each player's touchdowns per game, blended with his share
+  of the team's carries and targets over the last 4 games, scaled by the
+  points Vegas expects his team to score, then turned into a chance of at
+  least one touchdown.
+- Replayed over 2026 weeks 5-13 (each week guessed only from the weeks
+  before it, no Vegas lines): 46% of QBs landed inside the range, with an
+  average miss of 58 yards. Touchdown chances ran about 12% high, so they are
+  scaled by `TD_CALIBRATION = 0.85`. After that, the picks were expected to
+  produce 165.6 scorers and 163 scored. That was tuned on the same weeks, so
+  the season record in the email is the real test.
+
+## Cost
+
+Each run takes about 2-3 s once history is saved (measured locally; the
+first run reads every PDF in full). It mostly waits on downloads, which run
+in parallel. arm64, 256 MB:
+
+| Piece | Use | Cost |
+|---|---|---|
+| Lambda | about 30 runs x 3 s x 0.25 GB, about 25 GB-s a month (free tier: 400,000) | $0 |
+| EventBridge Scheduler | about 30 invocations a month (free tier: 14M) | $0 |
+| S3 | under 1 MB, about 300 requests a month | well under $0.01 |
+| SES | about 30 emails a month at $0.10 per 1,000 | well under $0.01 |
+| CloudWatch Logs | a few KB a day, kept 14 days | $0 |
+
+To keep it there:
+- Draw history is saved in S3. Each morning only the first 64 KB of each
+  Florida PDF is downloaded and only new Powerball draws are requested.
+- The NFL stats file is only read on game days, and only the 14 columns used.
+- Nothing runs in a VPC, and there's no Secrets Manager or paid SMS.
+
+## Deploy
+
+Terraform runs in Terraform Cloud, workspace **`kamutiv/lottery`**, through
+`.github/workflows/infra.yml`, which plans on PRs and applies on main. One-time
+setup, before the first PR plan:
+
+1. In TF Cloud, create the workspace `lottery` (CLI-driven) and set its
+   Terraform version to **1.17.3**.
+2. Attach the "AWS Credentials" variable set. Those keys need SES, Route 53
+   (record changes in the `kamutiv.com` zone), EventBridge Scheduler, Lambda,
+   IAM, S3 and CloudWatch Logs.
+3. Terraform variable `recipients` (HCL, **sensitive**), for example
+   `["someone@example.com"]`. You can add your own address to get a copy.
+4. If `kamutiv.com` is already an SES identity in this account, import it
+   first: `terraform import aws_sesv2_email_identity.domain kamutiv.com`.
+
+After the first apply:
+
+- **Each recipient gets an "Amazon Web Services – Email Address Verification
+  Request" email and must click the link once.** The account is assumed to be
+  in the SES sandbox, which can only send to verified addresses. Warn the
+  recipient so it doesn't look like spam.
+- DKIM for `kamutiv.com` usually verifies within an hour (up to 72 h).
+- Test without waiting for 9am:
+  ```
+  aws lambda invoke --function-name daily_numbers --cli-binary-format raw-in-base64-out \
+    --payload '{"dry_run": true}' /dev/stdout     # builds, sends nothing
+  aws lambda invoke --function-name daily_numbers --cli-binary-format raw-in-base64-out \
+    --payload '{"force": true}' /dev/stdout       # sends today's email now
+  ```
+
+## Local preview
+
+```
+cd infra/lottery
+python3 daily.py --date 2026-12-13        # prints the text, writes .dev-data/preview.html
+```
+
+Never sends. `.dev-data/` (gitignored) stands in for the bucket, so a preview
+of a game day saves guesses that the next day's preview will score.
+
+## Known gaps
+
+- If a starting QB is hurt or benched, the guess still names last game's
+  starter. The recap marks him "didn't start" and leaves him out of the record.
+- The recap counts rushing and receiving touchdowns only, not returns or
+  fumble recoveries.
+- If the Lambda fails outright, no email goes out and nothing alerts. Check
+  the `/aws/lambda/daily_numbers` logs. A section that fails is listed at the
+  bottom of the email instead.

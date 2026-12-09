@@ -1,0 +1,222 @@
+# Daily Numbers: a 9am ET email with lottery stats and NFL guesses.
+# See README.md. One Lambda run a day, a small private bucket, SES to send.
+
+data "aws_caller_identity" "current" {}
+
+locals {
+  sender  = "numbers@${var.domain}"
+  modules = ["daily.py", "sources.py", "lotto.py", "nfl.py"]
+}
+
+# ------------------------------------------------------------------ storage
+# Draw history (so each run reads only new draws), saved NFL guesses and the
+# season record, and a marker per sent day so a retry never sends twice.
+# Well under 1 MB in total.
+
+resource "aws_s3_bucket" "data" {
+  bucket = "kamutiv-daily-numbers"
+}
+
+resource "aws_s3_bucket_public_access_block" "data" {
+  bucket                  = aws_s3_bucket.data.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "data" {
+  bucket = aws_s3_bucket.data.id
+
+  rule {
+    id     = "expire-sent-markers"
+    status = "Enabled"
+    filter {
+      prefix = "sent/"
+    }
+    expiration {
+      days = 30
+    }
+  }
+}
+
+# ------------------------------------------------------------------ email (SES)
+# The domain is verified with DKIM records in its Route 53 zone. While the
+# account is in the SES sandbox, every recipient must also be verified: AWS
+# emails each one a link to click once.
+
+data "aws_route53_zone" "site" {
+  name = var.domain
+}
+
+resource "aws_sesv2_email_identity" "domain" {
+  email_identity = var.domain
+}
+
+resource "aws_route53_record" "dkim" {
+  count   = 3
+  zone_id = data.aws_route53_zone.site.zone_id
+  name    = "${aws_sesv2_email_identity.domain.dkim_signing_attributes[0].tokens[count.index]}._domainkey.${var.domain}"
+  type    = "CNAME"
+  ttl     = 1800
+  records = ["${aws_sesv2_email_identity.domain.dkim_signing_attributes[0].tokens[count.index]}.dkim.amazonses.com"]
+}
+
+resource "aws_sesv2_email_identity" "recipient" {
+  count          = nonsensitive(length(var.recipients))
+  email_identity = var.recipients[count.index]
+}
+
+# ------------------------------------------------------------------ lambda
+
+resource "aws_iam_role" "daily" {
+  name = "daily_numbers_lambda_role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Action    = "sts:AssumeRole"
+      Effect    = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "daily" {
+  name = "daily_numbers_lambda_policy"
+  role = aws_iam_role.daily.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "${aws_cloudwatch_log_group.daily.arn}:*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:PutObject"]
+        Resource = "${aws_s3_bucket.data.arn}/*"
+      },
+      {
+        # ListBucket only so a missing key reads as "not there" (404), not 403.
+        Effect   = "Allow"
+        Action   = "s3:ListBucket"
+        Resource = aws_s3_bucket.data.arn
+      },
+      {
+        Effect   = "Allow"
+        Action   = "ses:SendEmail"
+        Resource = "arn:aws:ses:${var.aws_region}:${data.aws_caller_identity.current.account_id}:identity/*"
+        Condition = {
+          StringEquals = { "ses:FromAddress" = local.sender }
+        }
+      },
+    ]
+  })
+}
+
+# Created here (not by the lambda) so logs expire. Addresses are never logged.
+resource "aws_cloudwatch_log_group" "daily" {
+  name              = "/aws/lambda/daily_numbers"
+  retention_in_days = 14
+}
+
+data "archive_file" "daily" {
+  type        = "zip"
+  output_path = "${path.module}/daily_numbers.zip"
+
+  dynamic "source" {
+    for_each = toset(local.modules)
+    content {
+      content  = file("${path.module}/${source.value}")
+      filename = source.value
+    }
+  }
+}
+
+# Cost: one run a day of a few seconds (2-3 s with saved history, measured
+# locally), mostly waiting on downloads. arm64 is the cheaper rate and 256 MB
+# is plenty, since the work is network-bound. Well inside the free tier.
+resource "aws_lambda_function" "daily" {
+  function_name    = "daily_numbers"
+  role             = aws_iam_role.daily.arn
+  handler          = "daily.lambda_handler"
+  runtime          = "python3.12"
+  architectures    = ["arm64"]
+  timeout          = 120
+  memory_size      = 256
+  filename         = data.archive_file.daily.output_path
+  source_code_hash = data.archive_file.daily.output_base64sha256
+
+  environment {
+    variables = {
+      BUCKET     = aws_s3_bucket.data.bucket
+      SENDER     = "${var.sender_name} <${local.sender}>"
+      RECIPIENTS = join(",", var.recipients)
+    }
+  }
+
+  depends_on = [aws_cloudwatch_log_group.daily]
+}
+
+# The scheduler invokes asynchronously; one Lambda retry is enough, and the
+# sent/<date> marker stops a retry from sending a second email.
+resource "aws_lambda_function_event_invoke_config" "daily" {
+  function_name          = aws_lambda_function.daily.function_name
+  maximum_retry_attempts = 1
+}
+
+# ------------------------------------------------------------------ schedule
+
+resource "aws_iam_role" "scheduler" {
+  name = "daily_numbers_scheduler_role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Action    = "sts:AssumeRole"
+      Effect    = "Allow"
+      Principal = { Service = "scheduler.amazonaws.com" }
+      Condition = {
+        StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "scheduler" {
+  name = "daily_numbers_scheduler_policy"
+  role = aws_iam_role.scheduler.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "lambda:InvokeFunction"
+      Resource = aws_lambda_function.daily.arn
+    }]
+  })
+}
+
+resource "aws_scheduler_schedule" "daily" {
+  name                         = "daily-numbers"
+  schedule_expression          = var.schedule
+  schedule_expression_timezone = "America/New_York"
+
+  flexible_time_window {
+    mode = "OFF"
+  }
+
+  target {
+    arn      = aws_lambda_function.daily.arn
+    role_arn = aws_iam_role.scheduler.arn
+    input    = "{}"
+
+    retry_policy {
+      maximum_retry_attempts       = 2
+      maximum_event_age_in_seconds = 3600
+    }
+  }
+}
