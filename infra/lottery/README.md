@@ -6,13 +6,21 @@ issue #180.
 | When | Section |
 |---|---|
 | NFL game days | Each game: kickoff, Vegas line, each starting QB's passing-yards guess with a range that should catch about half of outcomes, and the 3 players most likely to score a touchdown |
-| Morning after a game day | How those guesses did, game by game, plus the season record (QBs inside the range; touchdown picks that scored vs. how many the percentages predicted) |
-| Mon, Wed, Sat | Powerball: last draw, most and least drawn since the Oct 2015 rules, last 100 draws, longest waits, pairs, red ball |
-| Every day | Florida evening draws: Fantasy 5, Pick 3 and Pick 4, with their stats |
+| Morning after a game day | The season record (QBs inside the range; touchdown picks that scored vs. how many the percentages predicted), final scores, every QB's guess vs. what he threw, and the touchdown picks that scored |
+| Mon, Wed, Sat | Powerball: last draw, hot lately (last 100 draws), most drawn since the Oct 2015 rules, overdue, pairs, hot red balls |
+| Every day | Florida evening draws: Fantasy 5 (same stats as Powerball), Pick 3 and Pick 4 (hot and overdue digit in each spot) |
 
-`daily.py` builds and sends the email, `sources.py` downloads the data,
-`lotto.py` and `nfl.py` do the math. Standard library only (plus boto3,
-which the Lambda runtime includes).
+Each section opens with a "How to read this" line, and every stat shows its
+typical value ("a typical number: about 7 times"), so the email can be read
+without knowing statistics.
+
+`daily.py` builds and sends the email, `layout.py` turns it into HTML and plain
+text (tables and inline styles only, since Gmail drops the rest), `sources.py`
+downloads the data, and `lotto.py` and `nfl.py` do the math. Standard library
+only (plus boto3, which the Lambda runtime includes).
+
+The email is about 60 KB even on a 13-game Sunday. Gmail clips anything over
+about 102 KB, so each send logs its size.
 
 ## Data (all public, no keys)
 

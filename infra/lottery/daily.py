@@ -17,6 +17,7 @@ import logging
 import os
 import traceback
 
+import layout
 import lotto
 import nfl
 import sources
@@ -31,6 +32,7 @@ except Exception:  # no tz database: Eastern standard time is close enough
     EASTERN = dt.timezone(dt.timedelta(hours=-5))
 
 POWERBALL_DAYS = {0, 2, 5}  # Mon, Wed, Sat
+RED, ORANGE = layout.RED, layout.ORANGE
 
 
 # ------------------------------------------------------------ storage
@@ -93,14 +95,6 @@ def day_name(d):
     return f"{d:%a %b} {d.day}"
 
 
-def nums(ns, width=2):
-    return " ".join(f"{n:0{width}d}" for n in ns)
-
-
-def counted(pairs, fmt=str):
-    return " · ".join(f"{fmt(n)} ({c}×)" for n, c in pairs)
-
-
 def kickoff(iso):
     t = dt.datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(EASTERN)
     return t.strftime("%I:%M %p").lstrip("0")
@@ -112,11 +106,13 @@ def short(name):
     return f"{first[0]}. {rest}" if rest else name
 
 
+def times(n):
+    return f"{n}×"
+
+
 # ------------------------------------------------------------ sections
-# Each section returns (title, blocks). A block is one of:
-#   ("kv", label, value)      a labelled line
-#   ("card", heading, lines)  a boxed group (one NFL game)
-#   ("note", text)            small grey text
+# Each returns a section for layout.py: {"title", "how", "blocks", "overview"}
+# ("overview" is its line in the "In today's email" box), or None.
 
 def nfl_today(today, store):
     games = sources.nfl_games(today)
@@ -133,25 +129,34 @@ def nfl_today(today, store):
     for game in sorted(games, key=lambda g: g["kickoff"]):
         g = nfl.guesses_for(season, game)
         saved.append(g)
-        line = f"{kickoff(game['kickoff'])} ET"
-        if game["spread"] is not None and game["total"] is not None:
+        sub = f"{kickoff(game['kickoff'])} ET"
+        pts = nfl.implied_points(game)
+        if pts:
             spread = float(game["spread"])
             fav, by = (game["home"], -spread) if spread < 0 else (game["away"], spread)
-            line += f" · Vegas: {fav} by {by:g}, total {float(game['total']):g}" if by else " · Vegas: even"
-        lines = [line]
+            sub += f" · Vegas favors {fav} by {by:g}" if by else " · Vegas: even game"
+            sub += f" · expected score {game['away']} {pts[game['away']]:g}, {game['home']} {pts[game['home']]:g}"
+        inner = []
         if g["qbs"]:
-            lines.append("Passing yards: " + " · ".join(
-                f"{short(q['player'])} ~{q['guess']} ({q['low']}–{q['high']})" for q in g["qbs"]))
+            inner.append({"t": "table", "head": ["Quarterback", "Our guess", "Likely range"], "right": {1, 2},
+                          "rows": [[f"{q['player']} ({q['team']})", f"{q['guess']} yds",
+                                    f"{q['low']}–{q['high']}"] for q in g["qbs"]]})
         if g["tds"]:
-            lines.append("Touchdown chances: " + " · ".join(
-                f"{short(t['player'])} {round(t['chance'] * 100)}%" for t in g["tds"]))
-        blocks.append(("card", f"{game['away']} @ {game['home']}", lines))
+            inner.append({"t": "bars", "label": "Most likely to score a touchdown",
+                          "items": [(f"{t['player']} ({t['team']})", round(t["chance"] * 100))
+                                    for t in g["tds"]]})
+        blocks.append({"t": "card", "title": f"{game['away']} at {game['home']}", "sub": sub, "blocks": inner})
     store.put(f"nfl/guesses/{today}.json", saved)
-    blocks.append(("note", "Passing yards: our guess, then the range it should land in about half "
-                           "the time. Touchdown chances: how likely each player is to score at "
-                           "least once. Starting QB = whoever started his team's last game."))
     n = len(games)
-    return f"NFL today: {n} game{'s' if n != 1 else ''}", blocks
+    return {
+        "title": f"NFL today ({n} game{'s' if n != 1 else ''})",
+        "overview": f"NFL: guesses for today's {n} game{'s' if n != 1 else ''}",
+        "how": "Our guess is how many passing yards we expect from each starting quarterback "
+               "(whoever started his team's last game). The real number should land inside "
+               "the likely range about half the time. The touchdown bars show each player's "
+               "chance to score at least once: 50% is a coin flip.",
+        "blocks": blocks,
+    }
 
 
 def nfl_yesterday(today, store, dry_run):
@@ -171,59 +176,86 @@ def nfl_yesterday(today, store, dry_run):
                   "dates": record["dates"] + [str(yesterday)]}
         if not dry_run:
             store.put("nfl/record.json", record)
-    blocks = []
+    t = record["totals"]
+    tiles = []
+    if t.get("qb_n"):
+        tiles.append((f"{t['qb_in_range']} of {t['qb_n']}", "QB guesses landed in the range",
+                      f"{round(100 * t['qb_in_range'] / t['qb_n'])}%. Goal: about half."))
+    if t.get("td_picks"):
+        tiles.append((f"{t['td_hits']} of {t['td_picks']}", "touchdown picks scored",
+                      f"Our percentages predicted about {t['td_expected']:.0f}."))
+    blocks = [{"t": "tiles", "items": tiles}] if tiles else []
+    scores = []
     for r in results:
         g = finals[r["game"]["id"]]
-        lines = []
-        for q in r["qbs"]:
-            if q["actual"] is None:
-                lines.append(f"{short(q['player'])}: guessed ~{q['guess']}, didn't start (not counted)")
-            else:
-                mark = "✓ in range" if q["in_range"] else "✗ outside"
-                lines.append(f"{short(q['player'])}: guessed ~{q['guess']} ({q['low']}–{q['high']}), "
-                             f"threw {q['actual']} {mark}")
-        if r["tds"]:
-            lines.append("Touchdowns: " + " · ".join(
-                f"{short(t['player'])} {round(t['chance'] * 100)}% {'✓' if t['scored'] else '✗'}"
-                for t in r["tds"]))
-        heading = f"{g['away']} {g['away_score']}, {g['home']} {g['home_score']}"
-        blocks.append(("card", heading, lines))
-    t = record["totals"]
-    if t.get("qb_n"):
-        blocks.append(("kv", "Season so far, passing yards",
-                       f"{t['qb_in_range']} of {t['qb_n']} landed in the range "
-                       f"({round(100 * t['qb_in_range'] / t['qb_n'])}%; the aim is about half). "
-                       f"Off by {round(t['qb_miss'] / t['qb_n'])} yards on average."))
-    if t.get("td_picks"):
-        blocks.append(("kv", "Season so far, touchdowns",
-                       f"{t['td_hits']} of {t['td_picks']} picks scored. "
-                       f"The chances added up to {t['td_expected']:.0f}, so the closer "
-                       f"those two numbers are, the more the percentages can be trusted."))
-    return f"How {yesterday:%A}'s NFL guesses did", blocks
+        scores.append(f"{g['away']} {g['away_score']}, {g['home']} {g['home_score']}")
+    blocks.append({"t": "help", "text": "Final scores: " + " · ".join(scores)})
+    qbs = [q for r in results for q in r["qbs"]]
+    played = [q for q in qbs if q["actual"] is not None]
+    benched = [short(q["player"]) for q in qbs if q["actual"] is None]
+    if played:
+        blocks.append({"t": "table", "label": "Quarterbacks", "right": {1, 2},
+                       "help": f"Not counted (didn't start): {', '.join(benched)}." if benched else None,
+                       "head": ["Player", "Guess (range)", "Threw", "Result"],
+                       "rows": [[f"{short(q['player'])} ({q['team']})", f"{q['guess']} ({q['low']}–{q['high']})",
+                                 q["actual"], "✓ in range" if q["in_range"] else "✗ missed"] for q in played]})
+    picks = [x for r in results for x in r["tds"]]
+    hits = [x for x in picks if x["scored"]]
+    if hits:
+        blocks.append({"t": "table", "label": f"Touchdown picks that scored ({len(hits)} of {len(picks)})",
+                       "help": f"The other {len(picks) - len(hits)} picks didn't score.", "right": {1},
+                       "head": ["Player", "Our chance"],
+                       "rows": [[f"{short(x['player'])} ({x['team']})", f"{round(x['chance'] * 100)}%"]
+                                for x in sorted(hits, key=lambda x: -x["chance"])]})
+    elif picks:
+        blocks.append({"t": "help", "text": f"None of the {len(picks)} touchdown picks scored."})
+    return {
+        "title": f"How {yesterday:%A}'s NFL guesses did",
+        "overview": f"NFL: how {yesterday:%A}'s guesses did",
+        "how": "The two boxes are the season so far. If the guesses are any good, about half of "
+               "the quarterbacks land in their range, and the number of touchdown picks that "
+               "scored comes close to what our percentages predicted. Below: yesterday's "
+               "quarterbacks, and which touchdown picks scored.",
+        "blocks": blocks,
+    }
 
 
 def powerball(today, store):
     draws = history(store, "history/powerball.json.gz", sources.powerball)
     last = draws[-1]
-    white = lotto.pool_stats(draws, "white", range(1, 70))
+    w = lotto.pool_stats(draws, "white", range(1, 70))
     red = lotto.single_stats(draws, "red", range(1, 27))
-    mult = f" · Power Play {last['multiplier']}x" if last.get("multiplier") else ""
+    mult = f"Power Play {last['multiplier']}x" if last.get("multiplier") else None
     blocks = [
-        ("kv", f"Last draw ({day_name(last['date'])})",
-         f"{nums(last['white'])} · Powerball {last['red']:02d}{mult}"),
-        ("kv", f"Most drawn since Oct 2015 ({white['draws']} draws)", counted(white["most"])),
-        ("kv", "Most drawn, last 100 draws", counted(white["most_lately"])),
-        ("kv", "Least drawn since Oct 2015", counted(white["least"])),
-        ("kv", "Longest wait", " · ".join(
-            f"{n} ({w} draws, since {day_name(d)})" for n, w, d in white["longest_wait"][:3])),
-        ("kv", "Drawn together most", " · ".join(
-            f"{a} & {b} ({c}×)" for (a, b), c in white["pairs"])),
-        ("kv", "Red Powerball, most drawn", counted(red["most"])),
-        ("kv", "Red Powerball, last 100 draws", counted(red["most_lately"])),
-        ("note", f"On average each white ball has come up {white['average']:.0f} times."),
+        {"t": "card", "title": f"Last draw: {day_name(last['date'])}", "blocks": [
+            {"t": "draw", "label": "Winning numbers", "numbers": last["white"],
+             "special": ("Powerball", last["red"], RED), "note": mult}]},
+        {"t": "card", "title": "White balls", "blocks": [
+            {"t": "chips", "label": "Hot lately", "items": [(n, times(c)) for n, c in w["most_lately"]],
+             "help": f"Drawn most in the last 100 draws. A typical number: about {w['typical_lately']:.0f} times."},
+            {"t": "chips", "label": "Most drawn since 2015", "items": [(n, times(c)) for n, c in w["most"]],
+             "help": f"Out of {w['draws']:,} draws. A typical number: about {w['typical']:.0f} times."},
+            {"t": "chips", "label": "Overdue", "items": [(n, f"{d} draws") for n, d in w["overdue"]],
+             "help": f"Longest since last drawn. A number usually comes up about every "
+                     f"{w['typical_wait']:.0f} draws."},
+            {"t": "chips", "label": "Often drawn together",
+             "items": [(f"{a} & {b}", times(c)) for (a, b), c in w["pairs"]],
+             "help": f"Pairs seen in the same draw most often. A typical pair: about {w['typical_pair']:.0f} times."},
+        ]},
+        {"t": "card", "title": "Red Powerball", "blocks": [
+            {"t": "chips", "label": "Hot lately", "colour": RED,
+             "items": [(n, times(c)) for n, c in red["most_lately"]],
+             "help": f"Last 100 draws. A typical red ball: about {red['typical_lately']:.0f} times."},
+        ]},
     ]
-    title = "Powerball: drawing tonight, 10:59 PM ET"
-    return title, blocks
+    return {
+        "title": "Powerball (drawing tonight, 10:59 PM ET)",
+        "overview": "Powerball: last draw and what's been coming up (drawing tonight)",
+        "how": "Each ball shows a number, and the small text under it shows how many times it came "
+               "up (or, for Overdue, how many draws since it last came up). Compare it with the "
+               "typical value in grey to see how unusual it is.",
+        "blocks": blocks,
+    }
 
 
 def florida(today, store):
@@ -233,45 +265,51 @@ def florida(today, store):
         lambda g=g: history(store, f"history/{files[g]}.json.gz",
                             lambda known: sources.florida_evening(g, known))
         for g in games])))
-    blocks = []
     f5 = loaded["Fantasy 5"]
     s = lotto.pool_stats(f5, "numbers", range(1, 37))
-    last = f5[-1]
-    blocks += [
-        ("card", f"Fantasy 5 · {day_name(last['date'])} evening", [
-            f"Numbers: {nums(sorted(last['numbers']))}",
-            f"Most drawn since July 2001 ({s['draws']} evening draws): {counted(s['most'])}",
-            f"Most drawn, last 100 evenings: {counted(s['most_lately'])}",
-            f"Least drawn: {counted(s['least'])}",
-            "Longest wait: " + " · ".join(f"{n} ({w} draws)" for n, w, _ in s["longest_wait"][:3]),
-            "Drawn together most: " + " · ".join(f"{a} & {b} ({c}×)" for (a, b), c in s["pairs"]),
-        ]),
-    ]
+    blocks = [{"t": "card", "title": f"Fantasy 5 · {day_name(f5[-1]['date'])}", "blocks": [
+        {"t": "draw", "label": "Winning numbers", "numbers": sorted(f5[-1]["numbers"])},
+        {"t": "chips", "label": "Hot lately", "items": [(n, times(c)) for n, c in s["most_lately"]],
+         "help": f"Last 100 evening draws. A typical number: about {s['typical_lately']:.0f} times."},
+        {"t": "chips", "label": "Most drawn since 2001", "items": [(n, times(c)) for n, c in s["most"]],
+         "help": f"Out of {s['draws']:,} evening draws. A typical number: about {s['typical']:,.0f} times."},
+        {"t": "chips", "label": "Overdue", "items": [(n, f"{d} draws") for n, d in s["overdue"]],
+         "help": f"Longest since last drawn. A number usually comes up about every {s['typical_wait']:.0f} draws."},
+        {"t": "chips", "label": "Often drawn together",
+         "items": [(f"{a} & {b}", times(c)) for (a, b), c in s["pairs"]],
+         "help": f"A typical pair: about {s['typical_pair']:.0f} times."},
+    ]}]
+    spots = ["1st", "2nd", "3rd", "4th"]
     for game in ("Pick 3", "Pick 4"):
         draws = loaded[game]
         d = lotto.digit_stats(draws)
         last = draws[-1]
-        fb = f" · Fireball {last['fireball']}" if last["fireball"] is not None else ""
-        order = ["1st", "2nd", "3rd", "4th"]
-        blocks.append(("card", f"{game} · {day_name(last['date'])} evening", [
-            f"Numbers: {'-'.join(map(str, last['numbers']))}{fb}",
-            "Most common digit by spot, last 100 evenings: " + " · ".join(
-                f"{order[i]}: {p['most_lately'][0]} ({p['most_lately'][1]}×)"
-                for i, p in enumerate(d["positions"])),
-            "Longest wait by spot: " + " · ".join(
-                f"{order[i]}: {p['longest_wait'][0]} ({p['longest_wait'][1]} draws)"
-                for i, p in enumerate(d["positions"])),
-            f"Most repeated, last 2 years (exact order): {counted(d['top_exact'])}",
-            f"Most repeated, last 2 years (any order): {counted(d['top_any_order'])}",
-        ]))
-    return "Florida evening draws", blocks
+        fireball = ("Fireball", last["fireball"], ORANGE) if last["fireball"] is not None else None
+        blocks.append({"t": "card", "title": f"{game} · {day_name(last['date'])}", "blocks": [
+            {"t": "draw", "label": "Winning numbers", "numbers": last["numbers"], "digits": True,
+             "special": fireball},
+            {"t": "table", "label": "Each spot, last 100 evening draws",
+             "help": f"Each spot is its own 0-9 draw. A typical digit comes up about "
+                     f"{d['typical_lately']:.0f} times in 100 draws.",
+             "head": ["Spot", "Hot digit", "Overdue digit"],
+             "rows": [[spots[i], f"{p['hot'][0]}  ({times(p['hot'][1])})",
+                       f"{p['overdue'][0]}  ({p['overdue'][1]} draws)"] for i, p in enumerate(d["spots"])]},
+        ]})
+    return {
+        "title": "Florida evening draws",
+        "overview": "Florida: last night's Fantasy 5, Pick 3 and Pick 4",
+        "how": "Last night's evening numbers for each game, then what's been coming up. "
+               "All the stats count evening draws only. The grey line under each one says "
+               "what a typical value is, so you can see what stands out.",
+        "blocks": blocks,
+    }
 
 
 # ------------------------------------------------------------ the email
 
-FOOTER = ("Every lottery number has the same chance every draw. These show what has happened, "
-          "not what will. NFL guesses are simple math from this season's stats and the Vegas line; "
-          "they don't know about injuries or weather.")
+FOOTER = ("Every lottery number has the same chance every draw. These stats show what has "
+          "happened, not what will. The NFL guesses are simple math from this season's stats "
+          "and the Vegas line; they don't know about injuries or weather.")
 
 
 def build(today, store, dry_run=False):
@@ -290,69 +328,24 @@ def build(today, store, dry_run=False):
             return None, name
 
     results = in_parallel([lambda s=s: attempt(s) for s in steps])
-    parts = [section for section, _ in results if section]
+    sections = [section for section, _ in results if section]
     problems = [name for _, name in results if name]
+    if problems:
+        sections.append({"title": "Missing today", "blocks": [{"t": "help", "text": (
+            "Couldn't get: " + ", ".join(problems) + ". It should be back tomorrow.")}]})
     subject = f"Your numbers · {day_name(today)}"
-    for title, _ in parts:
-        if title.startswith("NFL today: "):
-            subject += f" · NFL: {title.removeprefix('NFL today: ')}"
-        elif title.startswith("Powerball"):
-            subject += " · Powerball tonight"
-    return subject, parts, problems
+    games = next((s for s in sections if s["title"].startswith("NFL today")), None)
+    if games:
+        subject += " · " + games["title"].removeprefix("NFL today (").rstrip(")").replace("game", "NFL game")
+    if any(s["title"].startswith("Powerball") for s in sections):
+        subject += " · Powerball tonight"
+    overview = [s["overview"] for s in sections if s.get("overview")]
+    return subject, overview, sections, problems
 
 
-def render_text(subject, parts, problems):
-    out = [subject, ""]
-    for title, blocks in parts:
-        out += [title.upper(), ""]
-        for b in blocks:
-            if b[0] == "kv":
-                out.append(f"{b[1]}: {b[2]}")
-            elif b[0] == "card":
-                out.append(b[1])
-                out += [f"  {line}" for line in b[2]]
-                out.append("")
-            else:
-                out.append(f"({b[1]})")
-        out.append("")
-    if problems:
-        out.append("Couldn't get today: " + ", ".join(problems))
-    out.append(FOOTER)
-    return "\n".join(out)
-
-
-def render_html(subject, parts, problems):
-    e = html.escape
-    css = {
-        "body": "margin:0;padding:0;background:#f4f4f1;",
-        "wrap": "max-width:620px;margin:0 auto;padding:16px;font-family:-apple-system,Segoe UI,"
-                "Roboto,Helvetica,Arial,sans-serif;color:#1f2328;font-size:16px;line-height:1.45;",
-        "h1": "font-size:20px;margin:4px 0 16px;",
-        "h2": "font-size:17px;margin:24px 0 8px;padding-bottom:4px;border-bottom:2px solid #2f6f4f;",
-        "kv": "margin:6px 0;",
-        "label": "color:#5b616b;font-size:14px;display:block;",
-        "card": "background:#fff;border:1px solid #dcdcd6;border-radius:8px;padding:10px 12px;margin:8px 0;",
-        "card_h": "font-weight:600;margin-bottom:4px;",
-        "line": "margin:2px 0;",
-        "note": "color:#6b7079;font-size:13px;margin:8px 0;",
-    }
-    h = [f'<div style="{css["body"]}"><div style="{css["wrap"]}">',
-         f'<div style="{css["h1"]}">{e(subject)}</div>']
-    for title, blocks in parts:
-        h.append(f'<div style="{css["h2"]}">{e(title)}</div>')
-        for b in blocks:
-            if b[0] == "kv":
-                h.append(f'<div style="{css["kv"]}"><span style="{css["label"]}">{e(b[1])}</span>{e(b[2])}</div>')
-            elif b[0] == "card":
-                h.append(f'<div style="{css["card"]}"><div style="{css["card_h"]}">{e(b[1])}</div>')
-                h += [f'<div style="{css["line"]}">{e(line)}</div>' for line in b[2]]
-                h.append("</div>")
-            else:
-                h.append(f'<div style="{css["note"]}">{e(b[1])}</div>')
-    if problems:
-        h.append(f'<div style="{css["note"]}">Couldn\'t get today: {e(", ".join(problems))}</div>')
-    h.append(f'<div style="{css["note"]};margin-top:24px">{e(FOOTER)}</div></div></div>')
-    return "\n".join(h)
+def render(subject, overview, sections):
+    return (layout.render_text(subject, overview, sections, FOOTER),
+            layout.render_html(subject, overview, sections, FOOTER))
 
 
 def send(subject, text, html_body):
@@ -379,14 +372,15 @@ def lambda_handler(event, context):
     if not event.get("force") and not dry_run and store.get(marker):
         log.info("already sent for %s", today)
         return {"sent": False, "reason": "already sent"}
-    subject, parts, problems = build(today, store, dry_run)
-    text, html_body = render_text(subject, parts, problems), render_html(subject, parts, problems)
+    subject, overview, sections, problems = build(today, store, dry_run)
+    text, html_body = render(subject, overview, sections)
     if dry_run:
         return {"subject": subject, "text": text, "problems": problems}
     send(subject, text, html_body)
     store.put(marker, {"subject": subject, "problems": problems,
                        "at": dt.datetime.now(dt.timezone.utc).isoformat()})
-    log.info("sent %r, problems: %s", subject, problems)
+    # Gmail clips anything over about 102 KB behind a "[Message clipped]" link.
+    log.info("sent %r (%d KB), problems: %s", subject, len(html_body) // 1024, problems)
     return {"sent": True, "subject": subject, "problems": problems}
 
 
@@ -398,9 +392,11 @@ if __name__ == "__main__":
     parser.add_argument("--data", default=".dev-data", help="folder standing in for the S3 bucket")
     args = parser.parse_args()
     day = dt.date.fromisoformat(args.date) if args.date else dt.datetime.now(EASTERN).date()
-    subj, sections, issues = build(day, Store(folder=args.data))
+    subj, overview, sections, _ = build(day, Store(folder=args.data))
+    text, page = render(subj, overview, sections)
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
     with open(args.out, "w") as f:
-        f.write(f"<!doctype html><meta charset='utf-8'><title>{html.escape(subj)}</title>"
-                + render_html(subj, sections, issues))
-    print(render_text(subj, sections, issues))
+        f.write("<!doctype html><meta charset='utf-8'>"
+                "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+                f"<title>{html.escape(subj)}</title>" + page)
+    print(text)

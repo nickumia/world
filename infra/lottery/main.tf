@@ -5,7 +5,7 @@ data "aws_caller_identity" "current" {}
 
 locals {
   sender  = "numbers@${var.domain}"
-  modules = ["daily.py", "sources.py", "lotto.py", "nfl.py"]
+  modules = ["daily.py", "sources.py", "lotto.py", "nfl.py", "layout.py"]
 }
 
 # ------------------------------------------------------------------ storage
