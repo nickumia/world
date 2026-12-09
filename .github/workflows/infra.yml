@@ -1,7 +1,7 @@
 name: Infra (Terraform)
 
 # Every folder under infra/ with a versions.tf is a stack with its own
-# Terraform Cloud workspace of the same name (kamutiv/<stack>), which holds
+# Terraform Cloud workspace (kamutiv/<name in its cloud block>), which holds
 # its state, variables and AWS credentials. A new stack needs no change here.
 #   pull request  -> speculative plan (read-only) for each changed stack
 #   push to main  -> apply each changed stack
@@ -77,6 +77,18 @@ jobs:
     steps:
       - name: checkout
         uses: actions/checkout@v4
+
+      # These logs are public, and plans print ARNs that contain the account
+      # ID (imports print every attribute). Mask it before anything runs.
+      - name: mask account id
+        env:
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+        run: |
+          if [ -z "$AWS_ACCOUNT_ID" ]; then
+            echo "::error::Set the AWS_ACCOUNT_ID repository secret so plans can't print it."
+            exit 1
+          fi
+          echo "::add-mask::$AWS_ACCOUNT_ID"
 
       - name: setup terraform
         uses: hashicorp/setup-terraform@v3
