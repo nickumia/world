@@ -129,6 +129,18 @@ resource "aws_acm_certificate_validation" "site" {
   validation_record_fqdns = [for r in aws_route53_record.cert_validation : r.fqdn]
 }
 
+# --- Redirect to setsunaya.com ----------------------------------------------
+# Runs on every request before the cache. CloudFront allows one function per
+# event, so any future viewer-request logic goes into redirect.js.
+
+resource "aws_cloudfront_function" "redirect" {
+  name    = "to-setsunaya"
+  runtime = "cloudfront-js-2.0"
+  comment = "Redirect every other host to https://setsunaya.com"
+  publish = true
+  code    = file("${path.module}/redirect.js")
+}
+
 # --- CloudFront distribution ------------------------------------------------
 
 resource "aws_cloudfront_distribution" "site" {
@@ -176,6 +188,11 @@ resource "aws_cloudfront_distribution" "site" {
     default_ttl                = 0
     max_ttl                    = 0
     min_ttl                    = 0
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.redirect.arn
+    }
   }
 
   custom_error_response {
