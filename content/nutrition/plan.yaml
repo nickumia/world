@@ -558,7 +558,7 @@ targets:
     # over 50 shows gray "covered by calcium" (not red) when the day's
     # worst-case Ca:Ox (using each item's oxalate_max_mg) is still ≥ 4:1
     covered_ca_ox: 4
-    notes: Estimates of total oxalate (tofu's varies a lot by test). What counts is the oxalate absorbed into urine, so pair what there is with calcium at the same meal. Over 50 turns gray ("covered by calcium") instead of red when, even at worst case (tofu at 100 mg/piece), the day has ≥ 4:1 calcium by weight (~9× what binding needs). Covered means less gets absorbed, not none, so fluids still carry it. Red means over 50 without that cover. Self-paired sources like poppy seeds are issue #181.
+    notes: Estimates of total oxalate (tofu's varies a lot by test). What counts is the oxalate absorbed into urine, so pair what there is with calcium at the same meal. Over 50 turns gray ("covered by calcium") instead of red when, even at worst case (tofu at 100 mg/piece), the day has ≥ 4:1 calcium by weight (~9× what binding needs). Covered means less gets absorbed, not none, so fluids still carry it. Red means over 50 without that cover. Self-paired sources like poppy seeds bring their own calcium, which counts toward both the day and the per-sitting Ca:Ox.
   omega3_mg:
     min: 500
     max: 3000

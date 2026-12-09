@@ -18,7 +18,7 @@ Informational, not medical advice. Numbers marked est. are estimates.
 - Ca:Ox, poppy seed math, exact potassium: details, not the plan.
 ## Weight vs count (why poppy seeds aren't scary)
 - Binding is per molecule, not per mg. Calcium is light (~40), oxalate heavy (~88), so **1 mg oxalate needs only ~0.45 mg calcium** to be fully bound.
-- Poppy seeds: ~1,440 mg calcium vs ~1,620 mg oxalate per 100 g, which by count is ~2 calcium per oxalate. They carry enough calcium to bind their own oxalate twice over, so little is absorbed even though the tracker logs the full ~45 mg/tsp. Keep the usual sprinkle, ideally with cheese or milk. (Source-weighted oxalate: issue #181.)
+- Poppy seeds: ~1,440 mg calcium vs ~1,620 mg oxalate per 100 g, which by count is ~2 calcium per oxalate. They carry enough calcium to bind their own oxalate twice over, so little is absorbed even though the tracker logs the full ~45 mg/tsp. Keep the usual sprinkle, ideally with cheese or milk. Their calcium counts in the day and per-sitting Ca:Ox, so they mostly cover themselves.
 ## Stop guessing (when things stabilize)
 - **Catch a stone** (strain urine) and have it analyzed: confirms what it's made of.
 - **24-hour urine test** (doctor-ordered home kit, e.g. Litholink) on an ordinary day: measures your actual volume, oxalate, calcium, citrate and risk, so targets can be set from your numbers. Log that day in the tracker to compare.
