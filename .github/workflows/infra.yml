@@ -67,10 +67,14 @@ jobs:
       fail-fast: false
       matrix:
         stack: ${{ fromJSON(needs.stacks.outputs.stacks) }}
-    # One run at a time per workspace; never cancel an apply midway.
+    # Pull requests: a new push cancels that PR's older plans (speculative
+    # plans hold no lock, so cancelling one is harmless).
+    # Applies get their own queue per stack and are never cancelled midway.
+    # Separate queues also stop a waiting PR plan from replacing a waiting
+    # apply (GitHub keeps only one waiting job per group).
     concurrency:
-      group: terraform-${{ matrix.stack }}
-      cancel-in-progress: false
+      group: terraform-${{ matrix.stack }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'apply' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     defaults:
       run:
         working-directory: infra/${{ matrix.stack }}
