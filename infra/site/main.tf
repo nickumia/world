@@ -94,6 +94,15 @@ resource "aws_route53_record" "setsunaya" {
   }
 }
 
+# Google Search Console ownership of the setsunaya.com Domain property.
+resource "aws_route53_record" "setsunaya_txt" {
+  zone_id = aws_route53_zone.setsunaya.zone_id
+  name    = "setsunaya.com"
+  type    = "TXT"
+  ttl     = 300
+  records = ["google-site-verification=NTOWETk4y0KKP2wuTdVgfRGOA1YhYqIwyVBrnbbgMr8"]
+}
+
 # --- Domain registrations --------------------------------------------------
 # Not managed here on purpose. Plan output prints the whole registration,
 # contacts included, and this repo's Actions logs are public. Auto-renew,
