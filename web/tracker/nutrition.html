@@ -24,7 +24,7 @@
         .chip[aria-pressed="true"] { border-color: #6b7280; background: #f3f4f6; }
         .chip .key { width: 14px; height: 2px; border-radius: 2px; display: inline-block; }
         .chip[aria-pressed="false"] .key { opacity: .35; }
-        #chart-tip, #tl-tip { pointer-events: none; }
+        #chart-tip, .tl-tip { pointer-events: none; }
         /* per-item nutrient line: scrolls sideways instead of cutting off */
         .nutri-line { overflow-x: auto; white-space: nowrap; scrollbar-width: thin; padding-bottom: 2px; }
         .nutri-line::-webkit-scrollbar { height: 4px; }
@@ -61,18 +61,25 @@
                 </div>
                 <button id="next-day" class="px-3 py-1 rounded hover:bg-gray-200" aria-label="Next day">&rarr;</button>
             </div>
-            <div id="totals" class="bg-white rounded-lg shadow-sm p-4 mb-4 grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm"></div>
+            <div class="bg-white rounded-lg shadow-sm mb-4 text-sm">
+                <div id="hp" class="p-4"></div>
+                <div id="totals" class="hidden px-4 pb-4 grid grid-cols-2 sm:grid-cols-3 gap-3 border-t pt-4"></div>
+            </div>
             <div class="viz-root bg-white rounded-lg shadow-sm p-4 mb-4">
-                <div class="flex items-baseline justify-between mb-2 gap-2">
-                    <h2 class="text-sm font-semibold text-gray-900">Last 24 h · next 6 h</h2>
-                    <span id="tl-mode" class="text-xs text-gray-500 text-right"></span>
+                <div class="flex items-center justify-between mb-2 gap-2">
+                    <h2 id="tl-title" class="text-sm font-semibold text-gray-900"></h2>
+                    <div id="tl-scale" class="flex rounded-md bg-gray-100 p-0.5 text-xs" role="group" aria-label="Time scale">
+                        <button type="button" data-back="3" class="px-2 py-0.5 rounded">3 h</button>
+                        <button type="button" data-back="24" class="px-2 py-0.5 rounded">24 h</button>
+                    </div>
                 </div>
-                <div id="tl-chips" class="flex flex-wrap gap-2 mb-3" role="group" aria-label="Nutrients to show"></div>
+                <div id="tl-chips" class="flex flex-wrap gap-2 mb-2" role="group" aria-label="Nutrients to show"></div>
+                <div id="tl-mode" class="text-xs text-gray-500 mb-2"></div>
                 <div class="relative">
-                    <svg id="tl" class="w-full block" role="img" aria-label="Rough amount of each nutrient still being absorbed over the last 24 hours and the next 6"></svg>
-                    <div id="tl-tip" class="hidden absolute z-10 bg-white border rounded-md shadow-md px-3 py-2 text-xs text-gray-800"></div>
+                    <svg id="tl" class="w-full block" role="img" aria-label="Rough amount of each nutrient still being absorbed, recent hours and the next 6"></svg>
+                    <div id="tl-tip" class="tl-tip hidden absolute z-10 bg-white border rounded-md shadow-md px-3 py-2 text-xs text-gray-800"></div>
                 </div>
-                <p class="text-xs text-gray-500 mt-2">Rough model of what's still being digested or absorbed from each sitting (not measured); fluids show a hydration trend (each drink fades out over 3 h). Shaded = projection. Dots on the baseline = sittings.</p>
+                <p class="text-xs text-gray-500 mt-2">Rough model of what's still being digested or absorbed (not measured): food builds up over a ~45 min sitting, fast at first; drinks over ~10 min. Fluids show a hydration trend (each drink fades out over 3 h). Shaded = projection. Dots on the baseline = sittings.</p>
             </div>
             <div id="meals" class="bg-white rounded-lg shadow-sm mb-4 text-sm"></div>
             <div id="checklist" class="space-y-4"></div>
@@ -481,16 +488,34 @@
             for (let d = localDate(new Date(from - 24 * HOUR)); d <= localDate(new Date(to)); d = shiftDay(d, 1)) out.push(...dayChunks(d).timed);
             return out.filter((c) => c.t >= from - 24 * HOUR && c.t <= to);
         }
+        // A sitting is eaten over ~45 min, fast at first then leveling off:
+        // each tap is spread from its time to the sitting's end (at least
+        // 15 min) along an ease-out curve, in 5-minute pieces.
+        // Drinks (fluids) go down faster: ~10 min each, not the whole sitting.
+        const RAMP_STEP = 5 * MIN, RAMP_MIN = 15 * MIN, DRINK_MS = 10 * MIN;
+        const easeOut = (p) => 1 - (1 - p) * (1 - p);
+        function rampedDoses(k, chunks) {
+            const out = [];
+            for (const s of sittingsOf(chunks)) {
+                const end = Math.max(s.t + SITTING_MS, s.chunks[s.chunks.length - 1].t);
+                for (const c of s.chunks) {
+                    const a = (c.per[k] || 0) * c.servings; if (!(a > 0)) continue;
+                    const span = k === 'fluid_oz' ? DRINK_MS : Math.max(end - c.t, RAMP_MIN), n = Math.max(1, Math.round(span / RAMP_STEP));
+                    for (let j = 0; j < n; j++) out.push({ t: c.t + j * RAMP_STEP, a: a * (easeOut((j + 1) / n) - easeOut(j / n)) });
+                }
+            }
+            return out.sort((a, b) => a.t - b.t);
+        }
         // Amount of nutrient k still being digested/absorbed at each time in ts.
         function inGut(k, chunks, ts) {
-            const doses = chunks.map((c) => ({ t: c.t, a: (c.per[k] || 0) * c.servings })).filter((d) => d.a > 0).sort((a, b) => a.t - b.t);
+            const doses = rampedDoses(k, chunks);
             const kin = KIN[k];
             if (kin.window) return ts.map((t) => doses.reduce((sum, d) => {
                 const age = (t - d.t) / (kin.window * HOUR);
                 return sum + (age >= 0 && age < 1 ? d.a * (kin.decay ? 1 - age : 1) : 0);
             }, 0));
             if (kin.rate) {
-                const step = ts.length > 1 ? ts[1] - ts[0] : 10 * MIN, out = [];
+                const step = Math.min(RAMP_STEP, ts.length > 1 ? ts[1] - ts[0] : RAMP_STEP), out = [];
                 let rem = 0, i = 0, t = Math.min(doses[0]?.t ?? ts[0], ts[0]);
                 for (const target of ts) {
                     for (; t <= target; t += step) {
@@ -571,16 +596,56 @@
             try { localStorage.setItem('nutrition_tl', JSON.stringify(tlSel)); } catch {}
             renderTimeline();
         });
-        let tlData = null;
+        // Smooth line through points without overshoot (monotone cubic,
+        // Fritsch-Carlson), so a curve never dips below 0 or above a peak.
+        function smoothPath(pts) {
+            const n = pts.length; if (!n) return '';
+            if (n < 3) return pts.map(([px, py], i) => `${i ? 'L' : 'M'}${px.toFixed(1)},${py.toFixed(1)}`).join('');
+            const dx = [], m = [], tan = new Array(n);
+            for (let i = 0; i < n - 1; i++) { dx.push(pts[i + 1][0] - pts[i][0]); m.push((pts[i + 1][1] - pts[i][1]) / (dx[i] || 1)); }
+            tan[0] = m[0]; tan[n - 1] = m[n - 2];
+            for (let i = 1; i < n - 1; i++) tan[i] = m[i - 1] * m[i] <= 0 ? 0 : (3 * (dx[i - 1] + dx[i])) / ((2 * dx[i] + dx[i - 1]) / m[i - 1] + (dx[i] + 2 * dx[i - 1]) / m[i]);
+            let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+            for (let i = 0; i < n - 1; i++) {
+                const h = dx[i] / 3, [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+                d += `C${(x0 + h).toFixed(1)},${(y0 + tan[i] * h).toFixed(1)} ${(x1 - h).toFixed(1)},${(y1 - tan[i + 1] * h).toFixed(1)} ${x1.toFixed(1)},${y1.toFixed(1)}`;
+            }
+            return d;
+        }
+        // Both absorption charts: short (3 h back, 6 h ahead) and long (24 h back).
+        const TL_SCALES = { 3: { back: 3, ahead: 6, step: 5 * MIN, tick: 1 }, 24: { back: 24, ahead: 6, step: 10 * MIN, tick: 6 } };
+        let tlBack = 3;
+        try { const v = +localStorage.getItem('nutrition_tl_scale'); if (TL_SCALES[v]) tlBack = v; } catch {}
+        $('tl-scale').addEventListener('click', (e) => {
+            const b = e.target.closest('button'); if (!b) return;
+            tlBack = +b.dataset.back;
+            try { localStorage.setItem('nutrition_tl_scale', String(tlBack)); } catch {}
+            renderTimeline();
+        });
+        const tlData = {};
         function renderTimeline() {
             $('tl-chips').innerHTML = CHART.map(([k]) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${tlSel.includes(k)}">
                 <span class="key" style="background:${color(k)}"></span>${esc(meta[k].label)}</button>`).join('');
-            const svg = $('tl');
-            const W = Math.max(320, svg.clientWidth || 640), H = 200, L = 44, R = 78, T = 10, B = 24;
+            const single = tlSel.length === 1, unit = single ? meta[tlSel[0]].unit : '%';
+            $('tl-mode').textContent = single
+                ? (KIN[tlSel[0]].window ? `${meta[tlSel[0]].label} trend: recent drinks, each fading over ${KIN[tlSel[0]].window} h (${unit})` : `${meta[tlSel[0]].label} still being absorbed (${unit})`)
+                : `% of daily target still being absorbed${tlSel.some((k) => KIN[k].window) ? ' · fluids vs a 3 h share' : ''}`;
+            const cfg = { id: 'tl', H: 200, ...TL_SCALES[tlBack] };
+            $('tl-title').textContent = `Last ${cfg.back} h · next ${cfg.ahead} h`;
+            $('tl-scale').querySelectorAll('button').forEach((b) => {
+                const on = +b.dataset.back === tlBack;
+                b.className = 'px-2 py-0.5 rounded ' + (on ? 'bg-white shadow-sm text-gray-900' : 'text-gray-600');
+                b.setAttribute('aria-pressed', String(on));
+            });
+            drawTimeline(cfg);
+        }
+        function drawTimeline(cfg) {
+            const svg = $(cfg.id);
+            const W = Math.max(320, svg.clientWidth || 640), H = cfg.H, L = 44, R = 78, T = 10, B = 24;
             svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H);
             const isToday = day === localDate(new Date());
             const now = isToday ? Date.now() : new Date(shiftDay(day, 1) + 'T00:00:00').getTime();
-            const from = now - 24 * HOUR, to = now + 6 * HOUR, step = 10 * MIN;
+            const from = now - cfg.back * HOUR, to = now + cfg.ahead * HOUR, step = cfg.step;
             const ts = []; for (let t = from; t <= to; t += step) ts.push(t);
             const chunks = chunksBetween(from, to);
             const single = tlSel.length === 1;
@@ -595,9 +660,6 @@
             const x = (t) => L + ((t - from) / (to - from)) * (W - L - R);
             const y = (v) => T + (1 - v / yMax) * (H - T - B);
             const unit = single ? meta[tlSel[0]].unit : '%';
-            $('tl-mode').textContent = single
-                ? (KIN[tlSel[0]].window ? `${meta[tlSel[0]].label} trend: recent drinks, each fading over ${KIN[tlSel[0]].window} h (${unit})` : `${meta[tlSel[0]].label} still being absorbed (${unit})`)
-                : `% of daily target still being absorbed${tlSel.some((k) => KIN[k].window) ? ' · fluids: recent drinks fading over 3 h, vs a 3 h share' : ''}`;
 
             let g = `<rect x="${x(now)}" y="${T}" width="${x(to) - x(now)}" height="${H - T - B}" fill="var(--grid)" opacity=".45"/>`;
             for (let i = 0; i <= 4; i++) {
@@ -605,9 +667,11 @@
                 g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="var(--grid)" stroke-width="1"/>`;
                 g += `<text x="${L - 6}" y="${yy + 4}" text-anchor="end">${fmt(v)}${unit === '%' ? '%' : ''}</text>`;
             }
-            // time labels at 6-hour marks
-            const first = new Date(from); first.setMinutes(0, 0, 0); first.setHours(Math.ceil((first.getHours() + (from > first.getTime() ? 1 : 0)) / 6) * 6);
-            for (let t = first.getTime(); t <= to; t += 6 * HOUR) {
+            // time labels on whole hours, every cfg.tick hours (more apart if narrow: ~50 px each)
+            let tick = cfg.tick; while (((W - L - R) / (cfg.back + cfg.ahead)) * tick < 50) tick *= 2;
+            const first = new Date(from); first.setMinutes(0, 0, 0); if (first.getTime() < from) first.setHours(first.getHours() + 1);
+            while (first.getHours() % tick) first.setHours(first.getHours() + 1);
+            for (let t = first.getTime(); t <= to; t += tick * HOUR) {
                 g += `<text x="${x(t)}" y="${H - 6}" text-anchor="middle">${new Date(t).toLocaleTimeString([], { hour: 'numeric' })}</text>`;
             }
             g += `<line x1="${x(now)}" x2="${x(now)}" y1="${T}" y2="${H - B}" stroke="var(--target)" stroke-width="1.5" stroke-dasharray="2 4" stroke-linecap="round"/>`;
@@ -620,8 +684,8 @@
             }
             const ends = [];
             series.filter((s) => !s.skipped).forEach((s) => {
-                const path = (pred) => { let d = '', pen = false; s.vals.forEach((v, i) => { if (v == null || !pred(ts[i])) { pen = false; return; } d += `${pen ? 'L' : 'M'}${x(ts[i]).toFixed(1)},${y(v).toFixed(1)}`; pen = true; }); return d; };
-                const past = path((t) => t <= now), future = path((t) => t >= now);
+                const path = (pred) => smoothPath(s.vals.map((v, i) => (v == null || !pred(ts[i]) ? null : [x(ts[i]), y(v)])).filter(Boolean));
+                const past = path((t) => t <= now + step / 2), future = path((t) => t >= now - step / 2);
                 if (past) g += `<path d="${past}" fill="none" stroke="${color(s.k)}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
                 if (future) g += `<path d="${future}" fill="none" stroke="${color(s.k)}" stroke-width="2" stroke-dasharray="4 4" stroke-linejoin="round" stroke-linecap="round"/>`;
                 const ni = ts.findIndex((t) => t >= now);
@@ -640,27 +704,29 @@
             sittingsOf(chunks.filter((c) => c.t >= from && c.t <= to)).forEach((s) => { g += `<circle cx="${x(s.t)}" cy="${H - B}" r="3" fill="var(--text-secondary)"/>`; });
             const skipped = series.filter((s) => s.skipped).map((s) => meta[s.k].label);
             if (skipped.length) g += `<text x="${L}" y="${T + 12}">${esc(skipped.join(', '))}: set your weight on Plan to chart</text>`;
-            if (!chunks.length) g += `<text x="${(L + W - R) / 2}" y="${(T + H - B) / 2}" text-anchor="middle">Nothing timed in this window yet (untimed entries are listed under Meals)</text>`;
-            g += `<line id="tl-cross" class="hidden" y1="${T}" y2="${H - B}" stroke="#9ca3af" stroke-width="1"/>`;
-            g += `<rect id="tl-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>`;
+            if (!chunks.some((c) => c.t >= from - 6 * HOUR)) g += `<text x="${(L + W - R) / 2}" y="${(T + H - B) / 2}" text-anchor="middle">Nothing timed in this window yet</text>`;
+            g += `<line class="tl-cross hidden" y1="${T}" y2="${H - B}" stroke="#9ca3af" stroke-width="1"/>`;
+            g += `<rect class="tl-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>`;
             svg.innerHTML = g;
-            tlData = { ts, series, x, from, to, L, R, W, single, now };
+            tlData[cfg.id] = { ts, series, x, from, to, L, R, W, single, now };
         }
-        $('tl').addEventListener('pointermove', (ev) => {
-            if (!tlData || ev.target.id !== 'tl-hit') return;
-            const { ts, series, x, from, to, L, R, W, single, now } = tlData;
-            const r = $('tl').getBoundingClientRect(), px = ((ev.clientX - r.left) / r.width) * W;
-            const t = from + Math.max(0, Math.min(1, (px - L) / (W - L - R))) * (to - from);
-            const i = Math.max(0, Math.min(ts.length - 1, Math.round((t - from) / (ts[1] - ts[0]))));
-            const cross = $('tl-cross'); cross.classList.remove('hidden'); cross.setAttribute('x1', x(ts[i])); cross.setAttribute('x2', x(ts[i]));
-            const lines = series.filter((s) => !s.skipped).map((s) => `<div class="flex items-center gap-2"><span class="inline-block w-3 h-0.5" style="background:${color(s.k)}"></span>${esc(meta[s.k].label)}: <b>${fmt(s.raw[i])} ${meta[s.k].unit}</b>${!single && s.ref ? ` <span class="text-gray-500">(${fmt((s.raw[i] / s.ref) * 100)}%)</span>` : ''}</div>`).join('');
-            const tip = $('tl-tip');
-            tip.innerHTML = `<div class="font-semibold mb-1">${clock(ts[i])}${ts[i] > now ? ' (projected)' : ''}</div>${lines}`;
-            tip.classList.remove('hidden');
-            const left = (x(ts[i]) / W) * r.width;
-            tip.style.left = Math.min(left + 12, r.width - tip.offsetWidth - 4) + 'px'; tip.style.top = '8px';
+        ['tl'].forEach((id) => {
+            const svg = $(id), tip = $(id + '-tip');
+            svg.addEventListener('pointermove', (ev) => {
+                const d = tlData[id]; if (!d || !ev.target.classList.contains('tl-hit')) return;
+                const { ts, series, x, from, to, L, R, W, single, now } = d;
+                const r = svg.getBoundingClientRect(), px = ((ev.clientX - r.left) / r.width) * W;
+                const t = from + Math.max(0, Math.min(1, (px - L) / (W - L - R))) * (to - from);
+                const i = Math.max(0, Math.min(ts.length - 1, Math.round((t - from) / (ts[1] - ts[0]))));
+                const cross = svg.querySelector('.tl-cross'); cross.classList.remove('hidden'); cross.setAttribute('x1', x(ts[i])); cross.setAttribute('x2', x(ts[i]));
+                const lines = series.filter((s) => !s.skipped).map((s) => `<div class="flex items-center gap-2"><span class="inline-block w-3 h-0.5" style="background:${color(s.k)}"></span>${esc(meta[s.k].label)}: <b>${fmt(s.raw[i])} ${meta[s.k].unit}</b>${!single && s.ref ? ` <span class="text-gray-500">(${fmt((s.raw[i] / s.ref) * 100)}%)</span>` : ''}</div>`).join('');
+                tip.innerHTML = `<div class="font-semibold mb-1">${clock(ts[i])}${ts[i] > now ? ' (projected)' : ''}</div>${lines}`;
+                tip.classList.remove('hidden');
+                const left = (x(ts[i]) / W) * r.width;
+                tip.style.left = Math.min(left + 12, r.width - tip.offsetWidth - 4) + 'px'; tip.style.top = '8px';
+            });
+            svg.addEventListener('pointerleave', () => { tip.classList.add('hidden'); svg.querySelector('.tl-cross')?.classList.add('hidden'); });
         });
-        $('tl').addEventListener('pointerleave', () => { $('tl-tip').classList.add('hidden'); $('tl-cross')?.classList.add('hidden'); });
 
         // "Eaten at": empty = now (today) / untimed (past days). Cleared when
         // the day changes so a stale time doesn't stick.
@@ -683,6 +749,62 @@
         $('eat-time').addEventListener('input', renderEatHint);
         $('eat-now').addEventListener('click', () => { $('eat-time').value = ''; eatOpen = false; renderEatHint(); });
 
+
+        // ---- Status bar (an HP bar for the day)
+        // Each nutrient with a target scores 0-1: a minimum fills as you get
+        // to it; a cap is full until you go over, then drains with how far
+        // over (sodium at 2x its cap = 0). HP is the average, out of 100.
+        // Collapsed by default; "Details" shows the full grid.
+        function hpScores(totals) {
+            const out = [];
+            for (const [k, label] of NUTRIENTS) {
+                const tg = effTarget(k);
+                if (!tg || (tg.min == null && tg.max == null)) continue;
+                const st = targetState(k, totals[k], totals), on = doc.targets[k]?.max_on;
+                let sc = 1;
+                if (st === 'under') sc = Math.max(0, totals[k] / tg.min);
+                else if (st === 'over' && tg.max) sc = Math.max(0, 1 - ((on ? totals[on] : totals[k]) - tg.max) / tg.max);
+                out.push({ k, label: on ? 'Added sugar' : label.replace(/ \(.*\)/, ''), st, sc });
+            }
+            return out;
+        }
+        let hpOpen = false;
+        try { hpOpen = localStorage.getItem('nutrition_totals_open') === '1'; } catch {}
+        function renderHp(totals, hints) {
+            const sc = hpScores(totals);
+            const hp = sc.length ? Math.round((sc.reduce((a, x) => a + x.sc, 0) / sc.length) * 100) : 0;
+            const fill = hp > 50 ? '#22c55e' : hp > 20 ? '#f5b70a' : '#ef4444';
+            const over = sc.filter((x) => x.st === 'over');
+            const low = sc.filter((x) => x.st === 'under').sort((a, b) => a.sc - b.sc).slice(0, 3);
+            const isToday = day === localDate(new Date());
+            const tips = [hints.protein_g, isToday ? hints.fluid_oz : null].filter(Boolean);
+            $('hp').innerHTML = `
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <span class="font-semibold text-gray-900">${isToday ? 'Today' : esc(day)}</span>
+                    <span class="flex flex-wrap justify-end gap-1">${over.map((x) => `<span class="px-1.5 py-0.5 rounded text-[11px] font-bold uppercase tracking-wide bg-red-600 text-white">${esc(x.label)} high</span>`).join('')}</span>
+                </div>
+                <div class="flex items-center gap-2" role="meter" aria-label="Day status" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${hp}">
+                    <span class="px-1.5 rounded-sm text-[11px] font-black italic tracking-wider" style="background:#3b3b3b;color:#f5b70a">HP</span>
+                    <div class="flex-1 h-3 rounded-full p-0.5" style="background:#3b3b3b">
+                        <div class="h-full rounded-full relative overflow-hidden" style="width:${Math.max(hp, hp ? 2 : 0)}%;background:${fill};transition:width .6s ease,background .6s">
+                            <div class="absolute inset-x-0 top-0 h-1/2" style="background:rgba(255,255,255,.35)"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-start justify-between gap-2 mt-1">
+                    <div class="text-xs text-gray-600 min-w-0">${low.length ? 'Low: ' + low.map((x) => `${esc(x.label.toLowerCase())} ${Math.round(x.sc * 100)}%`).join(' · ') : over.length ? '' : 'All in target'}${tips.length ? `<div class="text-blue-700">${tips.map(esc).join(' · ')}</div>` : ''}</div>
+                    <div class="text-right shrink-0">
+                        <div class="font-bold tabular-nums text-gray-900">${hp}<span class="text-gray-400 font-normal"> / 100</span></div>
+                        <button id="hp-toggle" class="text-xs text-blue-600 hover:underline" aria-expanded="${hpOpen}" aria-controls="totals">${hpOpen ? 'Hide details ▴' : 'Details ▾'}</button>
+                    </div>
+                </div>`;
+            $('totals').classList.toggle('hidden', !hpOpen); $('totals').classList.toggle('grid', hpOpen);
+            $('hp-toggle').onclick = () => {
+                hpOpen = !hpOpen;
+                try { localStorage.setItem('nutrition_totals_open', hpOpen ? '1' : '0'); } catch {}
+                renderHp(totals, hints);
+            };
+        }
 
         // ---- Today
         function renderToday() {
@@ -714,6 +836,7 @@
                     <div class="text-xs text-gray-400">${worstCaOx(totals) != null && totals.oxalate_worst_mg > totals.oxalate_mg + 0.5 ? 'worst case ' + fmt(worstCaOx(totals)) + ' : 1' : r ? 'target ' + r + ' : 1' : 'calcium ÷ oxalate'}</div></div>`);
             }
             $('totals').innerHTML = cells.join('') || '<div class="col-span-full text-gray-500">Nothing logged yet.</div>';
+            renderHp(totals, hints);
             renderMeals(sittings, untimed);
             renderTimeline();
 
