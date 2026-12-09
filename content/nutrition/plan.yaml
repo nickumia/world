@@ -9,7 +9,8 @@
 #          under; sections show in the order of their first item), order
 #          (position in the list), nutrients per serving, notes (the "why").
 # nutrients: protein_g, calcium_mg, sodium_mg, potassium_mg, oxalate_mg,
-#          omega3_mg, vitamin_c_mg, b12_mcg, sugar_g, magnesium_mg, fiber_g,
+#          omega3_mg, vitamin_c_mg, b12_mcg, sugar_g, added_sugar_g (the part
+#          of sugar_g that's added; leave out when 0), magnesium_mg, fiber_g,
 #          calories_kcal, fluid_oz
 # targets: per nutrient: min / max, or min_per_lb / max_per_lb (× the private
 #          body weight), plus notes.
@@ -160,7 +161,7 @@ items:
     default_servings: 1
     section: Carbs
     order: 51
-    nutrients: { protein_g: 6, calcium_mg: 1, sodium_mg: 330, potassium_mg: 65, oxalate_mg: 5, fiber_g: 1, sugar_g: 1, calories_kcal: 150 }
+    nutrients: { protein_g: 6, calcium_mg: 1, sodium_mg: 330, potassium_mg: 65, oxalate_mg: 5, fiber_g: 1, sugar_g: 1, added_sugar_g: 1, calories_kcal: 150 }
     notes: |-
       Reference: EuroClassic Cristal burger bun, 65 g: 150 kcal, 6 g protein, 330 mg sodium, 1 g fiber, ~1 g sugar, 1.5 g fat. Potassium (~65 mg) is a USDA estimate for a plain bun that size.
       Mom's homemade roll uses fewer ingredients; a plain roll of similar size should be close on everything except sodium, which depends on the salt she uses. Update this when the recipe is known.
@@ -185,7 +186,7 @@ items:
     default_servings: 1
     section: Carbs
     order: 52
-    nutrients: { protein_g: 1, potassium_mg: 270, calcium_mg: 0, magnesium_mg: 15, oxalate_mg: 30, fiber_g: 2, sugar_g: 1, calories_kcal: 70 }
+    nutrients: { protein_g: 1, potassium_mg: 270, calcium_mg: 0, magnesium_mg: 15, oxalate_mg: 30, fiber_g: 2, sugar_g: 1, added_sugar_g: 0.5, calories_kcal: 70 }
     notes: |-
       365 shredded hash browns, no salt added, 1 cup (84 g): 70 kcal, 0 mg sodium, 270 mg potassium, 0 mg calcium, 2 g fiber, 1 g sugar (a trace of dextrose for browning), 1 g protein.
       Magnesium is a USDA-based estimate for plain frozen hash browns (not on the label).
@@ -198,7 +199,7 @@ items:
     default_servings: 1
     section: Carbs
     order: 53
-    nutrients: { protein_g: 2, sodium_mg: 95, potassium_mg: 73, oxalate_mg: 8, sugar_g: 13, fiber_g: 3, calories_kcal: 140 }
+    nutrients: { protein_g: 2, sodium_mg: 95, potassium_mg: 73, oxalate_mg: 8, sugar_g: 13, added_sugar_g: 12, fiber_g: 3, calories_kcal: 140 }
     notes: |-
       Nature's Bakery Strawberry Oatmeal Crumble, 1 bar (1.41 oz / 40 g): ~140 kcal, 2 g protein, 3 g fiber, 13 g sugar (12 g of it added), ~73 mg potassium.
       Sodium is listed anywhere from ~85 to 105 mg per bar, logged as 95: check your box. Calcium and magnesium aren't on the listings; small either way, not counted.
@@ -227,7 +228,7 @@ items:
     default_servings: 1
     section: Carbs
     order: 55
-    nutrients: { protein_g: 8.5, calcium_mg: 35, sodium_mg: 650, potassium_mg: 230, oxalate_mg: 15, sugar_g: 4, fiber_g: 4, calories_kcal: 300, magnesium_mg: 35 }
+    nutrients: { protein_g: 8.5, calcium_mg: 35, sodium_mg: 650, potassium_mg: 230, oxalate_mg: 15, sugar_g: 4, added_sugar_g: 3, fiber_g: 4, calories_kcal: 300, magnesium_mg: 35 }
     notes: |-
       Trinidadian doubles, 1 double (2 small bara + curried channa + chutneys). Estimate: published recipes range ~220-560 kcal and ~630-1,000 mg sodium per double depending on size, so this is a middle, street-sized one:
       - Bara (~30 g flour, fried): ~170 kcal with the oil it soaks up, ~3 g protein.
@@ -269,10 +270,11 @@ items:
     default_servings: 1
     section: Fruits
     order: 70
-    nutrients: { protein_g: 1, potassium_mg: 275, oxalate_mg: 1, vitamin_c_mg: 60, sugar_g: 22, calories_kcal: 99, magnesium_mg: 16, fiber_g: 2.6 }
+    nutrients: { fluid_oz: 4.5, protein_g: 1, potassium_mg: 275, oxalate_mg: 1, vitamin_c_mg: 60, sugar_g: 22, calories_kcal: 99, magnesium_mg: 16, fiber_g: 2.6 }
     notes: |-
       Potassium + citrate with almost no oxalate (~1 mg). 1 cup ≈ 250-300 mg potassium, ~60 mg food vitamin C (collagen support for joints). Natural fruit sugar, no added sugar.
       Frozen = picked ripe, same nutrients, always sweet. Plain mango only, no syrup.
+      Counts ~4.5 oz fluid per cup: mango is ~83% water (~165 g/cup), and food water hydrates like drinks, most obviously blended into a smoothie.
       Potassium balances sodium so the kidneys dump less calcium into urine.
 
   - id: blueberries
@@ -415,7 +417,7 @@ items:
     default_servings: 1
     section: Supplements
     order: 81
-    nutrients: { sodium_mg: 120, sugar_g: 0.2, calories_kcal: 4 }
+    nutrients: { sodium_mg: 120, sugar_g: 0.2, added_sugar_g: 0.2, calories_kcal: 4 }
     notes: |-
       The biggest game changer for digestion: keeps dense plant protein moving and the stomach flat; keep them in bulk mode too.
       Label: 1,000 mg proprietary blend per 2 tablets, 2 tablets twice daily (tap + for the second dose), let them dissolve in the mouth.
@@ -433,7 +435,7 @@ items:
     default_servings: 1
     section: Protein
     order: 42
-    nutrients: { protein_g: 11.5, calcium_mg: 140, sodium_mg: 600, potassium_mg: 205, oxalate_mg: 10, sugar_g: 4, fiber_g: 2, calories_kcal: 265, magnesium_mg: 25 }
+    nutrients: { protein_g: 11.5, calcium_mg: 140, sodium_mg: 600, potassium_mg: 205, oxalate_mg: 10, sugar_g: 4, added_sugar_g: 2, fiber_g: 2, calories_kcal: 265, magnesium_mg: 25 }
     notes: &pizza |-
       How to tell the cheese level on a baked slice:
       - Light (~0.5-0.75 oz / 15-20 g): red sauce peeks through, thin blistered patches, little oil on top.
@@ -452,7 +454,7 @@ items:
     default_servings: 1
     section: Protein
     order: 43
-    nutrients: { protein_g: 16.5, calcium_mg: 270, sodium_mg: 700, potassium_mg: 225, oxalate_mg: 10, sugar_g: 4, fiber_g: 2, calories_kcal: 320, magnesium_mg: 30 }
+    nutrients: { protein_g: 16.5, calcium_mg: 270, sodium_mg: 700, potassium_mg: 225, oxalate_mg: 10, sugar_g: 4, added_sugar_g: 2, fiber_g: 2, calories_kcal: 320, magnesium_mg: 30 }
     notes: *pizza
 
   - id: pizza-heavy
@@ -461,7 +463,7 @@ items:
     default_servings: 1
     section: Protein
     order: 44
-    nutrients: { protein_g: 25.5, calcium_mg: 525, sodium_mg: 885, potassium_mg: 260, oxalate_mg: 10, sugar_g: 4, fiber_g: 2, calories_kcal: 430, magnesium_mg: 39 }
+    nutrients: { protein_g: 25.5, calcium_mg: 525, sodium_mg: 885, potassium_mg: 260, oxalate_mg: 10, sugar_g: 4, added_sugar_g: 2, fiber_g: 2, calories_kcal: 430, magnesium_mg: 39 }
     notes: *pizza
 
   # ---- alcohol (NOT counted toward fluids: alcohol makes the kidneys dump water)
@@ -471,7 +473,7 @@ items:
     default_servings: 1
     section: Drinks
     order: 100
-    nutrients: { sugar_g: 1, calories_kcal: 115 }
+    nutrients: { sugar_g: 1, added_sugar_g: 1, calories_kcal: 115 }
     notes: |-
       Plain soju, 4 oz at ~16.5% ABV: ~115 kcal, almost all from the alcohol; a trace of sweetener (logged 1 g sugar). Flavored soju (fruit) runs ~10+ g sugar per 4 oz.
       Not the same as sake (see Sake). ~1 standard drink (~14 g alcohol).
@@ -508,7 +510,7 @@ items:
     default_servings: 1
     section: Drinks
     order: 103
-    nutrients: { sodium_mg: 14, potassium_mg: 192, sugar_g: 21, calories_kcal: 199 }
+    nutrients: { sodium_mg: 14, potassium_mg: 192, sugar_g: 21, added_sugar_g: 21, calories_kcal: 199 }
     notes: |-
       USDA hard cider (amber), 12 oz: ~199 kcal, 21 g sugar, 192 mg potassium, 14 mg sodium. Brands range ~140-200 kcal; dry ciders have much less sugar.
       Low oxalate, low purines, but the sugar counts toward the cap like juice.
@@ -562,8 +564,10 @@ targets:
     min: 2.4
     notes: Adult daily need is ~2.4 mcg. The half multivitamin covers it many times over; cheese and milk add a little.
   sugar_g:
+    # the total shows gray; it turns red only when added sugar is over the max
     max: 50
-    notes: No added sugar; this is natural sugar from fruit, OJ and milk. ~50 g (about 10% of calories) is the usual free-sugar limit, and juice counts as free sugar, so treat it as a sanity cap.
+    max_on: added_sugar_g
+    notes: Shows total sugar, gray, since natural sugar from fruit, OJ and milk comes with potassium, fiber or calcium. Turns red only when added sugar (snack bars, cider, sauces, bread) passes 50 g, about 10% of calories (the usual added-sugar limit). 100% juice counts as natural here, as on US labels (WHO would count it as "free" sugar), so keep the OJ to a pour.
   magnesium_mg:
     min: 400
     notes: Adult male RDA (~400-420 mg). Another stone inhibitor that binds oxalate in the gut like calcium and slows crystal growth in urine. Tofu is the main source here.

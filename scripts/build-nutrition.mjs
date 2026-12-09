@@ -15,7 +15,7 @@ const SRC = 'content/nutrition';
 const OUT = 'build/nutrition_knowledge.json';
 // oxalate_max_mg: optional worst-case oxalate for items whose oxalate varies a
 // lot (tofu); the page uses it for the worst-case Ca:Ox.
-const NUTRIENTS = ['protein_g', 'calcium_mg', 'sodium_mg', 'potassium_mg', 'oxalate_mg', 'oxalate_max_mg', 'omega3_mg', 'vitamin_c_mg', 'b12_mcg', 'sugar_g', 'magnesium_mg', 'fiber_g', 'calories_kcal', 'fluid_oz'];
+const NUTRIENTS = ['protein_g', 'calcium_mg', 'sodium_mg', 'potassium_mg', 'oxalate_mg', 'oxalate_max_mg', 'omega3_mg', 'vitamin_c_mg', 'b12_mcg', 'sugar_g', 'added_sugar_g', 'magnesium_mg', 'fiber_g', 'calories_kcal', 'fluid_oz'];
 const ITEM_KEYS = ['id', 'name', 'kind', 'unit', 'default_servings', 'section', 'order', 'nutrients', 'notes', 'archived'];
 // Targets on values computed from the day's totals rather than logged per item.
 const DERIVED = ['ca_ox_ratio'];
@@ -25,7 +25,9 @@ const BOUNDS = ['min', 'max', 'min_per_lb', 'max_per_lb'];
 const PHASES = ['maintain', 'growth'];
 // covered_ca_ox (oxalate only): over the max shows as "covered by calcium"
 // (gray) instead of red when the day's worst-case Ca:Ox is at least this.
-const TARGET_KEYS = [...BOUNDS, ...PHASES, 'covered_ca_ox', 'notes'];
+// max_on: the max is checked against another nutrient's total (sugar_g's
+// cap applies to added_sugar_g; the total shows gray otherwise)
+const TARGET_KEYS = [...BOUNDS, ...PHASES, 'covered_ca_ox', 'max_on', 'notes'];
 
 const errors = [];
 const fail = (where, msg) => errors.push(`${where}: ${msg}`);
@@ -58,6 +60,7 @@ const items = (plan.items || []).map((raw, n) => {
     if (!NUTRIENTS.includes(k)) fail(where, `unknown nutrient "${k}" (use ${NUTRIENTS.join(', ')})`);
     else if (!isNum(v) || v < 0) fail(where, `${k} must be a number ≥ 0`);
   }
+  if (it.nutrients.added_sugar_g != null && !(it.nutrients.added_sugar_g <= (it.nutrients.sugar_g ?? 0))) fail(where, 'added_sugar_g must be ≤ sugar_g');
   if (it.nutrients.oxalate_max_mg != null && !(it.nutrients.oxalate_max_mg >= (it.nutrients.oxalate_mg ?? 0))) fail(where, 'oxalate_max_mg must be ≥ oxalate_mg');
   return it;
 });
@@ -88,6 +91,11 @@ for (const [k, raw] of Object.entries(plan.targets || {})) {
     if (k !== 'oxalate_mg') fail(where, 'covered_ca_ox only applies to oxalate_mg');
     else if (!isNum(raw.covered_ca_ox) || raw.covered_ca_ox <= 0) fail(where, 'covered_ca_ox must be a number > 0');
     else t.covered_ca_ox = raw.covered_ca_ox;
+  }
+  if (raw?.max_on != null) {
+    if (!NUTRIENTS.includes(raw.max_on) || raw.max_on === k) fail(where, 'max_on must name another nutrient');
+    else if (raw.max == null) fail(where, 'max_on needs a max');
+    else t.max_on = raw.max_on;
   }
   if (phased.length) for (const p of phased) t[p] = range(raw[p], `${where}.${p}`, {});
   else { const { notes, ...bounds } = raw || {}; range(Object.fromEntries(Object.entries(bounds).filter(([b]) => BOUNDS.includes(b))), where, t); }

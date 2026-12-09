@@ -220,11 +220,16 @@
             // lot). Entries logged before an item had a max use the item's
             // current one, so old days aren't judged on the optimistic number.
             t.oxalate_worst_mg = 0;
+            // Added sugar isn't shown as its own number; it decides sugar's color.
+            // Entries logged before an item had it use the item's current value.
+            let added = 0;
             for (const [id, e] of Object.entries(dayData?.entries || {})) {
                 const per = e.per || {};
                 for (const [k, v] of Object.entries(per)) if (k in t) t[k] += v * e.servings;
                 t.oxalate_worst_mg += oxWorstPer(id, per) * e.servings;
+                added += addedSugarPer(id, per) * e.servings;
             }
+            t.added_sugar_g = added;
             return t;
         }
         // Targets can be absolute (min/max) or per pound of body weight
@@ -248,10 +253,14 @@
         // Oxalate over its max is 'covered' (gray, not red) when the day's
         // worst-case Ca:Ox still clears covered_ca_ox: the calcium can bind it
         // even if the variable items (tofu) were at their worst.
+        const addedSugarPer = (id, per) => per.added_sugar_g ?? (per.sugar_g ? doc.items.find((i) => i.id === id)?.nutrients?.added_sugar_g ?? 0 : 0);
         const worstCaOx = (totals) => (totals && totals.oxalate_worst_mg > 0 ? totals.calcium_mg / totals.oxalate_worst_mg : null);
         function targetState(key, value, totals) {
             const tg = effTarget(key);
             if (!tg || (tg.min == null && tg.max == null)) return 'none';
+            // max_on (sugar): gray, or red once the other total (added sugar) is over
+            const on = doc.targets[key]?.max_on;
+            if (on) return (totals?.[on] ?? 0) > tg.max ? 'over' : 'natural';
             if (tg.max != null && value > tg.max) {
                 const need = key === 'oxalate_mg' ? doc.targets.oxalate_mg?.covered_ca_ox : null;
                 return need != null && (worstCaOx(totals) ?? 0) >= need ? 'covered' : 'over';
@@ -259,15 +268,15 @@
             if (tg.min != null && value < tg.min) return 'under';
             return 'ok';
         }
-        const STATE_CLASS = { ok: 'text-green-700', under: 'text-amber-600', over: 'text-red-600', covered: 'text-gray-500', none: 'text-gray-800' };
-        const inTarget = (st) => st === 'ok' || st === 'covered';
+        const STATE_CLASS = { ok: 'text-green-700', under: 'text-amber-600', over: 'text-red-600', covered: 'text-gray-500', natural: 'text-gray-500', none: 'text-gray-800' };
+        const inTarget = (st) => st === 'ok' || st === 'covered' || st === 'natural';
         function rangeText(key) {
             const tg = effTarget(key);
             if (!tg) return '';
             if (tg.perLb && tg.min == null && tg.max == null) return 'set weight on Plan';
             if (tg.min != null && tg.max != null) return fmt(tg.min) + '–' + fmt(tg.max);
             if (tg.min != null) return '≥ ' + fmt(tg.min);
-            if (tg.max != null) return '≤ ' + fmt(tg.max);
+            if (tg.max != null) return (doc.targets[key]?.max_on ? 'added ' : '') + '≤ ' + fmt(tg.max);
             return '';
         }
 
@@ -314,7 +323,8 @@
                 return { k, ref, raw, vals, skipped: !single && !ref };
             });
             const t0 = single ? effTarget(chartSel[0]) : null;
-            const refLines = single ? [t0?.min, t0?.max].filter((v) => v != null) : [100];
+            // a max_on cap (sugar) is on a different number than the one plotted: no line
+            const refLines = single ? (doc.targets[chartSel[0]]?.max_on ? [] : [t0?.min, t0?.max].filter((v) => v != null)) : [100];
             const maxVal = Math.max(...series.flatMap((s) => s.vals.filter((v) => v != null)), ...refLines, single ? 1 : 120);
             const yMax = !single && maxVal >= 300 ? 300 : niceMax(maxVal * 1.08);
             const x = (i) => L + (i / 29) * (W - L - R);
@@ -688,7 +698,9 @@
             const cells = NUTRIENTS.filter(([k]) => totals[k] > 0 || doc.targets[k]).map(([k, label, unit]) => {
                 const st = targetState(k, totals[k], totals);
                 const tgt = doc.targets[k];
-                const sub = st === 'covered' ? `covered by calcium · target ${rangeText(k)} ${unit}` : rangeText(k) ? 'target ' + rangeText(k) + ' ' + unit : '&nbsp;';
+                const on = doc.targets[k]?.max_on;
+                const sub = on ? `${fmt(totals[on])} ${unit} added · cap ${fmt(effTarget(k).max)}`
+                    : st === 'covered' ? `covered by calcium · target ${rangeText(k)} ${unit}` : rangeText(k) ? 'target ' + rangeText(k) + ' ' + unit : '&nbsp;';
                 return `<div title="${esc(tgt?.notes || '')}"><div class="text-gray-500">${esc(label)}</div>
                     <div class="font-semibold ${STATE_CLASS[st]}">${fmt(totals[k])} ${unit}</div>
                     <div class="text-xs text-gray-400">${sub}</div>${hints[k] ? `<div class="text-xs text-blue-700">${esc(hints[k])}</div>` : ''}</div>`;
@@ -730,7 +742,7 @@
             if (document.activeElement !== note) note.value = dayData.note || '';
         }
         function nutrientSummary(n) {
-            return NUTRIENTS.filter(([k]) => n[k]).map(([k, , unit, short]) => `${fmt(n[k])}${unit} ${short}`).join(' · ');
+            return NUTRIENTS.filter(([k]) => n[k]).map(([k, , unit, short]) => `${fmt(n[k])}${unit} ${short}${k === 'sugar_g' && n.added_sugar_g ? ` (${fmt(n.added_sugar_g)} added)` : ''}`).join(' · ');
         }
         function itemRow(item, entry) {
             const checked = !!entry;
@@ -813,7 +825,7 @@
                 rows.push(`<tr class="border-b hover:bg-gray-50 cursor-pointer" data-day="${d}">
                     <td class="p-2 whitespace-nowrap">${d}</td>
                     <td class="p-2 text-gray-600">${count}</td>
-                    ${keys.map(([k]) => { const st = targetState(k, t[k], t); return `<td class="p-2 ${STATE_CLASS[st]}"${st === 'covered' ? ' title="Over, but covered by calcium (worst case)"' : ''}>${t[k] ? fmt(t[k]) : '·'}</td>`; }).join('')}
+                    ${keys.map(([k]) => { const st = targetState(k, t[k], t); return `<td class="p-2 ${STATE_CLASS[st]}"${st === 'covered' ? ' title="Over, but covered by calcium (worst case)"' : doc.targets[k]?.max_on ? ` title="${fmt(t[doc.targets[k].max_on])} added"` : ''}>${t[k] ? fmt(t[k]) : '·'}</td>`; }).join('')}
                     <td class="p-2 text-gray-500 max-w-[12rem] truncate" title="${esc(dd.note)}">${esc(dd.note)}</td></tr>`);
             }
             $('history-body').innerHTML = rows.join('');

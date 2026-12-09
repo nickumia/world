@@ -59,7 +59,7 @@ Informational, not medical advice. Numbers marked est. are estimates.
 
 # Phases
 ## Phase 1: now (losing stomach fat)
-- Zero sugar, slight deficit without counting calories, digestive herbs, protein ~100-120 g to keep muscle.
+- Zero added sugar (fruit, OJ and milk are fine), slight deficit without counting calories, digestive herbs, protein ~100-120 g to keep muscle.
 ## Phase 2: bulk (once at goal)
 - Same protein setup. Add one low-oxalate calorie bump (~250-300 kcal): extra rice, a tbsp of olive oil/butter, or a glass of milk.
 
