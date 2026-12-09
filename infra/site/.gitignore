@@ -1,0 +1,4 @@
+# Local config generation for Phase 1 (MIGRATION.md, step 2).
+scratch/
+*.auto.tfvars
+generated.tf

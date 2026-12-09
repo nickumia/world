@@ -1,0 +1,138 @@
+# Adopted in Phase 1 of MIGRATION.md from `terraform plan -generate-config-out`,
+# tidied to match AWS exactly. Account IDs and ARNs stay out of the code.
+
+# --- Hosted zones -----------------------------------------------------------
+
+resource "aws_route53_zone" "kamutiv" {
+  name    = "kamutiv.com"
+  comment = "Temp redirect"
+}
+
+resource "aws_route53_zone" "setsunaya" {
+  name    = "setsunaya.com"
+  comment = "HostedZone created by Route53 Registrar"
+}
+
+# --- kamutiv.com records that point at the distribution ---------------------
+# Keys match the import IDs: <name>_<type>.
+
+locals {
+  kamutiv_records = {
+    # The apex aliases offline.kamutiv.com, which aliases CloudFront.
+    "kamutiv.com_A" = {
+      name       = "kamutiv.com"
+      alias_name = "offline.kamutiv.com"
+      alias_zone = aws_route53_zone.kamutiv.zone_id
+    }
+    "offline.kamutiv.com_A" = {
+      name       = "offline.kamutiv.com"
+      alias_name = aws_cloudfront_distribution.site.domain_name
+      alias_zone = aws_cloudfront_distribution.site.hosted_zone_id
+    }
+  }
+}
+
+resource "aws_route53_record" "kamutiv" {
+  for_each = local.kamutiv_records
+
+  zone_id = aws_route53_zone.kamutiv.zone_id
+  name    = each.value.name
+  type    = "A"
+
+  alias {
+    name                   = each.value.alias_name
+    zone_id                = each.value.alias_zone
+    evaluate_target_health = false
+  }
+}
+
+# --- Domain registrations --------------------------------------------------
+# Not managed here on purpose. Plan output prints the whole registration,
+# contacts included, and this repo's Actions logs are public. Auto-renew,
+# transfer lock and privacy protection are set in the Route 53 console.
+
+# --- Certificate (us-east-1, for CloudFront) --------------------------------
+
+resource "aws_acm_certificate" "site" {
+  domain_name               = "offline.kamutiv.com"
+  subject_alternative_names = ["kamutiv.com", "offline.kamutiv.com"]
+  validation_method         = "DNS"
+  key_algorithm             = "RSA_2048"
+
+  options {
+    certificate_transparency_logging_preference = "ENABLED"
+  }
+
+  tags = {
+    static-site = "true"
+  }
+}
+
+# --- CloudFront distribution ------------------------------------------------
+
+resource "aws_cloudfront_distribution" "site" {
+  enabled             = true
+  aliases             = ["kamutiv.com", "offline.kamutiv.com"]
+  default_root_object = "index.html"
+  http_version        = "http2"
+  is_ipv6_enabled     = true
+  price_class         = "PriceClass_100"
+
+  # S3 website endpoint of the offline.kamutiv.com bucket (bucket not managed here).
+  origin {
+    origin_id   = "offline.kamutiv.com.s3.us-east-1.amazonaws.com"
+    domain_name = "offline.kamutiv.com.s3-website-us-east-1.amazonaws.com"
+
+    custom_origin_config {
+      http_port              = 80
+      https_port             = 443
+      origin_protocol_policy = "http-only"
+      origin_ssl_protocols   = ["TLSv1.2"]
+    }
+  }
+
+  # Leftover from the old EC2/ALB stack; no behavior uses it.
+  origin {
+    origin_id   = "nlpalb-705537036.us-east-2.elb.amazonaws.com"
+    domain_name = "nlpalb-705537036.us-east-2.elb.amazonaws.com"
+
+    custom_origin_config {
+      http_port              = 80
+      https_port             = 443
+      origin_protocol_policy = "https-only"
+      origin_ssl_protocols   = ["TLSv1.2"]
+    }
+  }
+
+  default_cache_behavior {
+    target_origin_id           = "offline.kamutiv.com.s3.us-east-1.amazonaws.com"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = true
+    viewer_protocol_policy     = "redirect-to-https"
+    cache_policy_id            = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad" # Managed-CachingDisabled
+    response_headers_policy_id = "60669652-455b-4ae9-85a4-c4c02393f86c" # Managed-SimpleCORS
+    default_ttl                = 0
+    max_ttl                    = 0
+    min_ttl                    = 0
+  }
+
+  custom_error_response {
+    error_code            = 403
+    response_code         = 200
+    response_page_path    = "/kumia.html"
+    error_caching_min_ttl = 10
+  }
+
+  restrictions {
+    geo_restriction {
+      restriction_type = "none"
+    }
+  }
+
+  viewer_certificate {
+    acm_certificate_arn      = aws_acm_certificate.site.arn
+    ssl_support_method       = "sni-only"
+    minimum_protocol_version = "TLSv1.2_2021"
+  }
+}
