@@ -76,7 +76,14 @@ items:
     order: 30
     nutrients: { protein_g: 24, sodium_mg: 330, potassium_mg: 30, calories_kcal: 120 }
     notes: |-
-      Unflavored pea protein. Tried as a dry coating on tofu before frying: didn't work, so it's not in the daily plan. Kept in case another use turns up (the Beyond Burger covers the protein instead).
+      Unflavored pea protein. Tick = ½ scoop (12 g protein): a full scoop is hard to hide. Didn't work as a dry coating on tofu.
+      Smoothie (~16 oz, blend until smooth and very cold):
+      - 2 cups frozen mango (frozen is what keeps it cold)
+      - 8 oz OJ, or milk, or half and half (milk mutes the earthy taste most and adds ~300 mg calcium)
+      - ½ scoop pea protein
+      - ½ tsp vanilla extract (reads as sweet, no sugar)
+      - optional: a squeeze of lime or lemon, a pinch of cardamom with milk
+      Skip cinnamon and cocoa/chocolate (high oxalate). Log the mango, OJ/milk and protein separately; the fruit counts toward fluids.
       Numbers are Anthony's (30 g scoop: 24 g protein, ~330 mg sodium, ~120 kcal); update when you settle on a brand. Potassium (~30 mg/scoop) is an estimate: isolates keep little of the pea's potassium. Naked Pea is the low-sodium option (~110 mg).
       Low oxalate. Avoid chocolate/cocoa flavors (high oxalate). Clumps are harmless.
       ~3.5-4x more concentrated than whole split peas (1 scoop ≈ 1.7 cups cooked split peas).
@@ -564,10 +571,10 @@ targets:
     min: 2.4
     notes: Adult daily need is ~2.4 mcg. The half multivitamin covers it many times over; cheese and milk add a little.
   sugar_g:
-    # the total shows gray; it turns red only when added sugar is over the max
+    # the total shows green; it turns red only when added sugar is over the max
     max: 50
     max_on: added_sugar_g
-    notes: Shows total sugar, gray, since natural sugar from fruit, OJ and milk comes with potassium, fiber or calcium. Turns red only when added sugar (snack bars, cider, sauces, bread) passes 50 g, about 10% of calories (the usual added-sugar limit). 100% juice counts as natural here, as on US labels (WHO would count it as "free" sugar), so keep the OJ to a pour.
+    notes: Shows total sugar, green, since natural sugar from fruit, OJ and milk comes with potassium, fiber or calcium. Turns red only when added sugar (snack bars, cider, sauces, bread) passes 50 g, about 10% of calories (the usual added-sugar limit). 100% juice counts as natural here, as on US labels (WHO would count it as "free" sugar), so keep the OJ to a pour.
   magnesium_mg:
     min: 400
     notes: Adult male RDA (~400-420 mg). Another stone inhibitor that binds oxalate in the gut like calcium and slows crystal growth in urine. Tofu is the main source here.

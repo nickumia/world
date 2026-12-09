@@ -258,9 +258,9 @@
         function targetState(key, value, totals) {
             const tg = effTarget(key);
             if (!tg || (tg.min == null && tg.max == null)) return 'none';
-            // max_on (sugar): gray, or red once the other total (added sugar) is over
+            // max_on (sugar): green, or red once the other total (added sugar) is over
             const on = doc.targets[key]?.max_on;
-            if (on) return (totals?.[on] ?? 0) > tg.max ? 'over' : 'natural';
+            if (on) return (totals?.[on] ?? 0) > tg.max ? 'over' : 'ok';
             if (tg.max != null && value > tg.max) {
                 const need = key === 'oxalate_mg' ? doc.targets.oxalate_mg?.covered_ca_ox : null;
                 return need != null && (worstCaOx(totals) ?? 0) >= need ? 'covered' : 'over';
@@ -268,8 +268,8 @@
             if (tg.min != null && value < tg.min) return 'under';
             return 'ok';
         }
-        const STATE_CLASS = { ok: 'text-green-700', under: 'text-amber-600', over: 'text-red-600', covered: 'text-gray-500', natural: 'text-gray-500', none: 'text-gray-800' };
-        const inTarget = (st) => st === 'ok' || st === 'covered' || st === 'natural';
+        const STATE_CLASS = { ok: 'text-green-700', under: 'text-amber-600', over: 'text-red-600', covered: 'text-gray-500', none: 'text-gray-800' };
+        const inTarget = (st) => st === 'ok' || st === 'covered';
         function rangeText(key) {
             const tg = effTarget(key);
             if (!tg) return '';

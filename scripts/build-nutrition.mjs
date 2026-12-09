@@ -26,7 +26,7 @@ const PHASES = ['maintain', 'growth'];
 // covered_ca_ox (oxalate only): over the max shows as "covered by calcium"
 // (gray) instead of red when the day's worst-case Ca:Ox is at least this.
 // max_on: the max is checked against another nutrient's total (sugar_g's
-// cap applies to added_sugar_g; the total shows gray otherwise)
+// cap applies to added_sugar_g; the total shows green otherwise)
 const TARGET_KEYS = [...BOUNDS, ...PHASES, 'covered_ca_ox', 'max_on', 'notes'];
 
 const errors = [];
