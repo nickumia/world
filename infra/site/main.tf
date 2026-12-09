@@ -13,21 +13,51 @@ resource "aws_route53_zone" "setsunaya" {
   comment = "HostedZone created by Route53 Registrar"
 }
 
+# --- Names the site answers on ----------------------------------------------
+# setsunaya.com is the main address. The kamutiv names stay until Phase 5;
+# offline.kamutiv.com is kept because it is on the old certificate and
+# links to it may exist outside the repo.
+
+locals {
+  primary = "setsunaya.com"
+  names   = ["setsunaya.com", "www.setsunaya.com", "kamutiv.com", "www.kamutiv.com", "offline.kamutiv.com"]
+}
+
 # --- kamutiv.com records that point at the distribution ---------------------
 # Keys match the import IDs: <name>_<type>.
 
 locals {
+  cloudfront_alias = {
+    name = aws_cloudfront_distribution.site.domain_name
+    zone = aws_cloudfront_distribution.site.hosted_zone_id
+  }
+
   kamutiv_records = {
     # The apex aliases offline.kamutiv.com, which aliases CloudFront.
     "kamutiv.com_A" = {
       name       = "kamutiv.com"
+      type       = "A"
       alias_name = "offline.kamutiv.com"
       alias_zone = aws_route53_zone.kamutiv.zone_id
     }
     "offline.kamutiv.com_A" = {
       name       = "offline.kamutiv.com"
-      alias_name = aws_cloudfront_distribution.site.domain_name
-      alias_zone = aws_cloudfront_distribution.site.hosted_zone_id
+      type       = "A"
+      alias_name = local.cloudfront_alias.name
+      alias_zone = local.cloudfront_alias.zone
+    }
+    # New in Phase 2: www.kamutiv.com had no record.
+    "www.kamutiv.com_A" = {
+      name       = "www.kamutiv.com"
+      type       = "A"
+      alias_name = local.cloudfront_alias.name
+      alias_zone = local.cloudfront_alias.zone
+    }
+    "www.kamutiv.com_AAAA" = {
+      name       = "www.kamutiv.com"
+      type       = "AAAA"
+      alias_name = local.cloudfront_alias.name
+      alias_zone = local.cloudfront_alias.zone
     }
   }
 }
@@ -37,11 +67,29 @@ resource "aws_route53_record" "kamutiv" {
 
   zone_id = aws_route53_zone.kamutiv.zone_id
   name    = each.value.name
-  type    = "A"
+  type    = each.value.type
 
   alias {
     name                   = each.value.alias_name
     zone_id                = each.value.alias_zone
+    evaluate_target_health = false
+  }
+}
+
+# setsunaya.com and www.setsunaya.com point at the distribution
+# (IPv6 is on, so A and AAAA).
+resource "aws_route53_record" "setsunaya" {
+  for_each = {
+    for p in setproduct(["setsunaya.com", "www.setsunaya.com"], ["A", "AAAA"]) : "${p[0]}_${p[1]}" => p
+  }
+
+  zone_id = aws_route53_zone.setsunaya.zone_id
+  name    = each.value[0]
+  type    = each.value[1]
+
+  alias {
+    name                   = local.cloudfront_alias.name
+    zone_id                = local.cloudfront_alias.zone
     evaluate_target_health = false
   }
 }
@@ -53,26 +101,39 @@ resource "aws_route53_record" "kamutiv" {
 
 # --- Certificate (us-east-1, for CloudFront) --------------------------------
 
+# Changing the names forces a new certificate. create_before_destroy issues
+# and validates the new one, moves CloudFront to it, then deletes the old one.
 resource "aws_acm_certificate" "site" {
-  domain_name               = "offline.kamutiv.com"
-  subject_alternative_names = ["kamutiv.com", "offline.kamutiv.com"]
+  domain_name               = local.primary
+  subject_alternative_names = [for n in local.names : n if n != local.primary]
   validation_method         = "DNS"
-  key_algorithm             = "RSA_2048"
 
-  options {
-    certificate_transparency_logging_preference = "ENABLED"
+  lifecycle {
+    create_before_destroy = true
   }
+}
 
-  tags = {
-    static-site = "true"
-  }
+resource "aws_route53_record" "cert_validation" {
+  for_each = { for o in aws_acm_certificate.site.domain_validation_options : o.domain_name => o }
+
+  zone_id         = endswith(each.key, "setsunaya.com") ? aws_route53_zone.setsunaya.zone_id : aws_route53_zone.kamutiv.zone_id
+  name            = each.value.resource_record_name
+  type            = each.value.resource_record_type
+  records         = [each.value.resource_record_value]
+  ttl             = 300
+  allow_overwrite = true # the kamutiv.com validation records already exist
+}
+
+resource "aws_acm_certificate_validation" "site" {
+  certificate_arn         = aws_acm_certificate.site.arn
+  validation_record_fqdns = [for r in aws_route53_record.cert_validation : r.fqdn]
 }
 
 # --- CloudFront distribution ------------------------------------------------
 
 resource "aws_cloudfront_distribution" "site" {
   enabled             = true
-  aliases             = ["kamutiv.com", "offline.kamutiv.com"]
+  aliases             = local.names
   default_root_object = "index.html"
   http_version        = "http2"
   is_ipv6_enabled     = true
@@ -131,7 +192,7 @@ resource "aws_cloudfront_distribution" "site" {
   }
 
   viewer_certificate {
-    acm_certificate_arn      = aws_acm_certificate.site.arn
+    acm_certificate_arn      = aws_acm_certificate_validation.site.certificate_arn
     ssl_support_method       = "sni-only"
     minimum_protocol_version = "TLSv1.2_2021"
   }
