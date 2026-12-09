@@ -85,6 +85,26 @@ POST actions: `save_item`, `done`, `undo_done`, `archive`, `delete_item`.
 Item shape and recurrence rules are documented above `CHECKLIST_FILE` in
 `lambda_function.py`.
 
+### Ideas (not built yet)
+
+- **OBE for one-offs.** A one-off can end without being done: "overtaken
+  by events" (the return window closed, someone else handled it). Use the
+  term OBE itself. It's a second way to close a one-off, next to checking
+  it off, and must not look like failure: no ✕, no red, and not a flat
+  "disabled" gray either. Directions to try:
+  - its own calm tone (dusk lavender or soft slate-blue), distinct from
+    the green "done" but just as settled;
+  - a "let it go" motion: the row drifts up and fades out, instead of the
+    check burst;
+  - a gentle glyph (a small wave or an open ring) in place of the check;
+  - in Archived and History it reads "OBE · Dec 9" in that same tone.
+  Data: record it apart from `done` (e.g. `obe_at` timestamp), so History
+  can show it without counting it as a completion. Undo brings it back,
+  like a one-off check-off.
+- **Checklist ↔ energy.** Show the current energy running total while
+  choosing what to do (from the original plan). Timestamps on both are
+  UTC so they can be lined up.
+
 ## Energy check-in (`/energy`)
 
 Quick check-ins of how connected I feel, compared to the last one: a step
