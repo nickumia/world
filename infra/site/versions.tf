@@ -13,7 +13,7 @@ terraform {
     organization = "kamutiv"
 
     workspaces {
-      name = "world_domains"
+      name = "world-domains"
     }
   }
 }
