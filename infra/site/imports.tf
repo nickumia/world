@@ -14,16 +14,6 @@ import {
 }
 
 import {
-  to = aws_route53domains_registered_domain.kamutiv
-  id = "kamutiv.com"
-}
-
-import {
-  to = aws_route53domains_registered_domain.setsunaya
-  id = "setsunaya.com"
-}
-
-import {
   to = aws_acm_certificate.site
   id = var.certificate_arn
 }

@@ -22,10 +22,6 @@ provider "aws" {
   # CloudFront certificates and Route 53 Domains both live in us-east-1.
   region = "us-east-1"
 
-  default_tags {
-    tags = {
-      Project   = "Site"
-      ManagedBy = "Terraform"
-    }
-  }
+  # No default_tags yet: Phase 1 must not change anything, and tagging
+  # would update every resource. Add Project = "Site" in Phase 2.
 }
