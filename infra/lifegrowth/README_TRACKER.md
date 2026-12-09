@@ -42,7 +42,7 @@ One-time setup:
 
 1. **Google Cloud Console → APIs & Services → Credentials → Create
    credentials → OAuth client ID → Web application.** Under *Authorized
-   JavaScript origins* add `https://kamutiv.com`, plus any other host the site
+   JavaScript origins* add `https://setsunaya.com`, plus any other host the site
    is served from, and `http://localhost:4321` for `npm run dev`. No redirect
    URIs are needed. If asked, set up the OAuth consent screen as *External*
    with only the basic scopes (`openid`, `email`, `profile`).

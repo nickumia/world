@@ -27,7 +27,7 @@ Nothing here ever sends email. You send the materials yourself.
 | Signed ticket from the form's GET must come back 3 s to 4 h later, for the same talk | lambda (`TICKET_SECRET`) |
 | Hidden honeypot field: if it's filled in, the request looks successful and nothing is stored | lambda + form |
 | Email format, 254-char email, 100-char name, 2 KB body | lambda |
-| Browser calls only from kamutiv.com (+ localhost) | CORS (`cors_origins`) |
+| Browser calls only from setsunaya.com and, until it retires, kamutiv.com (+ localhost) | CORS (`cors_origins`) |
 | A repeat sign-up looks the same as a new one (no checking who is on a list) | lambda |
 | Emails never logged; logs kept 30 days | lambda + log group |
 

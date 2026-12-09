@@ -13,7 +13,7 @@ import '../styles/global.css';
 import '../styles/content.css'; // post-content styles, after global so they win
 
 interface Props {
-  /** Page name, e.g. "NLP" -> "NLP | Kamutiv Tech". Omit for the bare brand. */
+  /** Page name, e.g. "NLP" -> "NLP | Setsuna". Omit for the bare brand. */
   title?: string;
   /**
    * utterances thread key (its GitHub issue title). Defaults to "[/url-path]".
@@ -41,7 +41,7 @@ const versioned = (file: string) => {
   }
 };
 
-const docTitle = title ? `${title} | Kamutiv Tech` : 'Kamutiv Tech';
+const docTitle = title ? `${title} | Setsuna` : 'Setsuna';
 // Home is "/index": GitHub's issue search ignores punctuation, so "[/]" could never be found again.
 const path = Astro.url.pathname.replace(/(\/index)?(\.html)?\/?$/, '') || '/index';
 const issueTerm = commentsKey ?? `[${path}]`;
@@ -72,7 +72,7 @@ const year = new Date().getFullYear();
     </div>
 
     <footer class="site-footer">
-      <h6>Kamutiv Technologies™<br />{year}</h6>
+      <h6>Setsuna<br />{year}</h6>
       <p><a href="/privacy">Privacy Policy</a> <span class="footer-quiet">· <a href="/tools">Tools</a></span></p>
     </footer>
 

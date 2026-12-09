@@ -1,5 +1,5 @@
 {
-  "name": "kamutiv-site",
+  "name": "setsuna-site",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.23.4" },

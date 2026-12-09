@@ -25,7 +25,7 @@ const extensionlessTools = {
 // scripts/deploy.sh uploads them to S3 without the .html suffix and with a
 // text/html content type, matching the extensionless URLs the site uses today.
 export default defineConfig({
-  site: 'https://kamutiv.com',
+  site: 'https://setsunaya.com',
   srcDir: './web',
   publicDir: './public',
   outDir: './dist',

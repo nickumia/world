@@ -1,4 +1,4 @@
-# Email sign-ups for talks (kamutiv.com/talk?t=<slug>), managed from the
+# Email sign-ups for talks (setsunaya.com/talk?t=<slug>), managed from the
 # private /talks tool. See README.md. Nothing here can reach the lifegrowth
 # data bucket: separate role, separate state.
 

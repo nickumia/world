@@ -26,7 +26,7 @@ function navbar() {
   ).join('');
   return (
     `<header class="flex items-center justify-between min-h-16 px-6 text-white shadow-md" style="background:#c7a97b">` +
-    `<a href="/" class="text-xl font-medium text-white no-underline">Kamutiv Tech</a>` +
+    `<a href="/" class="text-xl font-medium text-white no-underline">Setsuna</a>` +
     `<nav class="flex">${links}</nav></header>`
   );
 }

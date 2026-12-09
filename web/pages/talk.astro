@@ -1,5 +1,5 @@
 ---
-// Public sign-up form for a talk: kamutiv.com/talk?t=<slug>, usually reached
+// Public sign-up form for a talk: setsunaya.com/talk?t=<slug>, usually reached
 // from a QR code on the last slide. People leave their email to get the
 // talk's materials. Talks and their lists are managed on /talks (private);
 // the API is infra/email-query. One static page serves every talk, so a new
@@ -49,7 +49,7 @@ const endpoint = (process.env.EMAIL_QUERY_ENDPOINT || 'http://localhost:5000').r
         const data = await res.json();
         if (!res.ok) { $('talk-title').textContent = 'Talk not found'; say(data.error || 'Something went wrong.', 'error'); return; }
         $('talk-title').textContent = data.title;
-        document.title = data.title + ' | Kamutiv Tech';
+        document.title = data.title + ' | Setsuna';
         if (!data.open) { say('Sign-ups for this talk are closed.', 'error'); return; }
         ticket = data.ticket; ticketAt = Date.now();
         form.hidden = false;

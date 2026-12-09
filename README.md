@@ -1,6 +1,6 @@
 [![Deploy](https://github.com/nickumia/world/actions/workflows/update_offline.yml/badge.svg)](https://github.com/nickumia/world/actions/workflows/update_offline.yml)
 
-# kamutiv.com
+# setsunaya.com
 
 Personal site: posts, travel, the SpiritualTech road trip, resume, and the
 archived PLaN / NLP research. Static [Astro](https://astro.build) build
@@ -57,7 +57,7 @@ order: 458              # home list position: 1 = oldest; use the newest post's 
 ```
 
 It shows up at `/<slug>` and in the home page "Explore More" list. The tab
-title is `My Post ✨ | Kamutiv Tech`. Its utterances comment thread is keyed on
+title is `My Post ✨ | Setsuna`. Its utterances comment thread is keyed on
 the URL path (`[/<slug>]`), so renaming or moving the file starts a new thread;
 set `comments_key:` to the old issue's title to keep one. Featured
 tiles on the home page live in `web/data/featured.ts`.

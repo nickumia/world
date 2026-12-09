@@ -17,7 +17,7 @@ variable "allowed_emails" {
 variable "cors_origins" {
   description = "Sites allowed to call the API from a browser"
   type        = list(string)
-  default     = ["https://kamutiv.com", "https://www.kamutiv.com", "http://localhost:4321"]
+  default     = ["https://setsunaya.com", "https://kamutiv.com", "https://www.kamutiv.com", "http://localhost:4321"]
 }
 
 # Whole-API limits (API Gateway HTTP APIs throttle per stage, not per caller).
