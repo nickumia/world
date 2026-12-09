@@ -42,8 +42,9 @@ resource "aws_s3_bucket_lifecycle_configuration" "data" {
 
 # ------------------------------------------------------------------ email (SES)
 # The domain is verified with DKIM records in its Route 53 zone. While the
-# account is in the SES sandbox, every recipient must also be verified: AWS
-# emails each one a link to click once.
+# account is in the SES sandbox, every recipient must also be verified (AWS
+# emails each one a link to click once). That happens outside Terraform; see
+# the removed block below and README.md.
 
 data "aws_route53_zone" "site" {
   name = var.domain
@@ -62,9 +63,18 @@ resource "aws_route53_record" "dkim" {
   records = ["${aws_sesv2_email_identity.domain.dkim_signing_attributes[0].tokens[count.index]}.dkim.amazonses.com"]
 }
 
-resource "aws_sesv2_email_identity" "recipient" {
-  count          = nonsensitive(length(var.recipients))
-  email_identity = var.recipients[count.index]
+# Recipients are never Terraform resources. An SES email identity's ID is the
+# address itself, and Terraform prints resource IDs ("Creation complete
+# [id=...]", "Refreshing state... [id=...]") in the CI log, which is public.
+# `sensitive` hides a variable's value, not an ID built from it. This forgets
+# the identities created by the first apply without deleting them in AWS, so
+# a pending verification still works.
+removed {
+  from = aws_sesv2_email_identity.recipient
+
+  lifecycle {
+    destroy = false
+  }
 }
 
 # ------------------------------------------------------------------ lambda

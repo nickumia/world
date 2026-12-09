@@ -90,10 +90,24 @@ setup, before the first PR plan:
 
 After the first apply:
 
-- **Each recipient gets an "Amazon Web Services – Email Address Verification
-  Request" email and must click the link once.** The account is assumed to be
-  in the SES sandbox, which can only send to verified addresses. Warn the
-  recipient so it doesn't look like spam.
+- **Verify each recipient, by hand, not in Terraform.** While the account is
+  in the SES sandbox, SES only sends to verified addresses, so until a
+  recipient clicks their link the send fails and no email goes out. Run this
+  locally (never in CI):
+  ```
+  aws sesv2 create-email-identity --email-identity '<address>'   # sends the link
+  aws sesv2 get-email-identity --email-identity '<address>' \
+    --query VerifiedForSendingStatus                              # true once clicked
+  ```
+  The recipient gets an "Amazon Web Services – Email Address Verification
+  Request" email and must click the link once. Warn them so it doesn't look
+  like spam. Alternatively, request SES production access (SES console →
+  Account dashboard), after which any address works and this step goes away.
+- **Never make an address part of a Terraform resource.** Resource IDs show
+  up in the CI log, which is public, and `sensitive` doesn't hide them. The
+  first apply did exactly that with SES recipient identities. The `removed`
+  block in `main.tf` keeps them out of state now. If a log ever shows an
+  address, delete it: `gh api -X DELETE repos/<owner>/<repo>/actions/runs/<run id>/logs`.
 - DKIM for `setsunaya.com` usually verifies within an hour (up to 72 h).
 - Test without waiting for 9am:
   ```
