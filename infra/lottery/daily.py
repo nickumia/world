@@ -11,6 +11,7 @@ Local preview, no AWS needed:
 import concurrent.futures
 import datetime as dt
 import gzip
+import hashlib
 import html
 import json
 import logging
@@ -348,19 +349,39 @@ def render(subject, overview, sections):
             layout.render_html(subject, overview, sections, FOOTER))
 
 
-def send(subject, text, html_body):
+def recipient_key(address):
+    """Stands in for an address in the bucket and the logs, which never hold one."""
+    return hashlib.sha256(address.strip().lower().encode()).hexdigest()[:12]
+
+
+def send(subject, text, html_body, skip=()):
+    """Send to each recipient on its own, so one bad address (say, not yet
+    verified while SES is in its sandbox) doesn't stop the others.
+    Returns the keys that got it and the keys that failed."""
     import boto3
+    from botocore.exceptions import ClientError
     ses = boto3.client("sesv2")
+    done, failed = [], []
     for to in [a.strip() for a in os.environ["RECIPIENTS"].split(",") if a.strip()]:
-        ses.send_email(
-            FromEmailAddress=os.environ["SENDER"],
-            Destination={"ToAddresses": [to]},  # one at a time: nobody sees the others
-            Content={"Simple": {
-                "Subject": {"Data": subject, "Charset": "UTF-8"},
-                "Body": {"Text": {"Data": text, "Charset": "UTF-8"},
-                         "Html": {"Data": html_body, "Charset": "UTF-8"}},
-            }},
-        )
+        key = recipient_key(to)
+        if key in skip:
+            continue
+        try:
+            ses.send_email(
+                FromEmailAddress=os.environ["SENDER"],
+                Destination={"ToAddresses": [to]},  # one at a time: nobody sees the others
+                Content={"Simple": {
+                    "Subject": {"Data": subject, "Charset": "UTF-8"},
+                    "Body": {"Text": {"Data": text, "Charset": "UTF-8"},
+                             "Html": {"Data": html_body, "Charset": "UTF-8"}},
+                }},
+            )
+            done.append(key)
+        except ClientError as err:
+            # The error message repeats the address, so log only its code.
+            log.error("send to recipient %s failed: %s", key, err.response["Error"]["Code"])
+            failed.append(key)
+    return done, failed
 
 
 def lambda_handler(event, context):
@@ -369,18 +390,26 @@ def lambda_handler(event, context):
     dry_run = bool(event.get("dry_run"))
     store = Store(bucket=os.environ["BUCKET"])
     marker = f"sent/{today}.json"
-    if not event.get("force") and not dry_run and store.get(marker):
+    # Who already has today's email, so a retry only goes to the rest.
+    done = [] if event.get("force") else (store.get(marker) or {}).get("done", [])
+    expected = {recipient_key(a) for a in os.environ["RECIPIENTS"].split(",") if a.strip()}
+    if not dry_run and expected <= set(done):
         log.info("already sent for %s", today)
         return {"sent": False, "reason": "already sent"}
     subject, overview, sections, problems = build(today, store, dry_run)
     text, html_body = render(subject, overview, sections)
     if dry_run:
         return {"subject": subject, "text": text, "problems": problems}
-    send(subject, text, html_body)
-    store.put(marker, {"subject": subject, "problems": problems,
+    sent_now, failed = send(subject, text, html_body, skip=set(done))
+    done += sent_now
+    store.put(marker, {"subject": subject, "problems": problems, "done": done,
                        "at": dt.datetime.now(dt.timezone.utc).isoformat()})
     # Gmail clips anything over about 102 KB behind a "[Message clipped]" link.
-    log.info("sent %r (%d KB), problems: %s", subject, len(html_body) // 1024, problems)
+    log.info("sent %r (%d KB) to %d, failed %d, problems: %s",
+             subject, len(html_body) // 1024, len(sent_now), len(failed), problems)
+    if failed:
+        # Fail the run so it shows as an error; the retry skips whoever got it.
+        raise RuntimeError(f"{len(failed)} recipient(s) failed: {', '.join(failed)}")
     return {"sent": True, "subject": subject, "problems": problems}
 
 

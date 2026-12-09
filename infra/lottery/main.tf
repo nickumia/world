@@ -127,7 +127,8 @@ resource "aws_iam_role_policy" "daily" {
   })
 }
 
-# Created here (not by the lambda) so logs expire. Addresses are never logged.
+# Created here (not by the lambda) so logs expire. Addresses are never logged
+# (recipients appear as a short hash, recipient_key in daily.py).
 resource "aws_cloudwatch_log_group" "daily" {
   name              = "/aws/lambda/daily_numbers"
   retention_in_days = 14

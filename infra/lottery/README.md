@@ -101,7 +101,15 @@ After the first apply:
   ```
   The recipient gets an "Amazon Web Services – Email Address Verification
   Request" email and must click the link once. Warn them so it doesn't look
-  like spam. Alternatively, request SES production access (SES console →
+  like spam. **The link expires after 24 hours.** To send a new one, delete
+  the identity and create it again:
+  ```
+  aws sesv2 delete-email-identity --email-identity '<address>'
+  aws sesv2 create-email-identity --email-identity '<address>'
+  ```
+  Until then, each 9am run sends to everyone verified and fails for the rest
+  (logged by a short hash, never the address). Its retry only goes to the
+  ones that failed, so nobody gets the same day's email twice. Alternatively, request SES production access (SES console →
   Account dashboard), after which any address works and this step goes away.
 - **Never make an address part of a Terraform resource.** Resource IDs show
   up in the CI log, which is public, and `sensitive` doesn't hide them. The
