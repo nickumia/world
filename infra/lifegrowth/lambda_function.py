@@ -447,6 +447,8 @@ def handle_nutrition(event, headers):
 #               {type: once}                one-off reminder: shown at the top
 #                                           until checked off, which archives
 #                                           it (undo brings it back)
+#   obe_at: one-offs only, set when one is let go as OBE ("overtaken by
+#           events"): closed and archived without counting as done
 #               {type: window, from: F, to: T}
 #                   monthly window from day F (1..28, or -1 = last day, -2 =
 #                   second to last, ...) to day T (1..31, clamped to the
@@ -561,11 +563,26 @@ def apply_checklist_action(doc, body):
         if item['recurrence']['type'] == 'once' and not item['done']:
             item['archived'] = False    # undoing a one-off brings it back
 
+    elif action == 'obe':
+        # Let a one-off go ("overtaken by events"), or take that back.
+        item = _find_item(doc, body.get('item_id'))
+        if item['recurrence']['type'] != 'once':
+            raise ValueError('Only one-offs can be marked OBE')
+        if body.get('obe') is False:
+            item.pop('obe_at', None)
+            item['archived'] = False
+        else:
+            item['obe_at'] = _now_iso()
+            item['archived'] = True
+
     elif action == 'archive':
         archived = body.get('archived')
         if not isinstance(archived, bool):
             raise ValueError('archived must be true or false')
-        _find_item(doc, body.get('item_id'))['archived'] = archived
+        item = _find_item(doc, body.get('item_id'))
+        item['archived'] = archived
+        if not archived:
+            item.pop('obe_at', None)    # back in play, so no longer OBE
 
     elif action == 'delete_item':
         item = _find_item(doc, body.get('item_id'))

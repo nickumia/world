@@ -10,7 +10,8 @@
         /* Fresh = recently done. Nothing here signals "late": open items
            just sort higher. */
         :root { --fresh: #6fae78; --fresh-bg: #edf6ee;
-                --sand: #c7a97b; --page: #faf7f2; }
+                --sand: #c7a97b; --page: #faf7f2;
+                --obe: #8a83bd; --obe-bg: #f2f0fa; }
         body { background: var(--page); }
         .card { background: #fff; border: 1px solid #ece6dc; border-radius: .75rem; }
         .row { display: flex; align-items: center; gap: .85rem; padding: .8rem 1rem; transition: background .5s; }
@@ -55,7 +56,20 @@
         details > summary::-webkit-details-marker { display: none; }
         details[open] > summary .caret { transform: rotate(90deg); }
         .caret { display: inline-block; transition: transform .15s; color: #a8a29e; }
-        @media (prefers-reduced-motion: reduce) { .check.pop, .check.pop::after, .spark { animation: none; } }
+        /* OBE ("overtaken by events"): a calm dusk tone, a wave, and the row drifts off. */
+        .obe-btn { flex: none; font-size: .72rem; font-weight: 600; letter-spacing: .04em; color: var(--obe);
+                   border: 1px solid #ddd9ef; background: #fff; border-radius: 999px; padding: .2rem .6rem;
+                   transition: background .2s, border-color .2s; }
+        .obe-btn:hover { background: var(--obe-bg); border-color: var(--obe); }
+        .obe-mark { flex: none; width: 2.1rem; height: 2.1rem; border-radius: 999px; display: grid; place-items: center;
+                    background: var(--obe-bg); border: 2px solid #d9d5f0; }
+        .obe-mark svg { width: 1.15rem; height: 1.15rem; stroke: var(--obe); stroke-width: 2.2; fill: none; stroke-linecap: round; }
+        .obe-tag { color: var(--obe); }
+        .row.let-go { background: var(--obe-bg); animation: drift .8s ease-in forwards; }
+        @keyframes drift { 0% { opacity: 1; transform: translateY(0); }
+                           30% { opacity: 1; transform: translateY(-2px); }
+                           100% { opacity: 0; transform: translateY(-14px); filter: blur(1.5px); } }
+        @media (prefers-reduced-motion: reduce) { .check.pop, .check.pop::after, .spark, .row.let-go { animation: none; } }
     </style>
 </head>
 <body class="min-h-screen text-stone-800">
@@ -289,6 +303,9 @@
             </div>`;
         }
 
+        const waveSvg = '<svg viewBox="0 0 24 24"><path d="M3 13c2.2-3 4.3-3 6.5 0s4.3 3 6.5 0 3-3 5 -1"/></svg>';
+        const shortDate = (ts) => new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
         function onceRow(it) {
             return `<div class="row" data-id="${it.id}">
                 <button class="check" data-check="${it.id}" aria-label="Check off ${esc(it.name)}">${checkSvg}</button>
@@ -297,6 +314,7 @@
                     <div class="text-sm text-stone-500">${esc(standing(it).text)}</div>
                     ${it.notes ? `<div class="text-xs text-stone-500 mt-0.5 truncate">${esc(it.notes)}</div>` : ''}
                 </div>
+                <button class="obe-btn" data-obe="${it.id}" title="Overtaken by events: let it go without doing it" aria-label="Let ${esc(it.name)} go (OBE)">OBE</button>
                 <button class="p-2 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
             </div>`;
         }
@@ -359,8 +377,10 @@
             $('archived-wrap').classList.toggle('hidden', !archived.length);
             $('archived-count').textContent = archived.length;
             $('archived').innerHTML = archived.sort((a, b) => a.name.localeCompare(b.name)).map((it) =>
-                `<div class="row"><div class="flex-1 text-stone-600">${esc(it.name)}${it.recurrence.type === 'once' && it.done.length
-                    ? ` <span class="text-xs text-stone-400">· one-off, done ${new Date(it.done[it.done.length - 1]).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span>` : ''}</div>
+                `<div class="row"><div class="flex-1 text-stone-600">${esc(it.name)}${it.recurrence.type === 'once' && it.obe_at
+                    ? ` <span class="text-xs obe-tag">· OBE ${shortDate(it.obe_at)}</span>`
+                    : it.recurrence.type === 'once' && it.done.length
+                    ? ` <span class="text-xs text-stone-400">· one-off, done ${shortDate(it.done[it.done.length - 1])}</span>` : ''}</div>
                  <button class="text-sm px-3 py-1 rounded-md hover:bg-stone-100" data-unarchive="${it.id}">Unarchive</button>
                  <button class="p-2 rounded-md text-stone-400 hover:text-stone-700" data-edit="${it.id}" aria-label="Edit">✎</button></div>`).join('');
 
@@ -378,9 +398,11 @@
                 .map((it) => `<option value="${it.id}">${esc(it.name)}${it.archived ? ' (archived)' : ''}</option>`).join('');
             sel.value = items.some((it) => it.id === keep) ? keep : '';
             const rows = items.filter((it) => !sel.value || it.id === sel.value)
-                .flatMap((it) => it.done.map((ts) => ({ it, time: new Date(ts) })))
+                .flatMap((it) => [...it.done.map((ts) => ({ it, time: new Date(ts) })),
+                                  ...(it.obe_at ? [{ it, time: new Date(it.obe_at), obe: true }] : [])])
                 .sort((a, b) => b.time - a.time);
-            $('history-count').textContent = rows.length ? plural(rows.length, 'check-off') : '';
+            const nObe = rows.filter((r) => r.obe).length, nDone = rows.length - nObe;
+            $('history-count').textContent = [nDone && plural(nDone, 'check-off'), nObe && `${nObe} OBE`].filter(Boolean).join(' · ');
             const days = new Map();
             rows.forEach((r) => {
                 const k = r.time.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
@@ -389,8 +411,8 @@
             $('history').innerHTML = rows.length ? [...days].map(([day, list]) => `
                 <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500 mt-5 mb-2">${esc(day)}</h3>
                 <div class="card">${list.map((r) => `
-                    <div class="row"><span class="check on" aria-hidden="true">${checkSvg}</span>
-                        <div class="flex-1 min-w-0 font-medium text-stone-800 truncate">${esc(r.it.name)}</div>
+                    <div class="row">${r.obe ? `<span class="obe-mark" aria-hidden="true">${waveSvg}</span>` : `<span class="check on" aria-hidden="true">${checkSvg}</span>`}
+                        <div class="flex-1 min-w-0 font-medium text-stone-800 truncate">${esc(r.it.name)}${r.obe ? ' <span class="text-xs font-semibold obe-tag">OBE</span>' : ''}</div>
                         <span class="text-sm text-stone-500">${r.time.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span></div>`).join('')}
                 </div>`).join('')
                 : '<p class="text-center text-stone-500 py-10">Nothing checked off here yet.</p>';
@@ -446,6 +468,18 @@
                 setTimeout(render, 750);
             } catch (e) { showStatus(e.message); render(); }
         }
+        // OBE: the row drifts up and fades, then the item rests in Archived.
+        async function letGo(id, btn) {
+            const it = items.find((x) => x.id === id);
+            btn.closest('.row')?.classList.add('let-go');
+            try {
+                await call({ action: 'obe', item_id: id, obe: true });
+                toast(`Let go: ${it.name} (OBE)`, async () => {
+                    try { await call({ action: 'obe', item_id: id, obe: false }); render(); } catch (e) { showStatus(e.message); }
+                });
+                setTimeout(render, 800);
+            } catch (e) { showStatus(e.message); render(); }
+        }
         async function undo(id, at) {
             try { await call({ action: 'undo_done', item_id: id, at }); render(); }
             catch (e) { showStatus(e.message); }
@@ -455,6 +489,7 @@
             const t = e.target.closest('button');
             if (!t) return;
             if (t.dataset.check) checkOff(t.dataset.check, t);
+            else if (t.dataset.obe) letGo(t.dataset.obe, t);
             else if (t.dataset.edit) openEditor(items.find((x) => x.id === t.dataset.edit));
             else if (t.dataset.unarchive) call({ action: 'archive', item_id: t.dataset.unarchive, archived: false }).then(render, (err) => showStatus(err.message));
             else if (t.dataset.view) { prefs.view = t.dataset.view; savePrefs(); render(); }
