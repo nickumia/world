@@ -17,8 +17,10 @@ function handler(event) {
   }
   var location = 'https://setsunaya.com' + request.uri + (parts.length ? '?' + parts.join('&') : '');
   return {
-    statusCode: 302, // switch to 301 / Moved Permanently once it's verified
-    statusDescription: 'Found',
+    // Permanent: browsers cache this indefinitely. Search Console's change of
+    // address needs it. Verified as a 302 first (Phase 3).
+    statusCode: 301,
+    statusDescription: 'Moved Permanently',
     headers: { location: { value: location } }
   };
 }
