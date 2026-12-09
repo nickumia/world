@@ -222,6 +222,10 @@
 
         // ---- Totals
         function dayTotals(dayData) {
+            return totalsOf(Object.entries(dayData?.entries || {}).map(([id, e]) => ({ id, per: e.per || {}, servings: e.servings })));
+        }
+        // Totals of [{id, per, servings}] (a day's entries, or chunks of a window).
+        function totalsOf(list) {
             const t = Object.fromEntries(NUTRIENTS.map(([k]) => [k, 0]));
             // Worst-case oxalate: each item at its oxalate_max_mg (tofu varies a
             // lot). Entries logged before an item had a max use the item's
@@ -230,11 +234,10 @@
             // Added sugar isn't shown as its own number; it decides sugar's color.
             // Entries logged before an item had it use the item's current value.
             let added = 0;
-            for (const [id, e] of Object.entries(dayData?.entries || {})) {
-                const per = e.per || {};
-                for (const [k, v] of Object.entries(per)) if (k in t) t[k] += v * e.servings;
-                t.oxalate_worst_mg += oxWorstPer(id, per) * e.servings;
-                added += addedSugarPer(id, per) * e.servings;
+            for (const { id, per, servings } of list) {
+                for (const [k, v] of Object.entries(per)) if (k in t) t[k] += v * servings;
+                t.oxalate_worst_mg += oxWorstPer(id, per) * servings;
+                added += addedSugarPer(id, per) * servings;
             }
             t.added_sugar_g = added;
             return t;
@@ -768,19 +771,35 @@
             }
             return out;
         }
+        // HP on today is a rolling 24 h, so it doesn't reset to 0 at midnight:
+        // timed chunks in the last 24 h, today's untimed entries in full, and
+        // yesterday's untimed entries scaled by how much of yesterday is still
+        // in the window. Past days use that day's totals.
+        function rollingTotals() {
+            const now = Date.now(), from = now - 24 * HOUR, today = localDate(new Date()), y = shiftDay(today, -1);
+            const midnight = new Date(today + 'T00:00:00').getTime(), yShare = Math.max(0, (midnight - from) / (24 * HOUR));
+            const list = [];
+            for (const d of [y, today]) {
+                const { timed, untimed } = dayChunks(d);
+                list.push(...timed.filter((c) => c.t > from && c.t <= now));
+                list.push(...untimed.map((c) => (d === today ? c : { ...c, servings: c.servings * yShare })));
+            }
+            return totalsOf(list);
+        }
         let hpOpen = false;
         try { hpOpen = localStorage.getItem('nutrition_totals_open') === '1'; } catch {}
-        function renderHp(totals, hints) {
+        function renderHp(dayTot, hints) {
+            const isToday = day === localDate(new Date());
+            const totals = isToday ? rollingTotals() : dayTot;
             const sc = hpScores(totals);
             const hp = sc.length ? Math.round((sc.reduce((a, x) => a + x.sc, 0) / sc.length) * 100) : 0;
             const fill = hp > 50 ? '#22c55e' : hp > 20 ? '#f5b70a' : '#ef4444';
             const over = sc.filter((x) => x.st === 'over');
             const low = sc.filter((x) => x.st === 'under').sort((a, b) => a.sc - b.sc).slice(0, 3);
-            const isToday = day === localDate(new Date());
             const tips = [hints.protein_g, isToday ? hints.fluid_oz : null].filter(Boolean);
             $('hp').innerHTML = `
                 <div class="flex items-center justify-between gap-2 mb-1.5">
-                    <span class="font-semibold text-gray-900">${isToday ? 'Today' : esc(day)}</span>
+                    <span class="font-semibold text-gray-900">${isToday ? 'Last 24 h' : esc(day)}</span>
                     <span class="flex flex-wrap justify-end gap-1">${over.map((x) => `<span class="px-1.5 py-0.5 rounded text-[11px] font-bold uppercase tracking-wide bg-red-600 text-white">${esc(x.label)} high</span>`).join('')}</span>
                 </div>
                 <div class="flex items-center gap-2" role="meter" aria-label="Day status" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${hp}">
@@ -802,7 +821,7 @@
             $('hp-toggle').onclick = () => {
                 hpOpen = !hpOpen;
                 try { localStorage.setItem('nutrition_totals_open', hpOpen ? '1' : '0'); } catch {}
-                renderHp(totals, hints);
+                renderHp(dayTot, hints);
             };
         }
 
