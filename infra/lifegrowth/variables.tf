@@ -11,13 +11,13 @@ variable "google_client_id" {
 }
 
 variable "allowed_emails" {
-  description = "Google accounts allowed to use the tracker. Set in the TF Cloud workspace, not in the repo."
+  description = "Owner Google accounts: full access to every tool. Invited members live in the users table instead. Set in the TF Cloud workspace, not in the repo."
   type        = list(string)
   sensitive   = true
 
   validation {
     condition     = length(var.allowed_emails) > 0
-    error_message = "Set at least one allowed email, or nobody can use the tracker."
+    error_message = "Set at least one owner email, or nobody can use the tracker."
   }
 }
 

@@ -94,6 +94,20 @@ jobs:
           fi
           echo "::add-mask::$AWS_ACCOUNT_ID"
 
+      # A stack with test_*.py files next to its lambda runs them first; a
+      # failure stops the plan/apply (e.g. lifegrowth's access rules).
+      - name: setup python
+        if: hashFiles(format('infra/{0}/test_*.py', matrix.stack)) != ''
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: unit tests
+        if: hashFiles(format('infra/{0}/test_*.py', matrix.stack)) != ''
+        run: |
+          pip install --quiet boto3
+          python -m unittest discover -p 'test_*.py' -v
+
       - name: setup terraform
         uses: hashicorp/setup-terraform@v3
         with:

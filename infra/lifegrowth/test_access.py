@@ -1,0 +1,139 @@
+"""Access rules for the tools lambda: python3 -m unittest infra/lifegrowth/test_access.py
+
+No AWS or Google calls: token verification, the users table and S3 are faked.
+"""
+import json
+import os
+import sys
+import unittest
+from unittest import mock
+
+from botocore.exceptions import ClientError
+
+sys.path.insert(0, os.path.dirname(__file__))
+os.environ.setdefault('AWS_DEFAULT_REGION', 'us-east-1')
+os.environ.update({'GOOGLE_CLIENT_ID': 'client', 'OWNER_EMAILS': 'owner@example.com', 'USERS_TABLE': 'users', 'S3_BUCKET_NAME': 'bucket'})
+import lambda_function as lf  # noqa: E402
+
+TOKENS = {  # token -> identity Google would return
+    'owner': {'email': 'owner@example.com', 'sub': 'o-1', 'name': 'Owner'},
+    'sam': {'email': 'sam@example.com', 'sub': 's-1', 'name': 'Sam'},
+    'sam-other-account': {'email': 'sam@example.com', 'sub': 's-2', 'name': 'Sam?'},
+    'pat': {'email': 'pat@example.com', 'sub': 'p-1', 'name': 'Pat'},
+    'stranger': {'email': 'who@example.com', 'sub': 'x-1', 'name': 'Who'},
+}
+
+
+class FakeTable:
+    def __init__(self, items):
+        self.items = {i['email']: dict(i) for i in items}
+        self.fail = False
+
+    def get_item(self, Key, **_):
+        if self.fail:
+            raise ClientError({'Error': {'Code': 'InternalServerError'}}, 'GetItem')
+        item = self.items.get(Key['email'])
+        return {'Item': dict(item)} if item else {}
+
+    def update_item(self, Key, ExpressionAttributeValues, **_):
+        item = self.items.get(Key['email'])
+        sub = ExpressionAttributeValues[':s']
+        if not item or (item.get('sub') and item['sub'] != sub):
+            raise ClientError({'Error': {'Code': 'ConditionalCheckFailedException'}}, 'UpdateItem')
+        item['sub'] = sub
+
+
+class AccessTest(unittest.TestCase):
+    def setUp(self):
+        lf._verified_tokens.clear()
+        lf._members.clear()
+        self.table = FakeTable([
+            {'email': 'sam@example.com', 'name': 'Sam', 'role': 'member', 'tools': ['nutrition']},
+            {'email': 'pat@example.com', 'name': 'Pat', 'role': 'member', 'tools': ['nutrition'], 'disabled': True},
+        ])
+        patches = [
+            mock.patch.object(lf, 'verify_google_token', side_effect=lambda t: dict(TOKENS[t], exp=4102444800) if t in TOKENS else None),
+            mock.patch.object(lf, 'users_table', return_value=self.table),
+            # Any S3 access means a request got past the access check.
+            mock.patch.object(lf, 's3', mock.Mock(**{'get_object.side_effect': AssertionError('S3 read'), 'put_object.side_effect': AssertionError('S3 write')})),
+        ]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def call(self, token, path='/nutrition', method='GET'):
+        event = {'httpMethod': method, 'resource': path, 'headers': {'Authorization': f'Bearer {token}'} if token else {}}
+        return lf.lambda_handler(event, None)
+
+    def status(self, *a, **k):
+        return self.call(*a, **k)['statusCode']
+
+    # -- who gets in
+    def test_no_token_is_401(self):
+        self.assertEqual(self.status(None), 401)
+
+    def test_bad_token_is_401(self):
+        self.assertEqual(self.status('forged'), 401)
+
+    def test_stranger_is_403(self):
+        self.assertEqual(self.status('stranger'), 403)
+
+    def test_disabled_member_is_403(self):
+        self.assertEqual(self.status('pat'), 403)
+
+    def test_unconfigured_fails_closed(self):
+        with mock.patch.object(lf, 'OWNER_EMAILS', set()):
+            self.assertEqual(self.status('owner'), 500)
+
+    def test_table_error_fails_closed(self):
+        self.table.fail = True
+        self.assertEqual(self.status('sam'), 503)
+
+    # -- what owners and members can reach
+    def test_owner_reaches_every_tool(self):
+        user, denied = lf.authenticate({'headers': {'Authorization': 'Bearer owner'}})
+        self.assertIsNone(denied)
+        self.assertEqual(user['role'], 'owner')
+        for tool in lf.TOOLS:
+            self.assertTrue(lf.can_use(user, tool), tool)
+
+    def test_member_cannot_reach_single_user_tools(self):
+        # nutrition is in Sam's tools but not yet multi-user safe: blocked
+        for path in ('/nutrition', '/checklist', '/energy', '/tracker'):
+            self.assertEqual(self.status('sam', path), 403, path)
+            self.assertEqual(self.status('sam', path, 'POST'), 403, path)
+
+    def test_member_reaches_only_listed_multi_user_tools(self):
+        with mock.patch.object(lf, 'MULTI_USER_TOOLS', frozenset({'nutrition', 'checklist'})):
+            user, _ = lf.authenticate({'headers': {'Authorization': 'Bearer sam'}})
+            self.assertTrue(lf.can_use(user, 'nutrition'))
+            self.assertFalse(lf.can_use(user, 'checklist'))   # safe, but not in Sam's tools
+            self.assertFalse(lf.can_use(user, 'energy'))
+
+    def test_tool_from_path(self):
+        self.assertEqual(lf.tool_for_path('/nutrition'), 'nutrition')
+        self.assertEqual(lf.tool_for_path('/tools/checklist/'), 'checklist')
+        self.assertEqual(lf.tool_for_path('/tracker'), 'tracker')
+        self.assertEqual(lf.tool_for_path('/nutrition-x'), 'tracker')   # not a lookalike match
+
+    # -- account binding
+    def test_first_sign_in_binds_account(self):
+        user, denied = lf.authenticate({'headers': {'Authorization': 'Bearer sam'}})
+        self.assertIsNone(denied)
+        self.assertEqual(user['sub'], 's-1')
+        self.assertEqual(self.table.items['sam@example.com']['sub'], 's-1')
+
+    def test_other_account_with_same_email_is_refused(self):
+        lf.authenticate({'headers': {'Authorization': 'Bearer sam'}})
+        lf._members.clear()
+        _, denied = lf.authenticate({'headers': {'Authorization': 'Bearer sam-other-account'}})
+        self.assertEqual(denied[0], 403)
+
+    def test_member_tool_list_ignores_unknown_tools(self):
+        self.table.items['sam@example.com']['tools'] = ['nutrition', 'admin']
+        user, _ = lf.authenticate({'headers': {'Authorization': 'Bearer sam'}})
+        self.assertEqual(user['tools'], ['nutrition'])
+
+
+if __name__ == '__main__':
+    unittest.main()

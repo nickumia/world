@@ -34,9 +34,10 @@ lambda keeps running either way because `/nutrition`, `/checklist` and
 Only allow-listed Google accounts can use the API. The pages (`/tracker`,
 `/analytics`) show a "Sign in with Google" bar and send the Google ID token as
 `Authorization: Bearer <token>`. The lambda checks it with Google's
-`tokeninfo` endpoint: the audience must be `google_client_id`, the email must
-be verified, and it must be in `allowed_emails`. If either is unset, every
-request is refused.
+`tokeninfo` endpoint: the audience must be `google_client_id` and the email
+must be verified. Then it decides who the person is and what they may use
+(see *Who can use what* below). If the client ID or the owner list is unset,
+every request is refused.
 
 One-time setup:
 
@@ -53,8 +54,43 @@ One-time setup:
    `GOOGLE_CLIENT_ID` = the same client ID. It's public by design, which is
    why it's a variable rather than a secret.
 
-The client ID only identifies the app. The allow-list is what restricts
-access.
+The client ID only identifies the app. The owner list and the users table are
+what restrict access.
+
+## Who can use what
+
+- **Owners** = `allowed_emails` (Terraform, passed to the lambda as
+  `OWNER_EMAILS`): every tool. They need no table entry, so a table problem
+  can't lock them out.
+- **Members** = items in the DynamoDB table `life-tracker-users`, keyed by
+  lowercased email: `{ email, name, role: "member", tools: ["nutrition"] }`.
+  On first sign-in the lambda stores the Google account ID (`sub`); after
+  that, a different Google account using the same email is refused.
+- **Per tool:** every request is mapped to its tool (`/nutrition`,
+  `/checklist`, `/energy`, else `/tracker`) and checked before any data is
+  read. A member only gets a tool that is in their `tools` **and** in
+  `MULTI_USER_TOOLS` in `lambda_function.py`, the tools that keep each
+  person's data separate. That set is empty until `/nutrition` moves to
+  per-user files (#186), so today members can sign in but reach nothing,
+  and no member can ever see an owner's single-user data by accident.
+- Anything unset or unreachable (table errors included) fails closed. Table
+  changes reach a warm lambda within ~60 s.
+- `test_access.py` pins these rules down; CI runs it before every plan or
+  apply of this stack (`python3 -m unittest discover -p 'test_*.py'` here,
+  with boto3 installed).
+
+### Adding a person
+
+1. Invite them (from the repo root, with AWS credentials):
+   `python3 infra/lifegrowth/manage_users.py add them@gmail.com --name Sam --tools nutrition`
+2. While the OAuth consent screen is in *Testing* mode (fine up to 100
+   people), add them as a test user: Google Cloud Console → APIs & Services →
+   OAuth consent screen → Audience → Test users.
+3. They sign in on the page. `manage_users.py list` shows them as
+   "signed in" once their account is bound.
+
+`manage_users.py disable|enable|remove` does the rest. Removing an invite
+leaves their data untouched.
 
 ## Nutrition checklist (`/nutrition`)
 

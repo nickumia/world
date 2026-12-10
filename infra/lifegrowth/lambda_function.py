@@ -19,20 +19,42 @@ TRACKER_ACCEPTS_ENTRIES = os.environ.get('TRACKER_ACCEPTS_ENTRIES', 'false').low
 
 # Google sign-in. Every non-OPTIONS request must carry
 #   Authorization: Bearer <Google ID token>
-# for one of ALLOWED_EMAILS (comma separated), issued to GOOGLE_CLIENT_ID.
-# If either is unset, all requests are refused (fail closed).
+# issued to GOOGLE_CLIENT_ID. Who may use what:
+#   - OWNER_EMAILS (comma separated; set from Terraform's allowed_emails):
+#     owners, every tool. No table entry needed, so owners can't be locked
+#     out by a table problem.
+#   - USERS_TABLE (DynamoDB, key = lowercased email): invited members. An item
+#     lists the tools they may use; their Google account ID (`sub`) is bound
+#     on first sign-in, and a different account with that email is refused.
+# A member can only reach a tool that is also in MULTI_USER_TOOLS, i.e. one
+# that keeps each person's data separate. Until a tool is converted, it stays
+# owner-only even if a member's item lists it, so nobody can see an owner's
+# data by accident. Anything unset or unreachable fails closed.
 GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '').strip()
-ALLOWED_EMAILS = {e.strip().lower() for e in os.environ.get('ALLOWED_EMAILS', '').split(',') if e.strip()}
+OWNER_EMAILS = {e.strip().lower() for e in (os.environ.get('OWNER_EMAILS') or os.environ.get('ALLOWED_EMAILS', '')).split(',') if e.strip()}
+USERS_TABLE = os.environ.get('USERS_TABLE', '').strip()
+TOOLS = ('nutrition', 'checklist', 'energy', 'tracker')
+MULTI_USER_TOOLS = frozenset()   # #186 adds 'nutrition' once its data is per-user
 TOKENINFO_URL = 'https://oauth2.googleapis.com/tokeninfo'
 GOOGLE_ISSUERS = ('accounts.google.com', 'https://accounts.google.com')
-_verified_tokens = {}  # token -> (email, exp); lives as long as the warm container
+_verified_tokens = {}  # token -> identity dict (with exp); lives as long as the warm container
+_members = {}          # email -> (item or None, fetched_at); short cache to spare the table
+MEMBER_CACHE_S = 60
+_users_table = None
+
+
+def users_table():
+    global _users_table
+    if _users_table is None and USERS_TABLE:
+        _users_table = boto3.resource('dynamodb').Table(USERS_TABLE)
+    return _users_table
 
 
 def verify_google_token(token):
-    """Return (email, exp) for a valid Google ID token, or None.
+    """Return {email, sub, name, exp} for a valid Google ID token, or None.
 
     Google's tokeninfo endpoint checks the signature and expiry; we check
-    the audience, issuer and verified email. Fine for a single-user tool.
+    the audience, issuer and verified email.
     """
     url = TOKENINFO_URL + '?' + urllib.parse.urlencode({'id_token': token})
     try:
@@ -45,44 +67,110 @@ def verify_google_token(token):
     if str(info.get('email_verified')).lower() != 'true':
         return None
     exp = int(info.get('exp', 0))
-    if exp <= time.time():
+    if exp <= time.time() or not info.get('sub') or not info.get('email'):
         return None
-    return info.get('email', '').lower(), exp
+    return {'email': info['email'].lower(), 'sub': str(info['sub']), 'name': info.get('name', ''), 'exp': exp}
+
+
+def get_member(email):
+    """The member item for an email (None if not invited). Raises on table errors."""
+    now = time.time()
+    hit = _members.get(email)
+    if hit and now - hit[1] < MEMBER_CACHE_S:
+        return hit[0]
+    table = users_table()
+    if table is None:
+        item = None
+    else:
+        item = table.get_item(Key={'email': email}, ConsistentRead=True).get('Item')
+    _members[email] = (item, now)
+    return item
+
+
+def bind_member(email, sub):
+    """Record the Google account ID on a member's first sign-in. True if it's theirs."""
+    try:
+        users_table().update_item(
+            Key={'email': email},
+            UpdateExpression='SET #s = :s, bound_at = :t',
+            ConditionExpression='attribute_exists(email) AND (attribute_not_exists(#s) OR #s = :s)',
+            ExpressionAttributeNames={'#s': 'sub'},
+            ExpressionAttributeValues={':s': sub, ':t': datetime.utcnow().isoformat()},
+        )
+    except ClientError as e:
+        if e.response.get('Error', {}).get('Code') == 'ConditionalCheckFailedException':
+            return False
+        raise
+    _members.pop(email, None)
+    return True
+
+
+def resolve_user(identity):
+    """Turn a verified identity into a user dict, or (status, message) if refused."""
+    email, sub = identity['email'], identity['sub']
+    if email in OWNER_EMAILS:
+        return {'email': email, 'sub': sub, 'name': identity.get('name', ''), 'role': 'owner', 'tools': list(TOOLS)}
+    item = get_member(email)
+    if not item or item.get('disabled'):
+        return 403, 'This account is not allowed'
+    if item.get('sub') != sub:
+        if item.get('sub') or not bind_member(email, sub):
+            print('Sign-in refused: account ID does not match the invited one')
+            return 403, 'This account is not allowed'
+    tools = [t for t in (item.get('tools') or []) if t in TOOLS]
+    return {'email': email, 'sub': sub, 'name': item.get('name') or identity.get('name', ''), 'role': 'member', 'tools': tools}
 
 
 def authenticate(event):
-    """Return None if the request is allowed, else (status_code, message)."""
-    if not GOOGLE_CLIENT_ID or not ALLOWED_EMAILS:
-        print('Auth not configured: set GOOGLE_CLIENT_ID and ALLOWED_EMAILS')
-        return 500, 'Sign-in is not configured'
+    """Return (user, None) if signed in and known, else (None, (status_code, message))."""
+    if not GOOGLE_CLIENT_ID or not OWNER_EMAILS:
+        print('Auth not configured: set GOOGLE_CLIENT_ID and OWNER_EMAILS')
+        return None, (500, 'Sign-in is not configured')
 
     headers = {k.lower(): v for k, v in (event.get('headers') or {}).items()}
     auth = headers.get('authorization', '')
     if not auth.lower().startswith('bearer '):
-        return 401, 'Sign in required'
+        return None, (401, 'Sign in required')
     token = auth[7:].strip()
 
     now = time.time()
-    cached = _verified_tokens.get(token)
-    if cached and cached[1] > now:
-        email = cached[0]
-    else:
+    identity = _verified_tokens.get(token)
+    if not identity or identity['exp'] <= now:
         try:
-            result = verify_google_token(token)
+            identity = verify_google_token(token)
         except Exception as e:
             print(f"Token verification failed: {type(e).__name__}")
-            return 503, 'Could not verify sign-in, try again'
-        if not result:
-            return 401, 'Sign-in expired or invalid'
-        email = result[0]
-        for t, (_, exp) in list(_verified_tokens.items()):
-            if exp <= now:
+            return None, (503, 'Could not verify sign-in, try again')
+        if not identity:
+            return None, (401, 'Sign-in expired or invalid')
+        for t, ident in list(_verified_tokens.items()):
+            if ident['exp'] <= now:
                 del _verified_tokens[t]
-        _verified_tokens[token] = result
+        _verified_tokens[token] = identity
 
-    if email not in ALLOWED_EMAILS:
-        return 403, 'This account is not allowed'
-    return None
+    try:
+        user = resolve_user(identity)
+    except Exception as e:
+        print(f"User lookup failed: {type(e).__name__}")
+        return None, (503, 'Could not check access, try again')
+    if isinstance(user, tuple):
+        return None, user
+    return user, None
+
+
+def tool_for_path(path):
+    """Which tool a request path belongs to (/tracker is everything else)."""
+    path = (path or '').rstrip('/')
+    for tool in ('nutrition', 'checklist', 'energy'):
+        if path.endswith('/' + tool):
+            return tool
+    return 'tracker'
+
+
+def can_use(user, tool):
+    if user['role'] == 'owner':
+        return True
+    return tool in user['tools'] and tool in MULTI_USER_TOOLS
 
 def debug_log(message):
     """Print message only if DEBUG is enabled"""
@@ -134,19 +222,22 @@ def lambda_handler(event, context):
         if event['httpMethod'] == 'OPTIONS':
             return {'statusCode': 200, 'headers': headers, 'body': ''}
 
-        denied = authenticate(event)
+        user, denied = authenticate(event)
         if denied:
             status, message = denied
             return {'statusCode': status, 'headers': headers, 'body': json.dumps({'error': message})}
 
         # /nutrition, /checklist and /energy are separate tools sharing this lambda
-        # and its sign-in; /tracker is everything else.
-        path = (event.get('resource') or event.get('path') or '').rstrip('/')
-        if path.endswith('/nutrition'):
+        # and its sign-in; /tracker is everything else. Each is checked against
+        # what this user may use before anything is read.
+        tool = tool_for_path(event.get('resource') or event.get('path'))
+        if not can_use(user, tool):
+            return {'statusCode': 403, 'headers': headers, 'body': json.dumps({'error': 'This account cannot use this tool'})}
+        if tool == 'nutrition':
             return handle_nutrition(event, headers)
-        if path.endswith('/checklist'):
+        if tool == 'checklist':
             return handle_checklist(event, headers)
-        if path.endswith('/energy'):
+        if tool == 'energy':
             return handle_energy(event, headers)
 
         # Handle POST requests
