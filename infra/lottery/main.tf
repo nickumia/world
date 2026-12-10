@@ -1,4 +1,4 @@
-# Daily Numbers: a 9am ET email with lottery stats and NFL guesses.
+# Daily Numbers: a 5am ET email with lottery picks and stats and NFL guesses.
 # See README.md. One Lambda run a day, a small private bucket, SES to send.
 
 data "aws_caller_identity" "current" {}

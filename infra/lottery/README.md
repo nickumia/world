@@ -1,33 +1,51 @@
 # lottery: the daily numbers email
 
-A 9am ET email with lottery stats and NFL guesses. Plan and background:
+A 5am ET email with lottery picks and stats and NFL guesses. Plan and background:
 issue #180.
 
 | When | Section |
 |---|---|
-| NFL game days | Each game: kickoff, Vegas line, each starting QB's passing-yards guess with a range that should catch about half of outcomes, and the 3 players most likely to score a touchdown |
-| Morning after a game day | The season record (QBs inside the range; touchdown picks that scored vs. how many the percentages predicted), final scores, every QB's guess vs. what he threw, and the touchdown picks that scored |
-| Mon, Wed, Sat | Powerball: last draw, hot lately (last 100 draws), most drawn since the Oct 2015 rules, overdue, pairs, hot red balls |
-| Every day | Florida evening draws: Fantasy 5 (same stats as Powerball), Pick 3 and Pick 4 (hot and overdue digit in each spot) |
+| Every day | Florida evening draws (Fantasy 5, Pick 3, Pick 4): last night's numbers with our pick for them (matches in green), our pick for tonight, and the stats it comes from (hot lately and overdue numbers; for Pick 3/4, the hot and overdue digit in each spot) |
+| Mon, Wed, Sat | Powerball: the last drawing with how our pick did, our pick for tonight, hot and overdue white balls, hot red balls |
+| Tue, Thu, Sun | Powerball results: last night's numbers and how our pick did |
+| Two days before NFL games | Each game: kickoff, Vegas line, each starting QB's passing-yards guess with a range that should catch about half of outcomes, and the 3 players most likely to score a touchdown (Sunday's games go out Friday, Monday's Saturday, Thursday's Tuesday) |
+| Morning after a game day | Final scores, every QB's guess vs. what he threw, the touchdown picks that scored, and the season record (QBs inside the range; touchdown picks that scored vs. how many the percentages predicted) |
+
+Dates are spelled out everywhere: the "In today's email" box has one row
+per day ("Last night · Monday, Dec 7", "Tonight · Tuesday, Dec 8",
+"Thursday, Dec 10 · in 2 days"), and every result and pick carries the same
+kind of tag (grey for what happened, green for today, blue for what's coming).
+If last night's numbers aren't posted by 5am, the email says so instead of
+showing an older draw as last night's.
 
 Each section opens with a "How to read this" line, and every stat shows its
 typical value ("a typical number: about 7 times"), so the email can be read
 without knowing statistics.
+
+## Our picks
+
+Picks are made from the same stats the email shows: the 3 hottest numbers
+lately and the 2 most overdue (Powerball adds the hottest red ball; Pick 3/4
+take the hottest digit in each spot). No pick has a better chance than any
+other, so each one is saved (`picks/<game>.json` in the bucket) and scored
+against the real draw the next morning, and the email shows the running
+average next to what random picks average (Powerball 0.36 white balls,
+Fantasy 5 0.69, Pick 3 0.30 digits, Pick 4 0.40).
 
 `daily.py` builds and sends the email, `layout.py` turns it into HTML and plain
 text (tables and inline styles only, since Gmail drops the rest), `sources.py`
 downloads the data, and `lotto.py` and `nfl.py` do the math. Standard library
 only (plus boto3, which the Lambda runtime includes).
 
-The email is about 60 KB even on a 13-game Sunday. Gmail clips anything over
+The email is about 65 KB at most (the Friday with Sunday's games). Gmail clips anything over
 about 102 KB, so each send logs its size.
 
 ## Data (all public, no keys)
 
 | What | Where | Notes |
 |---|---|---|
-| Powerball | NY Open Data `d6yy-54nr` | Same numbers in every state |
-| Fantasy 5, Pick 3, Pick 4 | `files.floridalottery.com/exptkt/{ff,p3,p4}.pdf` | Rebuilt nightly around 4am ET. Read without a PDF library (plain text in ASCII85 + Flate streams). Fantasy 5 rows don't say midday or evening: the evening draw is listed first each date. The server only speaks TLS 1.2 with one old cipher, which `sources.py` allows for that host only |
+| Powerball | NY Open Data `d6yy-54nr` | Same numbers in every state. Each draw is added around 3:40am ET |
+| Fantasy 5, Pick 3, Pick 4 | `files.floridalottery.com/exptkt/{ff,p3,p4}.pdf` | Rebuilt nightly around 4am ET (seen 4:03). Read without a PDF library (plain text in ASCII85 + Flate streams). Fantasy 5 rows don't say midday or evening: the evening draw is listed first each date. The server only speaks TLS 1.2 with one old cipher, which `sources.py` allows for that host only |
 | NFL games, lines, box scores | ESPN's public site API | `dates=` is Eastern time |
 | NFL player stats by game | nflverse `stats_player_week_<season>.csv.gz` | Refreshed daily |
 
@@ -107,7 +125,7 @@ After the first apply:
   aws sesv2 delete-email-identity --email-identity '<address>'
   aws sesv2 create-email-identity --email-identity '<address>'
   ```
-  Until then, each 9am run sends to everyone verified and fails for the rest
+  Until then, each 5am run sends to everyone verified and fails for the rest
   (logged by a short hash, never the address). Its retry only goes to the
   ones that failed, so nobody gets the same day's email twice. Alternatively, request SES production access (SES console →
   Account dashboard), after which any address works and this step goes away.
@@ -117,7 +135,7 @@ After the first apply:
   block in `main.tf` keeps them out of state now. If a log ever shows an
   address, delete it: `gh api -X DELETE repos/<owner>/<repo>/actions/runs/<run id>/logs`.
 - DKIM for `setsunaya.com` usually verifies within an hour (up to 72 h).
-- Test without waiting for 9am:
+- Test without waiting for 5am:
   ```
   aws lambda invoke --function-name daily_numbers --cli-binary-format raw-in-base64-out \
     --payload '{"dry_run": true}' /dev/stdout     # builds, sends nothing
@@ -144,3 +162,7 @@ of a game day saves guesses that the next day's preview will score.
 - If the Lambda fails outright, no email goes out and nothing alerts. Check
   the `/aws/lambda/daily_numbers` logs. A section that fails is listed at the
   bottom of the email instead.
+- NFL guesses go out two days early, so injuries and QB changes announced
+  after that are missed.
+- If last night's numbers post after 5am, that morning shows the previous
+  draw (labelled as such) and scores the pick the next morning instead.

@@ -5,14 +5,20 @@ CSS, so everything here is tables and inline styles.
 
 A section is {"title", "how" (how to read it, optional), "blocks"}.
 Blocks are dicts with a "t" (type):
-  card    {"title", "sub", "blocks"}            a white box (one game, one draw)
-  draw    {"label", "numbers", "special", "digits"}  numbers as lottery balls;
+  card    {"title", "when": (label, tone), "sub", "blocks"}   a white box (one game, one draw)
+  draw    {"label", "numbers", "special", "digits", "marks", "special_mark", "pick"}
+          numbers as lottery balls; marks[i] fills ball i green (we got it right),
+          pick draws them with a green outline (our picks);
           special = (name, number, colour) for the red ball or Fireball
   chips   {"label", "help", "items": [(number, caption)], "colour"}
   table   {"head": [...], "rows": [[...]], "right": {column indexes}}
   bars    {"label", "items": [(name, percent)]}
   tiles   {"items": [(big, label, help)]}
   help    {"text"}
+  label   {"text"}                               a bold line
+  rule    {}                                     a dashed divider
+Sections may have "when": (label, tone), a date tag under the title; tone is
+"past", "today" or "ahead".
 """
 from html import escape as e
 
@@ -25,9 +31,29 @@ ORANGE = "#e8590c"
 FONT = "-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif"
 
 
-def ball(n, colour=None, digits=False, size=34):
+BLUE = "#1f5fa8"
+# Date labels: grey for what happened, green for today, blue for what's coming.
+TONES = {"past": ("#e9e9e4", INK), "today": ("#dcefe3", GREEN), "ahead": ("#e1ebf7", BLUE)}
+
+
+def tag(label, tone):
+    fill, ink = TONES[tone]
+    return (f'<span style="display:inline-block;background:{fill};color:{ink};border-radius:6px;'
+            f'padding:2px 8px;font-size:13px;font-weight:700;white-space:nowrap">{e(label)}</span>')
+
+
+def ball(n, colour=None, digits=False, size=34, hit=False, pick=False):
+    """A lottery ball. hit: filled green (we got it right). pick: green
+    outline (one of our picks)."""
     text = str(n) if digits else f"{n:02d}"
-    fill, ink, edge = (colour, "#fff", colour) if colour else ("#fff", INK, INK)
+    if hit:
+        fill, ink, edge = GREEN, "#fff", GREEN
+    elif pick and not colour:
+        fill, ink, edge = "#fff", GREEN, GREEN
+    elif colour:
+        fill, ink, edge = colour, "#fff", colour
+    else:
+        fill, ink, edge = "#fff", INK, INK
     return (f'<td style="padding:0 6px 6px 0"><div style="width:{size}px;height:{size}px;line-height:{size}px;'
             f'border-radius:50%;background:{fill};color:{ink};border:2px solid {edge};text-align:center;'
             f'font-weight:700">{e(text)}</div></td>')
@@ -48,20 +74,26 @@ def _html_block(b):
     t = b["t"]
     if t == "help":
         return f'<div style="color:{MUTED};font-size:13px;margin:6px 0">{e(b["text"])}</div>'
+    if t == "label":
+        return _label(b["text"])
+    if t == "rule":
+        return f'<div style="border-top:1px dashed {LINE};margin:14px 0 4px"></div>'
     if t == "card":
         sub = (f'<div style="color:{MUTED};font-size:14px;margin-top:2px">{e(b["sub"])}</div>'
                if b.get("sub") else "")
+        when = f'<div style="margin-top:4px">{tag(*b["when"])}</div>' if b.get("when") else ""
         inner = "".join(_html_block(x) for x in b["blocks"])
         return (f'<div style="background:#fff;border:1px solid {LINE};border-radius:10px;'
                 f'padding:12px 14px;margin:10px 0"><div style="font-weight:700;font-size:16px">'
-                f'{e(b["title"])}</div>{sub}{inner}</div>')
+                f'{e(b["title"])}</div>{when}{sub}{inner}</div>')
     if t == "draw":
-        cells = [ball(n, digits=b.get("digits")) for n in b["numbers"]]
+        marks = b.get("marks") or [False] * len(b["numbers"])
+        cells = [ball(n, digits=b.get("digits"), hit=m, pick=b.get("pick")) for n, m in zip(b["numbers"], marks)]
         extra = ""
-        if b.get("special"):
+        if b.get("special") and b["special"][1] is not None:
             name, n, colour = b["special"]
             cells += [f'<td style="padding:0 6px 6px 8px;color:{MUTED};font-size:13px">{e(name)}</td>',
-                      ball(n, colour, digits=b.get("digits"))]
+                      ball(n, colour, digits=b.get("digits"), hit=b.get("special_mark"))]
         if b.get("note"):
             extra = f'<div style="color:{MUTED};font-size:13px">{e(b["note"])}</div>'
         return _label(b["label"]) + _row(cells) + extra
@@ -116,13 +148,20 @@ def render_html(subject, overview, sections, footer):
            f'padding:16px;font-family:{FONT};color:{INK};font-size:16px;line-height:1.45">',
            f'<div style="font-size:22px;font-weight:700;margin:4px 0 8px">{e(subject)}</div>']
     if overview:
-        items = "".join(f'<li style="margin:2px 0">{e(line)}</li>' for line in overview)
+        # One row per day: its date label, then what the email has for it.
+        rows = "".join(
+            f'<tr><td style="vertical-align:top;padding:6px 10px 6px 0">{tag(label, tone)}</td>'
+            f'<td style="vertical-align:top;padding:6px 0;font-size:15px">'
+            f'{"<br>".join(e(line) for line in lines)}</td></tr>'
+            for label, lines, tone in overview)
         out.append(f'<div style="background:#fff;border:1px solid {LINE};border-radius:10px;padding:8px 14px">'
-                   f'<div style="font-weight:600">In today\'s email</div>'
-                   f'<ul style="margin:4px 0;padding-left:20px">{items}</ul></div>')
+                   f'<div style="font-weight:600;margin-bottom:2px">In today\'s email</div>'
+                   f'<table role="presentation" cellpadding="0" cellspacing="0">{rows}</table></div>')
     for s in sections:
         out.append(f'<div style="font-size:19px;font-weight:700;margin:28px 0 4px;padding-bottom:4px;'
                    f'border-bottom:3px solid {GREEN}">{e(s["title"])}</div>')
+        if s.get("when"):
+            out.append(f'<div style="margin:6px 0">{tag(*s["when"])}</div>')
         if s.get("how"):
             out.append(f'<div style="background:#eef3ef;border-radius:8px;padding:8px 12px;margin:8px 0;'
                        f'font-size:14px"><b>How to read this:</b> {e(s["how"])}</div>')
@@ -138,8 +177,14 @@ def _text_block(b, indent=""):
     t = b["t"]
     if t == "help":
         return [f"{indent}({b['text']})"]
+    if t == "label":
+        return [f"{indent}{b['text']}:"]
+    if t == "rule":
+        return [f"{indent}- - -"]
     if t == "card":
         lines = ["", f"{indent}== {b['title']} =="]
+        if b.get("when"):
+            lines.append(f"{indent}[{b['when'][0]}]")
         if b.get("sub"):
             lines.append(f"{indent}{b['sub']}")
         for x in b["blocks"]:
@@ -147,10 +192,13 @@ def _text_block(b, indent=""):
         return lines
     if t == "draw":
         w = (lambda n: str(n)) if b.get("digits") else (lambda n: f"{n:02d}")
-        line = " ".join(w(n) for n in b["numbers"])
-        if b.get("special"):
+        marks = b.get("marks") or [False] * len(b["numbers"])
+        line = " ".join(w(n) + ("*" if m else "") for n, m in zip(b["numbers"], marks))
+        if b.get("special") and b["special"][1] is not None:
             name, n, _ = b["special"]
-            line += f"  {name}: {w(n)}"
+            line += f"  {name}: {w(n)}" + ("*" if b.get("special_mark") else "")
+        if any(marks) or b.get("special_mark"):
+            line += "   (* = right)"
         out = [f"{indent}{b['label']}: {line}"]
         return out + ([f"{indent}{b['note']}"] if b.get("note") else [])
     if t == "chips":
@@ -173,9 +221,14 @@ def _text_block(b, indent=""):
 def render_text(subject, overview, sections, footer):
     out = [subject, ""]
     if overview:
-        out += ["In today's email:"] + [f"- {line}" for line in overview] + [""]
+        out.append("In today's email:")
+        for label, lines, _ in overview:
+            out += [f"[{label}]"] + [f"  - {line}" for line in lines]
+        out.append("")
     for s in sections:
         out += ["", s["title"].upper(), "-" * len(s["title"])]
+        if s.get("when"):
+            out.append(f"[{s['when'][0]}]")
         if s.get("how"):
             out.append(f"How to read this: {s['how']}")
         for b in s["blocks"]:

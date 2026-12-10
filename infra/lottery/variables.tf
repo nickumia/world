@@ -24,7 +24,7 @@ variable "sender_name" {
 variable "schedule" {
   description = "When the email goes out (EventBridge Scheduler cron, Eastern time)"
   type        = string
-  default     = "cron(0 9 * * ? *)"
+  default     = "cron(0 5 * * ? *)"
 }
 
 variable "aws_region" {

@@ -64,3 +64,57 @@ def digit_stats(draws):
         spots.append({"hot": _top(lately, 1)[0],
                       "overdue": (overdue, len(draws) - 1 - last.get(overdue, -1))})
     return {"spots": spots, "typical_lately": len(recent) / 10}
+
+
+# ------------------------------------------------------------ picks
+# "Our picks" for the next draw, made from the stats above: the hottest
+# numbers lately plus the most overdue. No pick has a better chance than any
+# other, so every pick is saved and scored against the real draw, and the
+# email shows how they do next to what random picks would average.
+
+def pool_pick(stats, picks, hot=3):
+    """`hot` of the hottest numbers lately, the rest from the most overdue."""
+    chosen = [n for n, _ in stats["most_lately"][:hot]]
+    for n, _ in stats["overdue"]:
+        if len(chosen) == picks:
+            break
+        if n not in chosen:
+            chosen.append(n)
+    return sorted(chosen)
+
+
+def digit_pick(stats):
+    """Pick 3 / Pick 4: the hottest digit in each spot."""
+    return [s["hot"][0] for s in stats["spots"]]
+
+
+def pool_matches(pick, drawn):
+    return len(set(pick) & set(drawn))
+
+
+def digit_matches(pick, drawn):
+    """Digits right in their own spot."""
+    return sum(p == d for p, d in zip(pick, drawn))
+
+
+def new_record():
+    return {"pending": {}, "draws": 0, "matched": 0, "best": 0}
+
+
+def score_picks(record, draws, matches):
+    """Score saved picks whose draw has happened. `record` is new_record()'s
+    shape, with pending {date: {"pick": ..., ...}}; `matches(pick, draw)`.
+    Returns the newly scored [(date, pick, draw, matched)], oldest first."""
+    by_date = {str(d["date"]): d for d in draws[-30:]}
+    scored = []
+    for day in sorted(record["pending"]):
+        d = by_date.get(day)
+        if not d:
+            continue
+        pick = record["pending"].pop(day)
+        m = matches(pick, d)
+        record["draws"] += 1
+        record["matched"] += m
+        record["best"] = max(record["best"], m)
+        scored.append((day, pick, d, m))
+    return scored
