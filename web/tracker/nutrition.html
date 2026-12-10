@@ -15,6 +15,14 @@
             background: #fff; border: 1px solid #e5e7eb; color: #9ca3af; box-shadow: 0 1px 2px rgba(0,0,0,.05); transition: color .15s, border-color .15s, background .15s; }
         .day-nav:hover { color: #374151; border-color: #d1d5db; background: #f9fafb; }
         .day-nav:active { transform: scale(.94); }
+        /* date: a pill in the same family as the arrows; the native picker opens on tap */
+        .day-pill { position: relative; height: 2.25rem; padding: 0 .9rem; border-radius: 999px; display: inline-flex; align-items: center; gap: .45rem;
+            background: #fff; border: 1px solid #e5e7eb; box-shadow: 0 1px 2px rgba(0,0,0,.05); color: #111827; font-weight: 600; white-space: nowrap;
+            transition: border-color .15s, background .15s; cursor: pointer; }
+        .day-pill:hover { border-color: #d1d5db; background: #f9fafb; }
+        .day-pill:focus-within { border-color: #93c5fd; box-shadow: 0 0 0 3px rgba(147,197,253,.35); }
+        .day-pill input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+        .day-pill .today-tag { font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #2563eb; }
         /* (i) buttons: the small print opens on demand */
         .info-btn { color: #9ca3af; padding: 2px; border-radius: 999px; line-height: 0; }
         .info-btn:hover, .info-btn[aria-expanded="true"] { color: #374151; }
@@ -49,8 +57,12 @@
             <div class="flex items-center justify-between mb-4">
                 <button id="prev-day" class="day-nav" aria-label="Previous day" title="Previous day"><svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg></button>
                 <div class="text-center">
-                    <input type="date" id="day" class="bg-transparent text-lg font-semibold text-gray-900 text-center">
-                    <div class="text-xs h-5"><button id="go-today" class="text-blue-600 hover:underline">Jump to today</button></div>
+                    <label class="day-pill" title="Pick a day">
+                        <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current text-gray-400" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>
+                        <span id="day-label"></span>
+                        <input type="date" id="day" aria-label="Day">
+                    </label>
+                    <div class="text-xs h-5 mt-1"><button id="go-today" class="text-blue-600 hover:underline">Jump to today</button></div>
                 </div>
                 <button id="next-day" class="day-nav" aria-label="Next day" title="Next day"><svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path d="M8.6 16.6 10 18l6-6-6-6-1.4 1.4 4.6 4.6z"/></svg></button>
             </div>
@@ -940,6 +952,9 @@
         // ---- Today
         function renderToday() {
             $('day').value = day;
+            const isTodayNow = day === localDate(new Date());
+            $('day-label').innerHTML = (isTodayNow ? '<span class="today-tag">Today</span> · ' : '')
+                + esc(new Date(day + 'T12:00:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', ...(day.slice(0, 4) !== String(new Date().getFullYear()) ? { year: 'numeric' } : {}) }));
             $('go-today').classList.toggle('hidden', day === localDate(new Date()));
             const dayData = doc.days[day] || { entries: {}, note: '' };
             const totals = dayTotals(dayData);
@@ -1054,6 +1069,7 @@
                 setServings(id, Math.round(next * 100) / 100);
             }
         });
+        $('day').addEventListener('click', (e) => { try { e.target.showPicker(); } catch {} });
         $('day').addEventListener('change', (e) => { if (e.target.value) { day = e.target.value; renderToday(); } });
         $('prev-day').addEventListener('click', () => { day = shiftDay(day, -1); renderToday(); });
         $('next-day').addEventListener('click', () => { day = shiftDay(day, 1); renderToday(); });
