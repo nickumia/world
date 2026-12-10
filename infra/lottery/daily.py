@@ -452,11 +452,9 @@ def florida(today, store, dry_run):
         tonight = [{"t": "draw", "label": f"Our pick for tonight ({short_day(today)})", "numbers": pick,
                     "digits": digits, "pick": True}]
         if digits:
-            adds = (f"{today.day}, today's date" if total == today.day
-                    else f"{total} ({today.day}, today's date: {' + '.join(str(today.day))} = {total})")
             tonight += [
                 {"t": "notes", "label": "Why these digits", "digits": True,
-                 "items": [(None, f"They add up to {adds}", None)] +
+                 "items": [(None, luck.date_sum_note(draws, today, total, game), None)] +
                           [(g, note, None) for g, note in zip(pick, luck.digit_notes(draws, today, pick))]},
                 {"t": "help", "text": HOW_DIGITS + " " + record_line(rec, expected, unit)},
                 {"t": "table", "label": "Each spot, last 100 evening draws",

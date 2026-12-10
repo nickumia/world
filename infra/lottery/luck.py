@@ -72,6 +72,25 @@ def date_digits(day, width):
     return day if day <= 9 * width else sum(map(int, str(day)))
 
 
+def date_sum_note(draws, today, total, game):
+    """Why digits adding up to the date: how often the winning digits have
+    done exactly that (true, counted from the game's history)."""
+    width = len(draws[-1]["numbers"])
+    hits = [d for d in draws if sum(d["numbers"]) == date_digits(d["date"].day, width)]
+    same_day = sum(d["date"].day == today.day for d in hits)
+    if total == today.day:
+        adds = f"{today.day}, today's date"
+    else:
+        adds = f"{total}, from today's date ({' + '.join(str(today.day))} = {total})"
+    if not hits:
+        return f"They add up to {adds}"
+    on_day = f"{same_day} of them on a {today.day}{suffix(today.day)}" if same_day != 1 else \
+        f"once on a {today.day}{suffix(today.day)}"
+    return (f"They add up to {adds}. {game}'s winning digits have done the same {len(hits):,} times "
+            f"since {draws[0]['date'].year} (about once every {round(len(draws) / len(hits))} draws), "
+            f"{on_day}")
+
+
 def digits_adding_to(rng, total, width):
     combos = [c for c in itertools.product(range(10), repeat=width) if sum(c) == total]
     return list(rng.choice(combos))
