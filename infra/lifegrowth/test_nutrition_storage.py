@@ -199,6 +199,34 @@ class StorageTest(unittest.TestCase):
         _, view = self.get(OWNER)
         self.assertEqual(view['days'], {})
 
+    def test_old_boto3_falls_back_to_headers(self):
+        # A real (offline) client whose put_object rejects the new parameters,
+        # like an older boto3: the fallback must put If-Match on the wire, once.
+        import boto3
+        from botocore.awsrequest import AWSResponse
+        from botocore.exceptions import ParamValidationError
+        client = boto3.client('s3', region_name='us-east-1', aws_access_key_id='x', aws_secret_access_key='x')
+        sent = []
+        def fake_send(request, **_):
+            sent.append({k: (v.decode() if isinstance(v, bytes) else v) for k, v in request.headers.items()})
+            return AWSResponse(request.url, 200, {'ETag': '"new"'}, mock.Mock(stream=lambda: iter([b''])))
+        client.meta.events.register('before-send.s3.PutObject', fake_send)
+        real_put = client.put_object
+        def old_put(**kw):
+            if 'IfMatch' in kw or 'IfNoneMatch' in kw:
+                raise ParamValidationError(report='Unknown parameter in input: "IfMatch"')
+            return real_put(**kw)
+        client.put_object = old_put
+        with mock.patch.object(lf, 's3', client):
+            etag = lf._write('users/222/nutrition.json', lf._blank_doc(SAM), '"abc"')
+            lf._write('users/222/nutrition.json', lf._blank_doc(SAM), None)
+            client.put_object(Bucket='bucket', Key='other', Body=b'x')
+        self.assertEqual(etag, '"new"')
+        self.assertEqual(sent[0].get('If-Match'), '"abc"')
+        self.assertEqual(sent[1].get('If-None-Match'), '*')
+        self.assertNotIn('If-Match', sent[2])          # the hook was removed afterwards
+        self.assertNotIn('If-None-Match', sent[2])
+
     def test_bad_action_writes_nothing(self):
         self.assertEqual(self.post(SAM, {'action': 'log', 'date': 'nope', 'item_id': 'tofu', 'servings': 1})['statusCode'], 400)
         self.assertEqual(self.s3.puts, [])

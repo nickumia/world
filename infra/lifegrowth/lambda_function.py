@@ -6,7 +6,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime
-from botocore.exceptions import ClientError
+from botocore.exceptions import ClientError, ParamValidationError
 
 # Initialize S3 client
 s3 = boto3.client('s3')
@@ -439,8 +439,21 @@ def _write(key, doc, etag):
     """Write only if the object is still at `etag` (or still absent when None)."""
     doc['metadata']['last_updated'] = datetime.utcnow().isoformat()
     cond = {'IfMatch': etag} if etag else {'IfNoneMatch': '*'}
-    resp = s3.put_object(Bucket=BUCKET_NAME, Key=key, Body=json.dumps(doc, indent=2),
-                         ContentType='application/json', **cond)
+    args = dict(Bucket=BUCKET_NAME, Key=key, Body=json.dumps(doc, indent=2), ContentType='application/json')
+    try:
+        resp = s3.put_object(**args, **cond)
+    except ParamValidationError:
+        # An older boto3 in the runtime doesn't know the parameters yet (S3
+        # added them in late 2024): send the same HTTP headers by hand.
+        headers = {'If-Match': etag} if etag else {'If-None-Match': '*'}
+        def add_headers(request, **_):
+            for name, value in headers.items():
+                request.headers[name] = value
+        s3.meta.events.register_first('before-sign.s3.PutObject', add_headers)
+        try:
+            resp = s3.put_object(**args)
+        finally:
+            s3.meta.events.unregister('before-sign.s3.PutObject', add_headers)
     return resp.get('ETag')
 
 
