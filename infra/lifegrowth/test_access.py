@@ -98,10 +98,19 @@ class AccessTest(unittest.TestCase):
             self.assertTrue(lf.can_use(user, tool), tool)
 
     def test_member_cannot_reach_single_user_tools(self):
-        # nutrition is in Sam's tools but not yet multi-user safe: blocked
-        for path in ('/nutrition', '/checklist', '/energy', '/tracker'):
+        for path in ('/checklist', '/energy', '/tracker'):
             self.assertEqual(self.status('sam', path), 403, path)
             self.assertEqual(self.status('sam', path, 'POST'), 403, path)
+
+    def test_member_reaches_nutrition(self):
+        # past the access check = it went on to read S3 (which the fake refuses)
+        self.call('sam', '/nutrition')
+        lf.s3.get_object.assert_called()
+
+    def test_listed_tool_not_yet_multi_user_is_blocked(self):
+        with mock.patch.object(lf, 'MULTI_USER_TOOLS', frozenset()):
+            self.assertEqual(self.status('sam', '/nutrition'), 403)
+            lf.s3.get_object.assert_not_called()
 
     def test_member_reaches_only_listed_multi_user_tools(self):
         with mock.patch.object(lf, 'MULTI_USER_TOOLS', frozenset({'nutrition', 'checklist'})):

@@ -34,7 +34,7 @@ GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '').strip()
 OWNER_EMAILS = {e.strip().lower() for e in (os.environ.get('OWNER_EMAILS') or os.environ.get('ALLOWED_EMAILS', '')).split(',') if e.strip()}
 USERS_TABLE = os.environ.get('USERS_TABLE', '').strip()
 TOOLS = ('nutrition', 'checklist', 'energy', 'tracker')
-MULTI_USER_TOOLS = frozenset()   # #186 adds 'nutrition' once its data is per-user
+MULTI_USER_TOOLS = frozenset({'nutrition'})   # each person's data in its own file (#186)
 TOKENINFO_URL = 'https://oauth2.googleapis.com/tokeninfo'
 GOOGLE_ISSUERS = ('accounts.google.com', 'https://accounts.google.com')
 _verified_tokens = {}  # token -> identity dict (with exp); lives as long as the warm container
@@ -234,7 +234,7 @@ def lambda_handler(event, context):
         if not can_use(user, tool):
             return {'statusCode': 403, 'headers': headers, 'body': json.dumps({'error': 'This account cannot use this tool'})}
         if tool == 'nutrition':
-            return handle_nutrition(event, headers)
+            return handle_nutrition(event, headers, user)
         if tool == 'checklist':
             return handle_checklist(event, headers)
         if tool == 'energy':
@@ -371,22 +371,128 @@ def get_knowledge():
     return {'items': k.get('items', []), 'targets': k.get('targets', {}), 'reference': k.get('reference', '')}
 
 
-def get_personal_doc():
-    doc = _get_json(NUTRITION_FILE, {})
-    # Only personal keys survive; anything else (e.g. items from before the
-    # knowledge moved to the repo) is dropped on the next save.
+# Each person's log is its own object, keyed by their Google account ID:
+#   users/<sub>/nutrition.json   {version, days, profile, settings, metadata}
+# Nothing from the request picks the key, so nobody can name someone else's
+# file. The pre-#186 single file (NUTRITION_FILE) is copied to the owner's
+# object the first time an owner opens /nutrition, and left as it was.
+# settings: {targets: {key: {min/max/...}} overrides on the shared defaults,
+#            modules: {stones: bool}}  (stones = the oxalate / Ca:Ox checks;
+#            on for owners, off for new members)
+# Saves are conditional on the ETag read ("only if unchanged"); a clash
+# re-reads, re-applies the action and tries again.
+USER_KEY_RE = re.compile(r'^[A-Za-z0-9_-]{1,128}$')
+SAVE_ATTEMPTS = 4
+TARGET_BOUNDS = ('min', 'max', 'min_per_lb', 'max_per_lb')
+
+
+class SaveConflict(Exception):
+    pass
+
+
+def user_doc_key(user):
+    sub = str(user.get('sub', ''))
+    if not USER_KEY_RE.match(sub):
+        raise ValueError('Bad account id')
+    return f"users/{sub}/nutrition.json"
+
+
+def _blank_doc(user):
+    return {'version': 3, 'days': {}, 'profile': {}, 'settings': {'targets': {}, 'modules': {'stones': user['role'] == 'owner'}},
+            'metadata': {'created_at': datetime.utcnow().isoformat()}}
+
+
+def _normalize(doc, user):
+    # Only known keys survive (older files had items and other leftovers).
+    settings = doc.get('settings') if isinstance(doc.get('settings'), dict) else {}
+    modules = settings.get('modules') if isinstance(settings.get('modules'), dict) else {}
     return {
-        'version': 2,
-        'days': doc.get('days', {}),
-        'profile': doc.get('profile', {}),
-        'metadata': doc.get('metadata', {}),
+        'version': 3,
+        'days': doc.get('days', {}) if isinstance(doc.get('days'), dict) else {},
+        'profile': doc.get('profile', {}) if isinstance(doc.get('profile'), dict) else {},
+        'settings': {
+            'targets': settings.get('targets', {}) if isinstance(settings.get('targets'), dict) else {},
+            'modules': {'stones': bool(modules.get('stones', user['role'] == 'owner'))},
+        },
+        'metadata': doc.get('metadata', {}) if isinstance(doc.get('metadata'), dict) else {},
     }
 
 
-def save_personal_doc(doc):
+def _read(key):
+    """(json, etag) or (None, None) if the object doesn't exist."""
+    try:
+        resp = s3.get_object(Bucket=BUCKET_NAME, Key=key)
+    except ClientError as e:
+        if e.response['Error']['Code'] != 'NoSuchKey':
+            raise
+        return None, None
+    return json.loads(resp['Body'].read().decode('utf-8')), resp['ETag']
+
+
+def _is_conflict(e):
+    err = e.response.get('Error', {})
+    return err.get('Code') in ('PreconditionFailed', 'ConditionalRequestConflict') or \
+        e.response.get('ResponseMetadata', {}).get('HTTPStatusCode') in (409, 412)
+
+
+def _write(key, doc, etag):
+    """Write only if the object is still at `etag` (or still absent when None)."""
     doc['metadata']['last_updated'] = datetime.utcnow().isoformat()
-    s3.put_object(Bucket=BUCKET_NAME, Key=NUTRITION_FILE,
-                  Body=json.dumps(doc, indent=2), ContentType='application/json')
+    cond = {'IfMatch': etag} if etag else {'IfNoneMatch': '*'}
+    resp = s3.put_object(Bucket=BUCKET_NAME, Key=key, Body=json.dumps(doc, indent=2),
+                         ContentType='application/json', **cond)
+    return resp.get('ETag')
+
+
+def load_user_doc(user):
+    """(doc, etag) for this user; etag None = not saved yet."""
+    key = user_doc_key(user)
+    raw, etag = _read(key)
+    if raw is not None:
+        return _normalize(raw, user), etag
+    if user['role'] == 'owner':
+        legacy, _ = _read(NUTRITION_FILE)
+        if legacy is not None:
+            doc = _normalize(legacy, user)
+            doc['metadata']['migrated_from'] = NUTRITION_FILE
+            doc['metadata']['migrated_at'] = datetime.utcnow().isoformat()
+            try:
+                return doc, _write(key, doc, None)
+            except ClientError as e:
+                if not _is_conflict(e):
+                    raise
+                raw, etag = _read(key)   # another request migrated it first
+                return _normalize(raw, user), etag
+    return _blank_doc(user), None
+
+
+def update_user_doc(user, change):
+    """Load, apply change(doc), save conditionally; retry on a clash. Returns the saved doc."""
+    key = user_doc_key(user)
+    for _ in range(SAVE_ATTEMPTS):
+        doc, etag = load_user_doc(user)
+        change(doc)
+        try:
+            _write(key, doc, etag)
+            return doc
+        except ClientError as e:
+            if not _is_conflict(e):
+                raise
+    raise SaveConflict()
+
+
+def effective_targets(knowledge, doc):
+    """Shared default targets with this user's overrides; stones-only ones dropped when that module is off."""
+    targets = {k: dict(v) for k, v in knowledge['targets'].items()}
+    for k, over in doc['settings']['targets'].items():
+        if k in targets and isinstance(over, dict):
+            bounds = {b: over[b] for b in TARGET_BOUNDS if isinstance(over.get(b), (int, float))}
+            if bounds:
+                targets[k] = {'notes': targets[k].get('notes', ''), **bounds}
+    if not doc['settings']['modules']['stones']:
+        for k in ('oxalate_mg', 'ca_ox_ratio'):
+            targets.pop(k, None)
+    return targets
 
 
 def _num(value, name, lo=0, hi=100000):
@@ -498,33 +604,53 @@ def apply_nutrition_action(doc, knowledge, body):
 
 
 def nutrition_response(doc, knowledge):
-    return {**knowledge, 'days': doc['days'], 'profile': doc['profile']}
+    return {**knowledge, 'targets': effective_targets(knowledge, doc), 'days': doc['days'], 'profile': doc['profile'],
+            'modules': doc['settings']['modules']}
 
 
-def handle_nutrition(event, headers):
+DELETE_CONFIRM = 'delete my data'
+
+
+def handle_nutrition(event, headers, user):
+    """GET: page data (?export=1: just this user's own file). POST: one action."""
     method = event['httpMethod']
+    reply = lambda code, body: {'statusCode': code, 'headers': headers, 'body': json.dumps(body)}
     try:
         if method == 'GET':
-            body = nutrition_response(get_personal_doc(), get_knowledge())
-            return {'statusCode': 200, 'headers': headers, 'body': json.dumps(body)}
+            doc, _ = load_user_doc(user)
+            if (event.get('queryStringParameters') or {}).get('export'):
+                return reply(200, doc)
+            return reply(200, nutrition_response(doc, get_knowledge()))
         if method != 'POST':
-            return {'statusCode': 405, 'headers': headers, 'body': json.dumps({'error': 'Method not allowed'})}
+            return reply(405, {'error': 'Method not allowed'})
         try:
             body = json.loads(event.get('body') or '{}')
         except json.JSONDecodeError:
             body = None
         if not isinstance(body, dict):
-            return {'statusCode': 400, 'headers': headers, 'body': json.dumps({'error': 'Body must be a JSON object'})}
-        doc, knowledge = get_personal_doc(), get_knowledge()
+            return reply(400, {'error': 'Body must be a JSON object'})
+        knowledge = get_knowledge()
+        if body.get('action') == 'delete_all_data':
+            # Replaced by a fresh file (not deleted, so the pre-#186 file is
+            # never copied back); old versions expire with the bucket's rule.
+            if body.get('confirm') != DELETE_CONFIRM:
+                return reply(400, {'error': f'Type "{DELETE_CONFIRM}" to confirm'})
+            fresh = _blank_doc(user)
+            fresh['metadata']['reset_at'] = datetime.utcnow().isoformat()
+            doc = update_user_doc(user, lambda d: (d.clear(), d.update(fresh)))
+            return reply(200, nutrition_response(doc, knowledge))
         try:
-            apply_nutrition_action(doc, knowledge, body)
+            apply_nutrition_action(_normalize({}, user), knowledge, body)   # validate before any write
         except ValueError as e:
-            return {'statusCode': 400, 'headers': headers, 'body': json.dumps({'error': str(e)})}
-        save_personal_doc(doc)
-        return {'statusCode': 200, 'headers': headers, 'body': json.dumps(nutrition_response(doc, knowledge))}
+            return reply(400, {'error': str(e)})
+        doc = update_user_doc(user, lambda d: apply_nutrition_action(d, knowledge, body))
+        return reply(200, nutrition_response(doc, knowledge))
+    except SaveConflict:
+        return reply(409, {'error': 'Busy saving, try again'})
     except Exception as e:
-        print(f"Nutrition error: {type(e).__name__}: {e}")
-        return {'statusCode': 500, 'headers': headers, 'body': json.dumps({'error': 'Internal server error'})}
+        print(f"Nutrition error: {type(e).__name__}")
+        return reply(500, {'error': 'Internal server error'})
+
 
 
 # ---------------------------------------------------------------------------

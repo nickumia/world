@@ -70,14 +70,34 @@ what restrict access.
   `/checklist`, `/energy`, else `/tracker`) and checked before any data is
   read. A member only gets a tool that is in their `tools` **and** in
   `MULTI_USER_TOOLS` in `lambda_function.py`, the tools that keep each
-  person's data separate. That set is empty until `/nutrition` moves to
-  per-user files (#186), so today members can sign in but reach nothing,
-  and no member can ever see an owner's single-user data by accident.
+  person's data separate. Today that's only `/nutrition` (per-user files,
+  see below), so members can use nutrition and nothing else, and no member
+  can ever reach an owner's single-user data (checklist, energy, tracker).
 - Anything unset or unreachable (table errors included) fails closed. Table
   changes reach a warm lambda within ~60 s.
 - `test_access.py` pins these rules down; CI runs it before every plan or
   apply of this stack (`python3 -m unittest discover -p 'test_*.py'` here,
   with boto3 installed).
+
+### What it costs
+
+The access check adds almost nothing, and it never becomes the expensive part:
+
+- **Owners:** an in-memory lookup of the owner emails. No AWS call.
+- **Google token check** (everyone, already there before the users table):
+  cached per warm lambda, so Google is called about once per sign-in token
+  (they last ~1 hour) per container.
+- **Members:** one DynamoDB read of a tiny item (~5-10 ms), cached 60 s per
+  warm lambda, so a burst of taps costs one read. Their first sign-in adds
+  one write.
+- **Money:** DynamoDB on-demand reads are roughly $0.13-0.25 per million and
+  the extra ~10 ms of Lambda time is a fraction of a cent per million.
+  500 people × 50 requests a day ≈ 750k requests a month: under $0.20 a month
+  for the check even if every request missed the cache.
+- **When it adds up:** only at tens of millions of requests a month, and by
+  then API Gateway itself ($3.50 per million REST requests) costs ~20× more.
+- **Per-user files:** one S3 read and one conditional write per save, the same
+  as the single file before; a clash adds one extra read and write.
 
 ### Adding a person
 
@@ -101,12 +121,33 @@ sign-in and the private bucket.
   notes) lives in the repo at `content/nutrition/`. `npm run build` validates
   it (`scripts/build-nutrition.mjs`) into `build/nutrition_knowledge.json`, and
   CI uploads that to the bucket on deploy.
-- **Personal data** (the daily log and a private body weight for per-lb
-  targets) lives only in `nutrition_data.json` in the bucket. Each log entry
-  keeps a copy of the item's nutrients, so editing the plan later doesn't
-  change history.
+- **Personal data** is one file per person, `users/<Google account ID>/nutrition.json`:
+  `{version, days, profile, settings, metadata}`. The key comes only from the
+  verified sign-in, never from the request. Each log entry keeps a copy of
+  the item's nutrients, so editing the plan later doesn't change history.
+  - `settings.targets`: overrides on the shared default targets, e.g.
+    `{"fiber_g": {"min": 25}}` (only `min`/`max`/`min_per_lb`/`max_per_lb`;
+    set by hand until there's a settings screen).
+  - `settings.modules.stones`: the oxalate / Ca:Ox checks. On for owners, off
+    for new members (their page then shows no oxalate target or Ca:Ox).
+  - The old single file `nutrition_data.json` is copied to the owner's file
+    the first time an owner opens the page (`metadata.migrated_from`), and
+    left as it was as a backup.
+- **Saves are conditional:** the lambda reads the file and its ETag, applies
+  the action, and writes with `If-Match` (or `If-None-Match: *` for a new
+  file). If another save landed in between (a second device or tab), S3
+  refuses with 412 and the lambda re-reads, re-applies and tries again (up to
+  4 times, then 409 "try again"). One page already sends its saves one at a
+  time.
+- **Your data** (Plan tab): *Download my data* is `GET /nutrition?export=1`,
+  the person's own file as JSON. *Delete all my data* is the
+  `delete_all_data` action with `confirm: "delete my data"`; it replaces the
+  file with an empty one (so the old file is never copied back), and earlier
+  versions expire with the bucket's 90-day rule.
+- `test_nutrition_storage.py` covers isolation, the migration, defaults,
+  overrides, clashing saves, export and delete.
 
-POST actions: `log`, `note`, `save_profile`.
+POST actions: `log`, `note`, `save_profile`, `delete_all_data`.
 
 ## Checklist (`/checklist`)
 

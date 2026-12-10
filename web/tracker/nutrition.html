@@ -140,7 +140,15 @@
             <h2 class="text-lg font-semibold text-gray-900 mb-2">Daily targets</h2>
             <div id="targets-list" class="bg-white rounded-lg shadow-sm divide-y mb-6 text-sm"></div>
             <h2 class="text-lg font-semibold text-gray-900 mb-2">Checklist items</h2>
-            <div id="plan-list" class="space-y-2"></div>
+            <div id="plan-list" class="space-y-2 mb-6"></div>
+            <h2 class="text-lg font-semibold text-gray-900 mb-2">Your data</h2>
+            <div class="bg-white rounded-lg shadow-sm p-4 mb-6 text-sm">
+                <p class="text-xs text-gray-500 mb-3">Everything you've logged, your settings and profile, as one JSON file: yours to keep or use elsewhere. Only you can see it.</p>
+                <div class="flex flex-wrap gap-2">
+                    <button id="export-data" class="px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700">Download my data</button>
+                    <button id="delete-data" class="px-3 py-1.5 border border-red-300 text-red-700 rounded-md hover:bg-red-50">Delete all my data…</button>
+                </div>
+            </div>
         </section>
 
         <!-- Notes -->
@@ -207,6 +215,22 @@
             doc = data;
             renderAll();
         }
+
+        // ---- Your data: download (just your own file) / delete everything
+        $('export-data').addEventListener('click', async () => {
+            const res = await authFetch(API + '?export=1');
+            if (!res.ok) { status('Could not download (' + res.status + ')'); return; }
+            const url = URL.createObjectURL(new Blob([JSON.stringify(await res.json(), null, 2)], { type: 'application/json' }));
+            const a = Object.assign(document.createElement('a'), { href: url, download: `nutrition-${localDate(new Date())}.json` });
+            document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+        });
+        $('delete-data').addEventListener('click', async () => {
+            const typed = prompt('This deletes every day you have logged, your profile and settings. Download a copy first if you want one.\n\nType "delete my data" to confirm:');
+            if (typed == null) return;
+            try { await post({ action: 'delete_all_data', confirm: typed.trim().toLowerCase() }); status('All your data was deleted', 'ok'); renderAll(); } catch {}
+        });
+        // Optional modules (per person): stones = oxalate / Ca:Ox checks.
+        const stones = () => doc?.modules?.stones !== false;
 
         // ---- Tabs
         function showTab(name) {
@@ -553,7 +577,7 @@
             if (bigCa) h.calcium_mg = `${bigCa} sitting${bigCa > 1 ? 's' : ''} > ${CALCIUM_SITTING_MG} mg (less absorbed)`;
             const bigC = sittings.filter((s) => s.tot.vitamin_c_mg > VITC_SITTING_MG).length;
             if (bigC) h.vitamin_c_mg = `${bigC} sitting${bigC > 1 ? 's' : ''} > ${VITC_SITTING_MG} mg`;
-            const unpaired = sittings.filter((s) => s.tot.oxalate_mg >= 5 && s.tot.calcium_mg / s.tot.oxalate_worst_mg < SITTING_CA_OX_OK).length;
+            const unpaired = !stones() ? 0 : sittings.filter((s) => s.tot.oxalate_mg >= 5 && s.tot.calcium_mg / s.tot.oxalate_worst_mg < SITTING_CA_OX_OK).length;
             if (unpaired) h.oxalate_mg = `${unpaired} sitting${unpaired > 1 ? 's' : ''} short on calcium`;
             return h;
         }
@@ -568,7 +592,7 @@
                     const p = tot.protein_g, tag = p < PROTEIN_SITTING_MIN_G ? '' : p < lo ? ' <span class="text-amber-600">light</span>' : p <= hi ? ' <span class="text-green-700">good dose</span>' : ' <span class="text-gray-500">big meal</span>';
                     bits.push(`<b>${fmt(p)} g</b> protein${tag}`);
                 }
-                if (tot.oxalate_mg >= 5) {
+                if (stones() && tot.oxalate_mg >= 5) {
                     const worst = tot.calcium_mg / tot.oxalate_worst_mg, st = worst >= SITTING_CA_OX_OK ? 'text-green-700' : worst >= CA_OX_MATCH ? 'text-amber-600' : 'text-red-600';
                     const wtxt = tot.oxalate_worst_mg > tot.oxalate_mg + 0.5 ? ` (worst ${fmt(worst)} : 1)` : '';
                     bits.push(`<span class="${st}">Ca:Ox ${fmt(tot.calcium_mg / tot.oxalate_mg)} : 1${wtxt}</span>`);
@@ -846,7 +870,7 @@
                     <div class="font-semibold ${STATE_CLASS[st]}">${fmt(totals[k])} ${unit}</div>
                     <div class="text-xs text-gray-400">${sub}</div>${hints[k] ? `<div class="text-xs text-blue-700">${esc(hints[k])}</div>` : ''}</div>`;
             });
-            if (totals.oxalate_mg > 0 || doc.targets.ca_ox_ratio) {
+            if (stones() && (totals.oxalate_mg > 0 || doc.targets.ca_ox_ratio)) {
                 const ratio = totals.oxalate_mg > 0 ? totals.calcium_mg / totals.oxalate_mg : null;
                 const st = ratio == null ? 'none' : targetState('ca_ox_ratio', ratio);
                 const r = rangeText('ca_ox_ratio');
