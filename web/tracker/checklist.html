@@ -56,6 +56,14 @@
                        mask-image: linear-gradient(to right, #000 calc(100% - 1rem), transparent); padding-right: 1rem; }
         .name-scroll::-webkit-scrollbar { display: none; }
         .shared-icon { flex: none; display: inline-grid; place-items: center; color: #a8a29e; }
+        .info-btn { flex: none; width: 1.05rem; height: 1.05rem; border-radius: 999px; border: 1.5px solid #c9c0b3;
+                    color: #a8a29e; font: italic 600 .68rem/1 Georgia, serif; display: inline-grid; place-items: center;
+                    position: relative; transition: color .15s, border-color .15s, background .15s; }
+        .info-btn::after { content: ''; position: absolute; inset: -.6rem; }   /* bigger tap target */
+        .info-btn:hover, .info-btn[aria-expanded="true"] { color: #78716c; border-color: #a8a29e; background: #f5efe5; }
+        .name-scroll + .info-btn { margin-left: -.8rem; }
+        .note { font-size: .8rem; color: #57534e; margin-top: .35rem; padding: .4rem .6rem; border-radius: .45rem;
+                background: #f7f3ec; white-space: pre-wrap; overflow-wrap: anywhere; }
         .name-scroll + .shared-icon { margin-left: -.8rem; }  /* sit by the name, over the fade's spare room */
         .shared-icon svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
         .share-opts { margin: .35rem 0 0 1.6rem; padding: .5rem .7rem; border-radius: .5rem; background: #f7f3ec; font-size: .8rem; color: #57534e; }
@@ -318,6 +326,14 @@
         const checkSvg = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
         const personName = (email) => { const p = people.find((x) => x.email === email); return p && p.name !== p.email ? p.name : email; };
+        // Notes stay out of the way: an (i) by the name, only on items that have
+        // notes, opens them under the row. Open ones stay open across redraws.
+        const openNotes = new Set();
+        const infoBtn = (it, key = it.id) => it.notes
+            ? `<button class="info-btn" data-info="${esc(key)}" aria-expanded="${openNotes.has(key)}" aria-label="Notes for ${esc(it.name)}">i</button>` : '';
+        const noteText = (it, key = it.id) => it.notes
+            ? `<div class="note ${openNotes.has(key) ? '' : 'hidden'}" data-note="${esc(key)}">${esc(it.notes)}</div>` : '';
+
         // Shared items get a small icon by the name; who and what is in the editor.
         const sharedIcon = (it) => it.share?.length
             ? `<span class="shared-icon" title="Shared with ${esc(it.share.map((sh) => personName(sh.email)).join(', '))}" aria-label="Shared">
@@ -328,9 +344,9 @@
             return `<div class="row ${s.ready ? 'ready' : 'fresh'}" data-id="${it.id}">
                 <button class="check ${doneToday ? 'on' : ''}" data-check="${it.id}" aria-label="Check off ${esc(it.name)}">${checkSvg}</button>
                 <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-1.5 min-w-0"><div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>${sharedIcon(it)}</div>
+                    <div class="flex items-center gap-1.5 min-w-0"><div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>${sharedIcon(it)}${infoBtn(it)}</div>
                     <div class="text-sm text-stone-600">${esc(s.text)}${s.sub ? ` <span class="text-stone-400">· ${esc(s.sub)}</span>` : ''}</div>
-                    ${it.notes ? `<div class="text-xs text-stone-500 mt-0.5 truncate">${esc(it.notes)}</div>` : ''}
+                    ${noteText(it)}
                     <div class="bar"><span style="width:${Math.round((s.fill ?? 0) * 100)}%"></span></div>
                 </div>
                 <button class="p-2 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
@@ -344,9 +360,9 @@
             return `<div class="row" data-id="${it.id}">
                 <button class="check" data-check="${it.id}" aria-label="Check off ${esc(it.name)}">${checkSvg}</button>
                 <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-1.5 min-w-0"><div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>${sharedIcon(it)}</div>
+                    <div class="flex items-center gap-1.5 min-w-0"><div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>${sharedIcon(it)}${infoBtn(it)}</div>
                     <div class="text-sm text-stone-500">${esc(standing(it).text)}</div>
-                    ${it.notes ? `<div class="text-xs text-stone-500 mt-0.5 truncate">${esc(it.notes)}</div>` : ''}
+                    ${noteText(it)}
                 </div>
                 <button class="obe-btn" data-obe="${it.id}" title="Overtaken by events: let it go without doing it" aria-label="Let ${esc(it.name)} go (OBE)">OBE</button>
                 <button class="p-2 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
@@ -377,9 +393,9 @@
                     <div class="mt-1">${it.done.slice().reverse().slice(0, 12).map((ts) => esc(new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }))).join(' · ')}${it.done.length > 12 ? ' · …' : ''}</div></details>` : '';
             return `<div class="row">${mark}
                 <div class="flex-1 min-w-0">
-                    <div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>
+                    <div class="flex items-center gap-1.5 min-w-0"><div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>${infoBtn(it, 's-' + it.id)}</div>
                     <div class="text-sm text-stone-600">${text}</div>
-                    ${it.notes ? `<div class="text-xs text-stone-500 mt-0.5">${esc(it.notes)}</div>` : ''}${hist}
+                    ${noteText(it, 's-' + it.id)}${hist}
                 </div></div>`;
         }
 
@@ -387,8 +403,8 @@
             const s = standing(it), on = lastDay(it) === today() && it.done.length;
             return `<div class="card daily" data-id="${it.id}">
                 <button class="check ${on ? 'on' : ''}" data-check="${it.id}" aria-label="Touch ${esc(it.name)}">${checkSvg}</button>
-                <div class="flex-1 min-w-0"><div class="font-medium name-scroll">${esc(it.name)}</div>
-                    <div class="text-xs text-stone-500">${esc(s.text)}</div></div>
+                <div class="flex-1 min-w-0"><div class="flex items-center gap-1.5 min-w-0"><div class="font-medium name-scroll">${esc(it.name)}</div>${infoBtn(it)}</div>
+                    <div class="text-xs text-stone-500">${esc(s.text)}</div>${noteText(it)}</div>
                 <button class="p-1 text-stone-400 hover:text-stone-700" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
             </div>`;
         }
@@ -559,6 +575,12 @@
             if (!t) return;
             if (t.dataset.check) checkOff(t.dataset.check, t);
             else if (t.dataset.obe) letGo(t.dataset.obe, t);
+            else if (t.dataset.info) {
+                const key = t.dataset.info, open = !openNotes.has(key);
+                open ? openNotes.add(key) : openNotes.delete(key);
+                document.querySelectorAll(`[data-info="${CSS.escape(key)}"]`).forEach((b) => b.setAttribute('aria-expanded', open));
+                document.querySelectorAll(`[data-note="${CSS.escape(key)}"]`).forEach((n) => n.classList.toggle('hidden', !open));
+            }
             else if (t.dataset.edit) openEditor(items.find((x) => x.id === t.dataset.edit));
             else if (t.dataset.unarchive) call({ action: 'archive', item_id: t.dataset.unarchive, archived: false }).then(render, (err) => showStatus(err.message));
             else if (t.dataset.view) { prefs.view = t.dataset.view; savePrefs(); render(); }
