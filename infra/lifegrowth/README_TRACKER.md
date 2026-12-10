@@ -101,17 +101,8 @@ The access check adds almost nothing, and it never becomes the expensive part:
 
 ### Adding a person
 
-1. Invite them (from the repo root, with AWS credentials):
-   `python3 infra/lifegrowth/manage_users.py add them@gmail.com --name Sam --tools nutrition`
-   (`--tools nutrition,checklist` for both)
-2. While the OAuth consent screen is in *Testing* mode (fine up to 100
-   people), add them as a test user: Google Cloud Console → APIs & Services →
-   OAuth consent screen → Audience → Test users.
-3. They sign in on the page. `manage_users.py list` shows them as
-   "signed in" once their account is bound.
-
-`manage_users.py disable|enable|remove` does the rest. Removing an invite
-leaves their data untouched.
+See [PEOPLE.md](PEOPLE.md): inviting someone, Google sign-in, sharing
+checklist items with them, and the `manage_users.py` commands.
 
 ### Recovering someone's data
 
@@ -199,8 +190,8 @@ check-off history go along only if ticked as well. They see it under
 `shared/<hash of email>/checklist.json`, and is rewritten whenever the
 sharer saves anything, so it follows edits, check-offs, OBE and
 un-sharing. Archived items drop out, except a done or OBE one-off, which
-stays visible for 7 days. Locally: put people in `.dev-data/members.json`
-and run `npm run dev:local -- --as them@local` to see their side.
+stays visible for 7 days. How to add someone and share with them:
+[PEOPLE.md](PEOPLE.md).
 
 POST actions: `save_item`, `done`, `undo_done`, `obe`, `archive`, `delete_item`.
 

@@ -1,0 +1,79 @@
+# Adding a person to the tools
+
+How to let someone else use the private tools (nutrition, checklist), and
+how sharing checklist items with them works. Run the commands from the repo
+root with AWS credentials for the account (`AWS_PROFILE=...`).
+
+## Who can use what
+
+- **Owners** (Terraform's `allowed_emails`) can use every tool.
+- **Members** are invited one by one, and each invite lists the tools that
+  person may use. Only tools that keep each person's data separate can be
+  opened by members: `nutrition` and `checklist`. Energy and the archived
+  tracker stay owner-only.
+- Everyone's data is private to them. Their files are under
+  `users/<account id>/` in the bucket. Nobody else sees them unless an
+  item is shared (below).
+
+## Adding someone
+
+1. **Invite them.** The tools are comma separated:
+
+   ```sh
+   python3 infra/lifegrowth/manage_users.py add them@gmail.com --name Sam --tools nutrition,checklist
+   ```
+
+   Running `add` again for the same email updates their name or tools.
+
+2. **Let them sign in with Google.** While the OAuth consent screen is in
+   *Testing* mode (fine for up to 100 people), add their email as a test
+   user: Google Cloud Console → APIs & Services → OAuth consent screen →
+   Audience → Test users. Publishing the consent screen, so that anyone can
+   be invited without this step, is tracked in #188.
+
+3. **They sign in** on `/nutrition` or `/checklist`. The first sign-in ties
+   the invite to their Google account. After that, a different account using
+   the same email is refused.
+
+4. **Check it worked:** `manage_users.py list` shows them as "signed in".
+
+## Sharing checklist items with them
+
+Once they can use the checklist, they appear under **Share with** in the
+item editor.
+
+- Ticking a person shares the item **view-only**. They see its name and
+  status, e.g. "last done Dec 9 · every 10 days", under **Shared with you**.
+  They can't check it off or change it.
+- Ticking **notes** or **check-off history** as well sends those too. Both
+  are off by default.
+- Their copy updates whenever you save anything, so it follows edits,
+  check-offs, OBE and un-sharing. Archived items drop out of their view. A
+  finished or OBE one-off stays visible for 7 days so they see it closed.
+- To stop sharing, untick them and save.
+
+They can share their own items with you the same way.
+
+## Changing or removing someone
+
+| Command | What it does |
+|---|---|
+| `manage_users.py list` | Everyone invited, their tools, and whether they've signed in |
+| `manage_users.py add EMAIL --tools ...` | Invite, or change their name or tools |
+| `manage_users.py disable EMAIL` | Block sign-in; keeps the invite and their data |
+| `manage_users.py enable EMAIL` | Undo `disable` |
+| `manage_users.py remove EMAIL` | Delete the invite; their data stays in the bucket |
+| `manage_users.py files` | List everyone's nutrition files |
+| `manage_users.py versions` / `restore` | Recover an earlier version of someone's nutrition file (see README_TRACKER.md) |
+
+## Trying it locally first
+
+`npm run dev:local` signs you in as the owner. To see the page as someone
+else, list them in `.dev-data/members.json` (gitignored, local only):
+
+```json
+[{"email": "sam@local", "name": "Sam", "tools": ["nutrition", "checklist"]}]
+```
+
+Then run `npm run dev:local -- --as sam@local`. To test sharing, share an
+item from your side, then restart as them.

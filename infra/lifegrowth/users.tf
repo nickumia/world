@@ -1,6 +1,6 @@
 # Who may use the tools beyond the owners (OWNER_EMAILS, from
 # var.allowed_emails). One item per invited person, keyed by lowercased
-# email; see README_TRACKER.md ("Adding a person") and manage_users.py.
+# email; see PEOPLE.md and manage_users.py.
 #   { email, name, role: "member", tools: ["nutrition"], sub (set on first
 #     sign-in), disabled (optional) }
 # The lambda only reads items (and lists them, for checklist sharing) and
