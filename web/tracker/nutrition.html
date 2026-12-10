@@ -10,11 +10,15 @@
         .tab-panel { display: none; }
         .tab-panel.active { display: block; }
         .stepper button { width: 2rem; height: 2rem; }
-        .notes-body h3 { font-weight: 600; font-size: 1.05rem; margin: 1rem 0 .25rem; }
-        .notes-body h4 { font-weight: 600; margin: .75rem 0 .25rem; }
-        .notes-body ul { list-style: disc; padding-left: 1.25rem; margin: .25rem 0; }
-        .notes-body p { margin: .35rem 0; }
-        .notes-body code { background: #f3f4f6; padding: 0 .25rem; border-radius: .25rem; }
+        /* day arrows: quiet, but clearly buttons */
+        .day-nav { width: 2.25rem; height: 2.25rem; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+            background: #fff; border: 1px solid #e5e7eb; color: #9ca3af; box-shadow: 0 1px 2px rgba(0,0,0,.05); transition: color .15s, border-color .15s, background .15s; }
+        .day-nav:hover { color: #374151; border-color: #d1d5db; background: #f9fafb; }
+        .day-nav:active { transform: scale(.94); }
+        /* (i) buttons: the small print opens on demand */
+        .info-btn { color: #9ca3af; padding: 2px; border-radius: 999px; line-height: 0; }
+        .info-btn:hover, .info-btn[aria-expanded="true"] { color: #374151; }
+        dialog::backdrop { background: rgba(17,24,39,.4); }
         /* 30-day chart. Categorical slots from the dataviz reference palette
            (validated light-mode set); each nutrient owns a slot for good. */
         .viz-root { --surface-1: #ffffff; --grid: #e5e7eb; --target: #9ca3af; --text-primary: #191919; --text-secondary: #666666;
@@ -25,10 +29,6 @@
         .chip .key { width: 14px; height: 2px; border-radius: 2px; display: inline-block; }
         .chip[aria-pressed="false"] .key { opacity: .35; }
         #chart-tip, .tl-tip { pointer-events: none; }
-        /* per-item nutrient line: scrolls sideways instead of cutting off */
-        .nutri-line { overflow-x: auto; white-space: nowrap; scrollbar-width: thin; padding-bottom: 2px; }
-        .nutri-line::-webkit-scrollbar { height: 4px; }
-        .nutri-line::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 2px; }
     </style>
 </head>
 <body class="bg-gray-50 min-h-screen">
@@ -39,8 +39,7 @@
         <div class="flex gap-1 mb-6 bg-gray-200 rounded-lg p-1 text-sm font-medium" role="tablist">
             <button data-tab="today" class="tab flex-1 py-2 rounded-md">Today</button>
             <button data-tab="history" class="tab flex-1 py-2 rounded-md">History</button>
-            <button data-tab="plan" class="tab flex-1 py-2 rounded-md">Plan</button>
-            <button data-tab="notes" class="tab flex-1 py-2 rounded-md">Notes</button>
+            <button data-tab="plan" class="tab flex-1 py-2 rounded-md">My Plan</button>
         </div>
 
         <div id="status" class="hidden mb-4 p-3 rounded-md text-sm"></div>
@@ -48,18 +47,12 @@
         <!-- Today -->
         <section id="tab-today" class="tab-panel">
             <div class="flex items-center justify-between mb-4">
-                <button id="prev-day" class="px-3 py-1 rounded hover:bg-gray-200" aria-label="Previous day">&larr;</button>
+                <button id="prev-day" class="day-nav" aria-label="Previous day" title="Previous day"><svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg></button>
                 <div class="text-center">
                     <input type="date" id="day" class="bg-transparent text-lg font-semibold text-gray-900 text-center">
-                    <div class="flex items-center justify-center gap-2 text-xs h-6">
-                        <button id="go-today" class="text-blue-600 hover:underline">Jump to today</button>
-                        <button id="eat-toggle" class="text-gray-400 hover:text-gray-700" title="Eaten earlier? Set the time before tapping" aria-label="Set when it was eaten" aria-expanded="false"><svg viewBox="0 0 24 24" class="w-4 h-4 fill-current"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7z"/></svg></button>
-                        <span id="eat-box" class="hidden items-center gap-1 text-gray-500">eaten at
-                            <input type="time" id="eat-time" class="border rounded px-1 py-0 text-gray-800">
-                            <button id="eat-now" class="text-gray-400 hover:text-gray-700 px-1" title="Back to now" aria-label="Back to now">✕</button></span>
-                    </div>
+                    <div class="text-xs h-5"><button id="go-today" class="text-blue-600 hover:underline">Jump to today</button></div>
                 </div>
-                <button id="next-day" class="px-3 py-1 rounded hover:bg-gray-200" aria-label="Next day">&rarr;</button>
+                <button id="next-day" class="day-nav" aria-label="Next day" title="Next day"><svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path d="M8.6 16.6 10 18l6-6-6-6-1.4 1.4 4.6 4.6z"/></svg></button>
             </div>
             <div class="bg-white rounded-lg shadow-sm mb-4 text-sm">
                 <div id="hp" class="p-4"></div>
@@ -67,27 +60,51 @@
             </div>
             <div class="viz-root bg-white rounded-lg shadow-sm p-4 mb-4">
                 <div class="flex items-center justify-between mb-2 gap-2">
-                    <h2 id="tl-title" class="text-sm font-semibold text-gray-900"></h2>
+                    <h2 class="text-sm font-semibold text-gray-900 flex items-center gap-1"><span id="tl-title"></span><button type="button" class="info-btn" data-info="tl-info" aria-expanded="false" aria-label="About this chart"></button></h2>
                     <div id="tl-scale" class="flex rounded-md bg-gray-100 p-0.5 text-xs" role="group" aria-label="Time scale">
                         <button type="button" data-back="3" class="px-2 py-0.5 rounded">3 h</button>
                         <button type="button" data-back="24" class="px-2 py-0.5 rounded">24 h</button>
                     </div>
                 </div>
                 <div id="tl-chips" class="flex flex-wrap gap-2 mb-2" role="group" aria-label="Nutrients to show"></div>
-                <div id="tl-mode" class="text-xs text-gray-500 mb-2"></div>
+                <div id="tl-info" class="hidden text-xs text-gray-500 mb-2 space-y-1"><div id="tl-mode"></div>
+                    <div>Rough model of what's still being digested or absorbed (not measured): food builds up over a ~45 min sitting, fast at first; drinks over ~10 min. Fluids show a hydration trend (each drink fades out over 3 h). Shaded = projection. Dots on the baseline = sittings. Pick which nutrients appear here on My Plan.</div></div>
                 <div class="relative">
                     <svg id="tl" class="w-full block" role="img" aria-label="Rough amount of each nutrient still being absorbed, recent hours and the next 6"></svg>
                     <div id="tl-tip" class="tl-tip hidden absolute z-10 bg-white border rounded-md shadow-md px-3 py-2 text-xs text-gray-800"></div>
                 </div>
-                <p class="text-xs text-gray-500 mt-2">Rough model of what's still being digested or absorbed (not measured): food builds up over a ~45 min sitting, fast at first; drinks over ~10 min. Fluids show a hydration trend (each drink fades out over 3 h). Shaded = projection. Dots on the baseline = sittings.</p>
             </div>
             <div id="meals" class="bg-white rounded-lg shadow-sm mb-4 text-sm"></div>
+            <div class="relative mb-3">
+                <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>
+                <input id="item-search" type="search" autocomplete="off" placeholder="Search foods" aria-label="Search foods" class="w-full border rounded-lg pl-9 pr-3 py-2 text-sm bg-white shadow-sm">
+            </div>
             <div id="checklist" class="space-y-4"></div>
             <div class="bg-white rounded-lg shadow-sm p-4 mt-4">
                 <label for="day-note" class="block text-sm font-medium text-gray-700 mb-1">How did today go?</label>
                 <textarea id="day-note" rows="3" class="w-full border rounded-md p-2 text-sm" placeholder="Anything worth remembering (saves when you click away)"></textarea>
             </div>
         </section>
+
+        <!-- Add past meal: the whole meal at one time, saved in one request -->
+        <dialog id="meal-dialog" class="rounded-lg shadow-xl p-0 w-full max-w-md">
+            <form method="dialog" id="meal-form" class="flex flex-col max-h-[85vh]">
+                <div class="px-4 pt-4 pb-3 border-b">
+                    <h2 class="font-semibold text-gray-900 mb-2">Add a past meal</h2>
+                    <div class="flex gap-2 text-sm">
+                        <label class="flex-1">Day <input type="date" id="meal-date" required class="w-full border rounded-md p-1.5"></label>
+                        <label class="flex-1">Eaten at <input type="time" id="meal-time" required class="w-full border rounded-md p-1.5"></label>
+                    </div>
+                    <input id="meal-search" type="search" autocomplete="off" placeholder="Search foods" aria-label="Search foods" class="w-full border rounded-md px-3 py-1.5 text-sm mt-2">
+                </div>
+                <ul id="meal-items" class="divide-y overflow-y-auto flex-1 text-sm"></ul>
+                <div class="px-4 py-3 border-t flex items-center gap-2">
+                    <span id="meal-summary" class="text-xs text-gray-500 flex-1 min-w-0 truncate"></span>
+                    <button type="button" id="meal-cancel" class="px-3 py-1.5 rounded-md text-gray-700 hover:bg-gray-100">Cancel</button>
+                    <button type="submit" id="meal-save" class="px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-40">Save meal</button>
+                </div>
+            </form>
+        </dialog>
 
         <!-- History -->
         <section id="tab-history" class="tab-panel">
@@ -120,23 +137,41 @@
             </div>
         </section>
 
-        <!-- Plan (read-only: the plan lives in the repo) -->
+        <!-- My Plan: settings first, then the plan (read-only: it lives in the repo), "Your data" always last -->
         <section id="tab-plan" class="tab-panel">
-            <div class="bg-white rounded-lg shadow-sm p-4 mb-4 text-sm">
-                <label for="weight" class="block font-medium text-gray-700">Reference body weight (lb) <span class="font-normal text-gray-400">(private)</span></label>
-                <p class="text-xs text-gray-500">Used for per-lb targets like protein. Update it now and then; it doesn't need to track daily swings.</p>
-                <div class="flex gap-2 mt-1">
-                    <input id="weight" type="number" min="50" max="700" step="0.5" class="border rounded-md p-2 w-32">
-                    <button id="save-weight" class="px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700">Save</button>
-                </div>
-                <label for="phase" class="block font-medium text-gray-700 mt-4">Phase</label>
-                <p class="text-xs text-gray-500">Picks which range applies to targets that have one per phase (protein).</p>
-                <select id="phase" class="border rounded-md p-2 mt-1">
-                    <option value="maintain">Maintain</option>
-                    <option value="growth">Growth</option>
-                </select>
+            <div class="flex items-center justify-between mb-2">
+                <h2 class="text-lg font-semibold text-gray-900">Settings</h2>
+                <a id="notes-link" href="/nutrition-notes" class="hidden text-sm text-blue-600 hover:underline">Reference notes →</a>
             </div>
-            <p class="text-xs text-gray-500 mb-3">Items, targets and notes come from <code>content/nutrition/</code> in the repo and update on deploy. Past days keep the numbers they were logged with.</p>
+            <div class="bg-white rounded-lg shadow-sm divide-y mb-6 text-sm">
+                <div class="p-4">
+                    <label for="weight" class="block font-medium text-gray-700">Reference body weight (lb) <span class="font-normal text-gray-400">(private)</span></label>
+                    <p class="text-xs text-gray-500">Used for per-lb targets like protein. Update it now and then; it doesn't need to track daily swings.</p>
+                    <div class="flex gap-2 mt-1">
+                        <input id="weight" type="number" min="50" max="700" step="0.5" class="border rounded-md p-2 w-32">
+                        <button id="save-weight" class="px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700">Save</button>
+                    </div>
+                </div>
+                <div class="p-4">
+                    <label for="phase" class="block font-medium text-gray-700">Phase</label>
+                    <p class="text-xs text-gray-500">Picks which range applies to targets that have one per phase (protein).</p>
+                    <select id="phase" class="border rounded-md p-2 mt-1">
+                        <option value="maintain">Maintain</option>
+                        <option value="growth">Growth</option>
+                    </select>
+                </div>
+                <label class="p-4 flex items-start gap-3 cursor-pointer">
+                    <input id="set-past-meals" type="checkbox" class="w-5 h-5 mt-0.5 accent-blue-600">
+                    <span><span class="block font-medium text-gray-700">Add past meals</span>
+                        <span class="text-xs text-gray-500">Shows "+ Past meal" on the Meals card: pick the time and everything you had, saved at once. Taps on Today always log as now (or untimed on other days).</span></span>
+                </label>
+                <div class="p-4">
+                    <div class="font-medium text-gray-700">Chart nutrients</div>
+                    <p class="text-xs text-gray-500 mb-2">Which nutrients the charts on Today and History offer (up to <span id="chart-max"></span>). Tap a chip on a chart to show or hide its line.</p>
+                    <div id="set-chart" class="viz-root flex flex-wrap gap-2" role="group" aria-label="Chart nutrients"></div>
+                </div>
+            </div>
+            <p class="text-xs text-gray-500 mb-3">Items and targets come from <code>content/nutrition/</code> in the repo and update on deploy. Past days keep the numbers they were logged with.</p>
             <h2 class="text-lg font-semibold text-gray-900 mb-2">Daily targets</h2>
             <div id="targets-list" class="bg-white rounded-lg shadow-sm divide-y mb-6 text-sm"></div>
             <h2 class="text-lg font-semibold text-gray-900 mb-2">Checklist items</h2>
@@ -149,12 +184,6 @@
                     <button id="delete-data" class="px-3 py-1.5 border border-red-300 text-red-700 rounded-md hover:bg-red-50">Delete all my data…</button>
                 </div>
             </div>
-        </section>
-
-        <!-- Notes -->
-        <section id="tab-notes" class="tab-panel">
-            <h2 class="text-lg font-semibold text-gray-900 mb-3">Reference notes</h2>
-            <div id="notes-view" class="notes-body bg-white rounded-lg shadow-sm p-4 text-sm text-gray-800"></div>
         </section>
     </div>
 
@@ -173,6 +202,20 @@
         const $ = (id) => document.getElementById(id);
         const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const fmt = (n) => (Math.round(n * 10) / 10).toLocaleString();
+        // (i) buttons: small print stays hidden until asked for. Open panels
+        // stay open across re-renders (every tap re-renders the page).
+        const INFO_SVG = '<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>';
+        const infoOpen = new Set();
+        const infoBtn = (id, label) => `<button type="button" class="info-btn" data-info="${esc(id)}" aria-controls="${esc(id)}" aria-expanded="${infoOpen.has(id)}" aria-label="${esc(label)}" title="${esc(label)}">${INFO_SVG}</button>`;
+        const infoHidden = (id) => (infoOpen.has(id) ? '' : 'hidden');
+        document.querySelectorAll('.info-btn:empty').forEach((b) => { b.innerHTML = INFO_SVG; });
+        document.addEventListener('click', (e) => {
+            const b = e.target.closest('.info-btn'); if (!b) return;
+            const id = b.dataset.info, open = !infoOpen.has(id);
+            open ? infoOpen.add(id) : infoOpen.delete(id);
+            document.getElementById(id)?.classList.toggle('hidden', !open);
+            b.setAttribute('aria-expanded', String(open));
+        });
 
         let doc = null;
         let day = localDate(new Date());
@@ -234,13 +277,14 @@
 
         // ---- Tabs
         function showTab(name) {
+            if (!['today', 'history', 'plan'].includes(name)) name = 'today';
             document.querySelectorAll('.tab').forEach((b) => {
                 const on = b.dataset.tab === name;
                 b.className = 'tab flex-1 py-2 rounded-md ' + (on ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600');
             });
             document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + name));
             try { sessionStorage.setItem('nutrition_tab', name); } catch {}
-            if (doc) ({ today: renderToday, history: renderHistory, plan: renderPlan, notes: renderNotes })[name]();
+            if (doc) ({ today: renderToday, history: renderHistory, plan: renderPlan })[name]();
         }
         document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
 
@@ -308,7 +352,7 @@
         function rangeText(key) {
             const tg = effTarget(key);
             if (!tg) return '';
-            if (tg.perLb && tg.min == null && tg.max == null) return 'set weight on Plan';
+            if (tg.perLb && tg.min == null && tg.max == null) return 'set weight on My Plan';
             if (tg.min != null && tg.max != null) return fmt(tg.min) + '–' + fmt(tg.max);
             if (tg.min != null) return '≥ ' + fmt(tg.min);
             if (tg.max != null) return (doc.targets[key]?.max_on ? 'added ' : '') + '≤ ' + fmt(tg.max);
@@ -318,24 +362,34 @@
         // ---- 30-day chart
         // One axis only: a single nutrient plots in its own units with dotted
         // target lines; several plot as % of their target (100% = the target).
-        // Omega-3 and B12 come almost entirely from supplements, so a line of
-        // them is flat; they're still tracked, just not charted.
-        const CHART = [['protein_g', 1], ['calcium_mg', 2], ['sodium_mg', 3], ['fluid_oz', 4],
-            ['potassium_mg', 5], ['oxalate_mg', 6], ['sugar_g', 7], ['magnesium_mg', 8]];
+        // Which nutrients the charts offer is a setting (My Plan, saved with
+        // the person's data), up to one per palette color; colors follow that
+        // list's order. Default: the 8 that move most day to day (omega-3 and
+        // B12 come almost entirely from supplements, so their lines are flat).
+        const CHART_DEFAULT = ['protein_g', 'calcium_mg', 'sodium_mg', 'fluid_oz', 'potassium_mg', 'oxalate_mg', 'sugar_g', 'magnesium_mg'];
+        const MAX_CHART = 8;
+        function chartKeys() {
+            const mine = Array.isArray(doc?.ui?.chart) ? doc.ui.chart.filter((k) => meta[k]) : [];
+            return (mine.length ? mine : CHART_DEFAULT.filter((k) => k !== 'oxalate_mg' || stones())).slice(0, MAX_CHART);
+        }
+        // A chart's shown lines, limited to what's offered (at least one).
+        function shown(sel) { const keys = chartKeys(), v = keys.filter((k) => sel.includes(k)); return v.length ? v : keys.slice(0, 1); }
+        const chips = (sel) => chartKeys().map((k) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${sel.includes(k)}">
+                <span class="key" style="background:${color(k)}"></span>${esc(meta[k].label)}</button>`).join('');
+        const toggled = (sel, k) => (sel.includes(k) ? sel.filter((x) => x !== k) : chartKeys().filter((c) => sel.includes(c) || c === k));
         const meta = Object.fromEntries(NUTRIENTS.map(([k, l, u]) => [k, { label: l.replace(/ \(.*\)/, ''), unit: u }]));
         let chartSel = ['protein_g', 'calcium_mg', 'sodium_mg', 'fluid_oz'];
-        try { const saved = JSON.parse(localStorage.getItem('nutrition_chart') || 'null'); if (Array.isArray(saved)) { const kept = saved.filter((k) => CHART.some(([c]) => c === k)); if (kept.length) chartSel = kept; } } catch {}
-        const color = (k) => `var(--series-${CHART.find(([c]) => c === k)[1]})`;
+        try { const saved = JSON.parse(localStorage.getItem('nutrition_chart') || 'null'); if (Array.isArray(saved) && saved.length) chartSel = saved; } catch {}
+        const color = (k) => `var(--series-${Math.max(0, chartKeys().indexOf(k)) + 1})`;
         function refOf(k) { const t = effTarget(k); return t ? (t.min ?? t.max) : null; }
 
         function renderChartChips() {
-            $('chart-chips').innerHTML = CHART.map(([k]) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${chartSel.includes(k)}">
-                <span class="key" style="background:${color(k)}"></span>${esc(meta[k].label)}</button>`).join('');
+            $('chart-chips').innerHTML = chips(chartSel);
         }
         $('chart-chips').addEventListener('click', (e) => {
             const b = e.target.closest('.chip'); if (!b) return;
             const k = b.dataset.k;
-            chartSel = chartSel.includes(k) ? chartSel.filter((x) => x !== k) : CHART.map(([c]) => c).filter((c) => chartSel.includes(c) || c === k);
+            chartSel = toggled(shown(chartSel), k);
             if (!chartSel.length) chartSel = [k];
             try { localStorage.setItem('nutrition_chart', JSON.stringify(chartSel)); } catch {}
             renderChart();
@@ -343,6 +397,7 @@
 
         let chartData = null;
         function renderChart() {
+            chartSel = shown(chartSel);
             renderChartChips();
             const svg = $('chart');
             const W = Math.max(320, svg.clientWidth || 640), H = 220, L = 44, R = 78, T = 10, B = 24;
@@ -399,7 +454,7 @@
                 g += `<text x="${W - R + 20}" y="${e.y + 4}" style="fill:var(--text-primary)">${esc(meta[e.k].label)}</text>`;
             });
             const skipped = series.filter((s) => s.skipped).map((s) => meta[s.k].label);
-            if (skipped.length) g += `<text x="${L}" y="${T + 12}">${esc(skipped.join(', '))}: set your weight on Plan to chart</text>`;
+            if (skipped.length) g += `<text x="${L}" y="${T + 12}">${esc(skipped.join(', '))}: no daily target to compare (per-lb ones need your weight on My Plan)</text>`;
             g += `<line id="chart-cross" class="hidden" y1="${T}" y2="${H - B}" stroke="#9ca3af" stroke-width="1"/>`;
             g += `<rect id="chart-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent" style="cursor:pointer"/>`;
             svg.innerHTML = g;
@@ -442,12 +497,15 @@
         // Fluids are a hydration trend instead (`window` + `decay`): each drink
         // counts in full when drunk and fades to 0 over 3 h, since water
         // absorbs within the hour and a curve of that is a blip.
-        // Order-of-magnitude only; see the Notes tab ("Timing") for sources.
+        // Order-of-magnitude only; see the reference notes ("Timing") for sources.
         const WAKING_H = 16;               // fluids target spread over waking hours
         const KIN = {
             protein_g: { rate: 5 }, calcium_mg: { lag: 0.5, dur: 3 }, sodium_mg: { lag: 0.25, dur: 1.5 },
             fluid_oz: { window: 3, decay: true }, potassium_mg: { lag: 0.25, dur: 2 }, oxalate_mg: { lag: 0.5, dur: 3 },
             sugar_g: { lag: 0.1, dur: 1.5 }, magnesium_mg: { lag: 1, dur: 4 },
+            // rougher still; only charted if picked on My Plan
+            vitamin_c_mg: { lag: 0.25, dur: 2 }, calories_kcal: { lag: 0.25, dur: 3 }, fiber_g: { lag: 1, dur: 6 },
+            omega3_mg: { lag: 2, dur: 6 }, b12_mcg: { lag: 1, dur: 4 },
         };
         const NEXT_PROTEIN_H = 3.5;        // spacing between protein sittings
         const PROTEIN_SITTING_MIN_G = 10;  // smaller isn't a protein "meal"
@@ -606,8 +664,10 @@
             };
             const rows = sittings.map((s) => row(clock(s.t), s.chunks, s.tot));
             if (untimed.length) rows.push(row('untimed', untimed, chunkTotals(untimed)));
-            $('meals').innerHTML = `<div class="flex justify-between px-4 py-2 border-b"><span class="font-semibold text-gray-900">Meals</span>
-                <span class="text-xs text-gray-500">protein ${lo}–${hi} g per sitting · ~${NEXT_PROTEIN_H} h apart</span></div>
+            $('meals').innerHTML = `<div class="flex items-center justify-between gap-2 px-4 py-2 border-b">
+                    <span class="font-semibold text-gray-900 flex items-center gap-1">Meals ${infoBtn('meals-info', 'About meals')}</span>
+                    ${doc.ui?.past_meals ? '<button type="button" id="past-meal" class="text-sm text-blue-600 hover:underline">+ Past meal</button>' : ''}</div>
+                <div id="meals-info" class="${infoHidden('meals-info')} px-4 py-2 border-b text-xs text-gray-500">Taps within 45 min are one sitting. Protein: ${lo}–${hi} g per sitting is a good dose, ~${NEXT_PROTEIN_H} h apart.${stones() ? ' Ca:Ox is per sitting, worst case: 2:1 or better is green.' : ''} Taps log as now on today; on other days they're untimed${doc.ui?.past_meals ? ' (use "+ Past meal" to give a time)' : ''}.</div>
                 ${rows.length ? `<ul class="divide-y">${rows.join('')}</ul>` : '<div class="px-4 py-3 text-gray-500">No meals yet.</div>'}`;
         }
 
@@ -615,11 +675,11 @@
         // Same one-axis rule and fixed colors as the 30-day chart: one
         // nutrient plots in its units; several as % of their daily target.
         let tlSel = ['protein_g', 'calcium_mg', 'oxalate_mg', 'fluid_oz'];
-        try { const saved = JSON.parse(localStorage.getItem('nutrition_tl') || 'null'); if (Array.isArray(saved)) { const kept = saved.filter((k) => KIN[k]); if (kept.length) tlSel = kept; } } catch {}
+        try { const saved = JSON.parse(localStorage.getItem('nutrition_tl') || 'null'); if (Array.isArray(saved) && saved.length) tlSel = saved; } catch {}
         $('tl-chips').addEventListener('click', (e) => {
             const b = e.target.closest('.chip'); if (!b) return;
             const k = b.dataset.k;
-            tlSel = tlSel.includes(k) ? tlSel.filter((x) => x !== k) : CHART.map(([c]) => c).filter((c) => tlSel.includes(c) || c === k);
+            tlSel = toggled(shown(tlSel), k);
             if (!tlSel.length) tlSel = [k];
             try { localStorage.setItem('nutrition_tl', JSON.stringify(tlSel)); } catch {}
             renderTimeline();
@@ -652,8 +712,8 @@
         });
         const tlData = {};
         function renderTimeline() {
-            $('tl-chips').innerHTML = CHART.map(([k]) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${tlSel.includes(k)}">
-                <span class="key" style="background:${color(k)}"></span>${esc(meta[k].label)}</button>`).join('');
+            tlSel = shown(tlSel);
+            $('tl-chips').innerHTML = chips(tlSel);
             const single = tlSel.length === 1, unit = single ? meta[tlSel[0]].unit : '%';
             $('tl-mode').textContent = single
                 ? (KIN[tlSel[0]].window ? `${meta[tlSel[0]].label} trend: recent drinks, each fading over ${KIN[tlSel[0]].window} h (${unit})` : `${meta[tlSel[0]].label} still being absorbed (${unit})`)
@@ -731,7 +791,7 @@
             });
             sittingsOf(chunks.filter((c) => c.t >= from && c.t <= to)).forEach((s) => { g += `<circle cx="${x(s.t)}" cy="${H - B}" r="3" fill="var(--text-secondary)"/>`; });
             const skipped = series.filter((s) => s.skipped).map((s) => meta[s.k].label);
-            if (skipped.length) g += `<text x="${L}" y="${T + 12}">${esc(skipped.join(', '))}: set your weight on Plan to chart</text>`;
+            if (skipped.length) g += `<text x="${L}" y="${T + 12}">${esc(skipped.join(', '))}: no daily target to compare (per-lb ones need your weight on My Plan)</text>`;
             if (!chunks.some((c) => c.t >= from - 6 * HOUR)) g += `<text x="${(L + W - R) / 2}" y="${(T + H - B) / 2}" text-anchor="middle">Nothing timed in this window yet</text>`;
             g += `<line class="tl-cross hidden" y1="${T}" y2="${H - B}" stroke="#9ca3af" stroke-width="1"/>`;
             g += `<rect class="tl-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>`;
@@ -755,28 +815,6 @@
             });
             svg.addEventListener('pointerleave', () => { tip.classList.add('hidden'); svg.querySelector('.tl-cross')?.classList.add('hidden'); });
         });
-
-        // "Eaten at": empty = now (today) / untimed (past days). Cleared when
-        // the day changes so a stale time doesn't stick.
-        function eatenAt() {
-            const v = $('eat-time').value;
-            if (v) return new Date(`${day}T${v}:00`).toISOString();
-            return day === localDate(new Date()) ? new Date().toISOString() : null;
-        }
-        // Tucked behind a clock icon next to "Jump to today"; stays open while
-        // a time is set so it's obvious taps aren't logging as "now".
-        let eatOpen = false;
-        function renderEatHint() {
-            const v = $('eat-time').value, show = eatOpen || !!v;
-            $('eat-box').classList.toggle('hidden', !show); $('eat-box').classList.toggle('inline-flex', show);
-            $('eat-toggle').classList.toggle('hidden', show);
-            $('eat-toggle').setAttribute('aria-expanded', String(show));
-            $('eat-toggle').title = day === localDate(new Date()) ? 'Eaten earlier? Set the time before tapping (default: now)' : 'Set when it was eaten (past days are untimed otherwise)';
-        }
-        $('eat-toggle').addEventListener('click', () => { eatOpen = true; renderEatHint(); $('eat-time').focus(); });
-        $('eat-time').addEventListener('input', renderEatHint);
-        $('eat-now').addEventListener('click', () => { $('eat-time').value = ''; eatOpen = false; renderEatHint(); });
-
 
         // ---- Status bar (an HP bar for the day)
         // On today it scores the last 24 h (not since midnight), so late eating
@@ -811,6 +849,7 @@
         function hpScores(totals, oxBad) {
             const out = [];
             for (const [k, label] of NUTRIENTS) {
+                if (k === 'fluid_oz') continue;   // fluids are the EXP bar under HP instead
                 const tg = effTarget(k);
                 if (!tg || (tg.min == null && tg.max == null)) continue;
                 const on = doc.targets[k]?.max_on, st = k === 'oxalate_mg' && !oxBad ? 'ok' : targetState(k, totals[k], totals);
@@ -848,8 +887,10 @@
             const hp = sc.length ? Math.round((sc.reduce((a, x) => a + x.sc, 0) / sc.length) * 100) : 0;
             const fill = hp > 50 ? '#22c55e' : hp > 20 ? '#f5b70a' : '#ef4444';
             const conds = statuses(totals, span, oxBad);
-            const low = sc.filter((x) => x.under && x.sc < 1 && !conds.some((c) => c.code === 'DRY' && x.k === 'fluid_oz')).sort((a, b) => a.sc - b.sc).slice(0, 3);
+            const low = sc.filter((x) => x.under && x.sc < 1).sort((a, b) => a.sc - b.sc).slice(0, 3);
             const tips = [hints.protein_g, isToday ? hints.fluid_oz : null].filter(Boolean);
+            // Hydration (EXP bar): fluids in the same window vs the daily target
+            const flT = effTarget('fluid_oz')?.min, fl = totals.fluid_oz || 0, exp = flT ? Math.min(100, (fl / flT) * 100) : 0;
             const pill = (c) => `<span class="px-1.5 py-0.5 rounded text-[11px] font-bold tracking-wide" style="background:${c.bg};color:${c.fg}" title="${esc(c.tip + ' · ' + c.why)}">${c.code}</span>`;
             $('hp').innerHTML = `
                 <div class="flex items-center justify-between gap-2 mb-1.5">
@@ -864,14 +905,25 @@
                         </div>
                     </div>
                 </div>
-                <div class="flex items-start justify-between gap-2 mt-1">
-                    <div class="text-xs text-gray-600 min-w-0">${low.length ? 'Low: ' + low.map((x) => `${esc(x.label.toLowerCase())} ${Math.round(x.sc * 100)}%`).join(' · ') : conds.length ? '' : 'All in target'}${tips.length ? `<div class="text-blue-700">${tips.map(esc).join(' · ')}</div>` : ''}</div>
+                ${flT ? `<div class="flex items-center gap-2 mt-1" role="meter" aria-label="Hydration" aria-valuemin="0" aria-valuemax="${flT}" aria-valuenow="${Math.round(fl)}" title="Fluids ${span}: ${fmt(fl)} of ${fmt(flT)} oz">
+                    <span class="px-1 rounded-sm text-[10px] font-black italic tracking-wider" style="background:#3b3b3b;color:#7dd3fc">H₂O</span>
+                    <div class="flex-1 h-1.5 rounded-full" style="background:#3b3b3b">
+                        <div class="h-full rounded-full" style="width:${exp}%;background:#4fc3f7;transition:width .6s ease"></div>
+                    </div>
+                </div>` : ''}
+                <div class="flex items-start justify-between gap-2 mt-1.5">
+                    <div class="text-xs text-gray-600 min-w-0 flex items-start gap-1"><span>${low.length ? 'Low: ' + low.map((x) => `${esc(x.label.toLowerCase())} ${Math.round(x.sc * 100)}%`).join(' · ') : conds.length ? '' : 'All in target'}</span>${infoBtn('hp-info', 'About this bar')}</div>
                     <div class="text-right shrink-0">
                         <div class="font-bold tabular-nums text-gray-900">${hp}<span class="text-gray-400 font-normal"> / 100</span></div>
+                        ${flT ? `<div class="text-[11px] tabular-nums" style="color:#0284c7">${fmt(fl)} / ${fmt(flT)} oz</div>` : ''}
                         <button id="hp-toggle" class="text-xs text-blue-600 hover:underline" aria-expanded="${hpOpen}" aria-controls="totals">${hpOpen ? 'Hide details ▴' : 'Details ▾'}</button>
                     </div>
                 </div>
-                ${conds.length ? `<div class="mt-2 text-[11px] text-gray-500">${conds.map((c) => `<b style="color:#4b5563">${c.code}</b> ${esc(c.why)}`).join(' · ')}</div>` : ''}`;
+                <div id="hp-info" class="${infoHidden('hp-info')} mt-2 text-xs text-gray-500 space-y-1">
+                    ${tips.length ? `<div class="text-blue-700">${tips.map(esc).join(' · ')}</div>` : ''}
+                    ${conds.map((c) => `<div><b style="color:#4b5563">${c.code}</b> ${esc(c.why)}: ${esc(c.tip)}</div>`).join('')}
+                    <div>HP averages every target except fluids (${isToday ? 'over the last 24 h' : 'for that day'}): a minimum counts up to 100% once reached, a cap drains once you're over it, and the top of a range costs nothing. The blue bar is fluids against your daily target.</div>
+                </div>`;
             $('totals').classList.toggle('hidden', !hpOpen); $('totals').classList.toggle('grid', hpOpen);
             $('hp-toggle').onclick = () => {
                 hpOpen = !hpOpen;
@@ -882,7 +934,6 @@
 
         // ---- Today
         function renderToday() {
-            renderEatHint();
             $('day').value = day;
             $('go-today').classList.toggle('hidden', day === localDate(new Date()));
             const dayData = doc.days[day] || { entries: {}, note: '' };
@@ -920,7 +971,8 @@
             const logged = Object.entries(dayData.entries)
                 .sort(([, a], [, b]) => String(a.logged_at || '').localeCompare(String(b.logged_at || '')))
                 .map(([id, e]) => byId[id] || { id, name: e.name, unit: e.unit, nutrients: e.per, kind: 'food', missing: true });
-            const rest = doc.items.filter((i) => !i.archived && !dayData.entries[i.id])
+            const q = $('item-search').value.trim().toLowerCase();
+            const rest = doc.items.filter((i) => !i.archived && !dayData.entries[i.id] && matches(i, q))
                 .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
             const section = (title, items, empty) => `<div class="bg-white rounded-lg shadow-sm">
                 <div class="flex justify-between px-4 py-2 border-b text-sm"><span class="font-semibold text-gray-900">${title}</span><span class="text-gray-500">${items.length}</span></div>
@@ -931,13 +983,16 @@
             rest.forEach((i) => { const k = i.section || 'Other'; groups.set(k, [...(groups.get(k) || []), i]); });
             const addLists = rest.length
                 ? [...groups].map(([name, items]) => section(esc(name), items, '')).join('')
-                : section('Add', rest, 'Everything is logged.');
+                : section(q ? 'Search' : 'Add', rest, q ? `Nothing matches "${esc(q)}".` : 'Everything is logged.');
             $('checklist').innerHTML = doc.items.length || logged.length
                 ? section('Today', logged, 'Nothing yet. Tap items below to add them.') + addLists
                 : '<div class="bg-white rounded-lg shadow-sm p-4 text-sm text-gray-600">No items yet (content/nutrition/plan.yaml).</div>';
             const note = $('day-note');
             if (document.activeElement !== note) note.value = dayData.note || '';
         }
+        // Search: every word has to appear in the name, section or unit.
+        const matches = (item, q) => !q || q.split(/\s+/).every((w) => `${item.name} ${item.section || ''} ${item.unit || ''}`.toLowerCase().includes(w));
+        $('item-search').addEventListener('input', () => { if (doc) renderToday(); });
         function nutrientSummary(n) {
             return NUTRIENTS.filter(([k]) => n[k]).map(([k, , unit, short]) => `${fmt(n[k])}${unit} ${short}${k === 'sugar_g' && n.added_sugar_g ? ` (${fmt(n.added_sugar_g)} added)` : ''}`).join(' · ');
         }
@@ -946,27 +1001,29 @@
             const servings = entry ? entry.servings : item.default_servings;
             const isHabit = item.kind === 'habit';
             if (item.missing) return `<li class="px-4 py-3 text-sm text-gray-500" data-id="${esc(item.id)}">${esc(item.name)} · ${fmt(servings)} ${esc(item.unit)} <span class="text-xs">(no longer in the plan)</span></li>`;
-            const summary = isHabit ? '' : nutrientSummary(item.nutrients || {});
+            const summary = isHabit ? '' : nutrientSummary(item.nutrients || {}), infoId = 'info-item-' + item.id;
             return `<li class="px-4 py-3" data-id="${esc(item.id)}">
                 <div class="flex items-center gap-3">
                     <input type="checkbox" class="check w-5 h-5 accent-green-600" ${checked ? 'checked' : ''} aria-label="${esc(item.name)}">
                     <div class="flex-1 min-w-0">
                         <div class="font-medium ${checked ? 'text-gray-900' : 'text-gray-700'}">${esc(item.name)}${item.archived ? ' <span class="text-xs text-gray-400">(archived)</span>' : ''}</div>
-                        ${summary ? `<div class="nutri-line text-xs text-gray-500" tabindex="0" title="Scroll for more">per ${esc(item.unit || 'serving')}: ${esc(summary)}</div>` : ''}
                     </div>
                     ${isHabit ? '' : `<div class="stepper flex items-center gap-1 text-sm">
                         <button class="dec rounded bg-gray-100 hover:bg-gray-200" aria-label="Fewer">−</button>
                         <span class="w-28 text-center leading-tight whitespace-nowrap"><b>${fmt(servings)}</b> <span class="text-gray-500 text-xs">${esc(item.unit)}</span></span>
                         <button class="inc rounded bg-gray-100 hover:bg-gray-200" aria-label="More">+</button></div>`}
-                    ${item.notes ? '<button class="why text-gray-400 hover:text-gray-700 p-1" title="Why" aria-label="Why"><svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg></button>' : ''}
+                    ${summary || item.notes ? infoBtn(infoId, 'About ' + item.name) : ''}
                 </div>
-                ${item.notes ? `<div class="why-text hidden mt-2 ml-8 text-xs text-gray-600 whitespace-pre-wrap">${esc(item.notes)}</div>` : ''}
+                ${summary || item.notes ? `<div id="${esc(infoId)}" class="${infoHidden(infoId)} mt-2 ml-8 text-xs text-gray-600 space-y-1">
+                    ${summary ? `<div class="text-gray-500">per ${esc(item.unit || 'serving')}: ${esc(summary)}</div>` : ''}
+                    ${item.notes ? `<div class="whitespace-pre-wrap">${esc(item.notes)}</div>` : ''}</div>` : ''}
             </li>`;
         }
         function setServings(id, servings) {
             const dayData = doc.days[day] || (doc.days[day] = { entries: {}, note: '' });
             const item = doc.items.find((i) => i.id === id);
-            const at = eatenAt(), prev = dayData.entries[id];
+            // a tap is "now" on today; untimed on other days ("+ Past meal" gives a time)
+            const at = day === localDate(new Date()) ? new Date().toISOString() : null, prev = dayData.entries[id];
             if (servings > 0) {
                 const events = [...(prev?.events || (prev ? [{ at: null, servings: prev.servings }] : []))];
                 const delta = Math.round((servings - (prev?.servings || 0)) * 1e4) / 1e4;
@@ -990,14 +1047,12 @@
                 const current = entry ? entry.servings : 0;
                 const next = Math.max(0, Math.min(50, current + (e.target.closest('.inc') ? step : -step)));
                 setServings(id, Math.round(next * 100) / 100);
-            } else if (e.target.closest('.why')) {
-                li.querySelector('.why-text').classList.toggle('hidden');
             }
         });
-        $('day').addEventListener('change', (e) => { if (e.target.value) { day = e.target.value; $('eat-time').value = ''; eatOpen = false; renderToday(); } });
-        $('prev-day').addEventListener('click', () => { day = shiftDay(day, -1); $('eat-time').value = ''; eatOpen = false; renderToday(); });
-        $('next-day').addEventListener('click', () => { day = shiftDay(day, 1); $('eat-time').value = ''; eatOpen = false; renderToday(); });
-        $('go-today').addEventListener('click', () => { day = localDate(new Date()); $('eat-time').value = ''; eatOpen = false; renderToday(); });
+        $('day').addEventListener('change', (e) => { if (e.target.value) { day = e.target.value; renderToday(); } });
+        $('prev-day').addEventListener('click', () => { day = shiftDay(day, -1); renderToday(); });
+        $('next-day').addEventListener('click', () => { day = shiftDay(day, 1); renderToday(); });
+        $('go-today').addEventListener('click', () => { day = localDate(new Date()); renderToday(); });
         $('day-note').addEventListener('change', (e) => {
             post({ action: 'note', date: day, note: e.target.value }).then(() => status('Note saved', 'ok'), () => {});
         });
@@ -1043,6 +1098,14 @@
             const w = doc.profile && doc.profile.weight_lb;
             if (document.activeElement !== $('weight')) $('weight').value = w ?? '';
             $('phase').value = phase();
+            $('notes-link').classList.toggle('hidden', !doc.owner);
+            $('set-past-meals').checked = !!doc.ui?.past_meals;
+            $('chart-max').textContent = MAX_CHART;
+            const keys = chartKeys(), full = keys.length >= MAX_CHART;
+            $('set-chart').innerHTML = NUTRIENTS.filter(([k]) => k !== 'oxalate_mg' || stones()).map(([k]) => {
+                const on = keys.includes(k);
+                return `<button type="button" class="chip" data-k="${k}" aria-pressed="${on}" ${!on && full ? 'disabled style="opacity:.45"' : ''}>${on ? `<span class="key" style="background:${color(k)}"></span>` : ''}${esc(meta[k].label)}</button>`;
+            }).join('');
             $('targets-list').innerHTML = [...NUTRIENTS, ['ca_ox_ratio', 'Ca : Ox ratio', ': 1']].filter(([k]) => doc.targets[k]).map(([k, l, u]) => {
                 const t = phaseRange(doc.targets[k]), r = rangeText(k);
                 const perLbText = (x) => (x.min_per_lb != null || x.max_per_lb != null ? `${[x.min_per_lb, x.max_per_lb].filter((v) => v != null).join('–')} ${u}/lb` : '');
@@ -1061,6 +1124,19 @@
                 ${i.notes ? `<details class="mt-1"><summary class="text-xs text-blue-600 cursor-pointer">Why</summary><div class="text-xs text-gray-600 whitespace-pre-wrap mt-1">${esc(i.notes)}</div></details>` : ''}
             </li>`).join('')}</ul></div>` : '<div class="text-sm text-gray-500">No items yet. Add them in content/nutrition/plan.yaml.</div>';
         }
+        function saveUi(ui, msg) {
+            doc.ui = { ...(doc.ui || {}), ...ui };   // optimistic
+            renderAll();
+            post({ action: 'save_settings', ui }).then(() => { renderAll(); status(msg, 'ok'); }, () => {});
+        }
+        $('set-past-meals').addEventListener('change', (e) => saveUi({ past_meals: e.target.checked }, e.target.checked ? '"+ Past meal" is on the Meals card' : 'Past meals off'));
+        $('set-chart').addEventListener('click', (e) => {
+            const b = e.target.closest('.chip'); if (!b || b.disabled) return;
+            const keys = chartKeys(), k = b.dataset.k;
+            const next = keys.includes(k) ? keys.filter((x) => x !== k) : [...keys, k];
+            if (!next.length) { status('Keep at least one nutrient on the charts'); return; }
+            saveUi({ chart: next }, 'Chart nutrients saved');
+        });
         $('save-weight').addEventListener('click', () => {
             const v = $('weight').value;
             post({ action: 'save_profile', weight_lb: v === '' ? null : +v }).then(() => { renderAll(); status('Weight saved', 'ok'); }, () => {});
@@ -1075,25 +1151,63 @@
             }, () => {});
         });
 
-        // ---- Notes (tiny, escape-first markdown subset)
-        function renderMarkdown(src) {
-            const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
-            let html = '', inList = false;
-            for (const line of src.split('\n')) {
-                const bullet = line.match(/^\s*[-•]\s+(.*)/);
-                if (bullet) { if (!inList) { html += '<ul>'; inList = true; } html += `<li>${inline(bullet[1])}</li>`; continue; }
-                if (inList) { html += '</ul>'; inList = false; }
-                if (/^##\s/.test(line)) html += `<h4>${inline(line.replace(/^##\s/, ''))}</h4>`;
-                else if (/^#\s/.test(line)) html += `<h3>${inline(line.replace(/^#\s/, ''))}</h3>`;
-                else if (line.trim()) html += `<p>${inline(line)}</p>`;
-            }
-            return html + (inList ? '</ul>' : '');
+        // ---- Add past meal: pick a time and everything eaten, saved in one request
+        let meal = {};   // item id -> servings
+        function mealItems() { return doc.items.filter((i) => !i.archived && i.kind !== 'habit'); }
+        function stepOf(item) { return item.default_servings && item.default_servings < 1 ? item.default_servings : (item.default_servings % 1 ? 0.5 : 1); }
+        function renderMealDialog() {
+            const q = $('meal-search').value.trim().toLowerCase();
+            // picked first, then matches
+            const list = mealItems().filter((i) => meal[i.id] || matches(i, q)).sort((a, b) => !!meal[b.id] - !!meal[a.id] || a.order - b.order || a.name.localeCompare(b.name));
+            $('meal-items').innerHTML = list.map((i) => `<li class="px-4 py-2 flex items-center gap-3" data-id="${esc(i.id)}">
+                <span class="flex-1 min-w-0 ${meal[i.id] ? 'font-medium text-gray-900' : 'text-gray-700'}">${esc(i.name)}</span>
+                <div class="stepper flex items-center gap-1">
+                    <button type="button" class="dec rounded bg-gray-100 hover:bg-gray-200" aria-label="Fewer ${esc(i.name)}">−</button>
+                    <span class="w-24 text-center whitespace-nowrap"><b>${fmt(meal[i.id] || 0)}</b> <span class="text-gray-500 text-xs">${esc(i.unit)}</span></span>
+                    <button type="button" class="inc rounded bg-gray-100 hover:bg-gray-200" aria-label="More ${esc(i.name)}">+</button></div></li>`).join('')
+                || `<li class="px-4 py-3 text-gray-500">Nothing matches "${esc(q)}".</li>`;
+            const picked = Object.keys(meal).length;
+            $('meal-summary').textContent = picked ? `${picked} food${picked > 1 ? 's' : ''}` : 'Pick what you had';
+            $('meal-save').disabled = !picked;
         }
-        function renderNotes() {
-            $('notes-view').innerHTML = doc.reference ? renderMarkdown(doc.reference) : '<p class="text-gray-500">No notes yet (content/nutrition/reference.md).</p>';
-        }
+        document.addEventListener('click', (e) => {
+            if (e.target.id !== 'past-meal') return;
+            meal = {};
+            $('meal-date').value = day;
+            $('meal-date').max = localDate(new Date());
+            $('meal-time').value = '';
+            $('meal-search').value = '';
+            renderMealDialog();
+            $('meal-dialog').showModal();
+            $('meal-time').focus();
+        });
+        $('meal-items').addEventListener('click', (e) => {
+            const li = e.target.closest('li[data-id]'), b = e.target.closest('.inc, .dec');
+            if (!li || !b) return;
+            const item = doc.items.find((i) => i.id === li.dataset.id), first = !meal[item.id] && b.classList.contains('inc');
+            const next = first ? (item.default_servings || 1) : Math.max(0, Math.min(50, (meal[item.id] || 0) + (b.classList.contains('inc') ? stepOf(item) : -stepOf(item))));
+            if (next > 0) meal[item.id] = Math.round(next * 100) / 100; else delete meal[item.id];
+            renderMealDialog();
+        });
+        $('meal-search').addEventListener('input', renderMealDialog);
+        $('meal-cancel').addEventListener('click', () => $('meal-dialog').close());
+        $('meal-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const date = $('meal-date').value, time = $('meal-time').value;
+            if (!date || !time || !Object.keys(meal).length) return;
+            const when = new Date(`${date}T${time}:00`);
+            if (when > new Date()) { status('That time is still to come; pick one that has passed'); return; }
+            $('meal-save').disabled = true;
+            try {
+                await post({ action: 'log_meal', date, at: when.toISOString(), items: Object.entries(meal).map(([item_id, servings]) => ({ item_id, servings })) });
+                $('meal-dialog').close();
+                day = date;
+                renderAll();
+                status('Meal added', 'ok');
+            } catch { $('meal-save').disabled = false; }
+        });
 
-        function renderAll() { renderToday(); renderHistory(); renderPlan(); renderNotes(); }
+        function renderAll() { renderToday(); renderHistory(); renderPlan(); }
 
         let tab = 'today';
         try { tab = sessionStorage.getItem('nutrition_tab') || 'today'; } catch {}

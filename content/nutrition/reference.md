@@ -27,8 +27,9 @@ Informational, not medical advice. Numbers marked est. are estimates.
 - Fever or chills with stone pain, pain that painkillers don't control, vomiting that stops you keeping fluids down, or little or no urine.
 
 # Status bar (HP)
-- **HP** scores the last 24 h against the daily targets (not since midnight, so eating late and the date change don't matter), out of 100. Past days score that day. Full HP = every minimum met and no cap broken.
-- **Only real caps cost HP:** sodium, oxalate not covered by calcium, added sugar. Going past the top of a range (protein, fluids) costs nothing and shows amber in the details, not red. Calcium has no ceiling (all from food).
+- **HP** scores the last 24 h against the daily targets (not since midnight, so eating late and the date change don't matter), out of 100. Past days score that day. Full HP = every minimum met and no cap broken. Fluids aren't part of HP.
+- **H₂O bar** (the thin blue bar under HP, like an EXP bar): fluids in the same window against the daily target.
+- **Only real caps cost HP:** sodium, oxalate not covered by calcium, added sugar. Going past the top of a range (protein) costs nothing and shows amber in the details, not red. Calcium has no ceiling (all from food).
 - **Statuses**, one color each: **DRY** fluids under 75% of the target, **SALTY** sodium over 2,300, **OXALATE** over 50, not covered for the window (worst case under 4:1) and at least one meal short on calcium (worst case under 2:1, as on the Meals card), **SUGAR** added sugar over 50.
 - **The 24 h window can briefly run high** right after a meal when yesterday's meal at that hour was later than today's (both are in the window), and low just before one. It evens out over the day.
 
@@ -44,7 +45,7 @@ Informational, not medical advice. Numbers marked est. are estimates.
 - **Calcium : oxalate:** a full molecular match is only ~0.45 : 1 by weight; ≥ 3-4 : 1 per meal leaves margin for calcium that's absorbed or tied up elsewhere. Shown on Today for reference, no target (a normal day lands far above it).
 - **Sodium → urine calcium:** every +2,300 mg sodium ≈ +40 mg calcium excreted in urine. Stones form when urine supersaturation > 1.0.
 - **Fluids:** ~100-120 oz (3-3.5 L) intake → ≥ 2.5 L (85 oz) urine/day, pale urine.
-- **Protein:** body weight (lb) × **0.55-0.70 g/lb** (maintain) or **0.65-0.85 g/lb** (growth), picked by the Phase setting on Plan. Practical ceiling ≤ 1.0 g/lb.
+- **Protein:** body weight (lb) × **0.55-0.70 g/lb** (maintain) or **0.65-0.85 g/lb** (growth), picked by the Phase setting on My Plan. Practical ceiling ≤ 1.0 g/lb.
 - **Per meal:** 25-40 g protein per sitting for muscle protein synthesis; split across 2-3 sittings.
 - **Muscle gain:** new lifter ~0.75-1.25 lb/month (8-14 lb/yr); experienced ~0.25-0.5 lb/month (3-6 lb/yr).
 - **Bulk surplus:** maintenance + 250-300 kcal/day ≈ +0.5 lb/week (≈ 1 extra scoop rice + 1 tbsp olive oil/butter, or a glass of milk).

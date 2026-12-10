@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Nutrition notes</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .notes-body h3 { font-weight: 600; font-size: 1.05rem; margin: 1rem 0 .25rem; }
+        .notes-body h4 { font-weight: 600; margin: .75rem 0 .25rem; }
+        .notes-body ul { list-style: disc; padding-left: 1.25rem; margin: .25rem 0; }
+        .notes-body p { margin: .35rem 0; }
+        .notes-body code { background: #f3f4f6; padding: 0 .25rem; border-radius: .25rem; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!--NAVBAR-->
+    <!-- The owner's reference notes for /nutrition. The lambda only returns
+         them to the owner (GET /nutrition?notes=1); nothing is in this file. -->
+    <div class="container mx-auto px-4 py-6 max-w-3xl">
+        <div class="flex items-center justify-between mb-3">
+            <h1 class="text-lg font-semibold text-gray-900">Reference notes</h1>
+            <a href="/nutrition" class="text-sm text-blue-600 hover:underline">← Nutrition</a>
+        </div>
+        <div id="notes-view" class="notes-body bg-white rounded-lg shadow-sm p-4 text-sm text-gray-800"><p class="text-gray-500">Loading…</p></div>
+    </div>
+
+    <script>window.API_CONFIG = { ENDPOINT: '{{API_ENDPOINT}}' };</script>
+    <script>
+    (() => {
+        const API = window.API_CONFIG.ENDPOINT.replace(/\/tracker\/?$/, '') + '/nutrition';
+        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        // tiny, escape-first markdown subset
+        function renderMarkdown(src) {
+            const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+            let html = '', inList = false;
+            for (const line of src.split('\n')) {
+                const bullet = line.match(/^\s*[-•]\s+(.*)/);
+                if (bullet) { if (!inList) { html += '<ul>'; inList = true; } html += `<li>${inline(bullet[1])}</li>`; continue; }
+                if (inList) { html += '</ul>'; inList = false; }
+                if (/^##\s/.test(line)) html += `<h4>${inline(line.replace(/^##\s/, ''))}</h4>`;
+                else if (/^#\s/.test(line)) html += `<h3>${inline(line.replace(/^#\s/, ''))}</h3>`;
+                else if (line.trim()) html += `<p>${inline(line)}</p>`;
+            }
+            return html + (inList ? '</ul>' : '');
+        }
+        async function load() {
+            const view = document.getElementById('notes-view');
+            const res = await authFetch(API + '?notes=1');
+            const data = await res.json().catch(() => ({}));
+            if (res.status === 403) { view.innerHTML = '<p class="text-gray-500">These notes are only available to the owner.</p>'; return; }
+            if (!res.ok) { view.innerHTML = `<p class="text-red-700">${esc(data.error || 'Could not load (' + res.status + ')')}</p>`; return; }
+            view.innerHTML = data.reference ? renderMarkdown(data.reference) : '<p class="text-gray-500">No notes yet (content/nutrition/reference.md).</p>';
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load); else load();
+    })();
+    </script>
+</body>
+</html>
