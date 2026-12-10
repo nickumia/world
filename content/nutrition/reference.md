@@ -27,11 +27,10 @@ Informational, not medical advice. Numbers marked est. are estimates.
 - Fever or chills with stone pain, pain that painkillers don't control, vomiting that stops you keeping fluids down, or little or no urine.
 
 # Status bar (HP)
-- **HP** is the average of every nutrient with a target, out of 100. Full HP = every minimum met and no cap broken.
-- **On today it's paced:** minimums are expected to arrive evenly from 7 am to 9 pm, so HP is full in the morning and drops only when you fall behind (at 1 pm, ~43% of each minimum counts as full).
-- **Only real caps cost HP:** sodium, oxalate not covered by calcium, added sugar. Going past the top of a range (protein, calcium, fluids) costs nothing and shows amber in the details, not red.
-- **Statuses**, one color each: **DRY** fluids under 75% of pace, **SALTY** sodium over 2,300, **OXALATE** over 50 without calcium cover, **SUGAR** added sugar over 50, **CHALKY** calcium over the 2,500 mg upper limit.
-- **Red ⚠ is the serious version:** fluids under half of pace, sodium over 1.5× the cap, oxalate over 2× uncovered, added sugar over 2×.
+- **HP** scores the last 24 h against the daily targets (not since midnight, so eating late and the date change don't matter), out of 100. Past days score that day. Full HP = every minimum met and no cap broken.
+- **Only real caps cost HP:** sodium, oxalate not covered by calcium, added sugar. Going past the top of a range (protein, fluids) costs nothing and shows amber in the details, not red. Calcium has no ceiling (all from food).
+- **Statuses**, one color each: **DRY** fluids under 75% of the target, **SALTY** sodium over 2,300, **OXALATE** over 50, not covered for the window (worst case under 4:1) and at least one meal short on calcium (worst case under 2:1, as on the Meals card), **SUGAR** added sugar over 50.
+- **The 24 h window can briefly run high** right after a meal when yesterday's meal at that hour was later than today's (both are in the window), and low just before one. It evens out over the day.
 
 # Timing (meals, hints, the 24 h chart)
 - **Each tap is timed.** Set "Eaten at" before tapping when logging after the fact; blank = now. Taps within 45 min form one sitting (cheese 15-20 min after tofu counts as the same meal).

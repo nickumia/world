@@ -545,8 +545,7 @@ targets:
     notes: Body weight (lb) × g/lb. Maintain 0.55-0.70 (≈ 1.2-1.5 g/kg, enough to hold muscle for an active adult). Growth 0.65-0.85 (≈ 1.4-1.9 g/kg; studies see gains level off around 0.73 g/lb, so the low end has some slack). Above ~1.0 g/lb no extra muscle, just more acid load (lower urine pH and citrate).
   calcium_mg:
     min: 1000
-    max: 1500
-    notes: Stone-former guidance is 1,000-1,200 mg/day from food (not supplements). Never cut it to "help" stones; less calcium in the gut lets more oxalate through. What matters most is eating it at the same meal as the oxalate (cheese with tofu). 2 tofu pieces (~520 mg) + cheese/milk covers the floor; the ceiling is 1,500, well under the 2,500 mg adult upper limit.
+    notes: Stone-former guidance is 1,000-1,200 mg/day from food (not supplements). Never cut it to "help" stones; less calcium in the gut lets more oxalate through. What matters most is eating it at the same meal as the oxalate (cheese with tofu). 2 tofu pieces (~520 mg) + cheese/milk covers the floor. No ceiling here, since it's all from food, food calcium is linked to fewer stones (supplements to more), and the gut absorbs a smaller share as intake rises. The 2,500 mg adult upper limit is mostly a supplement concern.
   sodium_mg:
     max: 2300
     notes: Sodium pushes calcium into urine (+2,300 mg Na ≈ +40 mg urine Ca). Big-four lever, but moderate is the goal, not zero; the kidneys pass ~100-250 mg calcium/day regardless, and sodium is essential. ~1,500 is a bonus if easy.
