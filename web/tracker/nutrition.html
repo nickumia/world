@@ -295,6 +295,7 @@
             // max_on (sugar): green, or red once the other total (added sugar) is over
             const on = doc.targets[key]?.max_on;
             if (on) return (totals?.[on] ?? 0) > tg.max ? 'over' : 'ok';
+            if (tg.max != null && value > tg.max && tg.min != null) return 'high';   // top of a range: not harmful, amber
             if (tg.max != null && value > tg.max) {
                 const need = key === 'oxalate_mg' ? doc.targets.oxalate_mg?.covered_ca_ox : null;
                 return need != null && (worstCaOx(totals) ?? 0) >= need ? 'covered' : 'over';
@@ -302,7 +303,7 @@
             if (tg.min != null && value < tg.min) return 'under';
             return 'ok';
         }
-        const STATE_CLASS = { ok: 'text-green-700', under: 'text-amber-600', over: 'text-red-600', covered: 'text-gray-500', none: 'text-gray-800' };
+        const STATE_CLASS = { ok: 'text-green-700', under: 'text-amber-600', over: 'text-red-600', high: 'text-amber-600', covered: 'text-gray-500', none: 'text-gray-800' };
         const inTarget = (st) => st === 'ok' || st === 'covered';
         function rangeText(key) {
             const tg = effTarget(key);
@@ -778,53 +779,74 @@
 
 
         // ---- Status bar (an HP bar for the day)
-        // Each nutrient with a target scores 0-1: a minimum fills as you get
-        // to it; a cap is full until you go over, then drains with how far
-        // over (sodium at 2x its cap = 0). HP is the average, out of 100.
-        // Collapsed by default; "Details" shows the full grid.
-        function hpScores(totals) {
+        // Scores the selected day's own totals. On today, minimums are paced:
+        // by PACE_START..PACE_END the day's minimum is expected to arrive
+        // evenly, so HP is full in the morning and drains only when you fall
+        // behind (no midnight reset, nothing counted twice). Past days: f = 1.
+        // Each nutrient scores 0-1; HP = the average, out of 100.
+        // - a minimum: amount / (minimum × pace), capped at 1
+        // - the top of a range (protein, calcium, fluids): no penalty, not harmful
+        // - a cap (sodium, oxalate not covered by calcium, added sugar): full
+        //   until over, then drains with how far over (2× the cap = 0)
+        const PACE_START = 7, PACE_END = 21;
+        function paceFrac() {
+            if (day !== localDate(new Date())) return 1;
+            const d = new Date(), h = d.getHours() + d.getMinutes() / 60;
+            return Math.max(0, Math.min(1, (h - PACE_START) / (PACE_END - PACE_START)));
+        }
+        function hpScores(totals, f) {
             const out = [];
             for (const [k, label] of NUTRIENTS) {
                 const tg = effTarget(k);
                 if (!tg || (tg.min == null && tg.max == null)) continue;
-                const st = targetState(k, totals[k], totals), on = doc.targets[k]?.max_on;
+                const on = doc.targets[k]?.max_on, st = targetState(k, totals[k], totals);
                 let sc = 1;
-                if (st === 'under') sc = Math.max(0, totals[k] / tg.min);
-                else if (st === 'over' && tg.max) sc = Math.max(0, 1 - ((on ? totals[on] : totals[k]) - tg.max) / tg.max);
-                out.push({ k, label: on ? 'Added sugar' : label.replace(/ \(.*\)/, ''), st, sc });
+                if (tg.min != null && totals[k] < tg.min) sc = f <= 0 ? 1 : Math.min(1, totals[k] / (tg.min * f));
+                else if (st === 'over' && tg.min == null) sc = Math.max(0, 1 - ((on ? totals[on] : totals[k]) - tg.max) / tg.max);
+                out.push({ k, label: on ? 'Added sugar' : label.replace(/ \(.*\)/, ''), sc, under: tg.min != null && totals[k] < tg.min });
             }
             return out;
         }
-        // HP on today is a rolling 24 h, so it doesn't reset to 0 at midnight:
-        // timed chunks in the last 24 h, today's untimed entries in full, and
-        // yesterday's untimed entries scaled by how much of yesterday is still
-        // in the window. Past days use that day's totals.
-        function rollingTotals() {
-            const now = Date.now(), from = now - 24 * HOUR, today = localDate(new Date()), y = shiftDay(today, -1);
-            const midnight = new Date(today + 'T00:00:00').getTime(), yShare = Math.max(0, (midnight - from) / (24 * HOUR));
-            const list = [];
-            for (const d of [y, today]) {
-                const { timed, untimed } = dayChunks(d);
-                list.push(...timed.filter((c) => c.t > from && c.t <= now));
-                list.push(...untimed.map((c) => (d === today ? c : { ...c, servings: c.servings * yShare })));
+        // Status conditions, one color each (after the classic battle ones);
+        // red (FNT) is kept for the serious version of a few of them.
+        const STATUS = {
+            dry: { code: 'DRY', bg: '#F08030', fg: '#fff', tip: 'Fluids behind pace: the biggest single lever for stones' },
+            salty: { code: 'SALTY', bg: '#A040A0', fg: '#fff', tip: 'Sodium over the cap: pushes calcium into urine' },
+            oxalate: { code: 'OXALATE', bg: '#F8D030', fg: '#3b3b3b', tip: 'Oxalate over the cap without enough calcium to cover it (worst case)' },
+            sugar: { code: 'SUGAR', bg: '#8C888C', fg: '#fff', tip: 'Added sugar over the cap' },
+            chalky: { code: 'CHALKY', bg: '#98D8D8', fg: '#3b3b3b', tip: 'Calcium above the 2,500 mg adult upper limit' },
+        };
+        const SERIOUS = { bg: '#C03028', fg: '#fff' };
+        const CALCIUM_UL_MG = 2500;
+        function statuses(totals, f) {
+            const out = [], add = (key, serious, why) => out.push({ ...STATUS[key], serious, why });
+            const fl = effTarget('fluid_oz'), na = effTarget('sodium_mg'), ox = effTarget('oxalate_mg'), sg = effTarget('sugar_g');
+            if (fl?.min && f > 0.1) {
+                const need = fl.min * f, have = totals.fluid_oz, why = `${fmt(have)} of ~${fmt(need)} oz ${f < 1 ? 'by now' : 'for the day'}`;
+                if (have < need * 0.5) add('dry', true, why);
+                else if (have < need * 0.75) add('dry', false, why);
             }
-            return totalsOf(list);
+            if (na?.max && totals.sodium_mg > na.max) add('salty', totals.sodium_mg > na.max * 1.5, `${fmt(totals.sodium_mg)} mg`);
+            if (ox?.max && targetState('oxalate_mg', totals.oxalate_mg, totals) === 'over') add('oxalate', totals.oxalate_mg > ox.max * 2, `${fmt(totals.oxalate_mg)} mg, worst-case Ca:Ox ${fmt(totals.calcium_mg / (totals.oxalate_worst_mg || 1))} : 1`);
+            if (sg?.max && totals.added_sugar_g > sg.max) add('sugar', totals.added_sugar_g > sg.max * 2, `${fmt(totals.added_sugar_g)} g added`);
+            if (totals.calcium_mg > CALCIUM_UL_MG) add('chalky', false, `${fmt(totals.calcium_mg)} mg`);
+            return out.sort((a, b) => b.serious - a.serious);
         }
         let hpOpen = false;
         try { hpOpen = localStorage.getItem('nutrition_totals_open') === '1'; } catch {}
-        function renderHp(dayTot, hints) {
-            const isToday = day === localDate(new Date());
-            const totals = isToday ? rollingTotals() : dayTot;
-            const sc = hpScores(totals);
+        function renderHp(totals, hints) {
+            const isToday = day === localDate(new Date()), f = paceFrac();
+            const sc = hpScores(totals, f);
             const hp = sc.length ? Math.round((sc.reduce((a, x) => a + x.sc, 0) / sc.length) * 100) : 0;
             const fill = hp > 50 ? '#22c55e' : hp > 20 ? '#f5b70a' : '#ef4444';
-            const over = sc.filter((x) => x.st === 'over');
-            const low = sc.filter((x) => x.st === 'under').sort((a, b) => a.sc - b.sc).slice(0, 3);
+            const conds = statuses(totals, f);
+            const low = sc.filter((x) => x.under && x.sc < 1 && !conds.some((c) => c.code === 'DRY' && x.k === 'fluid_oz')).sort((a, b) => a.sc - b.sc).slice(0, 3);
             const tips = [hints.protein_g, isToday ? hints.fluid_oz : null].filter(Boolean);
+            const pill = (c) => `<span class="px-1.5 py-0.5 rounded text-[11px] font-bold tracking-wide" style="background:${c.serious ? SERIOUS.bg : c.bg};color:${c.serious ? SERIOUS.fg : c.fg}" title="${esc(c.tip + ' · ' + c.why)}">${c.serious ? '⚠ ' : ''}${c.code}</span>`;
             $('hp').innerHTML = `
                 <div class="flex items-center justify-between gap-2 mb-1.5">
-                    <span class="font-semibold text-gray-900">${isToday ? 'Last 24 h' : esc(day)}</span>
-                    <span class="flex flex-wrap justify-end gap-1">${over.map((x) => `<span class="px-1.5 py-0.5 rounded text-[11px] font-bold uppercase tracking-wide bg-red-600 text-white">${esc(x.label)} high</span>`).join('')}</span>
+                    <span class="font-semibold text-gray-900">${isToday ? 'Today' : esc(day)}</span>
+                    <span class="flex flex-wrap justify-end gap-1">${conds.map(pill).join('')}</span>
                 </div>
                 <div class="flex items-center gap-2" role="meter" aria-label="Day status" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${hp}">
                     <span class="px-1.5 rounded-sm text-[11px] font-black italic tracking-wider" style="background:#3b3b3b;color:#f5b70a">HP</span>
@@ -835,17 +857,18 @@
                     </div>
                 </div>
                 <div class="flex items-start justify-between gap-2 mt-1">
-                    <div class="text-xs text-gray-600 min-w-0">${low.length ? 'Low: ' + low.map((x) => `${esc(x.label.toLowerCase())} ${Math.round(x.sc * 100)}%`).join(' · ') : over.length ? '' : 'All in target'}${tips.length ? `<div class="text-blue-700">${tips.map(esc).join(' · ')}</div>` : ''}</div>
+                    <div class="text-xs text-gray-600 min-w-0">${low.length ? `${isToday && f < 1 ? 'Behind pace' : 'Low'}: ` + low.map((x) => `${esc(x.label.toLowerCase())} ${Math.round(x.sc * 100)}%`).join(' · ') : conds.length ? '' : isToday && f < 1 ? 'On pace' : 'All in target'}${tips.length ? `<div class="text-blue-700">${tips.map(esc).join(' · ')}</div>` : ''}</div>
                     <div class="text-right shrink-0">
                         <div class="font-bold tabular-nums text-gray-900">${hp}<span class="text-gray-400 font-normal"> / 100</span></div>
                         <button id="hp-toggle" class="text-xs text-blue-600 hover:underline" aria-expanded="${hpOpen}" aria-controls="totals">${hpOpen ? 'Hide details ▴' : 'Details ▾'}</button>
                     </div>
-                </div>`;
+                </div>
+                ${conds.length ? `<div class="mt-2 text-[11px] text-gray-500">${conds.map((c) => `<b style="color:${c.serious ? SERIOUS.bg : '#4b5563'}">${c.code}</b> ${esc(c.why)}`).join(' · ')}</div>` : ''}`;
             $('totals').classList.toggle('hidden', !hpOpen); $('totals').classList.toggle('grid', hpOpen);
             $('hp-toggle').onclick = () => {
                 hpOpen = !hpOpen;
                 try { localStorage.setItem('nutrition_totals_open', hpOpen ? '1' : '0'); } catch {}
-                renderHp(dayTot, hints);
+                renderHp(totals, hints);
             };
         }
 

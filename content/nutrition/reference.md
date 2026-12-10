@@ -26,6 +26,13 @@ Informational, not medical advice. Numbers marked est. are estimates.
 ## Get seen urgently
 - Fever or chills with stone pain, pain that painkillers don't control, vomiting that stops you keeping fluids down, or little or no urine.
 
+# Status bar (HP)
+- **HP** is the average of every nutrient with a target, out of 100. Full HP = every minimum met and no cap broken.
+- **On today it's paced:** minimums are expected to arrive evenly from 7 am to 9 pm, so HP is full in the morning and drops only when you fall behind (at 1 pm, ~43% of each minimum counts as full).
+- **Only real caps cost HP:** sodium, oxalate not covered by calcium, added sugar. Going past the top of a range (protein, calcium, fluids) costs nothing and shows amber in the details, not red.
+- **Statuses**, one color each: **DRY** fluids under 75% of pace, **SALTY** sodium over 2,300, **OXALATE** over 50 without calcium cover, **SUGAR** added sugar over 50, **CHALKY** calcium over the 2,500 mg upper limit.
+- **Red ⚠ is the serious version:** fluids under half of pace, sodium over 1.5× the cap, oxalate over 2× uncovered, added sugar over 2×.
+
 # Timing (meals, hints, the 24 h chart)
 - **Each tap is timed.** Set "Eaten at" before tapping when logging after the fact; blank = now. Taps within 45 min form one sitting (cheese 15-20 min after tofu counts as the same meal).
 - **Protein per sitting:** ~0.4-0.55 g/kg (~26-36 g at 146 lb) is the useful dose for muscle (Schoenfeld & Aragon 2018). Not a cap: the gut absorbs nearly all of it, bigger meals just take longer and work a little less per gram (Trommelen 2023: 100 g still useful). Space protein sittings ~3-4 h (Areta 2013: 20 g every 3 h beat 2 big or 8 small).
