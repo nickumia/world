@@ -361,9 +361,13 @@
                 mark = `<span class="check on" aria-hidden="true">${checkSvg}</span>`;
                 text = `done ${esc(shortDate(it.done[it.done.length - 1]))}`;
             } else {
+                // "last done Dec 9 · every 10 days": when it was done, then how often.
                 const s = standing(it), ready = it.recurrence.type === 'daily' ? lastDay(it) !== today() : s.ready;
+                const last = lastDay(it), rec = it.recurrence;
+                const often = rec.type === 'interval' ? `every ${plural(rec.days, 'day')}` : rec.type === 'daily' ? 'daily'
+                    : rec.type === 'window' ? windowLabel(rec) : 'one-off';
                 mark = `<span class="seen ${ready ? '' : 'fresh'}" aria-hidden="true">${ready ? '' : '✓'}</span>`;
-                text = `${esc(s.text)}${s.sub ? ` <span class="text-stone-400">· ${esc(s.sub)}</span>` : ''}`;
+                text = `${last === null ? 'not done yet' : `last done ${esc(fmtDay(last))}`} <span class="text-stone-400">· ${esc(often)}</span>`;
             }
             const hist = it.sharedHistory && it.done.length ? `<details class="mt-1 text-xs text-stone-500">
                     <summary>History (${it.done.length})</summary>
