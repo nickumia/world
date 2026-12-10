@@ -903,8 +903,8 @@
             const tips = [hints.protein_g, isToday ? hints.fluid_oz : null].filter(Boolean);
             // Hydration (EXP bar): fluids in the same window vs the daily target
             const flT = effTarget('fluid_oz')?.min, fl = totals.fluid_oz || 0, exp = flT ? Math.min(100, (fl / flT) * 100) : 0;
-            // Battle-box look: status badges sit left of the HP bar, the score
-            // under it, and hydration is the thin EXP-style strip along the
+            // Battle-box look: status badges under the HP bar on the left, the
+            // score on the right of that line, and hydration is the thin EXP-style strip along the
             // box's bottom edge.
             const pill = (c) => `<span class="shrink-0 px-1.5 rounded-full text-[10px] leading-4 font-extrabold tracking-wider" style="background:${c.bg};color:${c.fg};box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.22)" title="${esc(c.tip + ' · ' + c.why)}">${c.code}</span>`;
             $('hp').innerHTML = `
@@ -915,7 +915,6 @@
                             <button id="hp-toggle" class="text-xs text-blue-600 hover:underline" aria-expanded="${hpOpen}" aria-controls="totals">${hpOpen ? 'Hide details ▴' : 'Details ▾'}</button>
                         </div>
                         <div class="flex items-center gap-1.5">
-                            ${conds.length ? `<span class="flex gap-1 shrink-0">${conds.map(pill).join('')}</span>` : ''}
                             <div class="flex-1 flex items-center gap-1 rounded-full pl-2 pr-[3px] py-[3px]" style="background:#3b3b3b" role="meter" aria-label="Day status" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${hp}">
                                 <span class="text-[10px] leading-none font-black italic tracking-wider" style="color:#f5b70a">HP</span>
                                 <div class="flex-1 h-2.5 rounded-full overflow-hidden" style="background:#5a5a5a">
@@ -925,7 +924,10 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="text-right font-bold tabular-nums text-gray-900 leading-tight mt-0.5">${hp}<span class="text-gray-400 font-normal"> / 100</span></div>
+                        <div class="flex items-center justify-between gap-2 mt-1">
+                            <span class="flex flex-wrap gap-1 min-w-0">${conds.map(pill).join('')}</span>
+                            <span class="font-bold tabular-nums text-gray-900 leading-tight shrink-0">${hp}<span class="text-gray-400 font-normal"> / 100</span></span>
+                        </div>
                     </div>
                     ${flT ? `<div class="flex items-center gap-1.5 px-3 py-1" style="background:#3b3b3b" role="meter" aria-label="Hydration" aria-valuemin="0" aria-valuemax="${flT}" aria-valuenow="${Math.round(fl)}" title="Fluids ${span}: ${fmt(fl)} of ${fmt(flT)} oz">
                         <span class="text-[10px] leading-none font-black italic tracking-wider" style="color:#7dd3fc">H₂O</span>
