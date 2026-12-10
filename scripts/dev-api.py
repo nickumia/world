@@ -8,12 +8,19 @@ with two swaps:
   - S3 is a local folder (.dev-data/ by default): each key is a file.
     The talk sign-up tables are one file there, email-query.json.
     nutrition_knowledge.json falls back to build/ (made by `npm run nutrition`).
-  - Google sign-in is skipped. This only ever runs on your machine.
+  - Google sign-in is skipped: you're the owner (owner@local). With
+    --as EMAIL you're that invited person instead, as listed in
+    .dev-data/members.json (the local members table), e.g.
+        [{"email": "mom@local", "name": "Mom", "tools": ["nutrition", "checklist"]}]
+    This only ever runs on your machine.
 
-Nothing here touches AWS. Usually started by `npm run dev:local`.
-    python3 scripts/dev-api.py [--port 5000] [--data .dev-data]
+Each person's files sit under .dev-data/users/<id>/, as in the bucket.
+Nothing here touches AWS. Usually started by `npm run dev:local`
+(arguments pass through: npm run dev:local -- --as mom@local).
+    python3 scripts/dev-api.py [--port 5000] [--data .dev-data] [--as EMAIL]
 """
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -27,9 +34,11 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class ClientError(Exception):
-    def __init__(self, code):
-        super().__init__(code)
-        self.response = {'Error': {'Code': code}}
+    def __init__(self, error_response, operation_name='local'):
+        if isinstance(error_response, str):
+            error_response = {'Error': {'Code': error_response}}
+        super().__init__(error_response['Error']['Code'])
+        self.response = error_response
 
 
 # The lambda imports boto3 at load time; it isn't needed locally.
@@ -37,7 +46,8 @@ try:
     import boto3  # noqa: F401
     from botocore.exceptions import ClientError  # noqa: F811
 except ImportError:
-    sys.modules['boto3'] = types.SimpleNamespace(client=lambda *a, **k: None)
+    sys.modules['boto3'] = types.SimpleNamespace(client=lambda *a, **k: None, resource=lambda *a, **k: None,
+                                                 __version__='local')
     sys.modules['botocore'] = types.ModuleType('botocore')
     sys.modules['botocore.exceptions'] = types.SimpleNamespace(ClientError=ClientError)
 
@@ -47,16 +57,59 @@ class LocalS3:
         self.folder = folder
         folder.mkdir(parents=True, exist_ok=True)
 
+    def _path(self, key):
+        path = (self.folder / key).resolve()
+        if self.folder.resolve() not in path.parents:
+            raise ClientError({'Error': {'Code': 'InvalidKey'}}, 'Object')
+        return path
+
+    @staticmethod
+    def _etag(data):
+        return '"' + hashlib.md5(data).hexdigest() + '"'
+
     def get_object(self, Bucket, Key):
-        path = self.folder / Key
+        path = self._path(Key)
         if not path.exists() and Key == 'nutrition_knowledge.json':
             path = ROOT / 'build' / Key
         if not path.exists():
-            raise ClientError('NoSuchKey')
-        return {'Body': types.SimpleNamespace(read=path.read_bytes)}
+            raise ClientError({'Error': {'Code': 'NoSuchKey'}}, 'GetObject')
+        data = path.read_bytes()
+        return {'Body': types.SimpleNamespace(read=lambda: data), 'ETag': self._etag(data)}
 
-    def put_object(self, Bucket, Key, Body, ContentType=None):
-        (self.folder / Key).write_text(Body if isinstance(Body, str) else Body.decode())
+    def put_object(self, Bucket, Key, Body, ContentType=None, IfMatch=None, IfNoneMatch=None):
+        # Same conditional writes as S3, so per-person saves behave as live.
+        path = self._path(Key)
+        if IfNoneMatch == '*' and path.exists():
+            raise ClientError({'Error': {'Code': 'PreconditionFailed'}, 'ResponseMetadata': {'HTTPStatusCode': 412}}, 'PutObject')
+        if IfMatch is not None and (not path.exists() or self._etag(path.read_bytes()) != IfMatch):
+            raise ClientError({'Error': {'Code': 'PreconditionFailed'}, 'ResponseMetadata': {'HTTPStatusCode': 412}}, 'PutObject')
+        data = Body.encode() if isinstance(Body, str) else Body
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        return {'ETag': self._etag(data)}
+
+    def delete_object(self, Bucket, Key):
+        self._path(Key).unlink(missing_ok=True)
+        return {}
+
+
+class LocalMembers:
+    """The members table (DynamoDB) as .dev-data/members.json: a list of items."""
+    def __init__(self, path):
+        self.path = path
+
+    def _items(self):
+        return json.loads(self.path.read_text()) if self.path.exists() else []
+
+    def get_item(self, Key, **_):
+        item = next((i for i in self._items() if i['email'].lower() == Key['email']), None)
+        return {'Item': item} if item else {}
+
+    def update_item(self, **_):
+        return {}
+
+    def scan(self, **_):
+        return {'Items': self._items()}
 
 
 class LocalTalkStore:
@@ -125,9 +178,22 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--port', type=int, default=5000)
     ap.add_argument('--data', default=str(ROOT / '.dev-data'))
+    ap.add_argument('--as', dest='as_email', metavar='EMAIL',
+                    help='act as this invited person (from members.json) instead of the owner')
     args = ap.parse_args()
 
     os.environ.setdefault('S3_BUCKET_NAME', 'local')
+    os.environ.setdefault('OWNER_EMAILS', 'owner@local')
+    members = LocalMembers(Path(args.data) / 'members.json')
+    if args.as_email:
+        found = members.get_item(Key={'email': args.as_email.lower()}).get('Item')
+        if not found:
+            sys.exit(f'[dev-api] {args.as_email} is not in {members.path}')
+        sub = 'dev-' + hashlib.sha256(found['email'].lower().encode()).hexdigest()[:10]
+        dev_user = {'email': found['email'].lower(), 'sub': sub, 'name': found.get('name', ''),
+                    'role': 'member', 'tools': found.get('tools') or []}
+    else:
+        dev_user = {'email': 'owner@local', 'sub': 'dev', 'name': 'Owner', 'role': 'owner', 'tools': None}
     sys.path.insert(0, str(ROOT / 'infra' / 'lifegrowth'))
     source = ROOT / 'infra' / 'lifegrowth' / 'lambda_function.py'
     storage = LocalS3(Path(args.data))
@@ -141,7 +207,9 @@ def main():
             import lambda_function
             lf = importlib.reload(lambda_function) if loaded['module'] else lambda_function
             lf.s3 = storage
-            lf.authenticate = lambda event: None
+            lf._users_table = members
+            user = {**dev_user, 'tools': dev_user['tools'] if dev_user['tools'] is not None else list(lf.TOOLS)}
+            lf.authenticate = lambda event: (dict(user), None)
             loaded.update(mtime=mtime, module=lf)
         return loaded['module']
 
@@ -209,7 +277,7 @@ def main():
         def log_message(self, fmt, *a):
             sys.stderr.write('[dev-api] ' + (fmt % a) + '\n')
 
-    print(f'[dev-api] lambda on http://localhost:{args.port}, data in {args.data}', flush=True)
+    print(f'[dev-api] lambda on http://localhost:{args.port}, data in {args.data}, signed in as {dev_user["email"]}', flush=True)
     ThreadingHTTPServer(('127.0.0.1', args.port), Handler).serve_forever()
 
 

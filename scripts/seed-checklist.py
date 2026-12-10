@@ -34,7 +34,8 @@ def load_lambda():
         try:
             import boto3  # noqa: F401
         except ImportError:
-            sys.modules['boto3'] = types.SimpleNamespace(client=lambda *a, **k: None)
+            sys.modules['boto3'] = types.SimpleNamespace(client=lambda *a, **k: None, resource=lambda *a, **k: None,
+                                                         __version__='local')
             sys.modules['botocore'] = types.ModuleType('botocore')
             sys.modules['botocore.exceptions'] = types.SimpleNamespace(ClientError=Exception)
     sys.path.insert(0, str(ROOT / 'infra' / 'lifegrowth'))
