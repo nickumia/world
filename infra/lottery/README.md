@@ -24,17 +24,43 @@ without knowing statistics.
 
 ## Our picks
 
-Picks are made from the same stats the email shows: the 3 hottest numbers
-lately and the 2 most overdue (Powerball adds the hottest red ball; Pick 3/4
-take the hottest digit in each spot). No pick has a better chance than any
-other, so each one is saved (`picks/<game>.json` in the bucket) and scored
-against the real draw the next morning, and the email shows the running
-average next to what random picks average (Powerball 0.36 white balls,
-Fantasy 5 0.69, Pick 3 0.30 digits, Pick 4 0.40).
+No way of picking beats chance. On every past draw we tested:
+- 29 strategies: hot, cold and overdue numbers over many windows, and
+  repeating the last draw;
+- 84 date, moon and draw-to-draw coincidence checks;
+- anniversary numbers;
+- 25 million date-and-history formulas, which looked good before 2010 and
+  fell to chance after it;
+- market, fear-index, recession, mood, election, holiday and news-story
+  periods;
+- switching each week to whatever had worked lately.
+
+All of it lands on chance (details on issue #180). So the picks
+(`luck.py`) are random, with a little logic and a little fun:
+
+- **Powerball, Fantasy 5:** random, seeded by the date ("today's numbers"),
+  then filtered to be a pick fewer people play. Powerball needs at least two
+  numbers above 31 and Fantasy 5 at least one, since many people play
+  birthdays. There are no runs like 7-8-9, not all numbers come from one
+  ten, and at most one comes from the last draw or the hot list. It wins
+  just as often, but the jackpot is split among winners, so a win is less
+  likely to be shared.
+- **Pick 3, Pick 4:** random digits that add up to the day of the month
+  (for days past 27, Pick 3 adds the day's digits). These games pay fixed
+  prizes, so this is just for fun.
+- **Every number** comes with its most striking true coincidence from past
+  draws. Examples: it came up on this date in 6 of the last 25 years, on
+  this date last year, on the last full moon, more often than usual on this
+  weekday, or it matches today's date. The notes are picked to vary.
+
+Each pick is saved (`picks/<game>.json` in the bucket) and scored against
+the real draw the next morning. The email shows the running average next to
+what random picks average: Powerball 0.36 white balls, Fantasy 5 0.69,
+Pick 3 0.30 digits, Pick 4 0.40.
 
 `daily.py` builds and sends the email, `layout.py` turns it into HTML and plain
 text (tables and inline styles only, since Gmail drops the rest), `sources.py`
-downloads the data, and `lotto.py` and `nfl.py` do the math. Standard library
+downloads the data, `lotto.py` and `nfl.py` do the math, and `luck.py` makes the picks. Standard library
 only (plus boto3, which the Lambda runtime includes).
 
 The email is about 65 KB at most (the Friday with Sunday's games). Gmail clips anything over
@@ -166,3 +192,5 @@ of a game day saves guesses that the next day's preview will score.
   after that are missed.
 - If last night's numbers post after 5am, that morning shows the previous
   draw (labelled as such) and scores the pick the next morning instead.
+  If that starts happening (the Florida rebuild might not move with daylight
+  saving), set `schedule` to `cron(0 6 * * ? *)` for 6am.

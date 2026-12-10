@@ -16,6 +16,8 @@ Blocks are dicts with a "t" (type):
   tiles   {"items": [(big, label, help)]}
   help    {"text"}
   label   {"text"}                               a bold line
+  notes   {"label", "items": [(number or None, text, colour)], "digits"}
+          small balls, each with a line of text (why we picked it)
   rule    {}                                     a dashed divider
 Sections may have "when": (label, tone), a date tag under the title; tone is
 "past", "today" or "ahead".
@@ -76,6 +78,16 @@ def _html_block(b):
         return f'<div style="color:{MUTED};font-size:13px;margin:6px 0">{e(b["text"])}</div>'
     if t == "label":
         return _label(b["text"])
+    if t == "notes":
+        rows = []
+        for n, text, colour in b["items"]:
+            mark = (f'<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+                    f'{ball(n, colour, digits=b.get("digits"), size=26, pick=True)}</tr></table>'
+                    if n is not None else f'<div style="color:{GREEN};font-weight:700;font-size:18px">✦</div>')
+            rows.append(f'<tr><td style="vertical-align:middle;padding:0 6px 0 0;width:32px">{mark}</td>'
+                        f'<td style="vertical-align:middle;font-size:14px;padding:2px 0 8px">{e(text)}</td></tr>')
+        return (_label(b["label"]) +
+                f'<table role="presentation" cellpadding="0" cellspacing="0">{"".join(rows)}</table>')
     if t == "rule":
         return f'<div style="border-top:1px dashed {LINE};margin:14px 0 4px"></div>'
     if t == "card":
@@ -179,6 +191,10 @@ def _text_block(b, indent=""):
         return [f"{indent}({b['text']})"]
     if t == "label":
         return [f"{indent}{b['text']}:"]
+    if t == "notes":
+        w = (lambda n: str(n)) if b.get("digits") else (lambda n: f"{n:02d}")
+        return [f"{indent}{b['label']}:"] + [f"{indent}  {w(n) if n is not None else '*'}  {text}"
+                                             for n, text, _ in b["items"]]
     if t == "rule":
         return [f"{indent}- - -"]
     if t == "card":

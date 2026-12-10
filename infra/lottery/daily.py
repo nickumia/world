@@ -22,6 +22,7 @@ import traceback
 
 import layout
 import lotto
+import luck
 import nfl
 import sources
 
@@ -349,7 +350,9 @@ def powerball(today, store, dry_run):
     draw_day = today.weekday() in POWERBALL_DAYS
     w = lotto.pool_stats(draws, "white", range(1, 70), top=5)
     red = lotto.single_stats(draws, "red", range(1, 27), top=3)
-    pick = {"white": lotto.pool_pick(w, 5), "red": red["most_lately"][0][0]}
+    rng = luck.today_rng("Powerball", today)
+    avoid = draws[-1]["white"] + [n for n, _ in w["most_lately"]]
+    pick = {"white": luck.unpopular_pick(rng, 69, 5, avoid, high=2), "red": rng.randint(1, 26)}
 
     def red_hit(rec, old, draw):
         rec["red_hits"] = rec.get("red_hits", 0) + (old["red"] == draw["red"])
@@ -382,8 +385,13 @@ def powerball(today, store, dry_run):
                    "blocks": [
                        {"t": "draw", "label": "Powerball picks", "numbers": pick["white"], "pick": True,
                         "special": ("Powerball", pick["red"], RED)},
-                       {"t": "help", "text": "How we pick: the 3 hottest white balls, the 2 most overdue, "
-                                             "and the hottest red ball. " + record},
+                       {"t": "notes", "label": "Why these numbers",
+                        "items": list(zip(pick["white"], luck.pool_notes(draws, today, "white", pick["white"], 69, 5),
+                                          [None] * 5)) +
+                                 [(pick["red"], luck.pick_notes([luck.coincidence(
+                                     draws, today, lambda d: d["red"] == pick["red"], 1 / 26)])[0], RED)]},
+                       {"t": "help", "text": HOW_UNPOPULAR.format(high="two numbers") + " " + record},
+                       {"t": "label", "text": "What's been coming up"},
                        {"t": "chips", "label": "Hot lately", "items": [(n, times(c)) for n, c in w["most_lately"]],
                         "help": f"Drawn most in the last 100 drawings. A typical number: about "
                                 f"{w['typical_lately']:.0f} times."},
@@ -399,8 +407,9 @@ def powerball(today, store, dry_run):
         "when": (f"Drawing tonight · {long_day(today)} · 10:59 PM ET", "today"),
         "agenda": [(today, "Powerball: our picks for tonight's drawing (10:59 PM)", True)],
         "how": "First the last drawing's numbers and how our picks did (green = right). Then our "
-               "picks for tonight and the stats they come from. The small text under each ball "
-               "is how many times it came up, or how long since it did.",
+               "picks for tonight, with a true coincidence behind each number, and what's been "
+               "coming up. The small text under each stat ball is how many times it came up, or "
+               "how long since it did.",
         "blocks": blocks,
     }
 
@@ -421,15 +430,18 @@ def florida(today, store, dry_run):
     for game, slug in FLORIDA.items():
         draws = [d for d in loaded[game] if d["date"] < today]
         digits = game != "Fantasy 5"
+        rng = luck.today_rng(game, today)
         if digits:
             stats = lotto.digit_stats(draws)
-            pick = lotto.digit_pick(stats)
+            total = luck.date_digits(today.day, len(draws[-1]["numbers"]))
+            pick = luck.digits_adding_to(rng, total, len(draws[-1]["numbers"]))
             rec = update_picks(store, f"picks/{slug}.json", draws,
                                lambda p, d: lotto.digit_matches(p, d["numbers"]), pick, today, dry_run)
             expected, unit = len(pick) / 10, "digits"
         else:
             stats = lotto.pool_stats(draws, "numbers", range(1, 37), top=5)
-            pick = lotto.pool_pick(stats, 5)
+            avoid = draws[-1]["numbers"] + [n for n, _ in stats["most_lately"]]
+            pick = luck.unpopular_pick(rng, 36, 5, avoid, high=1)
             rec = update_picks(store, f"picks/{slug}.json", draws,
                                lambda p, d: lotto.pool_matches(p, d["numbers"]), pick, today, dry_run)
             expected, unit = 25 / 36, "numbers"
@@ -440,8 +452,13 @@ def florida(today, store, dry_run):
         tonight = [{"t": "draw", "label": f"Our pick for tonight ({short_day(today)})", "numbers": pick,
                     "digits": digits, "pick": True}]
         if digits:
+            adds = (f"{today.day}, today's date" if total == today.day
+                    else f"{total} ({today.day}, today's date: {' + '.join(str(today.day))} = {total})")
             tonight += [
-                {"t": "help", "text": "How we pick: the hottest digit in each spot. " + record_line(rec, expected, unit)},
+                {"t": "notes", "label": "Why these digits", "digits": True,
+                 "items": [(None, f"They add up to {adds}", None)] +
+                          [(g, note, None) for g, note in zip(pick, luck.digit_notes(draws, today, pick))]},
+                {"t": "help", "text": HOW_DIGITS + " " + record_line(rec, expected, unit)},
                 {"t": "table", "label": "Each spot, last 100 evening draws",
                  "help": f"Each spot is its own 0-9 draw. A typical digit comes up about "
                          f"{stats['typical_lately']:.0f} times in 100.",
@@ -451,8 +468,12 @@ def florida(today, store, dry_run):
             ]
         else:
             tonight += [
-                {"t": "help", "text": "How we pick: the 3 hottest numbers and the 2 most overdue. "
+                {"t": "notes", "label": "Why these numbers",
+                 "items": [(n, note, None) for n, note in
+                           zip(pick, luck.pool_notes(draws, today, "numbers", pick, 36, 5))]},
+                {"t": "help", "text": HOW_UNPOPULAR.format(high="one number") + " "
                                       + record_line(rec, expected, unit)},
+                {"t": "label", "text": "What's been coming up"},
                 {"t": "chips", "label": "Hot lately", "items": [(n, times(c)) for n, c in stats["most_lately"]],
                  "help": f"Last 100 evening draws. A typical number: about {stats['typical_lately']:.0f} times."},
                 {"t": "chips", "label": "Overdue", "items": [(n, f"{d} draws") for n, d in stats["overdue"]],
@@ -466,7 +487,8 @@ def florida(today, store, dry_run):
         "agenda": [(yesterday, "Florida: Fantasy 5, Pick 3 and Pick 4 numbers, and how our picks did", True),
                    (today, "Florida: our picks for tonight's evening draws", True)],
         "how": "One box per game. On top: last night's winning numbers and our pick for them "
-               "(green = right). Below the line: our pick for tonight and the stats it comes from. "
+               "(green = right). Below the line: our pick for tonight, with a true coincidence behind "
+               "each number, then what's been coming up. "
                "All of it counts evening draws only.",
         "blocks": blocks,
     }
@@ -474,9 +496,17 @@ def florida(today, store, dry_run):
 
 # ------------------------------------------------------------ the email
 
-FOOTER = ("Every lottery number has the same chance every draw. Our picks come from what has "
-          "happened lately; they can't know what's next, which is why each one is checked against "
-          "the real draw. The NFL guesses are simple math from this season's stats and the Vegas "
+HOW_UNPOPULAR = ("How we pick: random, then checked to be a pick fewer people play: at least {high} "
+                 "above 31 (lots of people play birthdays), no runs like 7-8-9, and almost nothing from "
+                 "the last draw or the hot list. It wins just as often as any pick, but a win is less "
+                 "likely to be shared. The notes are true coincidences from past draws, for fun.")
+HOW_DIGITS = ("How we pick: random digits that add up to today's date. Pick 3 and Pick 4 pay a fixed "
+              "prize, so this one is just for fun. The notes are true coincidences from past draws.")
+
+FOOTER = ("Every lottery number has the same chance every draw: we tested hot, cold and overdue "
+          "numbers, dates, the moon, the markets and the news on every past draw, and nothing beats "
+          "chance. So our picks are random, made to be less popular where that helps, with fun facts "
+          "attached, and each one is checked against the real draw. The NFL guesses are simple math from this season's stats and the Vegas "
           "line; they don't know about injuries or weather.")
 
 NFL_DAYS_AHEAD = 2  # football guesses go out two days before the games

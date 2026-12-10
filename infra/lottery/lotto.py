@@ -1,7 +1,7 @@
 """Lottery stats: what has come up, how often, and what hasn't lately.
 
-None of this predicts a draw. Every number has the same chance every time;
-the email says so in its footer. Each stat comes with its "typical" value so
+None of this predicts a draw (luck.py lists what was tested). Every number
+has the same chance every time; the email says so in its footer. Each stat comes with its "typical" value so
 the email can say what normal looks like.
 """
 import collections
@@ -66,27 +66,9 @@ def digit_stats(draws):
     return {"spots": spots, "typical_lately": len(recent) / 10}
 
 
-# ------------------------------------------------------------ picks
-# "Our picks" for the next draw, made from the stats above: the hottest
-# numbers lately plus the most overdue. No pick has a better chance than any
-# other, so every pick is saved and scored against the real draw, and the
-# email shows how they do next to what random picks would average.
-
-def pool_pick(stats, picks, hot=3):
-    """`hot` of the hottest numbers lately, the rest from the most overdue."""
-    chosen = [n for n, _ in stats["most_lately"][:hot]]
-    for n, _ in stats["overdue"]:
-        if len(chosen) == picks:
-            break
-        if n not in chosen:
-            chosen.append(n)
-    return sorted(chosen)
-
-
-def digit_pick(stats):
-    """Pick 3 / Pick 4: the hottest digit in each spot."""
-    return [s["hot"][0] for s in stats["spots"]]
-
+# ------------------------------------------------------------ scoring picks
+# Our picks (made in luck.py) are saved and scored against the real draw,
+# and the email shows how they do next to what random picks would average.
 
 def pool_matches(pick, drawn):
     return len(set(pick) & set(drawn))
