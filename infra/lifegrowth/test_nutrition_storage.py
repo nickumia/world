@@ -187,7 +187,7 @@ class StorageTest(unittest.TestCase):
     def test_delete_needs_confirmation_and_resets(self):
         self.log(SAM)
         self.assertEqual(self.post(SAM, {'action': 'delete_all_data'})['statusCode'], 400)
-        self.assertEqual(self.post(SAM, {'action': 'delete_all_data', 'confirm': 'delete my data'})['statusCode'], 200)
+        self.assertEqual(self.post(SAM, {'action': 'delete_all_data', 'confirm': 'delete'})['statusCode'], 200)
         saved = self.s3.doc('users/222/nutrition.json')
         self.assertEqual(saved['days'], {})
         self.assertIn('reset_at', saved['metadata'])
@@ -195,7 +195,7 @@ class StorageTest(unittest.TestCase):
     def test_owner_delete_does_not_bring_back_legacy(self):
         self.s3.objects[lf.NUTRITION_FILE] = json.dumps({'days': {'2026-12-01': {'entries': {}, 'note': 'old'}}}).encode()
         self.get(OWNER)
-        self.post(OWNER, {'action': 'delete_all_data', 'confirm': 'delete my data'})
+        self.post(OWNER, {'action': 'delete_all_data', 'confirm': 'delete'})
         _, view = self.get(OWNER)
         self.assertEqual(view['days'], {})
 

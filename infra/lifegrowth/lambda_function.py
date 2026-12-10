@@ -616,7 +616,7 @@ def nutrition_response(doc, knowledge):
             'modules': doc['settings']['modules']}
 
 
-DELETE_CONFIRM = 'delete my data'
+DELETE_CONFIRM = 'delete'
 
 
 def handle_nutrition(event, headers, user):

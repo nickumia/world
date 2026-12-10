@@ -154,7 +154,7 @@ sign-in and the private bucket.
   time.
 - **Your data** (Plan tab): *Download my data* is `GET /nutrition?export=1`,
   the person's own file as JSON. *Delete all my data* is the
-  `delete_all_data` action with `confirm: "delete my data"`; it replaces the
+  `delete_all_data` action with `confirm: "delete"`; it replaces the
   file with an empty one (so the old file is never copied back), and earlier
   versions expire with the bucket's 90-day rule.
 - `test_nutrition_storage.py` covers isolation, the migration, defaults,

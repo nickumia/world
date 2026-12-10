@@ -225,7 +225,7 @@
             document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
         });
         $('delete-data').addEventListener('click', async () => {
-            const typed = prompt('This deletes every day you have logged, your profile and settings. Download a copy first if you want one.\n\nType "delete my data" to confirm:');
+            const typed = prompt('This deletes every day you have logged, your profile and settings. Download a copy first if you want one.\n\nType "delete" to confirm:');
             if (typed == null) return;
             try { await post({ action: 'delete_all_data', confirm: typed.trim().toLowerCase() }); status('All your data was deleted', 'ok'); renderAll(); } catch {}
         });
