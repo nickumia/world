@@ -55,6 +55,9 @@
                        scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1rem), transparent);
                        mask-image: linear-gradient(to right, #000 calc(100% - 1rem), transparent); padding-right: 1rem; }
         .name-scroll::-webkit-scrollbar { display: none; }
+        .shared-icon { flex: none; display: inline-grid; place-items: center; color: #a8a29e; }
+        .name-scroll + .shared-icon { margin-left: -.8rem; }  /* sit by the name, over the fade's spare room */
+        .shared-icon svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
         .share-opts { margin: .35rem 0 0 1.6rem; padding: .5rem .7rem; border-radius: .5rem; background: #f7f3ec; font-size: .8rem; color: #57534e; }
         .share-opts label { display: inline-flex; align-items: center; gap: .3rem; font-weight: 400; margin: .25rem .9rem 0 0; color: #44403c; }
         .seen { flex: none; width: 2.1rem; height: 2.1rem; border-radius: 999px; display: grid; place-items: center;
@@ -315,18 +318,19 @@
         const checkSvg = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
         const personName = (email) => { const p = people.find((x) => x.email === email); return p && p.name !== p.email ? p.name : email; };
-        const sharedNote = (it) => it.share?.length
-            ? `<div class="text-xs text-stone-400 mt-0.5">↗ shared with ${esc(it.share.map((sh) => personName(sh.email)).join(', '))}</div>` : '';
+        // Shared items get a small icon by the name; who and what is in the editor.
+        const sharedIcon = (it) => it.share?.length
+            ? `<span class="shared-icon" title="Shared with ${esc(it.share.map((sh) => personName(sh.email)).join(', '))}" aria-label="Shared">
+                <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.8 14.2c2.4.1 4.1 1.7 4.7 4.3"/></svg></span>` : '';
 
         function row(it) {
             const s = standing(it), doneToday = lastDay(it) === today() && it.done.length;
             return `<div class="row ${s.ready ? 'ready' : 'fresh'}" data-id="${it.id}">
                 <button class="check ${doneToday ? 'on' : ''}" data-check="${it.id}" aria-label="Check off ${esc(it.name)}">${checkSvg}</button>
                 <div class="flex-1 min-w-0">
-                    <div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>
+                    <div class="flex items-center gap-1.5 min-w-0"><div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>${sharedIcon(it)}</div>
                     <div class="text-sm text-stone-600">${esc(s.text)}${s.sub ? ` <span class="text-stone-400">· ${esc(s.sub)}</span>` : ''}</div>
                     ${it.notes ? `<div class="text-xs text-stone-500 mt-0.5 truncate">${esc(it.notes)}</div>` : ''}
-                    ${sharedNote(it)}
                     <div class="bar"><span style="width:${Math.round((s.fill ?? 0) * 100)}%"></span></div>
                 </div>
                 <button class="p-2 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
@@ -340,10 +344,9 @@
             return `<div class="row" data-id="${it.id}">
                 <button class="check" data-check="${it.id}" aria-label="Check off ${esc(it.name)}">${checkSvg}</button>
                 <div class="flex-1 min-w-0">
-                    <div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>
+                    <div class="flex items-center gap-1.5 min-w-0"><div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>${sharedIcon(it)}</div>
                     <div class="text-sm text-stone-500">${esc(standing(it).text)}</div>
                     ${it.notes ? `<div class="text-xs text-stone-500 mt-0.5 truncate">${esc(it.notes)}</div>` : ''}
-                    ${sharedNote(it)}
                 </div>
                 <button class="obe-btn" data-obe="${it.id}" title="Overtaken by events: let it go without doing it" aria-label="Let ${esc(it.name)} go (OBE)">OBE</button>
                 <button class="p-2 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
