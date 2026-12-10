@@ -16,7 +16,9 @@ const OUT = 'build/nutrition_knowledge.json';
 // oxalate_max_mg: optional worst-case oxalate for items whose oxalate varies a
 // lot (tofu); the page uses it for the worst-case Ca:Ox.
 const NUTRIENTS = ['protein_g', 'calcium_mg', 'sodium_mg', 'potassium_mg', 'oxalate_mg', 'oxalate_max_mg', 'omega3_mg', 'vitamin_c_mg', 'b12_mcg', 'sugar_g', 'added_sugar_g', 'magnesium_mg', 'fiber_g', 'calories_kcal', 'fluid_oz'];
-const ITEM_KEYS = ['id', 'name', 'kind', 'unit', 'default_servings', 'section', 'order', 'nutrients', 'notes', 'archived'];
+// serving + tip: the short version shown on Today (serving / package
+// details, one plain tip); notes: the full reference, shown on My Plan.
+const ITEM_KEYS = ['id', 'name', 'kind', 'unit', 'default_servings', 'section', 'order', 'nutrients', 'serving', 'tip', 'notes', 'archived'];
 // Targets on values computed from the day's totals rather than logged per item.
 const DERIVED = ['ca_ox_ratio'];
 const BOUNDS = ['min', 'max', 'min_per_lb', 'max_per_lb'];
@@ -43,6 +45,7 @@ const items = (plan.items || []).map((raw, n) => {
   const it = {
     id: raw.id, name: raw.name, kind: raw.kind ?? 'food', unit: raw.unit ?? '',
     default_servings: raw.default_servings ?? 1, section: raw.section ?? '', order: raw.order ?? 0, nutrients: raw.nutrients ?? {},
+    serving: (raw.serving ?? '').trim(), tip: (raw.tip ?? '').trim(),
     notes: (raw.notes ?? '').trim(), archived: !!raw.archived,
   };
   if (typeof it.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(it.id)) fail(where, 'id must be lowercase letters, digits and dashes');
@@ -55,6 +58,8 @@ const items = (plan.items || []).map((raw, n) => {
   if (typeof it.section !== 'string' || it.section.length > 30) fail(where, 'section must be text (max 30 chars)');
   if (!Number.isInteger(it.order)) fail(where, 'order must be a whole number');
   if (typeof it.notes !== 'string' || it.notes.length > 4000) fail(where, 'notes must be text (max 4000 chars)');
+  if (typeof it.serving !== 'string' || it.serving.length > 80) fail(where, 'serving must be short text (max 80 chars)');
+  if (typeof it.tip !== 'string' || it.tip.length > 120) fail(where, 'tip must be one short line (max 120 chars)');
   if (it.kind === 'habit' && Object.keys(it.nutrients).length) fail(where, 'habits have no nutrients');
   for (const [k, v] of Object.entries(it.nutrients)) {
     if (!NUTRIENTS.includes(k)) fail(where, `unknown nutrient "${k}" (use ${NUTRIENTS.join(', ')})`);

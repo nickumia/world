@@ -20,6 +20,8 @@ items:
   - id: tofu
     name: Tofu
     unit: piece
+    serving: "1 piece = 135 g (¼ of a 538 g pack)"
+    tip: "Have it with cheese or milk; season with herbs, garlic or citrus rather than soy sauce."
     default_servings: 2
     section: Protein
     order: 10
@@ -35,6 +37,8 @@ items:
   - id: white-cheddar
     name: White cheddar
     unit: oz
+    serving: "1 oz ≈ a 1-inch cube"
+    tip: "Eat it alongside, or right after, higher-oxalate foods like tofu."
     default_servings: 1
     section: Protein
     order: 20
@@ -47,6 +51,8 @@ items:
   - id: mozzarella-fresh
     name: Fresh mozzarella
     unit: oz
+    serving: "Balls or pearls in water; check your package"
+    tip: "About half the calcium of cheddar per oz, with less sodium."
     default_servings: 2
     section: Protein
     order: 21
@@ -59,6 +65,8 @@ items:
   - id: mozzarella-low-moisture
     name: Low-moisture mozzarella
     unit: oz
+    serving: "1 oz ≈ ¼ cup shredded or 1 string cheese"
+    tip: "Calcium like cheddar, with a bit less sodium."
     default_servings: 1
     section: Protein
     order: 22
@@ -71,6 +79,8 @@ items:
   - id: pea-protein-coating
     name: Pea protein powder
     unit: scoop
+    serving: "1 scoop ≈ 24 g protein; a tick is ½ scoop"
+    tip: "Hides best blended very cold with frozen fruit and milk; a little vanilla helps."
     default_servings: 0.5
     section: Protein
     order: 30
@@ -91,6 +101,8 @@ items:
   - id: beyond-sausage
     name: Beyond Sausage, Brat Original
     unit: link
+    serving: "1 link = 100 g"
+    tip: "Salty: one link is a good chunk of the day's sodium."
     default_servings: 1
     section: Protein
     order: 40
@@ -106,6 +118,8 @@ items:
   - id: beyond-sausage-hot
     name: Beyond Sausage, Hot Italian
     unit: link
+    serving: "1 link = 100 g"
+    tip: "Salty: one link is a good chunk of the day's sodium."
     default_servings: 1
     section: Protein
     order: 41
@@ -116,6 +130,8 @@ items:
   - id: lightlife-smart-bacon-slice
     name: Lightlife Smart Bacon
     unit: slice
+    serving: "1 slice = 10 g (the label is per 2 slices)"
+    tip: "Salty for its size."
     default_servings: 2
     section: Protein
     order: 42
@@ -131,6 +147,8 @@ items:
     name: Lightlife Smart Bacon (2-slice servings)
     archived: true
     unit: 2 slices
+    serving: "2 slices = 20 g"
+    tip: "Salty for its size."
     default_servings: 1
     section: Protein
     order: 42
@@ -143,6 +161,8 @@ items:
   - id: beyond-burger
     name: Beyond Burger
     unit: patty
+    serving: "1 patty = 113 g (4 oz raw)"
+    tip: "A full protein portion on its own; soy- and gluten-free."
     default_servings: 1
     section: Protein
     order: 43
@@ -156,6 +176,8 @@ items:
   - id: white-rice
     name: White rice
     unit: cup cooked
+    serving: "1 cup cooked"
+    tip: "An easy, gentle carb; an extra scoop is a simple calorie bump."
     default_servings: 1
     section: Carbs
     order: 50
@@ -165,6 +187,8 @@ items:
   - id: bread-roll
     name: Bread roll
     unit: roll
+    serving: "1 roll ≈ 65 g (burger-bun size)"
+    tip: "Homemade rolls vary most in salt."
     default_servings: 1
     section: Carbs
     order: 51
@@ -177,6 +201,8 @@ items:
   - id: poppy-seeds
     name: Poppy seeds
     unit: tsp
+    serving: "1 level tsp ≈ 3 g"
+    tip: "Very high oxalate for a tiny amount: have cheese or milk with them."
     default_servings: 1
     section: Carbs
     order: 51
@@ -190,6 +216,8 @@ items:
   - id: hash-browns
     name: Hash browns (no salt added)
     unit: cup
+    serving: "1 cup shredded = 84 g"
+    tip: "Potatoes are high oxalate; dairy alongside helps."
     default_servings: 1
     section: Carbs
     order: 52
@@ -203,6 +231,8 @@ items:
   - id: oatmeal-crumble-strawberry
     name: Strawberry oatmeal crumble bar
     unit: bar
+    serving: "1 bar = 40 g"
+    tip: "Most of its sugar is added sugar."
     default_servings: 1
     section: Carbs
     order: 53
@@ -216,6 +246,8 @@ items:
   - id: dhal-puri
     name: Dhal puri roti
     unit: roti
+    serving: "1 roti (a 4-cup-flour batch makes ~12)"
+    tip: "Homemade estimate; the split-pea filling adds protein and fiber."
     default_servings: 1
     section: Carbs
     order: 54
@@ -232,6 +264,8 @@ items:
   - id: doubles
     name: Doubles
     unit: double
+    serving: "1 double = 2 bara + curried channa"
+    tip: "Street-size estimate; size and salt vary a lot."
     default_servings: 1
     section: Carbs
     order: 55
@@ -247,6 +281,8 @@ items:
   - id: popcorn
     name: Popcorn (theme-park style)
     unit: cup popped
+    serving: "1 cup popped ≈ 11 g; a park bucket holds ~8-16 cups"
+    tip: "Salt varies by stand; butter topping adds calories."
     default_servings: 4
     section: Carbs
     order: 56
@@ -259,6 +295,8 @@ items:
   - id: french-fries
     name: French fries
     unit: oz
+    serving: "Small ~2.5-3 oz · medium ~4 oz · large ~5.5 oz"
+    tip: "Asking for no salt cuts the sodium a lot."
     default_servings: 4
     section: Carbs
     order: 57
@@ -274,6 +312,8 @@ items:
   - id: frozen-mango
     name: Frozen mango
     unit: cup
+    serving: "1 cup ≈ 165 g"
+    tip: "Lots of potassium and vitamin C, almost no oxalate. Plain, no syrup."
     default_servings: 1
     section: Fruits
     order: 70
@@ -287,6 +327,8 @@ items:
   - id: blueberries
     name: Blueberries
     unit: serving (½ cup)
+    serving: "½ cup"
+    tip: "Low oxalate; easy to have every day."
     default_servings: 1
     section: Fruits
     order: 71
@@ -296,6 +338,8 @@ items:
   - id: strawberries
     name: Strawberries
     unit: serving (½ cup)
+    serving: "½ cup"
+    tip: "Moderate oxalate: keep it to a small handful, ideally with dairy."
     default_servings: 1
     section: Fruits
     order: 72
@@ -305,6 +349,8 @@ items:
   - id: apple
     name: Apple
     unit: medium (~180 g)
+    serving: "1 medium ≈ 180 g"
+    tip: "Keep the skin on: that's where most of the fiber is."
     default_servings: 1
     section: Fruits
     order: 73
@@ -317,6 +363,8 @@ items:
   - id: orange
     name: Orange
     unit: medium (~130 g)
+    serving: "1 medium ≈ 130 g"
+    tip: "Citrate and the fiber that juice loses."
     default_servings: 1
     section: Fruits
     order: 74
@@ -330,6 +378,8 @@ items:
   - id: cantaloupe
     name: Cantaloupe
     unit: cup cubed
+    serving: "1 cup cubed = 160 g"
+    tip: "The most potassium per calorie of the fruits here, and mostly water."
     default_servings: 1
     section: Fruits
     order: 75
@@ -341,6 +391,8 @@ items:
   - id: grapes
     name: Grapes
     unit: cup
+    serving: "1 cup ≈ 151 g"
+    tip: "The most sugar per cup of the fruits here."
     default_servings: 1
     section: Fruits
     order: 76
@@ -352,6 +404,8 @@ items:
   - id: sparkling-water
     name: Sparkling water
     unit: can (12 oz)
+    serving: "1 can = 12 oz"
+    tip: "Every drink counts; drinking more earlier in the day helps."
     default_servings: 1
     section: Drinks
     order: 60
@@ -363,6 +417,8 @@ items:
   - id: water
     name: Water
     unit: glass (8 oz)
+    serving: "1 glass = 8 oz"
+    tip: "Every drink counts; drinking more earlier in the day helps."
     default_servings: 1
     section: Drinks
     order: 61
@@ -372,6 +428,8 @@ items:
   - id: orange-juice
     name: Orange juice
     unit: pour (4 oz)
+    serving: "1 pour = 4 oz"
+    tip: "Keep pours small: the natural sugar adds up."
     default_servings: 1
     section: Start the day
     order: 1
@@ -384,6 +442,8 @@ items:
   - id: milk
     name: Milk
     unit: glass (8 oz)
+    serving: "1 glass = 8 oz (2%)"
+    tip: "Pairs well with tofu and other higher-oxalate foods."
     default_servings: 1
     section: Drinks
     order: 62
@@ -396,6 +456,8 @@ items:
   - id: half-multivitamin
     name: Half multivitamin
     unit: half tablet
+    serving: "½ tablet"
+    tip: "Take it with a meal, not with juice on an empty stomach."
     default_servings: 1
     section: Start the day
     order: 2
@@ -409,6 +471,8 @@ items:
   - id: algae-omega3
     name: Algae omega-3
     unit: softgel
+    serving: "2 softgels ≈ 1,000 mg EPA + DHA"
+    tip: "Take with a meal that has some fat."
     default_servings: 2
     section: Supplements
     order: 80
@@ -421,6 +485,8 @@ items:
   - id: digestive-herbs
     name: Digestive herbs
     unit: dose (2 tablets)
+    serving: "2 tablets (1,000 mg blend), up to twice a day"
+    tip: "Let them dissolve in the mouth; tap + for the second dose."
     default_servings: 1
     section: Supplements
     order: 81
@@ -439,6 +505,8 @@ items:
   - id: pizza-light
     name: Pizza slice, light cheese
     unit: slice
+    serving: "1 slice; ~0.5-0.75 oz cheese"
+    tip: "Light: the sauce shows through thin patches of cheese."
     default_servings: 1
     section: Protein
     order: 42
@@ -458,6 +526,8 @@ items:
   - id: pizza-standard
     name: Pizza slice, standard cheese
     unit: slice
+    serving: "1 slice; ~1-1.5 oz cheese"
+    tip: "Standard: an even cheese layer with a clean pull."
     default_servings: 1
     section: Protein
     order: 43
@@ -467,6 +537,8 @@ items:
   - id: pizza-heavy
     name: Pizza slice, heavy cheese
     unit: slice
+    serving: "1 slice; ~2-3+ oz cheese"
+    tip: "Heavy: a thick cheese layer and an oily top."
     default_servings: 1
     section: Protein
     order: 44
@@ -477,6 +549,8 @@ items:
   - id: soju
     name: Soju
     unit: pour (4 oz)
+    serving: "4 oz ≈ 1 standard drink"
+    tip: "Doesn't count toward fluids: have a glass of water with it."
     default_servings: 1
     section: Drinks
     order: 100
@@ -490,6 +564,8 @@ items:
   - id: sake
     name: Sake
     unit: pour (4 oz)
+    serving: "4 oz ≈ 1 standard drink"
+    tip: "Rice wine (not soju). Have a glass of water with it."
     default_servings: 1
     section: Drinks
     order: 101
@@ -502,6 +578,8 @@ items:
   - id: light-lager
     name: Light lager
     unit: can (12 oz)
+    serving: "12 oz can = 1 standard drink"
+    tip: "Have a glass of water with it."
     default_servings: 1
     section: Drinks
     order: 102
@@ -514,6 +592,8 @@ items:
   - id: hard-cider
     name: Hard cider
     unit: can (12 oz)
+    serving: "12 oz can = 1 standard drink"
+    tip: "Sugary like juice; dry ciders have much less."
     default_servings: 1
     section: Drinks
     order: 103
@@ -526,6 +606,8 @@ items:
   - id: spirit-shot
     name: Rum / gin (one shot)
     unit: shot (1.5 oz)
+    serving: "1.5 oz = 1 standard drink"
+    tip: "Log the mixer separately."
     default_servings: 1
     section: Drinks
     order: 104

@@ -1016,7 +1016,7 @@
         const matches = (item, q) => !q || q.split(/\s+/).every((w) => `${item.name} ${item.section || ''} ${item.unit || ''}`.toLowerCase().includes(w));
         $('item-search').addEventListener('input', () => { if (doc) renderToday(); });
         function nutrientSummary(n) {
-            return NUTRIENTS.filter(([k]) => n[k]).map(([k, , unit, short]) => `${fmt(n[k])}${unit} ${short}${k === 'sugar_g' && n.added_sugar_g ? ` (${fmt(n.added_sugar_g)} added)` : ''}`).join(' · ');
+            return NUTRIENTS.filter(([k]) => n[k]).map(([k, , unit, short]) => `${fmt(n[k])}${unit}${short === unit ? '' : ' ' + short}${k === 'sugar_g' && n.added_sugar_g ? ` (${fmt(n.added_sugar_g)} added)` : ''}`).join(' · ');
         }
         function itemRow(item, entry) {
             const checked = !!entry;
@@ -1034,11 +1034,12 @@
                         <button class="dec rounded bg-gray-100 hover:bg-gray-200" aria-label="Fewer">−</button>
                         <span class="w-28 text-center leading-tight whitespace-nowrap"><b>${fmt(servings)}</b> <span class="text-gray-500 text-xs">${esc(item.unit)}</span></span>
                         <button class="inc rounded bg-gray-100 hover:bg-gray-200" aria-label="More">+</button></div>`}
-                    ${summary || item.notes ? infoBtn(infoId, 'About ' + item.name) : ''}
+                    ${summary || item.serving || item.tip ? infoBtn(infoId, 'About ' + item.name) : ''}
                 </div>
-                ${summary || item.notes ? `<div id="${esc(infoId)}" class="${infoHidden(infoId)} mt-2 ml-8 text-xs text-gray-600 space-y-1">
-                    ${summary ? `<div class="text-gray-500">per ${esc(item.unit || 'serving')}: ${esc(summary)}</div>` : ''}
-                    ${item.notes ? `<div class="whitespace-pre-wrap">${esc(item.notes)}</div>` : ''}</div>` : ''}
+                ${summary || item.serving || item.tip ? `<div id="${esc(infoId)}" class="${infoHidden(infoId)} mt-2 ml-8 text-xs text-gray-600 space-y-0.5">
+                    ${item.serving ? `<div><span class="text-gray-400">Serving</span> ${esc(item.serving)}</div>` : ''}
+                    ${summary ? `<div class="text-gray-500">Per ${esc(item.unit || 'serving')}: ${esc(summary)}</div>` : ''}
+                    ${item.tip ? `<div>${esc(item.tip)}</div>` : ''}</div>` : ''}
             </li>`;
         }
         function setServings(id, servings) {
