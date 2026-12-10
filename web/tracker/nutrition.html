@@ -9,7 +9,11 @@
     <style>
         .tab-panel { display: none; }
         .tab-panel.active { display: block; }
-        .stepper button { width: 2rem; height: 2rem; }
+        .stepper button.dec, .stepper button.inc { width: 2rem; height: 2rem; }
+        .qty { border-radius: .375rem; padding: 1px 4px; }
+        .qty:hover { background: #f3f4f6; }
+        .qty-pick button { min-width: 2.25rem; padding: 2px 8px; border-radius: 999px; border: 1px solid #e5e7eb; background: #fff; }
+        .qty-pick button[aria-pressed="true"] { border-color: #2563eb; color: #1d4ed8; background: #eff6ff; font-weight: 600; }
         /* day arrows: quiet, but clearly buttons */
         .day-nav { width: 2.25rem; height: 2.25rem; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
             background: #fff; border: 1px solid #e5e7eb; color: #9ca3af; box-shadow: 0 1px 2px rgba(0,0,0,.05); transition: color .15s, border-color .15s, background .15s; }
@@ -214,6 +218,7 @@
         const $ = (id) => document.getElementById(id);
         const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const fmt = (n) => (Math.round(n * 10) / 10).toLocaleString();
+        const fmt2 = (n) => (Math.round(n * 100) / 100).toLocaleString();   // amounts (1.25 glasses)
         // (i) buttons: small print stays hidden until asked for. Open panels
         // stay open across re-renders (every tap re-renders the page).
         const INFO_SVG = '<svg viewBox="0 0 24 24" class="w-4 h-4 fill-current"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>';
@@ -257,17 +262,19 @@
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) throw new Error(data.error || 'Save failed (' + res.status + ')');
                 doc = data;
+                reapplyUnsaved(body);
                 return data;
             };
             const p = queue.then(run);
             queue = p.catch(() => {});
-            return p.catch((e) => { status(e.message); load(); throw e; });
+            return p.catch((e) => { if (body.action === 'log') unsaved.delete(keyOf(body.date, body.item_id)); status(e.message); load(); throw e; });
         }
         async function load() {
             const res = await authFetch(API);
             const data = await res.json().catch(() => ({}));
             if (!res.ok) { status(data.error || 'Could not load (' + res.status + ')'); return; }
             doc = data;
+            unsaved.forEach(applyLocal);   // taps still on their way
             renderAll();
         }
 
@@ -1031,31 +1038,94 @@
                         <div class="font-medium ${checked ? 'text-gray-900' : 'text-gray-700'}">${esc(item.name)}${item.archived ? ' <span class="text-xs text-gray-400">(archived)</span>' : ''}</div>
                     </div>
                     ${isHabit ? '' : `<div class="stepper flex items-center gap-1 text-sm">
-                        <button class="dec rounded bg-gray-100 hover:bg-gray-200" aria-label="Fewer">−</button>
-                        <span class="w-28 text-center leading-tight whitespace-nowrap"><b>${fmt(servings)}</b> <span class="text-gray-500 text-xs">${esc(item.unit)}</span></span>
-                        <button class="inc rounded bg-gray-100 hover:bg-gray-200" aria-label="More">+</button></div>`}
+                        <button class="dec rounded bg-gray-100 hover:bg-gray-200" aria-label="Half a serving less">−</button>
+                        <button type="button" class="qty w-28 text-center leading-tight whitespace-nowrap" aria-expanded="${pickerFor === item.id}" title="Pick an amount"><b>×${mult(servings / baseOf(item))}</b><span class="block text-gray-500 text-xs truncate">${fmt2(servings)} ${esc(item.unit)}</span></button>
+                        <button class="inc rounded bg-gray-100 hover:bg-gray-200" aria-label="Half a serving more">+</button></div>`}
                     ${summary || item.serving || item.tip ? infoBtn(infoId, 'About ' + item.name) : ''}
                 </div>
+                ${pickerFor === item.id && !isHabit ? `<div class="qty-pick mt-2 ml-8 flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label="Servings of ${esc(item.name)}">
+                    ${MULTS.map((m) => `<button type="button" data-m="${m}" aria-pressed="${checked && Math.abs(servings - m * baseOf(item)) < 1e-6}">×${mult(m)}</button>`).join('')}
+                    <label class="flex items-center gap-1 text-gray-500">or <input type="number" class="qty-custom w-16 border rounded px-1 py-0.5 text-gray-800" min="0" max="50" step="any" placeholder="${fmt(baseOf(item))}" aria-label="Amount in ${esc(item.unit)}"> ${esc(item.unit)}</label>
+                </div>` : ''}
                 ${summary || item.serving || item.tip ? `<div id="${esc(infoId)}" class="${infoHidden(infoId)} mt-2 ml-8 text-xs text-gray-600 space-y-0.5">
                     ${item.serving ? `<div><span class="text-gray-400">Serving</span> ${esc(item.serving)}</div>` : ''}
                     ${summary ? `<div class="text-gray-500">Per ${esc(item.unit || 'serving')}: ${esc(summary)}</div>` : ''}
                     ${item.tip ? `<div>${esc(item.tip)}</div>` : ''}</div>` : ''}
             </li>`;
         }
-        function setServings(id, servings) {
-            const dayData = doc.days[day] || (doc.days[day] = { entries: {}, note: '' });
-            const item = doc.items.find((i) => i.id === id);
-            // a tap is "now" on today; untimed on other days ("+ Past meal" gives a time)
-            const at = day === localDate(new Date()) ? new Date().toISOString() : null, prev = dayData.entries[id];
+        // ---- Amounts: shown as a multiple of each food's serving
+        // (default_servings × unit), stepped in half servings.
+        const MULTS = [0.25, 0.5, 1, 1.5, 2, 3, 4];
+        const baseOf = (item) => item.default_servings || 1;
+        const FRAC = { 0.25: '¼', 0.5: '½', 0.75: '¾' };
+        function mult(m) {
+            const w = Math.floor(m + 1e-9), f = Math.round((m - w) * 100) / 100;
+            if (f === 0) return String(w);
+            return FRAC[f] ? (w ? w : '') + FRAC[f] : fmt(m);
+        }
+        let pickerFor = null;   // item id whose amount picker is open
+
+        // ---- Saving taps: a burst becomes one save. Each tap updates the
+        // page at once; the save ("set this food to N") goes out 2 s after the
+        // last tap, one per food changed, timed at the burst's first tap. If
+        // the page is hidden or closed first, it goes out right away
+        // (keepalive, so it survives the page closing).
+        const SAVE_DELAY_MS = 2000;
+        const keyOf = (date, id) => date + '|' + id;
+        const pending = new Map();   // not sent yet
+        const unsaved = new Map();   // sent or not, until its own reply lands
+        let saveTimer = null;
+        function applyLocal({ date, item_id: id, servings, at }) {
+            const dayData = doc.days[date] || (doc.days[date] = { entries: {}, note: '' });
+            const item = doc.items.find((i) => i.id === id), prev = dayData.entries[id];
             if (servings > 0) {
                 const events = [...(prev?.events || (prev ? [{ at: null, servings: prev.servings }] : []))];
                 const delta = Math.round((servings - (prev?.servings || 0)) * 1e4) / 1e4;
                 if (delta) events.push({ at, servings: delta });
                 dayData.entries[id] = { ...(prev || { logged_at: new Date().toISOString() }), servings, per: item.nutrients || {}, name: item.name, unit: item.unit, events };
             } else delete dayData.entries[id];
-            renderToday();  // optimistic; the server's copy replaces it when the save lands
-            post({ action: 'log', date: day, item_id: id, servings, at }).then(renderToday, () => {});
         }
+        // A server reply is the saved state up to that request: drop that
+        // change, then put back the taps it doesn't include yet.
+        function reapplyUnsaved(body) {
+            if (body?.action === 'log') {
+                const k = keyOf(body.date, body.item_id);
+                if (unsaved.get(k) === body) unsaved.delete(k);
+            }
+            unsaved.forEach(applyLocal);
+        }
+        function setServings(id, servings, { now = false } = {}) {
+            const k = keyOf(day, id), first = pending.get(k);
+            // a tap is "now" on today; untimed on other days ("+ Past meal" gives a time)
+            const at = first ? first.at : day === localDate(new Date()) ? new Date().toISOString() : null;
+            const change = { action: 'log', date: day, item_id: id, servings: Math.round(servings * 1000) / 1000, at };
+            pending.set(k, change); unsaved.set(k, change);
+            applyLocal(change);
+            renderToday();
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(flushSaves, now ? 0 : SAVE_DELAY_MS);
+        }
+        function flushSaves() {
+            clearTimeout(saveTimer);
+            const batch = [...pending.values()]; pending.clear();
+            batch.forEach((c) => post(c).then(() => { if (!pending.size) renderToday(); }, () => {}));
+        }
+        // Page hidden or closing: send what's waiting now, straight away.
+        let flushedHidden = false;
+        function flushOnLeave() {
+            if (!pending.size) return;
+            clearTimeout(saveTimer);
+            let token = null; try { token = sessionStorage.getItem('tracker_id_token'); } catch {}
+            const batch = [...pending.values()]; pending.clear();
+            if (!token) { batch.forEach((c) => post(c).catch(() => {})); return; }
+            flushedHidden = true;
+            batch.forEach((c) => fetch(API, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(c) }).catch(() => {}));
+        }
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') flushOnLeave();
+            else if (flushedHidden) { flushedHidden = false; unsaved.clear(); load(); }   // back: show what was saved
+        });
+        window.addEventListener('pagehide', flushOnLeave);
         $('checklist').addEventListener('click', (e) => {
             const li = e.target.closest('li[data-id]');
             if (!li) return;
@@ -1064,13 +1134,27 @@
             if (!item) return;
             const entry = (doc.days[day] || { entries: {} }).entries[id];
             if (e.target.classList.contains('check')) {
-                setServings(id, e.target.checked ? (item.kind === 'habit' ? 1 : (item.default_servings || 1)) : 0);
+                setServings(id, e.target.checked ? (item.kind === 'habit' ? 1 : baseOf(item)) : 0);
             } else if (e.target.closest('.inc') || e.target.closest('.dec')) {
-                const step = item.default_servings && item.default_servings < 1 ? item.default_servings : (item.default_servings % 1 ? 0.5 : 1);
-                const current = entry ? entry.servings : 0;
-                const next = Math.max(0, Math.min(50, current + (e.target.closest('.inc') ? step : -step)));
-                setServings(id, Math.round(next * 100) / 100);
+                const base = baseOf(item), current = entry ? entry.servings : 0, up = !!e.target.closest('.inc');
+                // + on something not logged yet starts at one serving
+                const next = up && !current ? base : Math.max(0, Math.min(50, current + (up ? base / 2 : -base / 2)));
+                setServings(id, next);
+            } else if (e.target.closest('.qty')) {
+                pickerFor = pickerFor === id ? null : id;
+                renderToday();
+            } else if (e.target.closest('.qty-pick button[data-m]')) {
+                pickerFor = null;
+                setServings(id, Math.min(50, +e.target.closest('button').dataset.m * baseOf(item)));
             }
+        });
+        // custom amount (in the food's unit): Enter or leaving the box
+        $('checklist').addEventListener('change', (e) => {
+            if (!e.target.classList.contains('qty-custom')) return;
+            const id = e.target.closest('li[data-id]').dataset.id, v = +e.target.value;
+            if (e.target.value === '' || !(v >= 0 && v <= 50)) return;
+            pickerFor = null;
+            setServings(id, v);
         });
         $('day').addEventListener('click', (e) => { try { e.target.showPicker(); } catch {} });
         $('day').addEventListener('change', (e) => { if (e.target.value) { day = e.target.value; renderToday(); } });
@@ -1178,7 +1262,7 @@
         // ---- Add past meal: pick a time and everything eaten, saved in one request
         let meal = {};   // item id -> servings
         function mealItems() { return doc.items.filter((i) => !i.archived && i.kind !== 'habit'); }
-        function stepOf(item) { return item.default_servings && item.default_servings < 1 ? item.default_servings : (item.default_servings % 1 ? 0.5 : 1); }
+        function stepOf(item) { return baseOf(item) / 2; }
         function renderMealDialog() {
             const q = $('meal-search').value.trim().toLowerCase();
             // picked first, then matches
@@ -1187,7 +1271,7 @@
                 <span class="flex-1 min-w-0 ${meal[i.id] ? 'font-medium text-gray-900' : 'text-gray-700'}">${esc(i.name)}</span>
                 <div class="stepper flex items-center gap-1">
                     <button type="button" class="dec rounded bg-gray-100 hover:bg-gray-200" aria-label="Fewer ${esc(i.name)}">−</button>
-                    <span class="w-24 text-center whitespace-nowrap"><b>${fmt(meal[i.id] || 0)}</b> <span class="text-gray-500 text-xs">${esc(i.unit)}</span></span>
+                    <span class="w-24 text-center leading-tight whitespace-nowrap"><b>×${mult((meal[i.id] || 0) / baseOf(i))}</b><span class="block text-gray-500 text-xs truncate">${fmt2(meal[i.id] || 0)} ${esc(i.unit)}</span></span>
                     <button type="button" class="inc rounded bg-gray-100 hover:bg-gray-200" aria-label="More ${esc(i.name)}">+</button></div></li>`).join('')
                 || `<li class="px-4 py-3 text-gray-500">Nothing matches "${esc(q)}".</li>`;
             const picked = Object.keys(meal).length;
