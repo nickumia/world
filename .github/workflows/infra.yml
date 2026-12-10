@@ -94,6 +94,18 @@ jobs:
           fi
           echo "::add-mask::$AWS_ACCOUNT_ID"
 
+      # Other private values (one per line in the LOG_MASKS secret, e.g. an
+      # email recipient) that could show up in a plan, as a resource ID or a
+      # for_each key, which `sensitive` doesn't hide. Optional.
+      - name: mask private values
+        env:
+          LOG_MASKS: ${{ secrets.LOG_MASKS }}
+        run: |
+          while IFS= read -r value; do
+            value="${value%$'\r'}"
+            if [ -n "$value" ]; then echo "::add-mask::$value"; fi
+          done <<< "$LOG_MASKS"
+
       # A stack with test_*.py files next to its lambda runs them first; a
       # failure stops the plan/apply (e.g. lifegrowth's access rules).
       - name: setup python

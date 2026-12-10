@@ -153,13 +153,17 @@ After the first apply:
   ```
   Until then, each 5am run sends to everyone verified and fails for the rest
   (logged by a short hash, never the address). Its retry only goes to the
-  ones that failed, so nobody gets the same day's email twice. Alternatively, request SES production access (SES console →
+  ones that failed, so nobody gets the same day's email twice. Alternatively,
+  request SES production access (SES console →
   Account dashboard), after which any address works and this step goes away.
 - **Never make an address part of a Terraform resource.** Resource IDs show
   up in the CI log, which is public, and `sensitive` doesn't hide them. The
   first apply did exactly that with SES recipient identities. The `removed`
-  block in `main.tf` keeps them out of state now. If a log ever shows an
-  address, delete it: `gh api -X DELETE repos/<owner>/<repo>/actions/runs/<run id>/logs`.
+  block in `main.tf` keeps them out of state now. As a safety net, put every
+  recipient address in the `LOG_MASKS` repository secret (one per line): the
+  workflow masks those strings, so a log shows `***` instead. If a log ever
+  shows an address anyway, delete it:
+  `gh api -X DELETE repos/<owner>/<repo>/actions/runs/<run id>/logs`.
 - DKIM for `setsunaya.com` usually verifies within an hour (up to 72 h).
 - Test without waiting for 5am:
   ```
