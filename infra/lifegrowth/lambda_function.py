@@ -1,3 +1,4 @@
+import hashlib
 import json
 import boto3
 import os
@@ -42,7 +43,7 @@ GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '').strip()
 OWNER_EMAILS = {e.strip().lower() for e in (os.environ.get('OWNER_EMAILS') or os.environ.get('ALLOWED_EMAILS', '')).split(',') if e.strip()}
 USERS_TABLE = os.environ.get('USERS_TABLE', '').strip()
 TOOLS = ('nutrition', 'checklist', 'energy', 'tracker')
-MULTI_USER_TOOLS = frozenset({'nutrition'})   # each person's data in its own file (#186)
+MULTI_USER_TOOLS = frozenset({'nutrition', 'checklist'})   # each person's data in its own file (#186)
 TOKENINFO_URL = 'https://oauth2.googleapis.com/tokeninfo'
 GOOGLE_ISSUERS = ('accounts.google.com', 'https://accounts.google.com')
 _verified_tokens = {}  # token -> identity dict (with exp); lives as long as the warm container
@@ -244,7 +245,7 @@ def lambda_handler(event, context):
         if tool == 'nutrition':
             return handle_nutrition(event, headers, user)
         if tool == 'checklist':
-            return handle_checklist(event, headers)
+            return handle_checklist(event, headers, user)
         if tool == 'energy':
             return handle_energy(event, headers)
 
@@ -780,15 +781,149 @@ def _int(value, name, lo, hi):
     return value
 
 
-def get_checklist_doc():
-    doc = _get_json(CHECKLIST_FILE, {})
-    return {'version': 1, 'items': doc.get('items', []), 'metadata': doc.get('metadata', {})}
+# Each person's checklist is its own file, users/<sub>/checklist.json (the
+# owner's starts as a copy of the single-user CHECKLIST_FILE, which is left in
+# place). Items can be shared view-only with another person who uses the
+# checklist: item['share'] = [{email, notes, history}]. Sharing copies just
+# what's needed for the current status (name, recurrence, last done) into
+# that person's inbox, shared/<hash of email>/checklist.json, keyed by the
+# sharer; notes and the full check-off history go along only if chosen.
+# The inbox is rewritten whenever the sharer saves, so it follows edits,
+# check-offs and un-sharing. A recipient can't change anything shared.
+CLOSED_ONE_OFF_SHOWN_DAYS = 7   # a done/OBE shared one-off stays visible this long
+_people_cache = {'at': 0, 'people': None}
 
 
-def save_checklist_doc(doc):
-    doc['metadata']['last_updated'] = _now_iso()
-    s3.put_object(Bucket=BUCKET_NAME, Key=CHECKLIST_FILE,
-                  Body=json.dumps(doc, indent=2), ContentType='application/json')
+def checklist_key(user):
+    return user_doc_key(user).rsplit('/', 1)[0] + '/checklist.json'
+
+
+def inbox_key(email):
+    return 'shared/' + hashlib.sha256(email.strip().lower().encode()).hexdigest()[:32] + '/checklist.json'
+
+
+def _checklist_doc(raw):
+    raw = raw if isinstance(raw, dict) else {}
+    return {'version': 2, 'items': raw.get('items', []), 'metadata': raw.get('metadata', {})}
+
+
+def load_checklist(user):
+    """(doc, etag) for this user; etag None = not saved yet."""
+    key = checklist_key(user)
+    raw, etag = _read(key)
+    if raw is not None:
+        return _checklist_doc(raw), etag
+    if user['role'] == 'owner':
+        legacy, _ = _read(CHECKLIST_FILE)
+        if legacy is not None:
+            doc = _checklist_doc(legacy)
+            doc['metadata'].update(migrated_from=CHECKLIST_FILE, migrated_at=_now_iso())
+            try:
+                return doc, _write(key, doc, None)
+            except ClientError as e:
+                if not _is_conflict(e):
+                    raise
+                raw, etag = _read(key)   # another request migrated it first
+                return _checklist_doc(raw), etag
+    return _checklist_doc({}), None
+
+
+def checklist_people(user):
+    """Who this user can share with: everyone else who may use the checklist."""
+    now = time.time()
+    if _people_cache['people'] is None or now - _people_cache['at'] > MEMBER_CACHE_S:
+        people = {e: e for e in OWNER_EMAILS}
+        table = users_table()
+        if table is not None:
+            scan = {}
+            while True:
+                page = table.scan(**scan)
+                for item in page.get('Items', []):
+                    if not item.get('disabled') and 'checklist' in (item.get('tools') or []):
+                        people[item['email'].lower()] = item.get('name') or item['email']
+                if 'LastEvaluatedKey' not in page:
+                    break
+                scan = {'ExclusiveStartKey': page['LastEvaluatedKey']}
+        _people_cache.update(at=now, people=people)
+    return sorted(({'email': e, 'name': n} for e, n in _people_cache['people'].items() if e != user['email']),
+                  key=lambda p: p['name'].lower())
+
+
+def clean_share(share, allowed):
+    if share is None:
+        return []
+    if not isinstance(share, list) or len(share) > 20:
+        raise ValueError('share must be a list')
+    out = {}
+    for s in share:
+        email = str((s or {}).get('email', '')).strip().lower() if isinstance(s, dict) else ''
+        if email not in allowed:
+            raise ValueError('You can only share with people who use the checklist')
+        out[email] = {'email': email, 'notes': s.get('notes') is True, 'history': s.get('history') is True}
+    return list(out.values())
+
+
+def _recipients(doc):
+    return {s['email'] for it in doc['items'] for s in it.get('share') or []}
+
+
+def _shared_copy(item, share, now):
+    """What a recipient sees of one item, or None if it's not worth showing."""
+    rec = item['recurrence']
+    closed = item.get('obe_at') or (item['done'][-1] if rec['type'] == 'once' and item['done'] else None)
+    if item.get('archived'):
+        if rec['type'] != 'once' or not closed:
+            return None
+        try:
+            age = now - datetime.fromisoformat(closed.rstrip('Z'))
+        except ValueError:
+            return None
+        if age.days >= CLOSED_ONE_OFF_SHOWN_DAYS:
+            return None
+    out = {k: item.get(k) for k in ('id', 'name', 'recurrence', 'since', 'created_at', 'archived', 'obe_at')}
+    out['last_done'] = item['done'][-1] if item['done'] else None
+    if share['notes']:
+        out['notes'] = item.get('notes', '')
+    if share['history']:
+        out['done'] = list(item['done'])
+    return out
+
+
+def sync_shares(user, before, doc):
+    """Rewrite the inbox of everyone this user shares with (or just stopped sharing with)."""
+    now = utcnow()
+    for email in sorted(before | _recipients(doc)):
+        items = [c for it in doc['items'] for sh in it.get('share') or [] if sh['email'] == email
+                 for c in [_shared_copy(it, sh, now)] if c]
+        key = inbox_key(email)
+        for _ in range(SAVE_ATTEMPTS):
+            raw, etag = _read(key)
+            inbox = raw if isinstance(raw, dict) else {}
+            inbox.setdefault('from', {})
+            inbox.setdefault('metadata', {})
+            if items:
+                inbox['from'][user['sub']] = {'name': user.get('name') or user['email'], 'email': user['email'],
+                                              'items': items, 'updated': _now_iso()}
+            elif user['sub'] in inbox['from']:
+                del inbox['from'][user['sub']]
+            elif raw is None:
+                break                    # nothing to write, nothing to clear
+            try:
+                _write(key, inbox, etag)
+                break
+            except ClientError as e:
+                if not _is_conflict(e):
+                    raise
+        else:
+            print('Checklist share: inbox busy, will catch up on the next save')
+
+
+def checklist_response(user, doc):
+    raw, _ = _read(inbox_key(user['email']))
+    shared = [{'name': f['name'], 'email': f['email'], 'items': f['items']}
+              for sub, f in ((raw or {}).get('from') or {}).items() if sub != user['sub']]
+    return {**doc, 'me': user['email'], 'people': checklist_people(user),
+            'shared_with_me': sorted(shared, key=lambda f: f['name'].lower())}
 
 
 def clean_recurrence(rec):
@@ -835,13 +970,21 @@ def _find_item(doc, item_id):
     return item
 
 
-def apply_checklist_action(doc, body):
-    """Mutate the checklist doc for one POSTed action. Raises ValueError on bad input."""
+def apply_checklist_action(doc, body, people=()):
+    """Mutate the checklist doc for one POSTed action. Raises ValueError on bad input.
+
+    people: emails this user may share with (anything else in `share` is refused).
+    """
     action = body.get('action')
 
     if action == 'save_item':
         fields = clean_item_fields(body.get('item'))
         item_id = (body.get('item') or {}).get('id')
+        if 'share' in (body.get('item') or {}):
+            # Anyone who can use the checklist, plus whoever it's already shared
+            # with (so a person losing access doesn't block saving the item).
+            already = {sh['email'] for sh in (_find_item(doc, item_id).get('share') or [])} if item_id else set()
+            fields['share'] = clean_share(body['item']['share'], set(people) | already)
         if item_id:
             existing = _find_item(doc, item_id)
             for dropped in ('minutes', 'energy'):  # fields removed in Dec 2026
@@ -895,9 +1038,51 @@ def apply_checklist_action(doc, body):
         raise ValueError('Unknown action')
 
 
-def handle_checklist(event, headers):
-    return _handle_doc_tool(event, headers, 'Checklist', get_checklist_doc,
-                            save_checklist_doc, apply_checklist_action)
+def handle_checklist(event, headers, user):
+    """GET returns this user's list plus what's shared with them; POST applies one action."""
+    def reply(status, body):
+        return {'statusCode': status, 'headers': headers, 'body': json.dumps(body)}
+    try:
+        method = event['httpMethod']
+        if method == 'GET':
+            doc, _ = load_checklist(user)
+            return reply(200, checklist_response(user, doc))
+        if method != 'POST':
+            return reply(405, {'error': 'Method not allowed'})
+        try:
+            body = json.loads(event.get('body') or '{}')
+        except json.JSONDecodeError:
+            body = None
+        if not isinstance(body, dict):
+            return reply(400, {'error': 'Body must be a JSON object'})
+        people = [p['email'] for p in checklist_people(user)]
+        key = checklist_key(user)
+        for _ in range(SAVE_ATTEMPTS):
+            doc, etag = load_checklist(user)
+            before = _recipients(doc)
+            try:
+                apply_checklist_action(doc, body, people)
+            except ValueError as e:
+                return reply(400, {'error': str(e)})
+            try:
+                _write(key, doc, etag)
+                break
+            except ClientError as e:
+                if not _is_conflict(e):
+                    raise
+        else:
+            raise SaveConflict()
+        if before or _recipients(doc):
+            try:
+                sync_shares(user, before, doc)
+            except Exception as e:      # the list is saved; the copies catch up next time
+                print(f"Checklist share error: {type(e).__name__}")
+        return reply(200, checklist_response(user, doc))
+    except SaveConflict:
+        return reply(409, {'error': 'Busy saving, try again'})
+    except Exception as e:
+        print(f"Checklist error: {type(e).__name__}")
+        return reply(500, {'error': 'Internal server error'})
 
 
 def _handle_doc_tool(event, headers, label, load, save, apply):

@@ -103,6 +103,7 @@ The access check adds almost nothing, and it never becomes the expensive part:
 
 1. Invite them (from the repo root, with AWS credentials):
    `python3 infra/lifegrowth/manage_users.py add them@gmail.com --name Sam --tools nutrition`
+   (`--tools nutrition,checklist` for both)
 2. While the OAuth consent screen is in *Testing* mode (fine up to 100
    people), add them as a test user: Google Cloud Console → APIs & Services →
    OAuth consent screen → Audience → Test users.
@@ -179,11 +180,27 @@ POST actions:
 ## Checklist (`/checklist`)
 
 Recurring life maintenance, on the same lambda and sign-in. Everything,
-the items included, lives in `checklist_data.json` in the private bucket;
-the repo holds only the generic page and code. To load a starting list
-once, keep it in the gitignored `private/checklist-seed.json` and run
+the items included, lives in the private bucket; the repo holds only the
+generic page and code. Each person who uses it (owners, and members whose
+invite lists `checklist`) has a private list in `users/<id>/checklist.json`.
+The owner's started as a copy of the old single-user `checklist_data.json`,
+which is left in place. To load a starting list once, keep it in the
+gitignored `private/checklist-seed.json` and run
 `python3 scripts/seed-checklist.py --s3` (or `--local` for
-`npm run dev:local`). It refuses to replace a list that already has items.
+`npm run dev:local`). It writes `checklist_data.json`, so it only takes
+effect for an owner who hasn't opened the checklist yet. It refuses to
+replace a list that already has items.
+
+**Sharing (view-only).** In the editor, "Share with" lists everyone else who
+uses the checklist. Ticking a person sends them the item's name and
+whether it's open (its recurrence and last check-off); its notes and full
+check-off history go along only if ticked as well. They see it under
+"Shared with you", with no way to change it. The copy lives in their inbox,
+`shared/<hash of email>/checklist.json`, and is rewritten whenever the
+sharer saves anything, so it follows edits, check-offs, OBE and
+un-sharing. Archived items drop out, except a done or OBE one-off, which
+stays visible for 7 days. Locally: put people in `.dev-data/members.json`
+and run `npm run dev:local -- --as them@local` to see their side.
 
 POST actions: `save_item`, `done`, `undo_done`, `obe`, `archive`, `delete_item`.
 

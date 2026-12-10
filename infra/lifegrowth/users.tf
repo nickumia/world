@@ -3,7 +3,8 @@
 # email; see README_TRACKER.md ("Adding a person") and manage_users.py.
 #   { email, name, role: "member", tools: ["nutrition"], sub (set on first
 #     sign-in), disabled (optional) }
-# The lambda only reads items and binds `sub`; invites are added by hand.
+# The lambda only reads items (and lists them, for checklist sharing) and
+# binds `sub`; invites are added by hand.
 resource "aws_dynamodb_table" "users" {
   name         = "life-tracker-users"
   billing_mode = "PAY_PER_REQUEST"
@@ -37,8 +38,9 @@ resource "aws_iam_role_policy" "life_tracker_users" {
     Version = "2012-10-17"
     Statement = [
       {
-        Effect   = "Allow"
-        Action   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
+        Effect = "Allow"
+        # Scan: the checklist lists who else uses it, to share items with.
+        Action   = ["dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:Scan"]
         Resource = aws_dynamodb_table.users.arn
       },
     ]

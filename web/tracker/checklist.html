@@ -55,6 +55,11 @@
                        scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1rem), transparent);
                        mask-image: linear-gradient(to right, #000 calc(100% - 1rem), transparent); padding-right: 1rem; }
         .name-scroll::-webkit-scrollbar { display: none; }
+        .share-opts { margin: .35rem 0 0 1.6rem; padding: .5rem .7rem; border-radius: .5rem; background: #f7f3ec; font-size: .8rem; color: #57534e; }
+        .share-opts label { display: inline-flex; align-items: center; gap: .3rem; font-weight: 400; margin: .25rem .9rem 0 0; color: #44403c; }
+        .seen { flex: none; width: 2.1rem; height: 2.1rem; border-radius: 999px; display: grid; place-items: center;
+                border: 2px dashed #d8cfc1; color: #a8a29e; font-size: .8rem; font-weight: 600; }
+        .seen.fresh { border: 2px solid var(--fresh); background: var(--fresh-bg); color: var(--fresh); }
         .daily { display: flex; align-items: center; gap: .7rem; padding: .7rem .9rem; }
         #toast { transition: opacity .25s, transform .25s; }
         #toast.hide { opacity: 0; transform: translate(-50%, 1rem); pointer-events: none; }
@@ -124,6 +129,12 @@
         <div id="list"></div>
         <p id="empty" class="hidden text-center text-stone-500 py-10"></p>
 
+        <section id="shared-wrap" class="hidden mt-8">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-1">Shared with you</h2>
+            <p class="text-xs text-stone-400 mb-2">To keep you in the loop. Only the person who shared them can check them off.</p>
+            <div id="shared"></div>
+        </section>
+
         <details id="archived-wrap" class="hidden mt-8">
             <summary class="text-sm text-stone-500"><span class="caret">▸</span> Archived (<span id="archived-count"></span>)</summary>
             <div id="archived" class="card mt-2"></div>
@@ -169,6 +180,10 @@
                     <p class="text-xs text-stone-500 mt-1">Counts until you check it off here.</p></div>
             </div>
             <div class="field"><label for="f-notes">Notes</label><textarea id="f-notes" rows="2" maxlength="2000" placeholder="optional"></textarea></div>
+            <div id="f-share-wrap" class="field hidden">
+                <label>Share with <span class="font-normal text-stone-500">(they can see it, not change it)</span></label>
+                <div id="f-share" class="space-y-2"></div>
+            </div>
             <div id="f-history" class="hidden text-xs text-stone-500"></div>
             <div class="flex flex-wrap items-center gap-2 pt-2">
                 <button type="submit" value="save" class="px-4 py-2 rounded-lg text-white font-medium" style="background:var(--sand)">Save</button>
@@ -196,7 +211,7 @@
         const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-        let items = [];
+        let items = [], people = [], sharedWithMe = [];
         const PREF_KEY = 'checklist_prefs';
         const prefs = Object.assign({ view: 'list', collapsed: [] }, JSON.parse(localStorage.getItem(PREF_KEY) || '{}'));
         ['minutes', 'energy', 'sort'].forEach((k) => delete prefs[k]);  // filters/sort that were removed
@@ -289,11 +304,19 @@
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
             items = data.items || [];
+            people = data.people || [];
+            // View-only copies; without the history they carry just the last check-off.
+            sharedWithMe = (data.shared_with_me || []).map((f) => ({ ...f, items: f.items.map((it) =>
+                ({ ...it, done: it.done || (it.last_done ? [it.last_done] : []), sharedHistory: Array.isArray(it.done) })) }));
             return data;
         }
 
         // ---- Rendering ----------------------------------------------------------
         const checkSvg = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+        const personName = (email) => { const p = people.find((x) => x.email === email); return p && p.name !== p.email ? p.name : email; };
+        const sharedNote = (it) => it.share?.length
+            ? `<div class="text-xs text-stone-400 mt-0.5">↗ shared with ${esc(it.share.map((sh) => personName(sh.email)).join(', '))}</div>` : '';
 
         function row(it) {
             const s = standing(it), doneToday = lastDay(it) === today() && it.done.length;
@@ -303,6 +326,7 @@
                     <div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>
                     <div class="text-sm text-stone-600">${esc(s.text)}${s.sub ? ` <span class="text-stone-400">· ${esc(s.sub)}</span>` : ''}</div>
                     ${it.notes ? `<div class="text-xs text-stone-500 mt-0.5 truncate">${esc(it.notes)}</div>` : ''}
+                    ${sharedNote(it)}
                     <div class="bar"><span style="width:${Math.round((s.fill ?? 0) * 100)}%"></span></div>
                 </div>
                 <button class="p-2 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
@@ -319,10 +343,37 @@
                     <div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>
                     <div class="text-sm text-stone-500">${esc(standing(it).text)}</div>
                     ${it.notes ? `<div class="text-xs text-stone-500 mt-0.5 truncate">${esc(it.notes)}</div>` : ''}
+                    ${sharedNote(it)}
                 </div>
                 <button class="obe-btn" data-obe="${it.id}" title="Overtaken by events: let it go without doing it" aria-label="Let ${esc(it.name)} go (OBE)">OBE</button>
                 <button class="p-2 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
             </div>`;
+        }
+
+        // Someone else's item, view-only: a status mark instead of a check button.
+        function sharedRow(it) {
+            let mark, text;
+            const closedOnce = it.recurrence.type === 'once' && (it.obe_at || it.archived);
+            if (closedOnce && it.obe_at) {
+                mark = `<span class="obe-mark" aria-hidden="true">${waveSvg}</span>`;
+                text = `<span class="obe-tag">OBE ${esc(shortDate(it.obe_at))}</span>`;
+            } else if (closedOnce) {
+                mark = `<span class="check on" aria-hidden="true">${checkSvg}</span>`;
+                text = `done ${esc(shortDate(it.done[it.done.length - 1]))}`;
+            } else {
+                const s = standing(it), ready = it.recurrence.type === 'daily' ? lastDay(it) !== today() : s.ready;
+                mark = `<span class="seen ${ready ? '' : 'fresh'}" aria-hidden="true">${ready ? '' : '✓'}</span>`;
+                text = `${esc(s.text)}${s.sub ? ` <span class="text-stone-400">· ${esc(s.sub)}</span>` : ''}`;
+            }
+            const hist = it.sharedHistory && it.done.length ? `<details class="mt-1 text-xs text-stone-500">
+                    <summary>History (${it.done.length})</summary>
+                    <div class="mt-1">${it.done.slice().reverse().slice(0, 12).map((ts) => esc(new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }))).join(' · ')}${it.done.length > 12 ? ' · …' : ''}</div></details>` : '';
+            return `<div class="row">${mark}
+                <div class="flex-1 min-w-0">
+                    <div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>
+                    <div class="text-sm text-stone-600">${text}</div>
+                    ${it.notes ? `<div class="text-xs text-stone-500 mt-0.5">${esc(it.notes)}</div>` : ''}${hist}
+                </div></div>`;
         }
 
         function dailyCard(it) {
@@ -379,6 +430,11 @@
             }
             $('empty').classList.toggle('hidden', !!shown.length || !main.length);
             $('empty').textContent = 'Nothing matches these filters.';
+
+            $('shared-wrap').classList.toggle('hidden', !sharedWithMe.length);
+            $('shared').innerHTML = sharedWithMe.map((f) => `
+                <h3 class="text-sm font-semibold text-stone-700 mt-3 mb-1 px-1">From ${esc(f.name)}</h3>
+                <div class="card">${sorted(f.items).map(sharedRow).join('')}</div>`).join('');
 
             $('archived-wrap').classList.toggle('hidden', !archived.length);
             $('archived-count').textContent = archived.length;
@@ -530,6 +586,7 @@
             $('f-notes').value = it?.notes || '';
             $('f-since').value = it?.since || '';
             setRec(r.type);
+            renderShare(it?.share || []);
             const hist = (it?.done || []).slice(-6).reverse().map((ts) => new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }));
             $('f-history').classList.toggle('hidden', !hist.length);
             $('f-history').textContent = hist.length ? `Checked off here: ${hist.join(', ')}${it.done.length > 6 ? ', …' : ''}` : '';
@@ -540,6 +597,30 @@
             $('editor').showModal();
             $('f-name').focus();
         }
+        // Sharing: tick a person and they see the name and whether it's open.
+        // Notes and the check-off history go along only if ticked too.
+        function renderShare(share) {
+            const by = new Map(share.map((sh) => [sh.email, sh]));
+            const list = [...people, ...share.filter((sh) => !people.some((p) => p.email === sh.email)).map((sh) => ({ email: sh.email, name: sh.email }))];
+            $('f-share-wrap').classList.toggle('hidden', !list.length);
+            $('f-share').innerHTML = list.map((p) => {
+                const sh = by.get(p.email);
+                return `<div data-person="${esc(p.email)}">
+                    <label class="!flex items-center gap-2 !font-normal !text-sm !text-stone-700 !mb-0">
+                        <input type="checkbox" class="share-on !w-auto" ${sh ? 'checked' : ''}> ${esc(p.name !== p.email ? p.name : p.email)}</label>
+                    <div class="share-opts ${sh ? '' : 'hidden'}">They'll see the name and whether it's open. Also share:
+                        <br><label><input type="checkbox" class="share-notes !w-auto" ${sh?.notes ? 'checked' : ''}> notes</label>
+                        <label><input type="checkbox" class="share-history !w-auto" ${sh?.history ? 'checked' : ''}> check-off history</label></div>
+                </div>`;
+            }).join('');
+        }
+        $('f-share').addEventListener('change', (e) => {
+            if (e.target.classList.contains('share-on')) e.target.closest('[data-person]').querySelector('.share-opts').classList.toggle('hidden', !e.target.checked);
+        });
+        const shareFromForm = () => [...document.querySelectorAll('#f-share [data-person]')]
+            .filter((el) => el.querySelector('.share-on').checked)
+            .map((el) => ({ email: el.dataset.person, notes: el.querySelector('.share-notes').checked, history: el.querySelector('.share-history').checked }));
+
         $('add').addEventListener('click', () => openEditor(null));
         $('once-add').addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -568,12 +649,13 @@
                 id: editing?.id, name: $('f-name').value, recurrence,
                 area: $('f-area').value, notes: $('f-notes').value, since: $('f-since').value || null,
             };
+            if (!$('f-share-wrap').classList.contains('hidden')) item.share = shareFromForm();
             try { await call({ action: 'save_item', item }); $('editor').close(); render(); }
             catch (err) { showStatus(err.message); }
         });
 
         // Re-render at midnight-ish and when coming back to the tab, so "today" stays true.
-        document.addEventListener('visibilitychange', () => { if (!document.hidden && items.length) render(); });
+        document.addEventListener('visibilitychange', () => { if (!document.hidden && (items.length || sharedWithMe.length)) render(); });
 
         call().then(render, (e) => showStatus(e.message));
     })();

@@ -1,0 +1,141 @@
+"""Per-user checklist and view-only sharing: python3 -m unittest discover -p 'test_*.py' (in infra/lifegrowth)"""
+import json
+import unittest
+from unittest import mock
+
+from test_nutrition_storage import FakeS3, lf
+
+OWNER = {'email': 'owner@example.com', 'sub': '111', 'name': 'Owner', 'role': 'owner', 'tools': list(lf.TOOLS)}
+MOM = {'email': 'mom@example.com', 'sub': '333', 'name': 'Mom', 'role': 'member', 'tools': ['checklist']}
+SAM = {'email': 'sam@example.com', 'sub': '222', 'name': 'Sam', 'role': 'member', 'tools': ['nutrition']}
+
+
+class FakeTable:
+    def __init__(self, items):
+        self.items = items
+
+    def scan(self, **_):
+        return {'Items': [dict(i) for i in self.items]}
+
+
+class ChecklistTest(unittest.TestCase):
+    def setUp(self):
+        self.s3 = FakeS3()
+        table = FakeTable([{'email': 'mom@example.com', 'name': 'Mom', 'tools': ['checklist']},
+                           {'email': 'sam@example.com', 'name': 'Sam', 'tools': ['nutrition']}])
+        for p in (mock.patch.object(lf, 's3', self.s3), mock.patch.object(lf, '_users_table', table),
+                  mock.patch.dict(lf._people_cache, {'at': 0, 'people': None})):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def get(self, user):
+        r = lf.handle_checklist({'httpMethod': 'GET'}, {}, user)
+        return r['statusCode'], json.loads(r['body'])
+
+    def post(self, user, body):
+        r = lf.handle_checklist({'httpMethod': 'POST', 'body': json.dumps(body)}, {}, user)
+        return r['statusCode'], json.loads(r['body'])
+
+    def add(self, user, name, **extra):
+        item = {'name': name, 'recurrence': {'type': 'interval', 'days': 10}, 'notes': 'private note', **extra}
+        _, doc = self.post(user, {'action': 'save_item', 'item': item})
+        return next(i for i in doc['items'] if i['name'] == name)
+
+    def test_owner_list_moves_from_the_single_user_file(self):
+        self.s3.objects[lf.CHECKLIST_FILE] = json.dumps({'items': [{'id': 'a', 'name': 'Old'}]}).encode()
+        status, doc = self.get(OWNER)
+        self.assertEqual(status, 200)
+        self.assertEqual([i['name'] for i in doc['items']], ['Old'])
+        self.assertIn('users/111/checklist.json', self.s3.objects)
+        self.assertIn(lf.CHECKLIST_FILE, self.s3.objects)       # left in place
+
+    def test_lists_are_private_per_person(self):
+        self.s3.objects[lf.CHECKLIST_FILE] = json.dumps({'items': [{'id': 'a', 'name': 'Old'}]}).encode()
+        self.add(MOM, 'Water plants')
+        _, mine = self.get(OWNER)
+        _, hers = self.get(MOM)
+        self.assertEqual([i['name'] for i in mine['items']], ['Old'])
+        self.assertEqual([i['name'] for i in hers['items']], ['Water plants'])   # no migration for members
+
+    def test_people_are_checklist_users_but_not_me(self):
+        _, doc = self.get(OWNER)
+        self.assertEqual([p['email'] for p in doc['people']], ['mom@example.com'])
+        _, doc = self.get(MOM)
+        self.assertEqual([p['email'] for p in doc['people']], ['owner@example.com'])
+
+    def test_sharing_sends_name_and_status_only(self):
+        it = self.add(OWNER, 'Pool filter', share=[{'email': 'mom@example.com'}])
+        self.post(OWNER, {'action': 'done', 'item_id': it['id']})
+        _, hers = self.get(MOM)
+        [frm] = hers['shared_with_me']
+        self.assertEqual(frm['name'], 'Owner')
+        [copy] = frm['items']
+        self.assertEqual(copy['name'], 'Pool filter')
+        self.assertTrue(copy['last_done'])
+        self.assertNotIn('notes', copy)
+        self.assertNotIn('done', copy)
+        self.assertEqual(hers['items'], [])                      # nothing lands in her own list
+
+    def test_notes_and_history_only_when_chosen(self):
+        it = self.add(OWNER, 'Pool filter', share=[{'email': 'mom@example.com', 'notes': True, 'history': True}])
+        self.post(OWNER, {'action': 'done', 'item_id': it['id']})
+        _, hers = self.get(MOM)
+        copy = hers['shared_with_me'][0]['items'][0]
+        self.assertEqual(copy['notes'], 'private note')
+        self.assertEqual(len(copy['done']), 1)
+
+    def test_unsharing_and_deleting_clear_the_copy(self):
+        it = self.add(OWNER, 'Pool filter', share=[{'email': 'mom@example.com'}])
+        self.post(OWNER, {'action': 'save_item', 'item': {**it, 'share': []}})
+        self.assertEqual(self.get(MOM)[1]['shared_with_me'], [])
+        it = self.add(OWNER, 'Sheets', share=[{'email': 'mom@example.com'}])
+        self.post(OWNER, {'action': 'delete_item', 'item_id': it['id']})
+        self.assertEqual(self.get(MOM)[1]['shared_with_me'], [])
+
+    def test_editing_without_share_keeps_it(self):
+        it = self.add(OWNER, 'Pool filter', share=[{'email': 'mom@example.com'}])
+        item = {k: it[k] for k in ('id', 'recurrence', 'notes')}
+        self.post(OWNER, {'action': 'save_item', 'item': {**item, 'name': 'Pool filter (big)'}})
+        self.assertEqual(self.get(MOM)[1]['shared_with_me'][0]['items'][0]['name'], 'Pool filter (big)')
+
+    def test_cannot_share_with_someone_outside_the_checklist(self):
+        for email in ('sam@example.com', 'stranger@example.com', 'owner@example.com'):
+            status, body = self.post(OWNER, {'action': 'save_item', 'item': {
+                'name': 'X', 'recurrence': {'type': 'daily'}, 'share': [{'email': email}]}})
+            self.assertEqual(status, 400, email)
+
+    def test_archived_recurring_items_are_hidden_closed_one_offs_show_a_while(self):
+        rec = self.add(OWNER, 'Wash car', share=[{'email': 'mom@example.com'}])
+        self.post(OWNER, {'action': 'archive', 'item_id': rec['id'], 'archived': True})
+        one = self.add(OWNER, 'Return jacket', recurrence={'type': 'once'}, share=[{'email': 'mom@example.com'}])
+        self.post(OWNER, {'action': 'obe', 'item_id': one['id']})
+        [copy] = self.get(MOM)[1]['shared_with_me'][0]['items']
+        self.assertEqual(copy['name'], 'Return jacket')
+        self.assertTrue(copy['obe_at'])
+
+    def test_recipient_cannot_change_shared_items(self):
+        it = self.add(OWNER, 'Pool filter', share=[{'email': 'mom@example.com'}])
+        status, _ = self.post(MOM, {'action': 'done', 'item_id': it['id']})
+        self.assertEqual(status, 400)                            # not in her list
+        self.assertEqual(self.s3.doc('users/111/checklist.json')['items'][0]['done'], [])
+
+    def test_a_clash_is_retried(self):
+        it = self.add(OWNER, 'Pool filter')
+        key = 'users/111/checklist.json'
+
+        def other_device():
+            doc = self.s3.doc(key)
+            doc['items'][0]['done'].append('2026-12-01T00:00:00Z')
+            self.s3.objects[key] = json.dumps(doc).encode()
+        self.s3.race.append(other_device)
+        status, doc = self.post(OWNER, {'action': 'done', 'item_id': it['id']})
+        self.assertEqual(status, 200)
+        self.assertEqual(len(doc['items'][0]['done']), 2)        # neither check-off lost
+
+    def test_member_without_checklist_is_refused(self):
+        self.assertFalse(lf.can_use(SAM, 'checklist'))
+        self.assertTrue(lf.can_use(MOM, 'checklist'))
+
+
+if __name__ == '__main__':
+    unittest.main()
