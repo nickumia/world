@@ -143,6 +143,9 @@ sign-in and the private bucket.
     set by hand until there's a settings screen).
   - `settings.modules.stones`: the oxalate / Ca:Ox checks. On for owners, off
     for new members (their page then shows no oxalate target or Ca:Ox).
+  - `settings.ui`: page settings from My Plan, so they follow the person
+    across devices: `chart` (the 1-8 nutrients the charts offer) and
+    `past_meals` (the "+ Past meal" button on the Meals card).
   - The old single file `nutrition_data.json` is copied to the owner's file
     the first time an owner opens the page (`metadata.migrated_from`), and
     left as it was as a backup.
@@ -152,15 +155,26 @@ sign-in and the private bucket.
   refuses with 412 and the lambda re-reads, re-applies and tries again (3
   attempts in all, then 409 "try again"). One page already sends its saves one at a
   time.
-- **Your data** (Plan tab): *Download my data* is `GET /nutrition?export=1`,
+- **Your data** (My Plan tab, always last): *Download my data* is `GET /nutrition?export=1`,
   the person's own file as JSON. *Delete all my data* is the
   `delete_all_data` action with `confirm: "delete"`; it replaces the
   file with an empty one (so the old file is never copied back), and earlier
   versions expire with the bucket's 90-day rule.
+- **Reference notes** (`content/nutrition/reference.md`) are the owner's:
+  `GET /nutrition?notes=1` returns them to owners only (403 for members), for
+  the `/nutrition-notes` page; the main response no longer includes them.
 - `test_nutrition_storage.py` covers isolation, the migration, defaults,
-  overrides, clashing saves, export and delete.
+  overrides, clashing saves, export, delete, past meals, settings and the
+  notes.
 
-POST actions: `log`, `note`, `save_profile`, `delete_all_data`.
+POST actions:
+- `log` `{date, item_id, servings, at}`: set one item's servings for the day
+  (a tap; `at` is now on today, null otherwise).
+- `log_meal` `{date, at, items: [{item_id, servings}]}`: a past meal, every
+  item's servings *added* at one time, in one save. All items are checked
+  before any change (unknown item, or a day's total over 50, refuses it all).
+- `note`, `save_profile`, `save_settings` `{ui: {chart?, past_meals?}}`
+  (only the keys sent change), `delete_all_data`.
 
 ## Checklist (`/checklist`)
 

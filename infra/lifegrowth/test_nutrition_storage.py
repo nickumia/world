@@ -20,9 +20,10 @@ import lambda_function as lf  # noqa: E402
 OWNER = {'email': 'owner@example.com', 'sub': '111', 'name': 'Owner', 'role': 'owner', 'tools': list(lf.TOOLS)}
 SAM = {'email': 'sam@example.com', 'sub': '222', 'name': 'Sam', 'role': 'member', 'tools': ['nutrition']}
 KNOWLEDGE = {
-    'items': [{'id': 'tofu', 'name': 'Tofu', 'unit': 'piece', 'nutrients': {'protein_g': 11, 'oxalate_mg': 13}}],
+    'items': [{'id': 'tofu', 'name': 'Tofu', 'unit': 'piece', 'nutrients': {'protein_g': 11, 'oxalate_mg': 13}},
+              {'id': 'milk', 'name': 'Milk', 'unit': 'cup', 'nutrients': {'calcium_mg': 300, 'fluid_oz': 8}}],
     'targets': {'protein_g': {'min': 90, 'max': 120, 'notes': 'p'}, 'oxalate_mg': {'max': 50, 'notes': 'o'}, 'fiber_g': {'min': 30}},
-    'reference': '',
+    'reference': '# notes',
 }
 
 
@@ -60,7 +61,7 @@ class FakeS3:
         return json.loads(self.objects[key])
 
 
-class StorageTest(unittest.TestCase):
+class Base(unittest.TestCase):
     def setUp(self):
         self.s3 = FakeS3()
         self.s3.objects[lf.KNOWLEDGE_FILE] = json.dumps(KNOWLEDGE).encode()
@@ -78,6 +79,9 @@ class StorageTest(unittest.TestCase):
 
     def log(self, user, servings=2, date='2026-12-10'):
         return self.post(user, {'action': 'log', 'date': date, 'item_id': 'tofu', 'servings': servings, 'at': None})
+
+
+class StorageTest(Base):
 
     # -- isolation
     def test_each_user_writes_only_their_own_object(self):
@@ -202,6 +206,59 @@ class StorageTest(unittest.TestCase):
     def test_bad_action_writes_nothing(self):
         self.assertEqual(self.post(SAM, {'action': 'log', 'date': 'nope', 'item_id': 'tofu', 'servings': 1})['statusCode'], 400)
         self.assertEqual(self.s3.puts, [])
+
+
+
+class MealSettingsNotesTest(Base):
+    AT = '2026-12-10T13:00:00Z'
+
+    def meal(self, items, at=AT, date='2026-12-10'):
+        r = self.post(OWNER, {'action': 'log_meal', 'date': date, 'at': at, 'items': items})
+        return r['statusCode'], json.loads(r['body'])
+
+    def test_past_meal_is_one_save_with_one_time(self):
+        self.log(OWNER, servings=1)                       # an untimed tofu already logged
+        puts = len(self.s3.puts)
+        code, body = self.meal([{'item_id': 'tofu', 'servings': 2}, {'item_id': 'milk', 'servings': 1}])
+        self.assertEqual(code, 200)
+        self.assertEqual(len(self.s3.puts), puts + 1)
+        e = body['days']['2026-12-10']['entries']
+        self.assertEqual(e['tofu']['servings'], 3)        # added, not replaced
+        self.assertEqual(e['tofu']['events'][-1], {'at': self.AT, 'servings': 2})
+        self.assertEqual(e['milk']['events'], [{'at': self.AT, 'servings': 1}])
+
+    def test_past_meal_needs_a_time_and_known_foods(self):
+        self.assertEqual(self.meal([{'item_id': 'tofu', 'servings': 1}], at=None)[0], 400)
+        self.assertEqual(self.meal([{'item_id': 'nope', 'servings': 1}])[0], 400)
+        self.assertEqual(self.meal([])[0], 400)
+        self.assertEqual(self.meal([{'item_id': 'tofu', 'servings': 0}])[0], 400)
+
+    def test_past_meal_over_the_daily_cap_changes_nothing(self):
+        self.log(OWNER, servings=45)
+        code, body = self.meal([{'item_id': 'milk', 'servings': 1}, {'item_id': 'tofu', 'servings': 10}])
+        self.assertEqual(code, 400)
+        self.assertIn('Tofu', body['error'])
+        saved = self.s3.doc(lf.user_doc_key(OWNER))['days']['2026-12-10']['entries']
+        self.assertNotIn('milk', saved)
+
+    def test_settings_save_and_come_back(self):
+        r = self.post(SAM, {'action': 'save_settings', 'ui': {'chart': ['protein_g', 'fiber_g'], 'past_meals': True}})
+        self.assertEqual(r['statusCode'], 200)
+        self.assertEqual(self.get(SAM)[1]['ui'], {'chart': ['protein_g', 'fiber_g'], 'past_meals': True})
+        self.post(SAM, {'action': 'save_settings', 'ui': {'past_meals': False}})   # only what's sent changes
+        self.assertEqual(self.get(SAM)[1]['ui'], {'chart': ['protein_g', 'fiber_g'], 'past_meals': False})
+
+    def test_bad_settings_are_refused(self):
+        for ui in ({'chart': []}, {'chart': ['x'] * 9}, {'chart': ['Bad Key']}, {'past_meals': 'yes'}, {}):
+            self.assertEqual(self.post(SAM, {'action': 'save_settings', 'ui': ui})['statusCode'], 400, ui)
+
+    def test_notes_are_the_owners_only(self):
+        self.assertNotIn('reference', self.get(OWNER)[1])
+        self.assertTrue(self.get(OWNER)[1]['owner'])
+        self.assertFalse(self.get(SAM)[1]['owner'])
+        notes = lambda u: lf.handle_nutrition({'httpMethod': 'GET', 'queryStringParameters': {'notes': '1'}}, {}, u)
+        self.assertEqual(json.loads(notes(OWNER)['body']), {'reference': '# notes'})
+        self.assertEqual(notes(SAM)['statusCode'], 403)
 
 
 if __name__ == '__main__':

@@ -385,8 +385,10 @@ def get_knowledge():
 # file. The pre-#186 single file (NUTRITION_FILE) is copied to the owner's
 # object the first time an owner opens /nutrition, and left as it was.
 # settings: {targets: {key: {min/max/...}} overrides on the shared defaults,
-#            modules: {stones: bool}}  (stones = the oxalate / Ca:Ox checks;
+#            modules: {stones: bool},  (stones = the oxalate / Ca:Ox checks;
 #            on for owners, off for new members)
+#            ui: {chart: [nutrient keys], past_meals: bool}}  page settings:
+#            which nutrients the charts offer, and the "Add past meal" button
 # Saves are conditional on the ETag read ("only if unchanged"); a clash
 # re-reads, re-applies the action and tries again.
 USER_KEY_RE = re.compile(r'^[A-Za-z0-9_-]{1,128}$')
@@ -401,12 +403,12 @@ class SaveConflict(Exception):
 def user_doc_key(user):
     sub = str(user.get('sub', ''))
     if not USER_KEY_RE.match(sub):
-        raise ValueError('Bad account id')
+        raise RuntimeError('Bad account id')   # a server problem, not bad input
     return f"users/{sub}/nutrition.json"
 
 
 def _blank_doc(user):
-    return {'version': 3, 'days': {}, 'profile': {}, 'settings': {'targets': {}, 'modules': {'stones': user['role'] == 'owner'}},
+    return {'version': 3, 'days': {}, 'profile': {}, 'settings': {'targets': {}, 'modules': {'stones': user['role'] == 'owner'}, 'ui': {}},
             'metadata': {'created_at': utcnow().isoformat()}}
 
 
@@ -421,9 +423,33 @@ def _normalize(doc, user):
         'settings': {
             'targets': settings.get('targets', {}) if isinstance(settings.get('targets'), dict) else {},
             'modules': {'stones': bool(modules.get('stones', user['role'] == 'owner'))},
+            'ui': _clean_ui(settings.get('ui')),
         },
         'metadata': doc.get('metadata', {}) if isinstance(doc.get('metadata'), dict) else {},
     }
+
+
+NUTRIENT_KEY_RE = re.compile(r'^[a-z0-9_]{1,40}$')
+MAX_CHART = 8   # one color each from the chart palette
+
+
+def _clean_ui(ui, strict=False):
+    """Page settings. strict: raise on bad input (a save) instead of dropping it (a read)."""
+    ui = ui if isinstance(ui, dict) else {}
+    out = {}
+    chart = ui.get('chart')
+    if chart is not None:
+        ok = isinstance(chart, list) and 1 <= len(chart) <= MAX_CHART and all(isinstance(k, str) and NUTRIENT_KEY_RE.match(k) for k in chart)
+        if ok:
+            out['chart'] = list(dict.fromkeys(chart))
+        elif strict:
+            raise ValueError(f'chart must list 1 to {MAX_CHART} nutrients')
+    if 'past_meals' in ui:
+        if isinstance(ui['past_meals'], bool):
+            out['past_meals'] = ui['past_meals']
+        elif strict:
+            raise ValueError('past_meals must be true or false')
+    return out
 
 
 def _read(key):
@@ -551,39 +577,75 @@ def _eaten_at(value, date):
     return value
 
 
+MAX_MEAL_ITEMS = 30
+
+
+def _knowledge_item(knowledge, item_id):
+    item = next((i for i in knowledge['items'] if i['id'] == item_id), None)
+    if not item:
+        raise ValueError('Unknown item')
+    return item
+
+
+def _set_servings(doc, date, item, servings, at):
+    """Set a day's servings of one item; the change is recorded as an event at `at`."""
+    day = doc['days'].setdefault(date, {'entries': {}, 'note': ''})
+    if servings == 0:
+        day['entries'].pop(item['id'], None)
+    else:
+        prev = day['entries'].get(item['id']) or {}
+        # Each change is an event (when it was eaten, +/- servings), so
+        # the page can group meals into sittings. Entries from before
+        # events existed start with their total as one untimed event.
+        events = list(prev.get('events') or ([{'at': None, 'servings': prev['servings']}] if prev.get('servings') else []))
+        delta = round(servings - (prev.get('servings') or 0), 4)
+        if delta:
+            events.append({'at': at, 'servings': delta})
+        day['entries'][item['id']] = {
+            'servings': servings,
+            'per': dict(item.get('nutrients', {})),
+            'name': item['name'],
+            'unit': item.get('unit', ''),
+            'logged_at': prev.get('logged_at') or utcnow().isoformat(),
+            'events': events[-MAX_EVENTS:],
+        }
+    if not day['entries'] and not day.get('note'):
+        del doc['days'][date]
+
+
 def apply_nutrition_action(doc, knowledge, body):
     """Mutate the personal doc for one POSTed action. Raises ValueError on bad input."""
     action = body.get('action')
 
     if action == 'log':
         date = _date(body.get('date'))
-        item = next((i for i in knowledge['items'] if i['id'] == body.get('item_id')), None)
-        if not item:
-            raise ValueError('Unknown item')
+        item = _knowledge_item(knowledge, body.get('item_id'))
         servings = _num(body.get('servings'), 'servings', 0, 50)
+        _set_servings(doc, date, item, servings, _eaten_at(body.get('at'), date))
+
+    elif action == 'log_meal':
+        # A whole past meal in one save: each item's servings are added at
+        # one time (the page's "Add past meal").
+        date = _date(body.get('date'))
         at = _eaten_at(body.get('at'), date)
-        day = doc['days'].setdefault(date, {'entries': {}, 'note': ''})
-        if servings == 0:
-            day['entries'].pop(item['id'], None)
-        else:
-            prev = day['entries'].get(item['id']) or {}
-            # Each change is an event (when it was eaten, +/- servings), so
-            # the page can group meals into sittings. Entries from before
-            # events existed start with their total as one untimed event.
-            events = list(prev.get('events') or ([{'at': None, 'servings': prev['servings']}] if prev.get('servings') else []))
-            delta = round(servings - (prev.get('servings') or 0), 4)
-            if delta:
-                events.append({'at': at, 'servings': delta})
-            day['entries'][item['id']] = {
-                'servings': servings,
-                'per': dict(item.get('nutrients', {})),
-                'name': item['name'],
-                'unit': item.get('unit', ''),
-                'logged_at': prev.get('logged_at') or utcnow().isoformat(),
-                'events': events[-MAX_EVENTS:],
-            }
-        if not day['entries'] and not day.get('note'):
-            del doc['days'][date]
+        if at is None:
+            raise ValueError('at (when it was eaten) is required')
+        items = body.get('items')
+        if not isinstance(items, list) or not 1 <= len(items) <= MAX_MEAL_ITEMS:
+            raise ValueError(f'items must list 1 to {MAX_MEAL_ITEMS} foods')
+        adds = {}
+        for it in items:
+            if not isinstance(it, dict):
+                raise ValueError('each item must be an object')
+            item = _knowledge_item(knowledge, it.get('item_id'))
+            adds[item['id']] = (item, adds.get(item['id'], (item, 0))[1] + _num(it.get('servings'), 'servings', 0.01, 50))
+        entries = doc['days'].get(date, {}).get('entries', {})
+        totals = [(item, round((entries.get(item['id'], {}).get('servings') or 0) + add, 4)) for item, add in adds.values()]
+        for item, total in totals:   # check them all before changing any
+            if total > 50:
+                raise ValueError(f"{item['name']}: at most 50 servings a day")
+        for item, total in totals:
+            _set_servings(doc, date, item, total, at)
 
     elif action == 'note':
         date = _date(body.get('date'))
@@ -607,13 +669,21 @@ def apply_nutrition_action(doc, knowledge, body):
                 raise ValueError('phase must be maintain or growth')
             doc['profile']['phase'] = phase
 
+    elif action == 'save_settings':
+        # Page settings; only the keys sent change.
+        ui = _clean_ui(body.get('ui'), strict=True)
+        if not ui:
+            raise ValueError('Nothing to save')
+        doc['settings']['ui'].update(ui)
+
     else:
         raise ValueError('Unknown action')
 
 
-def nutrition_response(doc, knowledge):
-    return {**knowledge, 'targets': effective_targets(knowledge, doc), 'days': doc['days'], 'profile': doc['profile'],
-            'modules': doc['settings']['modules']}
+def nutrition_response(doc, knowledge, user):
+    # The reference notes are the owner's own (/nutrition-notes, ?notes=1).
+    return {'items': knowledge['items'], 'targets': effective_targets(knowledge, doc), 'days': doc['days'], 'profile': doc['profile'],
+            'modules': doc['settings']['modules'], 'ui': doc['settings']['ui'], 'owner': user['role'] == 'owner'}
 
 
 DELETE_CONFIRM = 'delete'
@@ -625,10 +695,15 @@ def handle_nutrition(event, headers, user):
     reply = lambda code, body: {'statusCode': code, 'headers': headers, 'body': json.dumps(body)}
     try:
         if method == 'GET':
+            query = event.get('queryStringParameters') or {}
+            if query.get('notes'):
+                if user['role'] != 'owner':
+                    return reply(403, {'error': 'Not available'})
+                return reply(200, {'reference': get_knowledge()['reference']})
             doc, _ = load_user_doc(user)
-            if (event.get('queryStringParameters') or {}).get('export'):
+            if query.get('export'):
                 return reply(200, doc)
-            return reply(200, nutrition_response(doc, get_knowledge()))
+            return reply(200, nutrition_response(doc, get_knowledge(), user))
         if method != 'POST':
             return reply(405, {'error': 'Method not allowed'})
         try:
@@ -646,13 +721,16 @@ def handle_nutrition(event, headers, user):
             fresh = _blank_doc(user)
             fresh['metadata']['reset_at'] = utcnow().isoformat()
             doc = update_user_doc(user, lambda d: (d.clear(), d.update(fresh)))
-            return reply(200, nutrition_response(doc, knowledge))
+            return reply(200, nutrition_response(doc, knowledge, user))
         try:
             apply_nutrition_action(_normalize({}, user), knowledge, body)   # validate before any write
         except ValueError as e:
             return reply(400, {'error': str(e)})
-        doc = update_user_doc(user, lambda d: apply_nutrition_action(d, knowledge, body))
-        return reply(200, nutrition_response(doc, knowledge))
+        try:   # some checks need the saved data (a day's running total)
+            doc = update_user_doc(user, lambda d: apply_nutrition_action(d, knowledge, body))
+        except ValueError as e:
+            return reply(400, {'error': str(e)})
+        return reply(200, nutrition_response(doc, knowledge, user))
     except SaveConflict:
         return reply(409, {'error': 'Busy saving, try again'})
     except Exception as e:
