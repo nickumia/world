@@ -126,7 +126,7 @@ resource "aws_lambda_function" "life_tracker_lambda" {
   function_name = "life_tracker_api"
   role          = aws_iam_role.life_tracker_lambda_role.arn
   handler       = "lambda_function.lambda_handler"
-  runtime       = "python3.12"
+  runtime       = "python3.15"
   timeout       = 30
 
   environment {

@@ -112,6 +112,19 @@ The access check adds almost nothing, and it never becomes the expensive part:
 `manage_users.py disable|enable|remove` does the rest. Removing an invite
 leaves their data untouched.
 
+### Recovering someone's data
+
+Every save makes a new version of the person's file, and the bucket keeps
+replaced versions for 90 days. After an accidental "Delete all my data" (or
+any bad save):
+
+1. `manage_users.py versions them@gmail.com` (or their account ID from
+   `manage_users.py files`; the owner's folder is the one with no email)
+   lists versions newest first, with day counts and the reset marked.
+2. `manage_users.py restore them@gmail.com <VERSION_ID>` copies that version
+   back as the current file. The version it replaces stays in the history,
+   so a restore can be undone the same way. The next page load shows it.
+
 ## Nutrition checklist (`/nutrition`)
 
 A second tool on the same API and lambda (routed by path), so it shares the
@@ -136,8 +149,8 @@ sign-in and the private bucket.
 - **Saves are conditional:** the lambda reads the file and its ETag, applies
   the action, and writes with `If-Match` (or `If-None-Match: *` for a new
   file). If another save landed in between (a second device or tab), S3
-  refuses with 412 and the lambda re-reads, re-applies and tries again (up to
-  4 times, then 409 "try again"). One page already sends its saves one at a
+  refuses with 412 and the lambda re-reads, re-applies and tries again (3
+  attempts in all, then 409 "try again"). One page already sends its saves one at a
   time.
 - **Your data** (Plan tab): *Download my data* is `GET /nutrition?export=1`,
   the person's own file as JSON. *Delete all my data* is the

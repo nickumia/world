@@ -100,7 +100,7 @@ jobs:
         if: hashFiles(format('infra/{0}/test_*.py', matrix.stack)) != ''
         uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.15'   # same as the lambdas' runtime
 
       - name: unit tests
         if: hashFiles(format('infra/{0}/test_*.py', matrix.stack)) != ''

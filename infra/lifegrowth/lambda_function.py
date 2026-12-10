@@ -5,8 +5,16 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime
-from botocore.exceptions import ClientError, ParamValidationError
+from datetime import datetime, timezone
+from botocore.exceptions import ClientError
+
+def utcnow():
+    """Naive UTC now (same ISO format as before; datetime.utcnow() is deprecated)."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+# Logged once per cold start, to check the runtime's SDK after a deploy.
+print(f"boto3 {boto3.__version__}")
 
 # Initialize S3 client
 s3 = boto3.client('s3')
@@ -95,7 +103,7 @@ def bind_member(email, sub):
             UpdateExpression='SET #s = :s, bound_at = :t',
             ConditionExpression='attribute_exists(email) AND (attribute_not_exists(#s) OR #s = :s)',
             ExpressionAttributeNames={'#s': 'sub'},
-            ExpressionAttributeValues={':s': sub, ':t': datetime.utcnow().isoformat()},
+            ExpressionAttributeValues={':s': sub, ':t': utcnow().isoformat()},
         )
     except ClientError as e:
         if e.response.get('Error', {}).get('Code') == 'ConditionalCheckFailedException':
@@ -283,7 +291,7 @@ def lambda_handler(event, context):
                 }
 
             # Add timestamp
-            normalized_data['created_at'] = datetime.utcnow().isoformat()
+            normalized_data['created_at'] = utcnow().isoformat()
 
             # Save to S3
             try:
@@ -382,7 +390,7 @@ def get_knowledge():
 # Saves are conditional on the ETag read ("only if unchanged"); a clash
 # re-reads, re-applies the action and tries again.
 USER_KEY_RE = re.compile(r'^[A-Za-z0-9_-]{1,128}$')
-SAVE_ATTEMPTS = 4
+SAVE_ATTEMPTS = 3   # the first try + 2 retries
 TARGET_BOUNDS = ('min', 'max', 'min_per_lb', 'max_per_lb')
 
 
@@ -399,7 +407,7 @@ def user_doc_key(user):
 
 def _blank_doc(user):
     return {'version': 3, 'days': {}, 'profile': {}, 'settings': {'targets': {}, 'modules': {'stones': user['role'] == 'owner'}},
-            'metadata': {'created_at': datetime.utcnow().isoformat()}}
+            'metadata': {'created_at': utcnow().isoformat()}}
 
 
 def _normalize(doc, user):
@@ -437,23 +445,10 @@ def _is_conflict(e):
 
 def _write(key, doc, etag):
     """Write only if the object is still at `etag` (or still absent when None)."""
-    doc['metadata']['last_updated'] = datetime.utcnow().isoformat()
+    doc['metadata']['last_updated'] = utcnow().isoformat()
     cond = {'IfMatch': etag} if etag else {'IfNoneMatch': '*'}
     args = dict(Bucket=BUCKET_NAME, Key=key, Body=json.dumps(doc, indent=2), ContentType='application/json')
-    try:
-        resp = s3.put_object(**args, **cond)
-    except ParamValidationError:
-        # An older boto3 in the runtime doesn't know the parameters yet (S3
-        # added them in late 2024): send the same HTTP headers by hand.
-        headers = {'If-Match': etag} if etag else {'If-None-Match': '*'}
-        def add_headers(request, **_):
-            for name, value in headers.items():
-                request.headers[name] = value
-        s3.meta.events.register_first('before-sign.s3.PutObject', add_headers)
-        try:
-            resp = s3.put_object(**args)
-        finally:
-            s3.meta.events.unregister('before-sign.s3.PutObject', add_headers)
+    resp = s3.put_object(**args, **cond)
     return resp.get('ETag')
 
 
@@ -468,7 +463,7 @@ def load_user_doc(user):
         if legacy is not None:
             doc = _normalize(legacy, user)
             doc['metadata']['migrated_from'] = NUTRITION_FILE
-            doc['metadata']['migrated_at'] = datetime.utcnow().isoformat()
+            doc['metadata']['migrated_at'] = utcnow().isoformat()
             try:
                 return doc, _write(key, doc, None)
             except ClientError as e:
@@ -584,7 +579,7 @@ def apply_nutrition_action(doc, knowledge, body):
                 'per': dict(item.get('nutrients', {})),
                 'name': item['name'],
                 'unit': item.get('unit', ''),
-                'logged_at': prev.get('logged_at') or datetime.utcnow().isoformat(),
+                'logged_at': prev.get('logged_at') or utcnow().isoformat(),
                 'events': events[-MAX_EVENTS:],
             }
         if not day['entries'] and not day.get('note'):
@@ -649,7 +644,7 @@ def handle_nutrition(event, headers, user):
             if body.get('confirm') != DELETE_CONFIRM:
                 return reply(400, {'error': f'Type "{DELETE_CONFIRM}" to confirm'})
             fresh = _blank_doc(user)
-            fresh['metadata']['reset_at'] = datetime.utcnow().isoformat()
+            fresh['metadata']['reset_at'] = utcnow().isoformat()
             doc = update_user_doc(user, lambda d: (d.clear(), d.update(fresh)))
             return reply(200, nutrition_response(doc, knowledge))
         try:
@@ -696,7 +691,7 @@ CHECKLIST_FILE = 'checklist_data.json'
 
 
 def _now_iso():
-    return datetime.utcnow().replace(microsecond=0).isoformat() + 'Z'
+    return utcnow().replace(microsecond=0).isoformat() + 'Z'
 
 
 def _int(value, name, lo, hi):
@@ -944,7 +939,7 @@ def handle_post_request(body, headers):
         }
 
     # Add timestamp
-    data['created_at'] = datetime.utcnow().isoformat()
+    data['created_at'] = utcnow().isoformat()
 
     # Save to S3
     try:
@@ -1029,7 +1024,7 @@ def get_existing_data():
                 'value_statements': [],
                 'decisions': [],
                 'metadata': {
-                    'created_at': datetime.utcnow().isoformat(),
+                    'created_at': utcnow().isoformat(),
                     'version': '1.0'
                 }
             }
@@ -1051,7 +1046,7 @@ def save_data_to_s3(data):
 
     try:
         # Update metadata
-        data['metadata']['last_updated'] = datetime.utcnow().isoformat()
+        data['metadata']['last_updated'] = utcnow().isoformat()
 
         debug_log(f"Attempting to save data to S3 bucket: {BUCKET_NAME}, key: {DATA_FILE}")
         debug_log(f"Data size: {len(json.dumps(data))} characters")
