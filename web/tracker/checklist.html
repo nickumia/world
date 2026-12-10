@@ -49,6 +49,12 @@
         dialog { border-radius: .9rem; padding: 0; width: min(32rem, calc(100% - 2rem)); }
         .field label { display: block; font-size: .8rem; font-weight: 600; color: #44403c; margin-bottom: .25rem; }
         .field input, .field select, .field textarea { width: 100%; border: 1px solid #ddd5c8; border-radius: .5rem; padding: .45rem .6rem; background: #fff; }
+        /* Long names stay on one line and scroll sideways (swipe on a phone)
+           instead of being cut off; the right edge fades as a hint. */
+        .name-scroll { white-space: nowrap; overflow-x: auto; overscroll-behavior-x: contain;
+                       scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1rem), transparent);
+                       mask-image: linear-gradient(to right, #000 calc(100% - 1rem), transparent); padding-right: 1rem; }
+        .name-scroll::-webkit-scrollbar { display: none; }
         .daily { display: flex; align-items: center; gap: .7rem; padding: .7rem .9rem; }
         #toast { transition: opacity .25s, transform .25s; }
         #toast.hide { opacity: 0; transform: translate(-50%, 1rem); pointer-events: none; }
@@ -294,7 +300,7 @@
             return `<div class="row ${s.ready ? 'ready' : 'fresh'}" data-id="${it.id}">
                 <button class="check ${doneToday ? 'on' : ''}" data-check="${it.id}" aria-label="Check off ${esc(it.name)}">${checkSvg}</button>
                 <div class="flex-1 min-w-0">
-                    <div class="font-medium text-stone-900 truncate">${esc(it.name)}</div>
+                    <div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>
                     <div class="text-sm text-stone-600">${esc(s.text)}${s.sub ? ` <span class="text-stone-400">· ${esc(s.sub)}</span>` : ''}</div>
                     ${it.notes ? `<div class="text-xs text-stone-500 mt-0.5 truncate">${esc(it.notes)}</div>` : ''}
                     <div class="bar"><span style="width:${Math.round((s.fill ?? 0) * 100)}%"></span></div>
@@ -310,7 +316,7 @@
             return `<div class="row" data-id="${it.id}">
                 <button class="check" data-check="${it.id}" aria-label="Check off ${esc(it.name)}">${checkSvg}</button>
                 <div class="flex-1 min-w-0">
-                    <div class="font-medium text-stone-900 truncate">${esc(it.name)}</div>
+                    <div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>
                     <div class="text-sm text-stone-500">${esc(standing(it).text)}</div>
                     ${it.notes ? `<div class="text-xs text-stone-500 mt-0.5 truncate">${esc(it.notes)}</div>` : ''}
                 </div>
@@ -323,7 +329,7 @@
             const s = standing(it), on = lastDay(it) === today() && it.done.length;
             return `<div class="card daily" data-id="${it.id}">
                 <button class="check ${on ? 'on' : ''}" data-check="${it.id}" aria-label="Touch ${esc(it.name)}">${checkSvg}</button>
-                <div class="flex-1 min-w-0"><div class="font-medium truncate">${esc(it.name)}</div>
+                <div class="flex-1 min-w-0"><div class="font-medium name-scroll">${esc(it.name)}</div>
                     <div class="text-xs text-stone-500">${esc(s.text)}</div></div>
                 <button class="p-1 text-stone-400 hover:text-stone-700" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
             </div>`;
@@ -412,7 +418,7 @@
                 <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500 mt-5 mb-2">${esc(day)}</h3>
                 <div class="card">${list.map((r) => `
                     <div class="row">${r.obe ? `<span class="obe-mark" aria-hidden="true">${waveSvg}</span>` : `<span class="check on" aria-hidden="true">${checkSvg}</span>`}
-                        <div class="flex-1 min-w-0 font-medium text-stone-800 truncate">${esc(r.it.name)}${r.obe ? ' <span class="text-xs font-semibold obe-tag">OBE</span>' : ''}</div>
+                        <div class="flex-1 min-w-0 font-medium text-stone-800 name-scroll">${esc(r.it.name)}${r.obe ? ' <span class="text-xs font-semibold obe-tag">OBE</span>' : ''}</div>
                         <span class="text-sm text-stone-500">${r.time.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span></div>`).join('')}
                 </div>`).join('')
                 : '<p class="text-center text-stone-500 py-10">Nothing checked off here yet.</p>';
