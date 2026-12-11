@@ -132,6 +132,26 @@ class ChecklistTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(len(doc['items'][0]['done']), 2)        # neither check-off lost
 
+    def test_one_off_due_date_saved_edited_and_shared(self):
+        item = self.add(OWNER, 'Deactivate the old key', recurrence={'type': 'once', 'due': '2026-12-18'},
+                        share=[{'email': 'mom@example.com'}])
+        self.assertEqual(item['recurrence'], {'type': 'once', 'due': '2026-12-18', 'remind_days': 7})
+
+        # Clearing the date makes it a plain one-off again.
+        _, doc = self.post(OWNER, {'action': 'save_item', 'item': {**item, 'recurrence': {'type': 'once', 'due': ''}}})
+        self.assertEqual(next(i for i in doc['items'] if i['id'] == item['id'])['recurrence'], {'type': 'once'})
+
+        # A shared copy carries the due date, so the other person sees when it's due.
+        self.post(OWNER, {'action': 'save_item', 'item': {**item, 'recurrence': {'type': 'once', 'due': '2027-01-04', 'remind_days': 2}}})
+        _, mine = self.get(MOM)
+        copy = mine['shared_with_me'][0]['items'][0]
+        self.assertEqual(copy['recurrence'], {'type': 'once', 'due': '2027-01-04', 'remind_days': 2})
+
+    def test_bad_one_off_due_date_is_a_400(self):
+        status, body = self.post(OWNER, {'action': 'save_item', 'item': {'name': 'x', 'recurrence': {'type': 'once', 'due': 'soon'}}})
+        self.assertEqual(status, 400)
+        self.assertIn('YYYY-MM-DD', body['error'])
+
     def test_member_without_checklist_is_refused(self):
         self.assertFalse(lf.can_use(SAM, 'checklist'))
         self.assertTrue(lf.can_use(MOM, 'checklist'))
