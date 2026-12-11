@@ -1,4 +1,4 @@
-# Daily Numbers: a 5am ET email with lottery picks and stats and NFL guesses.
+# nickumia's Picks: a 5am ET email with NFL and lottery predictions, then results.
 # See README.md. One Lambda run a day, a small private bucket, SES to send.
 
 data "aws_caller_identity" "current" {}
@@ -61,6 +61,45 @@ resource "aws_route53_record" "dkim" {
   type    = "CNAME"
   ttl     = 1800
   records = ["${aws_sesv2_email_identity.domain.dkim_signing_attributes[0].tokens[count.index]}.dkim.amazonses.com"]
+}
+
+# Custom MAIL FROM: the bounce address becomes mail.<domain> instead of
+# amazonses.com, so SPF lines up with the From domain and Gmail shows the
+# mail as from setsunaya.com, not "via amazonses.com".
+resource "aws_sesv2_email_identity_mail_from_attributes" "domain" {
+  email_identity         = aws_sesv2_email_identity.domain.email_identity
+  mail_from_domain       = "mail.${var.domain}"
+  behavior_on_mx_failure = "USE_DEFAULT_VALUE"
+}
+
+resource "aws_route53_record" "mail_from_mx" {
+  zone_id = data.aws_route53_zone.site.zone_id
+  name    = "mail.${var.domain}"
+  type    = "MX"
+  ttl     = 1800
+  records = ["10 feedback-smtp.${var.aws_region}.amazonses.com"]
+}
+
+resource "aws_route53_record" "mail_from_spf" {
+  zone_id = data.aws_route53_zone.site.zone_id
+  name    = "mail.${var.domain}"
+  type    = "TXT"
+  ttl     = 1800
+  records = ["v=spf1 include:amazonses.com ~all"]
+}
+
+# DMARC for the whole domain. It lives here, not in infra/site (which owns
+# the zone), because this stack is the only thing that sends mail from the
+# domain; infra/site has no _dmarc record, so the two don't overlap. Move it
+# there if anything else starts sending as setsunaya.com. p=none only
+# reports, it never blocks. A DNS record is public, so dmarc_rua should be
+# an address meant for reports, never a personal one.
+resource "aws_route53_record" "dmarc" {
+  zone_id = data.aws_route53_zone.site.zone_id
+  name    = "_dmarc.${var.domain}"
+  type    = "TXT"
+  ttl     = 1800
+  records = [var.dmarc_rua == "" ? "v=DMARC1; p=none" : "v=DMARC1; p=none; rua=mailto:${var.dmarc_rua}"]
 }
 
 # Recipients are never Terraform resources. An SES email identity's ID is the
@@ -163,9 +202,12 @@ resource "aws_lambda_function" "daily" {
 
   environment {
     variables = {
-      BUCKET     = aws_s3_bucket.data.bucket
-      SENDER     = "${var.sender_name} <${local.sender}>"
-      RECIPIENTS = join(",", var.recipients)
+      BUCKET      = aws_s3_bucket.data.bucket
+      SENDER      = local.sender
+      SENDER_NAME = var.sender_name
+      RECIPIENTS  = join(",", var.recipients)
+      # Where a reply goes. Sensitive, set by hand in TF Cloud; only here.
+      REPLY_TO = var.reply_to
     }
   }
 

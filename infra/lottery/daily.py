@@ -1,7 +1,8 @@
-"""The 5am email. Every day: Florida's evening draws (last night's numbers,
-how our picks did, picks for tonight). Powerball on draw days (Mon/Wed/Sat:
-picks for tonight) and the morning after (the numbers, how the picks did).
-NFL guesses two days before each game day, and how they did the morning after.
+"""The 5am email, in two parts. PREDICTIONS first: NFL predictions two days
+before each game day (game totals over/under, quarterbacks, touchdown
+scorers), Powerball picks on draw days (Mon/Wed/Sat) and Florida's evening
+picks every day. RESULTS second: how yesterday's NFL predictions did, and last
+night's winning numbers with how our picks matched. Then a scoreboard.
 
 Lambda: EventBridge Scheduler invokes lambda_handler every morning.
 Event fields (all optional): "date": "YYYY-MM-DD", "force": true (send even if
@@ -19,6 +20,7 @@ import json
 import logging
 import os
 import traceback
+from email.utils import formataddr
 
 import layout
 import lotto
@@ -93,9 +95,7 @@ def in_parallel(jobs):
         return list(pool.map(lambda job: job(), jobs))
 
 
-# ------------------------------------------------------------ dates
-# Every result and pick says plainly which day it belongs to: "Last night ·
-# Tuesday, Dec 8", "Tonight · Wednesday, Dec 9", "Sunday, Dec 13 · in 4 days".
+# ------------------------------------------------------------ dates and small helpers
 
 def long_day(d):
     return f"{d:%A}, {d:%b} {d.day}"
@@ -105,28 +105,19 @@ def short_day(d):
     return f"{d:%a}, {d:%b} {d.day}"
 
 
-def when(d, today, night=True):
-    """The day `d` as seen from `today`'s email. `night` for evening draws
-    ("Last night", "Tonight"); otherwise "Yesterday", "Today"."""
+def when(d, today):
+    """'last night (Tue, Dec 8)', 'tonight', or the day, as seen from today."""
     days = (d - today).days
-    near = {-1: "Last night" if night else "Yesterday", 0: "Tonight" if night else "Today",
-            1: "Tomorrow"}
-    if days in near:
-        return f"{near[days]} · {long_day(d)}"
-    if days < 0:
-        return long_day(d)
-    return f"{long_day(d)} · in {days} days"
-
-
-def tone(d, today):
-    """Colour of a date label: grey for what happened, green for today,
-    blue for what's coming."""
-    return "past" if d < today else "today" if d == today else "ahead"
+    if days == -1:
+        return f"last night ({short_day(d)})"
+    if days == 0:
+        return "tonight"
+    return short_day(d)
 
 
 def kickoff(iso):
     t = dt.datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(EASTERN)
-    return t.strftime("%I:%M %p").lstrip("0")
+    return t.strftime("%I:%M %p").lstrip("0").replace(":00", "")
 
 
 def short(name):
@@ -135,18 +126,61 @@ def short(name):
     return f"{first[0]}. {rest}" if rest else name
 
 
+def surname(name):
+    return name.split(" ", 1)[-1] if " " in name else name
+
+
 def times(n):
     return f"{n}×"
 
 
-# ------------------------------------------------------------ sections
-# Each returns a section for layout.py, or None:
-#   {"title", "when": (label, tone), "how", "blocks",
-#    "agenda": [(date, line, night)]}   its lines in the "In today's email" box
+def plural(n, word):
+    return f"{n} {word}{'s' if n != 1 else ''}"
+
+
+def pm(q):
+    """A QB guess with its range folded in: '250 ±40'."""
+    half = round((q["high"] - q["low"]) / 2 / 5) * 5
+    return f"{q['guess']} ±{half}"
+
+
+def lean_text(t):
+    if not t or t.get("line") is None:
+        return "—"
+    if t["lean"] is None:
+        return "No lean"
+    return f"{t['lean'].title()} {t['edge']:+.1f}".replace("-", "−")
+
+
+# ------------------------------------------------------------ NFL
+# Sections are dicts for layout.py plus, for build(): "part" ("predict" or
+# "result"), "rank" (order inside the part), "short" (for "Next: ..."),
+# "hook" (its headline line, if any) and "subject" (its subject words).
+
+def nfl_scores(store, game, dry_run):
+    """Final scores of every earlier week this season, for the game-total
+    model. Cached in the store, so each run fetches only the missing weeks."""
+    if not game["week"]:
+        return []
+    key = f"nfl/scores/{game['season']}.json"
+    cache = store.get(key) or {}
+    if game["postseason"]:
+        wanted = [("REG", w) for w in range(1, 19)] + [("POST", w) for w in range(1, game["week"])]
+    else:
+        wanted = [("REG", w) for w in range(1, game["week"])]
+    missing = [k for k in wanted if f"{k[0]}{k[1]}" not in cache]
+    if missing:
+        fetched = in_parallel([lambda k=k: sources.nfl_week_scores(game["season"], k[1], k[0] == "POST")
+                               for k in missing])
+        for k, games in zip(missing, fetched):
+            cache[f"{k[0]}{k[1]}"] = games
+        if not dry_run:
+            store.put(key, cache)
+    return [g for k in wanted for g in cache[f"{k[0]}{k[1]}"]]
+
 
 def nfl_preview(game_day, today, store, dry_run):
-    """Guesses for the games on `game_day` (two days ahead, so he has them
-    before the weekend)."""
+    """Predictions for the games on `game_day` (two days ahead)."""
     games = sources.nfl_games(game_day)
     if not games:
         return None
@@ -157,160 +191,155 @@ def nfl_preview(game_day, today, store, dry_run):
         cutoff = (first["postseason"], first["week"] + (18 if first["postseason"] else 0))
         rows = [r for r in rows if (r["season_type"] != "REG", int(r["week"])) < cutoff]
     season = nfl.Season(rows)
-    blocks, saved = [], []
-    for game in sorted(games, key=lambda g: g["kickoff"]):
-        g = nfl.guesses_for(season, game)
-        saved.append(g)
-        lines = [f"{short_day(game_day)} · {kickoff(game['kickoff'])} ET"]
+    scores = nfl_scores(store, first, dry_run)
+    no_line = [g for g in games if g["total"] is None]
+    for g, (total, spread) in zip(no_line, in_parallel(
+            [lambda g=g: sources.nfl_closing_line(g["id"]) for g in no_line])):
+        g["total"], g["spread"] = total, spread if g["spread"] is None else g["spread"]
+    saved = [nfl.guesses_for(season, game, scores=scores) for game in games]
+    # The best lean first, then kickoff order.
+    saved.sort(key=lambda g: (-abs((g["total"] or {}).get("edge") or 0)
+                              if (g["total"] or {}).get("lean") else 0, g["game"]["kickoff"]))
+    if not dry_run:
+        store.put(f"nfl/guesses/{game_day}.json", saved)
+    blocks = []
+    game_rows, favs = [], []
+    for g in saved:
+        game, t = g["game"], g["total"]
+        score = f"{t['away_pts']:.0f}–{t['home_pts']:.0f}" if t else "—"
+        game_rows.append([f"{game['away']} @ {game['home']}", kickoff(game["kickoff"]),
+                          f"{t['line']:g}" if t and t["line"] is not None else "—",
+                          f"{t['total']:.1f}" if t else "—", lean_text(t), score])
         pts = nfl.implied_points(game)
         if pts:
             spread = float(game["spread"])
-            fav, by = (game["home"], -spread) if spread < 0 else (game["away"], spread)
-            lines.append((f"Vegas favors {fav} by {by:g}" if by else "Vegas: even game") +
-                         f" · expected score {game['away']} {pts[game['away']]:g}, "
-                         f"{game['home']} {pts[game['home']]:g}")
-        inner = []
-        if g["qbs"]:
-            inner.append({"t": "table", "head": ["Quarterback", "Our guess", "Likely range"], "right": {1, 2},
-                          "rows": [[f"{q['player']} ({q['team']})", f"{q['guess']} yds",
-                                    f"{q['low']}–{q['high']}"] for q in g["qbs"]]})
-        if g["tds"]:
-            inner.append({"t": "bars", "label": "Most likely to score a touchdown",
-                          "items": [(f"{t['player']} ({t['team']})", round(t["chance"] * 100))
-                                    for t in g["tds"]]})
-        if len(lines) > 1:
-            inner.insert(0, {"t": "help", "text": lines[1]})
-        blocks.append({"t": "card", "title": f"{game['away']} at {game['home']}", "sub": lines[0],
-                       "blocks": inner})
-    if not dry_run:
-        store.put(f"nfl/guesses/{game_day}.json", saved)
+            fav = (f"{game['home']} by {-spread:g}" if spread < 0 else
+                   f"{game['away']} by {spread:g}" if spread > 0 else "even")
+            favs.append(f"{fav} ({pts[game['away']]:.0f}–{pts[game['home']]:.0f})")
+    blocks.append({"t": "table", "label": "Game totals: over or under?", "right": {2, 3, 5},
+                   "head": ["Game (ET)", "Kick", "Vegas", "Ours", "Lean", "Our score"], "rows": game_rows})
+    if favs:
+        blocks.append({"t": "help", "text": "Vegas favorites, with the score Vegas expects (away–home): "
+                                            + " · ".join(favs)})
+    qbs = [q for g in saved for q in g["qbs"]]
+    if qbs:
+        blocks.append({"t": "table", "label": "Quarterbacks", "right": {1, 2},
+                       "head": ["QB", "Predicted yards", "TD passes (2+)"],
+                       "rows": [[f"{short(q['player'])} ({q['team']})", pm(q),
+                                 f"{q['tds']:.1f} ({round(q['two_plus'] * 100)}%)" if q.get("tds") is not None
+                                 else "—"] for q in qbs]})
+    scorers = [f"{g['game']['away']} @ {g['game']['home']}: " +
+               " · ".join(f"{surname(t['player'])} {round(t['chance'] * 100)}%" for t in g["tds"])
+               for g in saved if g["tds"]]
+    if scorers:
+        blocks.append({"t": "list", "label": "Anytime touchdown: our top 3 per game", "items": scorers})
     n = len(games)
-    plural = "s" if n != 1 else ""
+    leans = [g for g in saved if (g["total"] or {}).get("lean")]
+    hook = f"{game_day:%a} — {plural(n, 'NFL game')}"
+    if leans:
+        best = leans[0]
+        hook += (f". Best lean: {best['game']['away']}/{best['game']['home']} "
+                 f"{best['total']['lean']} {best['total']['line']:g}")
     return {
-        "title": f"NFL: {game_day:%A}'s game{plural}",
-        "games": n,
-        "when": (when(game_day, today, night=False), tone(game_day, today)),
-        "agenda": [(game_day, f"NFL: our guesses for {n} game{plural}", False)],
-        "how": "Our guess is how many passing yards we expect from each starting quarterback "
-               "(whoever started his team's last game). The real number should land inside the "
-               "likely range about half the time. The touchdown bars show each player's chance "
-               "to score at least once: 50% is a coin flip. These are made two days early, so "
-               "check for injuries before the game.",
-        "blocks": blocks,
+        "part": "predict", "rank": 0, "day": game_day,
+        "title": f"NFL predictions: {game_day:%A}'s {'game' if n == 1 else 'games'}",
+        "short": f"{game_day:%A}'s NFL predictions",
+        "how": "Our total vs. Vegas's (we lean only when 1.5+ points apart), each starting QB's "
+               "passing, and the likeliest touchdown scorers.",
+        "blocks": blocks, "hook": hook, "subject": f"NFL {game_day:%a}: {plural(n, 'game')}",
     }
+
+
+def nfl_tiles(t):
+    """The NFL season record, for the scoreboard."""
+    tiles = []
+    if t.get("qb_n"):
+        tiles.append((f"{t['qb_in_range']} of {t['qb_n']}", "QB yards in our range",
+                      f"{round(100 * t['qb_in_range'] / t['qb_n'])}%. Goal: about half."))
+    if t.get("td_picks"):
+        tiles.append((f"{t['td_hits']} of {t['td_picks']}", "touchdown picks scored",
+                      f"Our percentages said about {t['td_expected']:.0f}."))
+    if t.get("qb_td_n"):
+        tiles.append((f"{t['qb_td_actual']} / {t['qb_td_pred']:.0f}", "QB TD passes: real / predicted",
+                      f"2+ TD games: {t['qb_two_hits']}, we said about {t['qb_two_expected']:.0f}."))
+    if t.get("total_n"):
+        lean = (f"{t['ou_hits']} of {t['ou_n']}" if t.get("ou_n") else "0 of 0")
+        tiles.append((lean, "over/under leans right",
+                      f"50% is a coin flip; 52.4% breaks even at standard odds. "
+                      f"Our totals miss by {t['total_miss'] / t['total_n']:.1f} points on average."))
+    return tiles
 
 
 def nfl_recap(today, store, dry_run):
     yesterday = today - dt.timedelta(days=1)
     saved = store.get(f"nfl/guesses/{yesterday}.json")
     if not saved:
-        return None
+        return None, None
     finals = {g["id"]: g for g in sources.nfl_games(yesterday) if g["status"] == "STATUS_FINAL"}
     ids = list(finals)
     boxes = dict(zip(ids, in_parallel([lambda i=i: sources.nfl_box(i) for i in ids]))) if ids else {}
-    results = nfl.score(saved, boxes)
-    if not results:
-        return None
+    results = nfl.score(saved, boxes, finals)
     record = store.get("nfl/record.json") or {"totals": None, "dates": []}
-    if str(yesterday) not in record["dates"]:  # count each game day once
+    if results and str(yesterday) not in record["dates"]:  # count each game day once
         record = {"totals": nfl.add_to_record(record["totals"], results),
                   "dates": record["dates"] + [str(yesterday)]}
         if not dry_run:
             store.put("nfl/record.json", record)
+    if not results:
+        return None, record
     blocks = []
-    scores = []
+    rows = []
+    mark = {"hit": "✓", "miss": "✗", "push": "push", None: "—"}
     for r in results:
-        g = finals[r["game"]["id"]]
-        scores.append(f"{g['away']} {g['away_score']}, {g['home']} {g['home_score']}")
-    blocks.append({"t": "help", "text": "Final scores: " + " · ".join(scores)})
+        g, t = finals[r["game"]["id"]], r.get("total")
+        rows.append([f"{g['away']} {g['away_score']}, {g['home']} {g['home_score']}",
+                     t["actual"] if t else int(g["away_score"]) + int(g["home_score"]),
+                     f"{t['line']:g}" if t and t["line"] is not None else "—",
+                     lean_text(t), mark[t["result"]] if t else "—"])
+    blocks.append({"t": "table", "label": "Finals and game totals", "right": {1, 2},
+                   "head": ["Final", "Total", "Vegas", "Our lean", ""], "rows": rows})
     qbs = [q for r in results for q in r["qbs"]]
     played = [q for q in qbs if q["actual"] is not None]
     benched = [short(q["player"]) for q in qbs if q["actual"] is None]
     if played:
-        blocks.append({"t": "table", "label": "Quarterbacks", "right": {1, 2},
-                       "help": f"Not counted (didn't start): {', '.join(benched)}." if benched else None,
-                       "head": ["Player", "Guess (range)", "Threw", "Result"],
-                       "rows": [[f"{short(q['player'])} ({q['team']})", f"{q['guess']} ({q['low']}–{q['high']})",
-                                 q["actual"], "✓ in range" if q["in_range"] else "✗ missed"] for q in played]})
+        blocks.append({"t": "table", "label": "Quarterbacks", "right": {1, 2, 3},
+                       "help": f"Didn't start, so not counted: {', '.join(benched)}" if benched else None,
+                       "head": ["QB", "Predicted", "Threw", "TD passes", ""],
+                       "rows": [[f"{short(q['player'])} ({q['team']})", pm(q), q["actual"],
+                                 f"{q['tds']:.1f} → {q['actual_tds']}" if q.get("tds") is not None
+                                 and q.get("actual_tds") is not None else "—",
+                                 "✓" if q["in_range"] else "✗"] for q in played]})
     picks = [x for r in results for x in r["tds"]]
-    hits = [x for x in picks if x["scored"]]
-    if hits:
-        blocks.append({"t": "table", "label": f"Touchdown picks that scored ({len(hits)} of {len(picks)})",
-                       "help": f"The other {len(picks) - len(hits)} picks didn't score.", "right": {1},
-                       "head": ["Player", "Our chance"],
-                       "rows": [[f"{short(x['player'])} ({x['team']})", f"{round(x['chance'] * 100)}%"]
-                                for x in sorted(hits, key=lambda x: -x["chance"])]})
-    elif picks:
-        blocks.append({"t": "help", "text": f"None of the {len(picks)} touchdown picks scored."})
-    t = record["totals"]
-    tiles = []
-    if t.get("qb_n"):
-        tiles.append((f"{t['qb_in_range']} of {t['qb_n']}", "QB guesses landed in the range",
-                      f"{round(100 * t['qb_in_range'] / t['qb_n'])}%. Goal: about half."))
-    if t.get("td_picks"):
-        tiles.append((f"{t['td_hits']} of {t['td_picks']}", "touchdown picks scored",
-                      f"Our percentages predicted about {t['td_expected']:.0f}."))
-    if tiles:
-        blocks += [{"t": "label", "text": "Season so far"}, {"t": "tiles", "items": tiles}]
-    n = len(results)
+    hits = sorted((x for x in picks if x["scored"]), key=lambda x: -x["chance"])
+    if picks:
+        text = (", ".join(f"{short(x['player'])} ({round(x['chance'] * 100)}%)" for x in hits)
+                if hits else "none")
+        blocks.append({"t": "list", "label": f"Touchdown picks that scored: {len(hits)} of {len(picks)}",
+                       "items": [text]})
+    in_range = sum(q["in_range"] for q in played)
+    leans = [r["total"] for r in results if r.get("total") and r["total"]["result"] in ("hit", "miss")]
+    hook = f"{yesterday:%A}'s {'game' if len(results) == 1 else 'games'} — {in_range} of {len(played)} QBs in range"
+    if leans:
+        hook += f", leans {sum(t['result'] == 'hit' for t in leans)} of {len(leans)}"
     return {
-        "title": "NFL: how our guesses did",
-        "when": (when(yesterday, today, night=False), "past"),
-        "agenda": [(yesterday, f"NFL: how our guesses did ({n} game{'s' if n != 1 else ''})", False)],
-        "how": "Each quarterback's guess next to what he actually threw, and which touchdown picks "
-               "scored. Season so far: if the guesses are any good, about half the quarterbacks "
-               "land in their range, and the touchdowns come close to what our percentages said.",
-        "blocks": blocks,
-    }
+        "part": "result", "rank": 0,
+        "title": "NFL results: how our predictions did",
+        "short": f"how {yesterday:%A}'s NFL predictions did",
+        "how": "Each final next to what we predicted: ✓ right, ✗ wrong; a push or no lean doesn't count.",
+        "blocks": blocks, "hook": hook, "subject": "NFL results",
+    }, record
 
 
-def record_line(rec, expected, unit="numbers"):
-    """How the picks have done so far, next to what random picks average."""
+# ------------------------------------------------------------ lottery
+
+def pick_tile(game, rec, expected, unit):
+    """One game's pick record, for the scoreboard."""
     if not rec["draws"]:
-        return "Our picks are new: the record starts with tonight's draw."
+        return ("new", f"{game} picks", "The record starts with tonight's draw.")
     avg = rec["matched"] / rec["draws"]
-    return (f"Our picks so far: {avg:.2f} {unit} right per draw over {rec['draws']} draw"
-            f"{'s' if rec['draws'] != 1 else ''} (random picks average {expected:.2f}). "
-            f"Best: {rec['best']}.")
-
-
-def latest_draw(draws, expected, today, game):
-    """The newest draw, plus a note if the one he's expecting isn't posted yet."""
-    last = draws[-1]
-    note = None
-    if last["date"] < expected:
-        note = (f"{game} numbers for {long_day(expected)} weren't posted yet at 5 AM. "
-                f"These are the most recent ones.")
-    return last, note
-
-
-def result_card(game, last, note, today, numbers, pick_entry, digits=False,
-                special=None, special_pick=None, extra=None):
-    """Winning numbers for the latest draw, with our pick under it (matches
-    filled in green) when we had one for that draw."""
-    blocks = []
-    if note:
-        blocks.append({"t": "help", "text": note})
-    if pick_entry and pick_entry["date"] == str(last["date"]):
-        pick = pick_entry["pick"]
-        if digits:  # right digit in the right spot
-            win_marks = pick_marks = [p == d for p, d in zip(pick, numbers)]
-        else:
-            win_marks = [n in pick for n in numbers]
-            pick_marks = [n in numbers for n in pick]
-        hit_special = bool(special) and special_pick is not None and special_pick == special[1]
-        blocks.append({"t": "draw", "label": "Winning numbers", "numbers": numbers,
-                       "digits": digits, "special": special, "note": extra,
-                       "marks": win_marks, "special_mark": hit_special})
-        got = sum(pick_marks) + hit_special
-        blocks.append({"t": "draw", "label": f"Our pick ({got} right)", "numbers": pick, "digits": digits,
-                       "marks": pick_marks, "pick": True,
-                       "special": (special[0], special_pick, special[2]) if special_pick is not None else None,
-                       "special_mark": hit_special})
-    else:
-        blocks.append({"t": "draw", "label": "Winning numbers", "numbers": numbers, "digits": digits,
-                       "special": special, "note": extra})
-    return {"t": "card", "title": game, "when": (when(last["date"], today), "past"), "blocks": blocks}
+    extra = f" Red ball right {rec['red_hits']}×." if rec.get("red_hits") else ""
+    return (f"{avg:.2f}", f"{game}: {unit} right per draw",
+            f"Over {plural(rec['draws'], 'draw')}; random averages {expected:.2f}. Best: {rec['best']}.{extra}")
 
 
 def update_picks(store, key, draws, matches, pick, pick_day, dry_run, after=None):
@@ -326,6 +355,29 @@ def update_picks(store, key, draws, matches, pick, pick_day, dry_run, after=None
     if not dry_run:
         store.put(key, rec)
     return rec
+
+
+def result_line(game, last, expected, today, numbers, pick_entry, digits=False,
+                special=None, special_pick=None, extra=None):
+    """The latest draw on one line, with our pick for it (matches in green)."""
+    note = None
+    if last["date"] < expected:
+        note = f"{long_day(expected)}'s numbers weren't posted yet at 5 AM; these are the latest."
+    if extra:
+        note = f"{note} {extra}" if note else extra
+    b = {"t": "result", "game": game, "when": when(last["date"], today), "numbers": numbers,
+         "digits": digits, "special": special, "note": note, "got": 0}
+    if pick_entry and pick_entry["date"] == str(last["date"]):
+        pick = pick_entry["pick"]
+        if digits:  # right digit in the right spot
+            b["marks"] = b["pick_marks"] = [p == d for p, d in zip(pick, numbers)]
+        else:
+            b["marks"] = [n in pick for n in numbers]
+            b["pick_marks"] = [n in numbers for n in pick]
+        hit_special = bool(special) and special_pick is not None and special_pick == special[1]
+        b.update(pick=pick, pick_special=special_pick, special_mark=hit_special,
+                 got=sum(b["pick_marks"]) + hit_special)
+    return b
 
 
 def last_powerball_day(today):
@@ -344,8 +396,9 @@ def next_powerball_day(today):
 
 
 def powerball(today, store, dry_run):
-    """Draw days: last draw, our picks for tonight, what's been coming up.
-    The morning after a draw: just the numbers and how our picks did."""
+    """Returns {"predict": section or None, "results": [result lines], "tiles"}.
+    Draw days (Mon/Wed/Sat): our pick for tonight. Every day it runs: the
+    latest drawing and how our pick for it did."""
     draws = [d for d in history(store, "history/powerball.json.gz", sources.powerball) if d["date"] < today]
     draw_day = today.weekday() in POWERBALL_DAYS
     w = lotto.pool_stats(draws, "white", range(1, 70), top=5)
@@ -361,161 +414,161 @@ def powerball(today, store, dry_run):
     rec = update_picks(store, "picks/powerball.json", draws,
                        lambda p, d: lotto.pool_matches(p["white"], d["white"]),
                        pick, today if draw_day else None, dry_run, after=red_hit)
-    last, note = latest_draw(draws, last_powerball_day(today), today, "Powerball")
+    last = draws[-1]
     saved = rec.get("last")
     entry = {"date": saved["date"], "pick": saved["pick"]["white"]} if saved else None
-    mult = f"Power Play {last['multiplier']}x" if last.get("multiplier") else None
-    blocks = [result_card("Powerball", last, note, today, last["white"], entry,
-                          special=("Powerball", last["red"], RED),
-                          special_pick=saved["pick"]["red"] if saved else None, extra=mult)]
-    record = record_line(rec, 25 / 69, "white balls")
-    if rec.get("red_hits"):
-        record += f" Red ball right {rec['red_hits']} time{'s' if rec['red_hits'] != 1 else ''}."
+    mult = f"Power Play {last['multiplier']}x." if last.get("multiplier") else None
+    results = [result_line("Powerball", last, last_powerball_day(today), today, last["white"], entry,
+                           special=("Powerball", last["red"], RED),
+                           special_pick=saved["pick"]["red"] if saved else None, extra=mult)]
+    out = {"predict": None, "results": results, "tiles": [pick_tile("Powerball", rec, 25 / 69, "white balls")]}
     if not draw_day:
         nxt = next_powerball_day(today)
-        blocks.append({"t": "help", "text": f"{record} Next drawing: {long_day(nxt)}, 10:59 PM ET."})
-        return {
-            "title": "Powerball results",
-            "agenda": [(last["date"], "Powerball: the winning numbers and how our picks did", True)],
-            "how": "The winning numbers, then our picks for that drawing. Green balls are the "
-                   "ones we got right.",
-            "blocks": blocks,
-        }
-    blocks.append({"t": "card", "title": "Our picks for tonight", "when": (when(today, today), "today"),
-                   "blocks": [
-                       {"t": "draw", "label": "Powerball picks", "numbers": pick["white"], "pick": True,
-                        "special": ("Powerball", pick["red"], RED)},
-                       {"t": "notes", "label": "Why these numbers",
-                        "items": list(zip(pick["white"], luck.pool_notes(draws, today, "white", pick["white"], 69, 5),
-                                          [None] * 5)) +
-                                 [(pick["red"], luck.pick_notes([luck.coincidence(
-                                     draws, today, lambda d: d["red"] == pick["red"], 1 / 26)])[0], RED)]},
-                       {"t": "help", "text": HOW_UNPOPULAR.format(high="two numbers") + " " + record},
-                       {"t": "label", "text": "What's been coming up"},
-                       {"t": "chips", "label": "Hot lately", "items": [(n, times(c)) for n, c in w["most_lately"]],
-                        "help": f"Drawn most in the last 100 drawings. A typical number: about "
-                                f"{w['typical_lately']:.0f} times."},
-                       {"t": "chips", "label": "Overdue", "items": [(n, f"{d} draws") for n, d in w["overdue"]],
-                        "help": f"Longest since last drawn. A number usually comes up about every "
-                                f"{w['typical_wait']:.0f} drawings."},
-                       {"t": "chips", "label": "Red ball, hot lately", "colour": RED,
-                        "items": [(n, times(c)) for n, c in red["most_lately"]],
-                        "help": f"Last 100 drawings. A typical red ball: about {red['typical_lately']:.0f} times."},
-                   ]})
-    return {
-        "title": "Powerball",
-        "when": (f"Drawing tonight · {long_day(today)} · 10:59 PM ET", "today"),
-        "agenda": [(today, "Powerball: our picks for tonight's drawing (10:59 PM)", True)],
-        "how": "First the last drawing's numbers and how our picks did (green = right). Then our "
-               "picks for tonight, with a true coincidence behind each number, and what's been "
-               "coming up. The small text under each stat ball is how many times it came up, or "
-               "how long since it did.",
-        "blocks": blocks,
+        results[0]["note"] = ((results[0]["note"] + " ") if results[0]["note"] else "") + \
+            f"Next drawing: {long_day(nxt)}."
+        return out
+    out["predict"] = {
+        "part": "predict", "rank": 1,
+        "title": "Powerball: our pick for tonight",
+        "short": "tonight's Powerball pick",
+        "how": "Drawing tonight at 10:59 PM ET. Random, but a pick fewer people play, so a win is less "
+               "likely to be shared.",
+        "blocks": [
+            {"t": "draw", "label": None, "numbers": pick["white"], "pick": True,
+             "special": ("Powerball", pick["red"], RED)},
+            {"t": "notes", "label": "Why these numbers",
+             "items": list(zip(pick["white"], luck.pool_notes(draws, today, "white", pick["white"], 69, 5),
+                               [None] * 5)) +
+                      [(pick["red"], luck.pick_notes([luck.coincidence(
+                          draws, today, lambda d: d["red"] == pick["red"], 1 / 26)])[0], RED)]},
+            {"t": "chips", "label": "Hot lately", "items": [(n, times(c)) for n, c in w["most_lately"]],
+             "help": f"Last 100 drawings; a typical number comes up about {w['typical_lately']:.0f} times."},
+            {"t": "chips", "label": "Overdue", "items": [(n, f"{d} draws") for n, d in w["overdue"]],
+             "help": f"A number usually comes up about every {w['typical_wait']:.0f} drawings."},
+            {"t": "chips", "label": "Red ball, hot lately", "colour": RED,
+             "items": [(n, times(c)) for n, c in red["most_lately"]],
+             "help": f"Last 100 drawings; a typical red ball: about {red['typical_lately']:.0f} times."},
+        ],
+        "subject": "Powerball tonight", "hook": "Powerball tonight",
     }
+    return out
 
 
 FLORIDA = {"Fantasy 5": "fantasy5", "Pick 3": "pick3", "Pick 4": "pick4"}
 
 
 def florida(today, store, dry_run):
-    """Every day: last night's evening numbers, how our picks did, and our
-    picks for tonight."""
+    """Returns {"predict": section, "results": [result lines], "tiles"}:
+    tonight's evening picks, and last night's numbers with how our picks did."""
     loaded = dict(zip(FLORIDA, in_parallel([
         lambda g=g: history(store, f"history/{FLORIDA[g]}.json.gz",
                             lambda known: sources.florida_evening(g, known))
         for g in FLORIDA])))
     yesterday = today - dt.timedelta(days=1)
-    blocks = []
+    cards, results, tiles = [], [], []
     spots = ["1st", "2nd", "3rd", "4th"]
     for game, slug in FLORIDA.items():
         draws = [d for d in loaded[game] if d["date"] < today]
         digits = game != "Fantasy 5"
         rng = luck.today_rng(game, today)
         if digits:
+            width = len(draws[-1]["numbers"])
             stats = lotto.digit_stats(draws)
-            total = luck.date_digits(today.day, len(draws[-1]["numbers"]))
-            pick = luck.digits_adding_to(rng, total, len(draws[-1]["numbers"]))
+            total = luck.date_digits(today.day, width)
+            pick = luck.digits_adding_to(rng, total, width)
             rec = update_picks(store, f"picks/{slug}.json", draws,
                                lambda p, d: lotto.digit_matches(p, d["numbers"]), pick, today, dry_run)
-            expected, unit = len(pick) / 10, "digits"
+            tiles.append(pick_tile(game, rec, width / 10, "digits"))
         else:
             stats = lotto.pool_stats(draws, "numbers", range(1, 37), top=5)
             avoid = draws[-1]["numbers"] + [n for n, _ in stats["most_lately"]]
             pick = luck.unpopular_pick(rng, 36, 5, avoid, high=1)
             rec = update_picks(store, f"picks/{slug}.json", draws,
                                lambda p, d: lotto.pool_matches(p, d["numbers"]), pick, today, dry_run)
-            expected, unit = 25 / 36, "numbers"
-        last, note = latest_draw(draws, yesterday, today, game)
+            tiles.append(pick_tile(game, rec, 25 / 36, "numbers"))
+        last = draws[-1]
         numbers = last["numbers"] if digits else sorted(last["numbers"])
         fireball = ("Fireball", last["fireball"], ORANGE) if digits and last.get("fireball") is not None else None
-        card = result_card(game, last, note, today, numbers, rec.get("last"), digits=digits, special=fireball)
-        tonight = [{"t": "draw", "label": f"Our pick for tonight ({short_day(today)})", "numbers": pick,
-                    "digits": digits, "pick": True}]
+        results.append(result_line(game, last, yesterday, today, numbers, rec.get("last"),
+                                   digits=digits, special=fireball))
+        blocks = [{"t": "draw", "label": None, "numbers": pick, "digits": digits, "pick": True}]
         if digits:
-            tonight += [
+            blocks += [
                 {"t": "notes", "label": "Why these digits", "digits": True,
                  "items": [(None, luck.date_sum_note(draws, today, total, game), None)] +
                           [(g, note, None) for g, note in zip(pick, luck.digit_notes(draws, today, pick))]},
-                {"t": "help", "text": HOW_DIGITS + " " + record_line(rec, expected, unit)},
                 {"t": "table", "label": "Each spot, last 100 evening draws",
-                 "help": f"Each spot is its own 0-9 draw. A typical digit comes up about "
-                         f"{stats['typical_lately']:.0f} times in 100.",
+                 "help": f"A typical digit comes up about {stats['typical_lately']:.0f} times in 100.",
                  "head": ["Spot", "Hot digit", "Overdue digit"],
                  "rows": [[spots[i], f"{p['hot'][0]}  ({times(p['hot'][1])})",
                            f"{p['overdue'][0]}  ({p['overdue'][1]} draws)"] for i, p in enumerate(stats["spots"])]},
             ]
         else:
-            tonight += [
+            blocks += [
                 {"t": "notes", "label": "Why these numbers",
                  "items": [(n, note, None) for n, note in
                            zip(pick, luck.pool_notes(draws, today, "numbers", pick, 36, 5))]},
-                {"t": "help", "text": HOW_UNPOPULAR.format(high="one number") + " "
-                                      + record_line(rec, expected, unit)},
-                {"t": "label", "text": "What's been coming up"},
                 {"t": "chips", "label": "Hot lately", "items": [(n, times(c)) for n, c in stats["most_lately"]],
-                 "help": f"Last 100 evening draws. A typical number: about {stats['typical_lately']:.0f} times."},
+                 "help": f"Last 100 evening draws; a typical number: about {stats['typical_lately']:.0f} times."},
                 {"t": "chips", "label": "Overdue", "items": [(n, f"{d} draws") for n, d in stats["overdue"]],
-                 "help": f"Longest since last drawn. A number usually comes up about every "
-                         f"{stats['typical_wait']:.0f} draws."},
+                 "help": f"A number usually comes up about every {stats['typical_wait']:.0f} draws."},
             ]
-        card["blocks"] += [{"t": "rule"}] + tonight
-        blocks.append(card)
+        cards.append({"t": "card", "title": game, "blocks": blocks})
     return {
-        "title": "Florida evening draws",
-        "agenda": [(yesterday, "Florida: Fantasy 5, Pick 3 and Pick 4 numbers, and how our picks did", True),
-                   (today, "Florida: our picks for tonight's evening draws", True)],
-        "how": "One box per game. On top: last night's winning numbers and our pick for them "
-               "(green = right). Below the line: our pick for tonight, with a true coincidence behind "
-               "each number, then what's been coming up. "
-               "All of it counts evening draws only.",
-        "blocks": blocks,
+        "predict": {
+            "part": "predict", "rank": 2,
+            "title": "Florida: our picks for tonight",
+            "short": "tonight's Florida picks",
+            "how": "Evening draws tonight. Random picks, each with a true coincidence from past draws.",
+            "blocks": cards, "hook": None, "subject": None,
+        },
+        "results": results, "tiles": tiles,
     }
 
 
 # ------------------------------------------------------------ the email
 
-HOW_UNPOPULAR = ("How we pick: random, then checked to be a pick fewer people play: at least {high} "
-                 "above 31 (lots of people play birthdays), no runs like 7-8-9, and almost nothing from "
-                 "the last draw or the hot list. It wins just as often as any pick, but a win is less "
-                 "likely to be shared. The notes are true coincidences from past draws, for fun.")
-HOW_DIGITS = ("How we pick: random digits that add up to today's date. Pick 3 and Pick 4 pay a fixed "
-              "prize, so this one is just for fun. The notes are true coincidences from past draws.")
+SUBJECT_TAG = "nickumia's Picks"
+SIGNOFF = "Made with love (and math) by nickumia."
+FOOTER = [
+    "How the lottery picks work: every number has the same chance every draw. We tested hot, "
+    "cold and overdue numbers, dates, anniversaries, the moon, the markets and the news on every "
+    "past draw, and nothing beats chance. So the picks are random. Powerball and Fantasy 5 picks "
+    "are chosen to be ones fewer people play (numbers above 31, since lots of people play "
+    "birthdays; no runs like 7-8-9; almost nothing from the last draw or the hot list): they win "
+    "just as often, but a win is less likely to be shared. Pick 3 and Pick 4 pay fixed prizes, so "
+    "their digits just add up to the date, for fun. The notes beside each number are true "
+    "coincidences from past draws. Every pick is checked against the real draw.",
+    "How the NFL predictions work: simple math from this season's game-by-game stats and the "
+    "Vegas line, made two days early, so they don't know about late injuries or weather. "
+    "Quarterbacks: whoever started last game; the real yards should land inside the ± range "
+    "about half the time, and touchdown passes come with the chance of 2 or more. Touchdown "
+    "scorers: each player's chance to score at least once (50% is a coin flip). Game totals: "
+    "points scored and allowed by each team; we lean over or under only when we're 1.5+ points "
+    "from Vegas. In testing on this season's games, those leans were right 49% of the time, a "
+    "coin flip, so treat them as for fun.",
+    "Reading the results: green numbers and ✓ were right. Pushes and games with no lean don't "
+    "count. The scoreboard at the end keeps the running record for everything.",
+]
+NFL_DAYS_AHEAD = 2  # football predictions go out two days before the games
 
-FOOTER = ("Every lottery number has the same chance every draw: we tested hot, cold and overdue "
-          "numbers, dates, the moon, the markets and the news on every past draw, and nothing beats "
-          "chance. So our picks are random, made to be less popular where that helps, with fun facts "
-          "attached, and each one is checked against the real draw. The NFL guesses are simple math from this season's stats and the Vegas "
-          "line; they don't know about injuries or weather.")
 
-NFL_DAYS_AHEAD = 2  # football guesses go out two days before the games
+def fit(pieces, limit=90):
+    """Join headline pieces with '. ', dropping trailing ones past `limit`."""
+    pieces = [p for p in pieces if p]
+    while pieces and len(". ".join(pieces)) > limit:
+        pieces.pop()
+    return ". ".join(pieces)
 
 
 def build(today, store, dry_run=False):
+    """Returns (subject, headline, parts, problems)."""
+    yesterday = today - dt.timedelta(days=1)
     game_day = today + dt.timedelta(days=NFL_DAYS_AHEAD)
     steps = [("Florida", lambda: florida(today, store, dry_run))]
-    if today.weekday() in POWERBALL_DAYS or (today - dt.timedelta(days=1)).weekday() in POWERBALL_DAYS:
+    if today.weekday() in POWERBALL_DAYS or yesterday.weekday() in POWERBALL_DAYS:
         steps.append(("Powerball", lambda: powerball(today, store, dry_run)))
-    steps.append(("NFL recap", lambda: nfl_recap(today, store, dry_run)))
+    steps.append(("NFL results", lambda: nfl_recap(today, store, dry_run)))
     # Today's games normally went out two days ago; if they didn't (a failed
     # run, or the first week on this schedule), send them today.
     if not store.get(f"nfl/guesses/{today}.json"):
@@ -525,43 +578,118 @@ def build(today, store, dry_run=False):
     def attempt(step):
         name, run = step
         try:
-            return run(), None
+            return name, run(), None
         except Exception:
             log.error("%s failed:\n%s", name, traceback.format_exc())
-            return None, name
+            return name, None, name
 
-    results = in_parallel([lambda s=s: attempt(s) for s in steps])
-    sections = [section for section, _ in results if section]
-    problems = [name for _, name in results if name]
+    ran = in_parallel([lambda s=s: attempt(s) for s in steps])
+    problems = [p for _, _, p in ran if p]
+    out = {name: value for name, value, _ in ran}
+
+    predict, result, lottery_results, tiles = [], [], [], []
+    for name in ("NFL today", "NFL ahead"):
+        if out.get(name):
+            predict.append(out[name])
+    nfl_record = None
+    if out.get("NFL results") is not None:
+        section, nfl_record = out["NFL results"]
+        if section:
+            result.append(section)
+    for name in ("Powerball", "Florida"):
+        lot = out.get(name)
+        if lot:
+            if lot["predict"]:
+                predict.append(lot["predict"])
+            lottery_results += lot["results"]
+            tiles += lot["tiles"]
+    if lottery_results:
+        lottery_results.sort(key=lambda b: -b["got"])  # best match first
+        best = lottery_results[0]
+        result.append({
+            "part": "result", "rank": 1,
+            "title": "Lottery results: last night's numbers",
+            "short": "last night's lottery numbers",
+            "how": "Winning numbers, with our pick under each; green numbers were right.",
+            "blocks": lottery_results,
+            "hook": f"{best['game']}: our pick matched {best['got']}" if best["got"] else None,
+        })
     if problems:
-        sections.append({"title": "Missing today", "blocks": [{"t": "help", "text": (
-            "Couldn't get: " + ", ".join(problems) + ". It should be back tomorrow.")}]})
+        result.append({"part": "result", "rank": 9, "title": "Missing today", "short": "what's missing",
+                       "blocks": [{"t": "help", "text": "Couldn't get: " + ", ".join(problems) +
+                                   ". It should be back tomorrow."}]})
+    predict.sort(key=lambda s: s["rank"])
+    result.sort(key=lambda s: s["rank"])
 
-    # "In today's email": one row per day, oldest first.
-    days = {}
-    for s in sections:
-        for d, line, night in s.get("agenda", []):
-            days.setdefault(d, [when(d, today, night), []])[1].append(line)
-    overview = [(label, lines, tone(d, today)) for d, (label, lines) in sorted(days.items())]
+    # The scoreboard: every running record, at the end.
+    nfl_record = nfl_record or store.get("nfl/record.json")
+    nfl_t = nfl.add_to_record((nfl_record or {}).get("totals"), []) if nfl_record else None
+    score_tiles = (nfl_tiles(nfl_t) if nfl_t else []) + tiles
+    score = [{"title": "Scoreboard", "short": "the scoreboard",
+              "how": "How every prediction has done so far.",
+              "blocks": [{"t": "tiles", "items": score_tiles}]}] if score_tiles else []
 
-    subject = f"Your numbers · {short_day(today)}"
-    if today.weekday() in POWERBALL_DAYS:
-        subject += " · Powerball tonight"
-    for s in sections:
-        if s.get("games"):
-            n = s["games"]
-            subject += f" · NFL {s['agenda'][0][0]:%a}: {n} game{'s' if n != 1 else ''}"
-    return subject, overview, sections, problems
+    # Bands, with the days they're about.
+    nfl_days = sorted({s["day"] for s in predict if s.get("day")})
+    pieces = [f"NFL for {short_day(d)}" for d in nfl_days]
+    if any(not s.get("day") for s in predict):
+        pieces.append(f"lottery for tonight ({short_day(today)})")
+    parts = []
+    if predict:
+        parts.append({"kind": "predict", "label": "Predictions · " + " · ".join(pieces), "sections": predict})
+    if result:
+        parts.append({"kind": "result", "label": f"Results · from last night ({short_day(yesterday)})",
+                      "sections": result})
+    if score:
+        parts.append({"kind": "score", "label": "Scoreboard · how our predictions are doing", "sections": score})
+
+    # "Next: ..." at the end of each section.
+    ordered = [s for p in parts for s in p["sections"]]
+    for s, nxt in zip(ordered, ordered[1:]):
+        s["next"] = f"Next: {nxt['short']}"
+
+    # Headline: one line per part, the most useful thing in it.
+    headline = []
+    nfl_hooks = [s["hook"] for s in predict if s.get("day")]
+    lottery = [s for s in predict if not s.get("day")]
+    if lottery:
+        powerball_tonight = any(s.get("subject") == "Powerball tonight" for s in lottery)
+        nfl_hooks.append("Powerball + Florida picks for tonight" if powerball_tonight
+                         else "Florida picks for tonight")
+    pred_line = fit(nfl_hooks)
+    if pred_line:
+        headline.append(("Predictions", pred_line + "."))
+    res_line = fit([s.get("hook") for s in result], limit=86)
+    if res_line:
+        headline.append(("Results", res_line + " ↓"))
+    if nfl_t and nfl_t.get("qb_n"):
+        headline.append(("Scoreboard", f"{nfl_t['qb_in_range']} of {nfl_t['qb_n']} QBs in range "
+                                       f"this season ↓"))
+
+    # Subject: the fixed tag, then what's in it, predictions first; the
+    # results only if they fit in about 60 characters (phones cut the rest).
+    words = [s["subject"] for s in predict if s.get("subject")] or ["Florida picks tonight"]
+    subject = f"{SUBJECT_TAG} · " + " + ".join(words)
+    done = "NFL results" if any(s.get("subject") == "NFL results" for s in result) else "lottery results"
+    if len(subject) + len(done) + 3 <= 60:
+        subject += f" · {done}"
+    return subject, headline, parts, problems
 
 
-def render(subject, overview, sections):
-    return (layout.render_text(subject, overview, sections, FOOTER),
-            layout.render_html(subject, overview, sections, FOOTER))
+def render(subject, headline, parts):
+    return (layout.render_text(subject, headline, parts, FOOTER, SIGNOFF),
+            layout.render_html(subject, headline, parts, FOOTER, SIGNOFF))
 
 
 def recipient_key(address):
     """Stands in for an address in the bucket and the logs, which never hold one."""
     return hashlib.sha256(address.strip().lower().encode()).hexdigest()[:12]
+
+
+def sender():
+    """'"nickumia's Picks" <numbers@setsunaya.com>': a name he recognizes."""
+    name = os.environ.get("SENDER_NAME")
+    return formataddr((name, os.environ["SENDER"])) if name else os.environ["SENDER"]
 
 
 def send(subject, text, html_body, skip=()):
@@ -577,8 +705,10 @@ def send(subject, text, html_body, skip=()):
         if key in skip:
             continue
         try:
+            extra = {"ReplyToAddresses": [os.environ["REPLY_TO"]]} if os.environ.get("REPLY_TO") else {}
             ses.send_email(
-                FromEmailAddress=os.environ["SENDER"],
+                FromEmailAddress=sender(),
+                **extra,
                 Destination={"ToAddresses": [to]},  # one at a time: nobody sees the others
                 Content={"Simple": {
                     "Subject": {"Data": subject, "Charset": "UTF-8"},
@@ -606,10 +736,10 @@ def lambda_handler(event, context):
     if not dry_run and expected <= set(done):
         log.info("already sent for %s", today)
         return {"sent": False, "reason": "already sent"}
-    subject, overview, sections, problems = build(today, store, dry_run)
-    text, html_body = render(subject, overview, sections)
+    subject, headline, parts, problems = build(today, store, dry_run)
+    text, html_body = render(subject, headline, parts)
     if dry_run:
-        return {"subject": subject, "text": text, "problems": problems}
+        return {"subject": subject, "from": sender(), "text": text, "problems": problems}
     sent_now, failed = send(subject, text, html_body, skip=set(done))
     done += sent_now
     store.put(marker, {"subject": subject, "problems": problems, "done": done,
@@ -631,8 +761,8 @@ if __name__ == "__main__":
     parser.add_argument("--data", default=".dev-data", help="folder standing in for the S3 bucket")
     args = parser.parse_args()
     day = dt.date.fromisoformat(args.date) if args.date else dt.datetime.now(EASTERN).date()
-    subj, overview, sections, _ = build(day, Store(folder=args.data))
-    text, page = render(subj, overview, sections)
+    subj, headline, parts, _ = build(day, Store(folder=args.data))
+    text, page = render(subj, headline, parts)
     os.makedirs(os.path.dirname(args.out) or ".", exist_ok=True)
     with open(args.out, "w") as f:
         f.write("<!doctype html><meta charset='utf-8'>"
