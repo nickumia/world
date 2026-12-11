@@ -751,6 +751,10 @@ def handle_nutrition(event, headers, user):
 #               {type: once}                one-off reminder: shown at the top
 #                                           until checked off, which archives
 #                                           it (undo brings it back)
+#               {type: once, due: YYYY-MM-DD, remind_days: N}
+#                                           one-off with a due date: kept out
+#                                           of the way under "Later" until N
+#                                           days before it's due
 #   obe_at: one-offs only, set when one is let go as OBE ("overtaken by
 #           events"): closed and archived without counting as done
 #               {type: window, from: F, to: T}
@@ -791,6 +795,7 @@ def _int(value, name, lo, hi):
 # The inbox is rewritten whenever the sharer saves, so it follows edits,
 # check-offs and un-sharing. A recipient can't change anything shared.
 CLOSED_ONE_OFF_SHOWN_DAYS = 7   # a done/OBE shared one-off stays visible this long
+DEFAULT_REMIND_DAYS = 7         # a dated one-off comes back this many days before it's due
 _people_cache = {'at': 0, 'people': None}
 
 
@@ -935,7 +940,13 @@ def clean_recurrence(rec):
     if kind == 'daily':
         return {'type': 'daily'}
     if kind == 'once':
-        return {'type': 'once'}
+        # Optional due date: until remind_days before it, the page tucks the
+        # one-off away under "Later"; from then on it's back at the top.
+        due = rec.get('due') or None
+        if due is None:
+            return {'type': 'once'}
+        remind = rec.get('remind_days', DEFAULT_REMIND_DAYS)
+        return {'type': 'once', 'due': _date(due), 'remind_days': _int(remind, 'remind days', 0, 365)}
     if kind == 'window':
         start = _int(rec.get('from'), 'window start', -7, 28)
         if start == 0:

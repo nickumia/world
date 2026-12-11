@@ -118,9 +118,17 @@
         <section class="mb-5">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-2">One-offs</h2>
             <div id="once" class="card mb-2 empty:hidden"></div>
+            <!-- Dated one-offs that aren't due soon: out of the way until their reminder day. -->
+            <details id="later-wrap" class="hidden mb-2">
+                <summary class="cursor-pointer select-none text-sm text-stone-500 py-1">Later · <span id="later-count"></span></summary>
+                <div id="later" class="card mt-1"></div>
+            </details>
             <form id="once-add" class="flex gap-2">
                 <input id="once-name" maxlength="120" autocomplete="off" placeholder="Something to not forget…"
                        class="flex-1 min-w-0 border border-stone-300 rounded-lg px-3 py-2 bg-white text-sm">
+                <input id="once-due" type="date" title="Due date (optional): it stays under Later until a week before"
+                       aria-label="Due date, optional"
+                       class="shrink-0 w-[8.5rem] border border-stone-300 rounded-lg px-2 py-2 bg-white text-sm text-stone-600">
                 <button class="shrink-0 px-3 py-2 rounded-lg text-sm font-medium border border-stone-300 bg-white hover:bg-stone-50">Add</button>
             </form>
         </section>
@@ -183,7 +191,16 @@
                     <span class="text-stone-500 text-xs w-full">If the end comes before the start, it runs into the next month.</span>
                 </div>
                 <p data-show="daily" class="mt-2 text-sm text-stone-500">Shows in the Daily strip with “last touched”. No streaks.</p>
-                <p data-show="once" class="mt-2 text-sm text-stone-500">Shows at the top until you check it off; then it moves to Archived.</p>
+                <div data-show="once" class="mt-2 text-sm">
+                    <p class="text-stone-500">Shows at the top until you check it off; then it moves to Archived.</p>
+                    <div class="mt-2 flex flex-wrap items-center gap-2">
+                        due <input id="f-due" type="date" class="!w-auto"> <span class="text-stone-500">(optional)</span>
+                    </div>
+                    <div id="f-remind-wrap" class="mt-2 flex flex-wrap items-center gap-2">
+                        show it <input id="f-remind" type="number" min="0" max="365" value="7" class="!w-20"> days before;
+                        until then it waits under Later
+                    </div>
+                </div>
             </div>
             <div class="grid grid-cols-2 gap-4">
                 <div class="field"><label for="f-area">Area</label><input id="f-area" list="areas" maxlength="40" placeholder="optional"><datalist id="areas"></datalist></div>
@@ -289,6 +306,14 @@
                          text: opensIn(until), sub: windowLabel(rec) + (last !== null ? ` · last done ${ago(t - last)}` : '') };
             }
             if (rec.type === 'once') {
+                if (rec.due) {
+                    // Dated: under Later until remind_days before, then back on top.
+                    const due = dayOfIso(rec.due), left = due - t, from = due - (rec.remind_days ?? 7);
+                    if (t < from) return { ready: false, later: true, due, score: 3, text: `due ${fmtDay(due)}`, sub: `shows ${fmtDay(from)}` };
+                    const text = left > 1 ? `due in ${plural(left, 'day')}` : left === 1 ? 'due tomorrow'
+                        : left === 0 ? 'due today' : `overdue by ${plural(-left, 'day')}`;
+                    return { ready: true, due, overdue: left < 0, score: 3, text, sub: fmtDay(due) };
+                }
                 const d = t - dayOfDate(new Date(it.created_at || Date.now()));
                 return { ready: true, score: 3, text: `added ${ago(d)}` };
             }
@@ -357,11 +382,12 @@
         const shortDate = (ts) => new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
         function onceRow(it) {
+            const s = standing(it);
             return `<div class="row" data-id="${it.id}">
                 <button class="check" data-check="${it.id}" aria-label="Check off ${esc(it.name)}">${checkSvg}</button>
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-1.5 min-w-0"><div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>${sharedIcon(it)}${infoBtn(it)}</div>
-                    <div class="text-sm text-stone-500">${esc(standing(it).text)}</div>
+                    <div class="text-sm ${s.overdue ? 'text-red-700' : 'text-stone-500'}">${esc(s.text)}${s.sub ? ` <span class="text-stone-400">· ${esc(s.sub)}</span>` : ''}</div>
                     ${noteText(it)}
                 </div>
                 <button class="obe-btn" data-obe="${it.id}" title="Overtaken by events: let it go without doing it" aria-label="Let ${esc(it.name)} go (OBE)">OBE</button>
@@ -429,8 +455,18 @@
                   + (daily.length ? ` <span class="text-stone-400">·</span> daily ${dailyDone} of ${daily.length} today` : '')
                 : (once.length || daily.length ? '' : 'Nothing here yet. Add the first thing to keep in view.');
 
-            // One-offs: oldest first, so the long-waiting ones stay on top.
-            $('once').innerHTML = once.sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).map(onceRow).join('');
+            // One-offs: dated ones that are due soon (or overdue) first, soonest on
+            // top; then undated ones, oldest first so the long-waiting stay up.
+            // Dated ones not due soon wait, collapsed, under Later.
+            const st = new Map(once.map((it) => [it.id, standing(it)]));
+            const soon = once.filter((it) => !st.get(it.id).later);
+            const later = once.filter((it) => st.get(it.id).later);
+            const byDue = (a, b) => (st.get(a.id).due ?? Infinity) - (st.get(b.id).due ?? Infinity)
+                || String(a.created_at).localeCompare(String(b.created_at));
+            $('once').innerHTML = soon.sort(byDue).map(onceRow).join('');
+            $('later-wrap').classList.toggle('hidden', !later.length);
+            $('later-count').textContent = later.length;
+            $('later').innerHTML = later.sort(byDue).map(onceRow).join('');
 
             $('daily-wrap').classList.toggle('hidden', !daily.length);
             $('daily').innerHTML = daily.sort((a, b) => a.name.localeCompare(b.name)).map(dailyCard).join('');
@@ -602,6 +638,11 @@
             document.querySelectorAll('[data-show]').forEach((el) => el.classList.toggle('hidden', el.dataset.show !== type));
         }
         document.querySelectorAll('[data-rec]').forEach((b) => b.addEventListener('click', () => setRec(b.dataset.rec)));
+        // "Show it N days before" only means something once there's a due date.
+        const showRemind = () => $('f-remind-wrap').classList.toggle('hidden', !$('f-due').value);
+        $('f-due').addEventListener('input', showRemind);
+        // A one-off's recurrence, with its due date and reminder when one is set.
+        const onceRec = (due, remind) => (due ? { type: 'once', due, remind_days: remind } : { type: 'once' });
 
         function openEditor(it) {
             editing = it || null;
@@ -614,6 +655,9 @@
             $('f-area').value = it?.area || '';
             $('f-notes').value = it?.notes || '';
             $('f-since').value = it?.since || '';
+            $('f-due').value = r.due || '';
+            $('f-remind').value = r.remind_days ?? 7;
+            showRemind();
             setRec(r.type);
             renderShare(it?.share || []);
             const hist = (it?.done || []).slice(-6).reverse().map((ts) => new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }));
@@ -655,7 +699,10 @@
             e.preventDefault();
             const name = $('once-name').value.trim();
             if (!name) return;
-            try { await call({ action: 'save_item', item: { name, recurrence: { type: 'once' } } }); $('once-name').value = ''; render(); }
+            try {
+                await call({ action: 'save_item', item: { name, recurrence: onceRec($('once-due').value, 7) } });
+                $('once-name').value = ''; $('once-due').value = ''; render();
+            }
             catch (err) { showStatus(err.message); }
         });
         $('f-cancel').addEventListener('click', () => $('editor').close());
@@ -673,7 +720,8 @@
             e.preventDefault();
             const recurrence = recType === 'interval' ? { type: 'interval', days: Number($('f-days').value) }
                 : recType === 'window' ? { type: 'window', from: Number($('f-from').value), to: Number($('f-to').value) }
-                : { type: recType };  // daily | once
+                : recType === 'once' ? onceRec($('f-due').value, Number($('f-remind').value))
+                : { type: recType };  // daily
             const item = {
                 id: editing?.id, name: $('f-name').value, recurrence,
                 area: $('f-area').value, notes: $('f-notes').value, since: $('f-since').value || null,
