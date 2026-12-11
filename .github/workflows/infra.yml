@@ -6,7 +6,8 @@ name: Infra (Terraform)
 #   pull request  -> plan (read-only role, no lock) for each changed stack
 #   push to main  -> apply each changed stack
 #   manual run    -> apply every stack (on main)
-# A change to this file counts as a change to every stack.
+# A change to this file (or the plan comment script) counts as a change to
+# every stack. Pull requests also get each stack's plan as a comment.
 # AWS access is a one-hour OIDC role session (#179); no keys are stored.
 # Needs secrets: AWS_ACCOUNT_ID, and TFVARS_<STACK> for stacks with variables.
 
@@ -16,6 +17,7 @@ on:
     paths:
       - 'infra/**'
       - '.github/workflows/infra.yml'
+      - '.github/scripts/plan_comment.py'
   push:
     branches:
       - main
@@ -25,7 +27,8 @@ on:
 
 permissions:
   contents: read
-  id-token: write   # GitHub's OIDC token, exchanged for the AWS role
+  id-token: write        # GitHub's OIDC token, exchanged for the AWS role
+  pull-requests: write   # the plan comment on pull requests
 
 env:
   TF_STATE_BUCKET: setsuna-terraform-state   # same as every backend "s3" block
@@ -54,7 +57,7 @@ jobs:
           if [ "$EVENT" = workflow_dispatch ] || [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ] \
              || ! changed=$(git diff --name-only "$BASE" "$HEAD" 2>/dev/null); then
             picked="$all"            # manual run, new branch, or unknown base
-          elif grep -qx '.github/workflows/infra.yml' <<<"$changed"; then
+          elif grep -qxE '.github/(workflows/infra.yml|scripts/plan_comment.py)' <<<"$changed"; then
             picked="$all"
           else
             picked=$(for s in $all; do if grep -q "^infra/$s/" <<<"$changed"; then echo "$s"; fi; done)
@@ -136,6 +139,15 @@ jobs:
           LOTTERY: ${{ secrets.TFVARS_LOTTERY }}
           SITE: ${{ secrets.TFVARS_SITE }}
         run: |
+          # Mask every stack's values, not only this one's: stacks look up
+          # each other's resources (lottery reads the site's zone, for one).
+          # The plan comment redacts the same list ($RUNNER_TEMP/masks.txt).
+          umask 077
+          printf '%s\n' "$LIFEGROWTH" "$EMAIL_QUERY" "$LOTTERY" "$SITE" \
+            | { grep -oE '"[^"]+"' || true; } | tr -d '"' | sort -u > "$RUNNER_TEMP/masks.txt"
+          while IFS= read -r v; do
+            echo "::add-mask::$v"
+          done < "$RUNNER_TEMP/masks.txt"
           name=$(tr 'a-z-' 'A-Z_' <<<"$STACK")
           value="${!name:-}"
           if [ -z "$value" ]; then
@@ -144,10 +156,7 @@ jobs:
             fi
             exit 0
           fi
-          grep -oE '"[^"]+"' <<<"$value" | tr -d '"' | while IFS= read -r v; do
-            echo "::add-mask::$v"
-          done
-          (umask 077; printf '%s\n' "$value" > ci.auto.tfvars)
+          printf '%s\n' "$value" > ci.auto.tfvars
 
       - name: aws credentials
         uses: aws-actions/configure-aws-credentials@v5
@@ -189,8 +198,29 @@ jobs:
         run: terraform validate -no-color
 
       - name: plan
+        id: plan
         if: github.event_name == 'pull_request'
-        run: terraform plan -input=false -no-color -lock=false
+        run: terraform plan -input=false -no-color -lock=false 2>&1 | tee "$RUNNER_TEMP/plan.txt"
+
+      # The plan as one comment per stack, updated on every push. Comments
+      # aren't masked like logs, so the script redacts the same values (and
+      # anything shaped like an account ID or email). Fork PRs can't comment;
+      # that's fine.
+      - name: comment plan
+        if: always() && github.event_name == 'pull_request' && steps.plan.outcome != 'skipped'
+        continue-on-error: true
+        env:
+          STACK: ${{ matrix.stack }}
+          PLAN_FILE: ${{ runner.temp }}/plan.txt
+          PLAN_OUTCOME: ${{ steps.plan.outcome }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GITHUB_TOKEN: ${{ github.token }}
+          MASKS_FILE: ${{ runner.temp }}/masks.txt
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+          LOG_MASKS: ${{ secrets.LOG_MASKS }}
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/plan_comment.py"
 
       - name: apply
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
