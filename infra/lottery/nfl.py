@@ -1,4 +1,5 @@
-"""NFL guesses: each starting QB's passing yards and who is likely to score a
+"""NFL predictions: each game's total score (over or under the Vegas line),
+each starting QB's passing yards and touchdowns, and who is likely to score a
 touchdown, from this season's game-by-game stats and the Vegas line.
 
 Deliberately simple, so it is cheap to run and easy to explain. Every guess is
@@ -19,6 +20,9 @@ MIN_QB_ATTEMPTS = 10
 # Replaying weeks 5-13 of 2026 (each week guessed from the weeks before it),
 # the raw touchdown chances ran about 12% high; this pulls them back in line.
 TD_CALIBRATION = 0.85
+TOTAL_PRIOR_GAMES = 3    # game totals: same pull toward the league as the QB guess
+HOME_FIELD = 1.0         # points
+LEAN_MIN = 1.5           # lean over/under only when we differ from Vegas by this much
 
 
 def norm(name):
@@ -48,9 +52,10 @@ class Season:
             key = (r["team"], r["game_id"])
             g = self.games.setdefault(key, {
                 "order": (r["season_type"] != "REG", int(r["week"])),
-                "opp": r["opponent_team"], "pass_yds": 0.0, "tds": 0.0, "touches": 0.0,
+                "opp": r["opponent_team"], "pass_yds": 0.0, "pass_tds": 0.0, "tds": 0.0, "touches": 0.0,
             })
             g["pass_yds"] += _num(r, "passing_yards")
+            g["pass_tds"] += _num(r, "passing_tds")
             g["tds"] += _num(r, "rushing_tds") + _num(r, "receiving_tds")
             g["touches"] += _num(r, "carries") + _num(r, "targets")
         self.by_team = {}
@@ -59,14 +64,19 @@ class Season:
         for team in self.by_team:
             self.by_team[team] = [gid for _, gid in sorted(self.by_team[team])]
         self.allowed = {}  # team -> passing yards allowed per game
+        self.allowed_tds = {}  # team -> passing touchdowns allowed per game
         for (team, _), g in self.games.items():
             self.allowed.setdefault(g["opp"], []).append(g["pass_yds"])
+            self.allowed_tds.setdefault(g["opp"], []).append(g["pass_tds"])
         totals = [g["pass_yds"] for g in self.games.values()]
         self.league_pass = statistics.mean(totals) if totals else 220.0
         self.league_tds = statistics.mean(g["tds"] for g in self.games.values()) if totals else 2.4
+        self.league_pass_tds = statistics.mean(g["pass_tds"] for g in self.games.values()) if totals else 1.4
         starters = [self._starter(t, gid) for t, gid in self.games]
         yards = [_num(r, "passing_yards") for r in starters if r]
         self.league_qb = statistics.mean(yards) if yards else 215.0
+        qb_tds = [_num(r, "passing_tds") for r in starters if r]
+        self.league_qb_tds = statistics.mean(qb_tds) if qb_tds else 1.4
 
     def _rows(self, team, gid):
         return self.game_rows.get((team, gid), [])
@@ -98,11 +108,23 @@ class Season:
         swing = statistics.stdev(ys) if n >= 3 else QB_SPREAD_PRIOR
         swing = (n * swing + 4 * QB_SPREAD_PRIOR) / (n + 4)
         guess = base * factor
+        # Passing touchdowns: same blend and pull, times how many the opponent allows.
+        tds = [_num(r, "passing_tds") for r in mine]
+        td_base = 0.6 * statistics.mean(tds) + 0.4 * statistics.mean(tds[-3:])
+        td_base = (n * td_base + QB_PRIOR_GAMES * self.league_qb_tds) / (n + QB_PRIOR_GAMES)
+        allowed_tds = self.allowed_tds.get(opp, [])
+        td_factor = (statistics.mean(allowed_tds) / self.league_pass_tds
+                     if allowed_tds and self.league_pass_tds else 1.0)
+        td_factor = (len(allowed_tds) * td_factor + DEFENSE_PRIOR_GAMES) / (len(allowed_tds) + DEFENSE_PRIOR_GAMES)
+        td_rate = td_base * td_factor
         return {
             "kind": "qb", "team": team, "player": starter["player_display_name"],
             "guess": round(guess / 5) * 5,
             "low": round((guess - HALF_BAND * swing) / 5) * 5,
             "high": round((guess + HALF_BAND * swing) / 5) * 5,
+            "tds": round(td_rate, 1),
+            # chance of 2+ touchdown passes (Poisson with that average)
+            "two_plus": round(1 - math.exp(-td_rate) * (1 + td_rate), 2),
         }
 
     def td_guesses(self, team, implied_points):
@@ -143,9 +165,54 @@ def implied_points(game):
     return {game["home"]: (total - spread) / 2, game["away"]: (total + spread) / 2}
 
 
-def guesses_for(season, game, td_per_game=3):
+def predict_total(scores, game):
+    """Our total for `game` from earlier final scores ([{"home", "away",
+    "home_score", "away_score"}], oldest first): each side's points =
+    league average x its offense x the other side's defense (each 60%
+    season / 40% last 3 games, pulled toward the league by 3 games), plus
+    home field. Leans over/under only when we differ from Vegas by LEAN_MIN."""
+    scored, allowed = {}, {}
+    for g in scores:
+        for team, opp, pts, opp_pts in ((g["home"], g["away"], g["home_score"], g["away_score"]),
+                                        (g["away"], g["home"], g["away_score"], g["home_score"])):
+            scored.setdefault(team, []).append(pts)
+            allowed.setdefault(team, []).append(opp_pts)
+    every = [p for ps in scored.values() for p in ps]
+    if not every:
+        return None
+    league = statistics.mean(every)
+
+    def rate(xs):
+        if not xs:
+            return league
+        r = 0.6 * statistics.mean(xs) + 0.4 * statistics.mean(xs[-3:])
+        return (len(xs) * r + TOTAL_PRIOR_GAMES * league) / (len(xs) + TOTAL_PRIOR_GAMES)
+
+    home, away = game["home"], game["away"]
+    home_pts = rate(scored.get(home)) * rate(allowed.get(away)) / league + HOME_FIELD
+    away_pts = rate(scored.get(away)) * rate(allowed.get(home)) / league
+    total = home_pts + away_pts
+    line = float(game["total"]) if game.get("total") is not None else None
+    edge = total - line if line is not None else None
+    lean = None if edge is None or abs(edge) < LEAN_MIN else ("over" if edge > 0 else "under")
+    return {"home_pts": round(home_pts, 1), "away_pts": round(away_pts, 1), "total": round(total, 1),
+            "line": line, "edge": round(edge, 1) if edge is not None else None, "lean": lean}
+
+
+def score_total(pred, home_score, away_score):
+    """'hit', 'miss', 'push' or None (no lean / no line)."""
+    actual = home_score + away_score
+    if not pred or pred.get("lean") is None or pred.get("line") is None:
+        return None
+    if actual == pred["line"]:
+        return "push"
+    return "hit" if (actual > pred["line"]) == (pred["lean"] == "over") else "miss"
+
+
+def guesses_for(season, game, td_per_game=3, scores=None):
     pts = implied_points(game)
-    out = {"game": game, "qbs": [], "tds": []}
+    out = {"game": game, "qbs": [], "tds": [],
+           "total": predict_total(scores, game) if scores is not None else None}
     for team, opp in ((game["away"], game["home"]), (game["home"], game["away"])):
         qb = season.qb_guess(team, opp)
         if qb:
@@ -157,8 +224,9 @@ def guesses_for(season, game, td_per_game=3):
 
 # ------------------------------------------------------------ next morning
 
-def score(day_guesses, boxes):
-    """Compare saved guesses with box scores. boxes: game id -> nfl_box()."""
+def score(day_guesses, boxes, finals=None):
+    """Compare saved guesses with box scores. boxes: game id -> nfl_box();
+    finals: game id -> the final game (for the total)."""
     results = []
     for g in day_guesses:
         box = boxes.get(g["game"]["id"])
@@ -173,22 +241,47 @@ def score(day_guesses, boxes):
             started = line is not None and line["attempts"] >= MIN_QB_ATTEMPTS
             actual = line["yards"] if started else None
             qbs.append({**q, "actual": actual,
+                        "actual_tds": line.get("tds") if started else None,
                         "in_range": actual is not None and q["low"] <= actual <= q["high"]})
         picks = [{**t, "scored": tds.get(norm(t["player"]), 0) > 0} for t in g["tds"]]
-        results.append({"game": g["game"], "qbs": qbs, "tds": picks})
+        game = g["game"]
+        final = finals.get(game["id"]) if finals else None
+        total = None
+        if g.get("total") and final and final.get("home_score") is not None:
+            hs, as_ = int(final["home_score"]), int(final["away_score"])
+            total = {**g["total"], "actual": hs + as_, "result": score_total(g["total"], hs, as_)}
+        results.append({"game": game, "qbs": qbs, "tds": picks, "total": total})
     return results
 
 
+RECORD_FIELDS = {"qb_n": 0, "qb_in_range": 0, "qb_miss": 0.0, "td_picks": 0, "td_hits": 0,
+                 "td_expected": 0.0, "qb_td_n": 0, "qb_td_pred": 0.0, "qb_td_actual": 0,
+                 "qb_two_expected": 0.0, "qb_two_hits": 0, "ou_n": 0, "ou_hits": 0,
+                 "total_n": 0, "total_miss": 0.0}
+
+
 def add_to_record(record, results):
-    rec = record or {"qb_n": 0, "qb_in_range": 0, "qb_miss": 0.0,
-                     "td_picks": 0, "td_hits": 0, "td_expected": 0.0}
+    rec = {**RECORD_FIELDS, **(record or {})}  # older records lack the newer fields
     for r in results:
+        t = r.get("total")
+        if t:
+            rec["total_n"] += 1
+            rec["total_miss"] += abs(t["actual"] - t["total"])
+            if t["result"] in ("hit", "miss"):  # pushes and no-lean games don't count
+                rec["ou_n"] += 1
+                rec["ou_hits"] += t["result"] == "hit"
         for q in r["qbs"]:
             if q["actual"] is None:
                 continue  # didn't start: not counted either way
             rec["qb_n"] += 1
             rec["qb_in_range"] += q["in_range"]
             rec["qb_miss"] += abs(q["actual"] - q["guess"])
+            if q.get("tds") is not None and q.get("actual_tds") is not None:
+                rec["qb_td_n"] += 1
+                rec["qb_td_pred"] += q["tds"]
+                rec["qb_td_actual"] += q["actual_tds"]
+                rec["qb_two_expected"] += q["two_plus"]
+                rec["qb_two_hits"] += q["actual_tds"] >= 2
         for t in r["tds"]:
             rec["td_picks"] += 1
             rec["td_hits"] += t["scored"]

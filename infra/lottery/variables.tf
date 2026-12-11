@@ -16,9 +16,22 @@ variable "domain" {
 }
 
 variable "sender_name" {
-  description = "Name shown as the sender"
+  description = "Name shown as the sender (also the subject's fixed tag in daily.py)"
   type        = string
-  default     = "Daily Numbers"
+  default     = "nickumia's Picks"
+}
+
+variable "reply_to" {
+  description = "Where a reply goes. Set in the TF Cloud workspace (sensitive), never in the repo; also add it to the LOG_MASKS repo secret."
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "dmarc_rua" {
+  description = "Address for DMARC aggregate reports (public in DNS: use one meant for reports). Empty: no reports."
+  type        = string
+  default     = ""
 }
 
 variable "schedule" {

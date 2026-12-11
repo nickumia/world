@@ -202,8 +202,37 @@ def nfl_games(day):
     return games
 
 
+def nfl_closing_line(event_id):
+    """(total, home spread) from the game's own page. The scoreboard drops the
+    odds once a game is over; this still has the closing line."""
+    summary = json.loads(fetch(f"{ESPN}/summary?event={event_id}"))
+    for p in summary.get("pickcenter") or []:
+        if p.get("overUnder") is not None:
+            return p.get("overUnder"), p.get("spread")
+    return None, None
+
+
+def nfl_week_scores(season, week, postseason=False):
+    """Final scores for one week, for the game-total model:
+    [{"home", "away", "home_score", "away_score"}], finished games only."""
+    kind = 3 if postseason else 2
+    board = json.loads(fetch(f"{ESPN}/scoreboard?seasontype={kind}&week={week}&dates={season}"))
+    games = []
+    for event in board.get("events", []):
+        comp = event["competitions"][0]
+        if event["status"]["type"]["name"] != "STATUS_FINAL":
+            continue
+        side = {}
+        for s in comp["competitors"]:
+            code = s["team"]["abbreviation"]
+            side[s["homeAway"]] = (TEAM_CODES.get(code, code), int(s["score"]))
+        games.append({"home": side["home"][0], "away": side["away"][0],
+                      "home_score": side["home"][1], "away_score": side["away"][1]})
+    return games
+
+
 def nfl_box(event_id):
-    """Passing yards and rushing + receiving touchdowns per player."""
+    """Passing yards and touchdowns, and rushing + receiving touchdowns, per player."""
     summary = json.loads(fetch(f"{ESPN}/summary?event={event_id}"))
     passing, tds = {}, {}
     for team in summary.get("boxscore", {}).get("players", []):
@@ -213,7 +242,8 @@ def nfl_box(event_id):
                 name, stats = athlete["athlete"]["displayName"], athlete["stats"]
                 if cat["name"] == "passing" and "YDS" in labels and "C/ATT" in labels:
                     attempts = int(stats[labels.index("C/ATT")].split("/")[1])
-                    passing[name] = {"yards": int(stats[labels.index("YDS")]), "attempts": attempts}
+                    passing[name] = {"yards": int(stats[labels.index("YDS")]), "attempts": attempts,
+                                     "tds": int(stats[labels.index("TD")]) if "TD" in labels else 0}
                 if cat["name"] in ("rushing", "receiving") and "TD" in labels:
                     tds[name] = tds.get(name, 0) + int(stats[labels.index("TD")])
     return {"passing": passing, "tds": tds}
@@ -221,7 +251,7 @@ def nfl_box(event_id):
 
 # The file has 100+ columns; the guesses use these.
 NFL_COLUMNS = ("player_id", "player_display_name", "season_type", "week", "game_id", "team",
-               "opponent_team", "attempts", "passing_yards", "carries", "rushing_tds",
+               "opponent_team", "attempts", "passing_yards", "passing_tds", "carries", "rushing_tds",
                "targets", "receiving_tds")
 
 
