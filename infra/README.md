@@ -1,0 +1,93 @@
+# infra/
+
+Each folder with a `versions.tf` is a Terraform stack, with its own state file
+in the private S3 bucket `setsunaya-terraform-state` (us-east-1):
+
+| Stack | State key | What |
+|---|---|---|
+| `lifegrowth/` | `lifegrowth.tfstate` | shared tools lambda (checklist, nutrition, energy, tracker) + API Gateway |
+| `email-query/` | `email-query.tfstate` | talk email lists |
+| `lottery/` | `lottery.tfstate` | daily numbers email |
+| `site/` | `site.tfstate` | domains, certificate, CloudFront |
+| `bootstrap/` | `bootstrap.tfstate` | the state bucket and CI's AWS roles. **Applied by hand only**, see [bootstrap/README.md](bootstrap/README.md) |
+
+## How it runs
+
+`.github/workflows/infra.yml` runs Terraform inside GitHub Actions, per changed
+stack. Nothing stores AWS keys: each job gets a one-hour role session through
+GitHub's OIDC token (#179).
+
+- **Pull request:** `terraform plan` as `github-terraform-plan`. That role can
+  read every resource's settings but no data (no S3 objects except state, no
+  DynamoDB items, no logs). Plans don't lock.
+- **Push to `main`** (or a manual run on `main`): `terraform apply` as
+  `github-terraform-apply` (admin, but it can't change the bootstrap roles,
+  the state bucket's settings or old versions, or create access keys).
+- Locking is S3's own lock file (`use_lockfile`), so two applies of one stack
+  can't overlap; infra.yml also queues applies per stack.
+- The job stops if the stack's state isn't in the bucket, so a missing state
+  can never turn into "create everything again". A brand-new stack has to
+  opt out once (below).
+
+The account ID only reaches the workflow through the `AWS_ACCOUNT_ID` secret,
+which is masked in the (public) logs.
+
+## Variables
+
+A stack's Terraform variables live in one repository secret,
+`TFVARS_<STACK>` (upper case, `-` becomes `_`), holding what would be its
+`terraform.tfvars`:
+
+| Secret | Variables |
+|---|---|
+| `TFVARS_LIFEGROWTH` | `google_client_id`, `allowed_emails` |
+| `TFVARS_EMAIL_QUERY` | `google_client_id`, `allowed_emails` |
+| `TFVARS_LOTTERY` | `recipients`, optional `reply_to`, `dmarc_rua` |
+| `TFVARS_SITE` | `kamutiv_zone_id`, `setsunaya_zone_id`, `distribution_id`, `certificate_arn` |
+
+For example:
+
+```hcl
+google_client_id = "1234-abc.apps.googleusercontent.com"
+allowed_emails   = ["you@example.com"]
+```
+
+CI writes it to `ci.auto.tfvars` and masks every quoted value in the logs.
+Values that could show up any other way still go in `LOG_MASKS`.
+
+## Old states (backups)
+
+The bucket is versioned: every apply keeps the state before it for a year.
+
+```bash
+aws s3api list-object-versions --bucket setsunaya-terraform-state --prefix lifegrowth.tfstate \
+  --query 'Versions[].[VersionId,LastModified,IsLatest]' --output table
+aws s3api get-object --bucket setsunaya-terraform-state --key lifegrowth.tfstate \
+  --version-id <id> old.tfstate
+```
+
+To roll back, `terraform state push -force old.tfstate` from the stack folder
+(with admin credentials), then check `terraform plan`.
+
+## Running it locally
+
+Only when CI can't. Needs Terraform 1.17.x and AWS credentials that can read
+the bucket:
+
+```bash
+cd infra/lifegrowth
+cp /somewhere/private/lifegrowth.tfvars terraform.tfvars   # gitignored
+terraform init
+terraform plan
+```
+
+If only Lambda code changed, `scripts/deploy-lambda.sh <stack>` is quicker.
+
+## Adding a stack
+
+1. `infra/<name>/versions.tf` with the same `backend "s3"` block and
+   `key = "<name>.tfstate"`.
+2. If it has required variables, add the `TFVARS_<NAME>` secret and a line
+   for it in infra.yml's tfvars step.
+3. Add an empty `infra/<name>/.first-apply` file so CI lets it start without a
+   state. Delete it in a follow-up once the first apply has run.

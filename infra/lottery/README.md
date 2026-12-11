@@ -152,25 +152,22 @@ To keep it there:
 
 ## Deploy
 
-Terraform runs in Terraform Cloud, workspace **`kamutiv/lottery`**, through
-`.github/workflows/infra.yml`, which plans on PRs and applies on main. One-time
-setup, before the first PR plan:
+Terraform runs in GitHub Actions through `.github/workflows/infra.yml`, which
+plans on PRs and applies on main, with state `lottery.tfstate` in the S3 state
+bucket (see `infra/README.md`). Setup:
 
-1. In TF Cloud, create the workspace `lottery` (CLI-driven) and set its
-   Terraform version to **1.17.3**.
-2. Attach the "AWS Credentials" variable set. Those keys need SES, Route 53
-   (record changes in the `setsunaya.com` zone), EventBridge Scheduler, Lambda,
-   IAM, S3 and CloudWatch Logs.
-3. Terraform variable `recipients` (HCL, **sensitive**), for example
+1. Its variables go in the secret `TFVARS_LOTTERY`. AWS access is CI's
+   apply role, so there's nothing else to set up.
+2. Terraform variable `recipients` (**sensitive**), for example
    `["someone@example.com"]`. You can add your own address to get a copy.
    The stack only looks the zone up and adds its own 3 DKIM records, so it
    doesn't conflict with `infra/site`, which manages the zone itself (see the
    domain migration guide). Mail goes out as `numbers@setsunaya.com`.
-4. Optional: Terraform variable `reply_to` (**sensitive**), the address a
+3. Optional: Terraform variable `reply_to` (**sensitive**), the address a
    reply goes to; it only reaches the Lambda's environment. Add it to the
    `LOG_MASKS` repository secret too. Optional: `dmarc_rua`, an address for
    DMARC reports. It's published in DNS, so use one meant for reports.
-5. If `setsunaya.com` is already an SES identity in this account, import it
+4. If `setsunaya.com` is already an SES identity in this account, import it
    first: `terraform import aws_sesv2_email_identity.domain setsunaya.com`.
 
 After the first apply:
