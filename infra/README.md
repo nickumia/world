@@ -20,6 +20,9 @@ GitHub's OIDC token (#179).
 - **Pull request:** `terraform plan` as `setsuna-terraform-plan`. That role can
   read every resource's settings but no data (no S3 objects except state, no
   DynamoDB items, no logs). Plans don't lock.
+  Each stack's plan is also posted as a pull request comment (one per stack,
+  updated on every push), with the account ID, emails and secret values
+  replaced by `***` (`.github/scripts/plan_comment.py`).
 - **Push to `main`** (or a manual run on `main`): `terraform apply` as
   `setsuna-terraform-apply` (admin, but it can't change the bootstrap roles,
   the state bucket's settings or old versions, or create access keys).
