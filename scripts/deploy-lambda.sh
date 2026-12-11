@@ -2,7 +2,7 @@
 # Build a stack's Lambda zip the way its Terraform does, and push the code by
 # hand. Use it only when Terraform can't run.
 #
-#   AWS_PROFILE=<profile with lambda:UpdateFunctionCode> scripts/deploy-lambda.sh lottery
+#   AWS_PROFILE=setsuna-lambda scripts/deploy-lambda.sh lottery
 #   DRY_RUN=1 scripts/deploy-lambda.sh lifegrowth     # build and list the zip, upload nothing
 #
 # Stacks: lifegrowth, email-query, lottery.
@@ -27,7 +27,7 @@ case "$stack" in
 esac
 [ ${#files[@]} -gt 0 ] || { echo "no files found for $stack" >&2; exit 1; }
 
-export AWS_REGION="${AWS_REGION:-us-east-2}"
+export AWS_REGION="${AWS_REGION:-us-east-1}"
 out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT
 zipfile="$out/$fn.zip"
 
