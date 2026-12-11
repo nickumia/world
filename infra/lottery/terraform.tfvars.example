@@ -1,0 +1,16 @@
+# Template for the TFVARS_LOTTERY repository secret (infra/README.md).
+# Fill in, paste the whole thing as the secret's value. Never commit the
+# filled-in copy (infra/**/*.tfvars is gitignored for a local one).
+# Each address must be verified in SES while the account is in the sandbox
+# (README.md, "After the first apply").
+
+recipients = ["someone@example.com"]
+
+# Optional. Where a reply goes; also add it to the LOG_MASKS secret.
+# reply_to = "you@example.com"
+
+# Optional. Public in DNS, so use an address meant for reports.
+# dmarc_rua = "dmarc-reports@example.com"
+
+# Optional, default shown (Eastern time):
+# schedule = "cron(0 5 * * ? *)"

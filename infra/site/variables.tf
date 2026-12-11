@@ -1,5 +1,5 @@
-# Account-specific IDs. Set them as Terraform variables in the TF Cloud
-# workspace `site`, never in the repo (its Actions logs are public).
+# Account-specific IDs. Set them in the TFVARS_SITE secret
+# (terraform.tfvars.example), never in the repo (its Actions logs are public).
 
 variable "kamutiv_zone_id" {
   description = "Route 53 hosted zone ID of kamutiv.com"
