@@ -19,23 +19,32 @@ bucket=$(sed -nE 's/^ *bucket *= *"([^"]+)".*/\1/p' versions.tf | head -1)
 echo "account: $(aws sts get-caller-identity --query Arn --output text)"
 echo "state bucket: $bucket"
 
-# An account can have only one provider per URL: reuse it if it's there.
-oidc=$(aws iam list-open-id-connect-providers \
-  --query "OpenIDConnectProviderList[?ends_with(Arn, '/token.actions.githubusercontent.com')].Arn | [0]" --output text)
-[ "$oidc" = None ] && oidc=""
-echo "GitHub OIDC provider: ${oidc:-none yet, will create}"
-args=(-input=false -var "github_oidc_provider_arn=$oidc")
+# An account can have only one provider per URL. Reuse one made outside this
+# stack; one this stack already manages stays managed (passing its ARN in
+# would make Terraform delete it). Call after `terraform init`.
+oidc_args() {
+  local oidc=""
+  if ! terraform state list 2>/dev/null | grep -q '^aws_iam_openid_connect_provider\.github'; then
+    oidc=$(aws iam list-open-id-connect-providers \
+      --query "OpenIDConnectProviderList[?ends_with(Arn, '/token.actions.githubusercontent.com')].Arn | [0]" --output text)
+    [ "$oidc" = None ] && oidc=""
+  fi
+  echo "GitHub OIDC provider: ${oidc:-managed here (created if missing)}" >&2
+  args=(-input=false -var "github_oidc_provider_arn=$oidc")
+}
 
 head=$(aws s3api head-bucket --bucket "$bucket" 2>&1) && status=ok || status=$head
 
 if [ "$status" = ok ] && [ ! -f terraform.tfstate ]; then
   terraform init -input=false -reconfigure
+  oidc_args
   terraform apply "${args[@]}"
 elif [ -f terraform.tfstate ] || grep -q '404' <<<"$status"; then
   # First run (or a first run that stopped partway: its local state is still here).
   trap 'rm -f backend_override.tf' EXIT
   printf 'terraform {\n  backend "local" {}\n}\n' > backend_override.tf
   terraform init -input=false -reconfigure
+  oidc_args
   terraform apply "${args[@]}"
   rm backend_override.tf
   echo "moving state into s3://$bucket/bootstrap.tfstate"
