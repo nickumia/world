@@ -1,2 +1,0 @@
-One-time: lets CI start this stack without a state, so imports.tf can adopt the
-existing resources (#179). Delete with imports.tf once the first apply ran.
