@@ -1,0 +1,14 @@
+# Template for the TFVARS_LIFEGROWTH repository secret (infra/README.md).
+# Fill in, paste the whole thing as the secret's value. Never commit the
+# filled-in copy (infra/**/*.tfvars is gitignored for a local one).
+
+# Google Cloud > APIs & Services > Credentials > the Web OAuth client.
+google_client_id = "000000000000-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com"
+
+# Owners: full access to every tool. Invited people live in the users table.
+allowed_emails = ["you@example.com"]
+
+# Optional, defaults shown:
+# tracker_accepts_entries = false
+# throttle_rate           = 2
+# throttle_burst          = 10

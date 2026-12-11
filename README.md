@@ -18,7 +18,7 @@ served from S3 behind CloudFront.
 | `web/tracker/` | Private tools behind Google sign-in (backed by the lambda): life tracker, analytics, nutrition checklist |
 | `public/` | Static files served as-is (`/static/img/*`, per-page css/js, favicon) |
 | `scripts/` | `render-mermaid.mjs`, `build-nutrition.mjs`, `deploy.sh`; `sankey/` (career-path Sankey for sankeymatic.com, not part of the build) |
-| `infra/lifegrowth/` | Life tracker lambda + API Gateway (TF Cloud workspace `lifegrowth`) |
+| `infra/` | Terraform stacks (tools lambda, email lists, lottery, site), state in S3, see `infra/README.md` |
 | `docs/` | Not part of the site (yet) |
 
 ## Develop

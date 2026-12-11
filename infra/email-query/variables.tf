@@ -4,7 +4,7 @@ variable "google_client_id" {
 }
 
 variable "allowed_emails" {
-  description = "Google accounts allowed to manage talks and read the lists. Set in the TF Cloud workspace, not in the repo."
+  description = "Google accounts allowed to manage talks and read the lists. Set in the TFVARS_EMAIL_QUERY secret, not in the repo."
   type        = list(string)
   sensitive   = true
 

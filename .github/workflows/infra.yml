@@ -1,14 +1,14 @@
 name: Infra (Terraform)
 
-# Every folder under infra/ with a versions.tf is a stack with its own
-# Terraform Cloud workspace (kamutiv/<name in its cloud block>), which holds
-# its state, variables and AWS credentials. A new stack needs no change here.
-#   pull request  -> speculative plan (read-only) for each changed stack
+# Every folder under infra/ with a versions.tf is a stack with its own state
+# in the S3 bucket below (see infra/README.md). infra/bootstrap is skipped:
+# it holds CI's own roles and is applied by hand.
+#   pull request  -> plan (read-only role, no lock) for each changed stack
 #   push to main  -> apply each changed stack
 #   manual run    -> apply every stack (on main)
 # A change to this file counts as a change to every stack.
-# Needs the TF_API_TOKEN secret: a Terraform Cloud token that can plan and
-# apply in those workspaces.
+# AWS access is a one-hour OIDC role session (#179); no keys are stored.
+# Needs secrets: AWS_ACCOUNT_ID, and TFVARS_<STACK> for stacks with variables.
 
 on:
   workflow_dispatch:
@@ -25,6 +25,11 @@ on:
 
 permissions:
   contents: read
+  id-token: write   # GitHub's OIDC token, exchanged for the AWS role
+
+env:
+  TF_STATE_BUCKET: setsuna-terraform-state   # same as every backend "s3" block
+  AWS_REGION: us-east-1
 
 jobs:
   stacks:
@@ -45,7 +50,7 @@ jobs:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         run: |
-          all=$(for f in infra/*/versions.tf; do basename "$(dirname "$f")"; done)
+          all=$(for f in infra/*/versions.tf; do s=$(basename "$(dirname "$f")"); [ "$s" = bootstrap ] || echo "$s"; done)
           if [ "$EVENT" = workflow_dispatch ] || [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ] \
              || ! changed=$(git diff --name-only "$BASE" "$HEAD" 2>/dev/null); then
             picked="$all"            # manual run, new branch, or unknown base
@@ -120,16 +125,62 @@ jobs:
           pip install --quiet boto3
           python -m unittest discover -p 'test_*.py' -v
 
+      # The stack's variables, from its TFVARS_<STACK> secret (infra/README.md).
+      # Every quoted value is masked too: GitHub doesn't reliably mask a
+      # multi-line secret by itself.
+      - name: tfvars
+        env:
+          STACK: ${{ matrix.stack }}
+          LIFEGROWTH: ${{ secrets.TFVARS_LIFEGROWTH }}
+          EMAIL_QUERY: ${{ secrets.TFVARS_EMAIL_QUERY }}
+          LOTTERY: ${{ secrets.TFVARS_LOTTERY }}
+          SITE: ${{ secrets.TFVARS_SITE }}
+        run: |
+          name=$(tr 'a-z-' 'A-Z_' <<<"$STACK")
+          value="${!name:-}"
+          if [ -z "$value" ]; then
+            if grep -qE '^variable' variables.tf 2>/dev/null; then
+              echo "::notice::No TFVARS_$name secret; using only the variables' defaults."
+            fi
+            exit 0
+          fi
+          grep -oE '"[^"]+"' <<<"$value" | tr -d '"' | while IFS= read -r v; do
+            echo "::add-mask::$v"
+          done
+          (umask 077; printf '%s\n' "$value" > ci.auto.tfvars)
+
+      - name: aws credentials
+        uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && 'setsuna-terraform-apply' || 'setsuna-terraform-plan' }}
+          role-session-name: tf-${{ matrix.stack }}-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
       - name: setup terraform
         uses: hashicorp/setup-terraform@v3
         with:
-          # Same version as the workspaces run (and each stack's required_version).
+          # Same version as each stack's required_version.
           terraform_version: 1.17.3
-          cli_config_credentials_token: ${{ secrets.TF_API_TOKEN }}
           terraform_wrapper: false
 
       - name: fmt
         run: terraform fmt -check -diff
+
+      # Never run against a missing state: that plan would recreate the whole
+      # stack. A brand-new stack opts out with a .first-apply file.
+      - name: state exists
+        env:
+          STACK: ${{ matrix.stack }}
+        run: |
+          key=$(sed -nE 's/^ *key *= *"([^"]+)".*/\1/p' versions.tf | head -1)
+          if aws s3api head-object --bucket "$TF_STATE_BUCKET" --key "$key" >/dev/null 2>&1; then
+            echo "state: s3://$TF_STATE_BUCKET/$key"
+          elif [ -f .first-apply ]; then
+            echo "::notice::No state yet for $STACK; .first-apply is set, so starting fresh."
+          else
+            echo "::error::s3://$TF_STATE_BUCKET/$key is missing. Move the state there first (infra/bootstrap/README.md), or add infra/$STACK/.first-apply for a new stack."
+            exit 1
+          fi
 
       - name: init
         run: terraform init -input=false
@@ -139,7 +190,7 @@ jobs:
 
       - name: plan
         if: github.event_name == 'pull_request'
-        run: terraform plan -input=false -no-color
+        run: terraform plan -input=false -no-color -lock=false
 
       - name: apply
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

@@ -1,5 +1,5 @@
 terraform {
-  # Matches the TF Cloud workspace and CI (.github/workflows/infra.yml).
+  # Matches CI (.github/workflows/infra.yml).
   required_version = "~> 1.17.0"
 
   required_providers {
@@ -16,13 +16,15 @@ terraform {
       version = "~>3.7"
     }
   }
-  # Its own workspace, so a plan here can never touch infra/lifegrowth.
-  cloud {
-    organization = "kamutiv"
-
-    workspaces {
-      name = "email-query"
-    }
+  # Its own state file, so a plan here can never touch infra/lifegrowth.
+  # State in S3 (#179); infra/bootstrap creates the bucket. Versioned, so
+  # every older state stays recoverable.
+  backend "s3" {
+    bucket       = "setsuna-terraform-state"
+    key          = "email-query.tfstate"
+    region       = "us-east-1"
+    encrypt      = true
+    use_lockfile = true
   }
 }
 

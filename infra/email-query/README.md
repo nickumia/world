@@ -37,17 +37,13 @@ at least $5–6 a month). The cap and the closing date bound the damage instead.
 
 ## Deploy
 
-Terraform runs in Terraform Cloud, workspace **`kamutiv/email-query`**,
-through `.github/workflows/infra.yml` (plan on PRs, apply on main, per changed stack).
-One-time setup, before the first PR plan:
+Terraform runs in GitHub Actions through `.github/workflows/infra.yml` (plan
+on PRs, apply on main, per changed stack), with state `email-query.tfstate` in
+the S3 state bucket (see `infra/README.md`). Setup:
 
-1. In TF Cloud, create the workspace `email-query` (CLI-driven) and set its
-   Terraform version to **1.17.3** to match CI.
-2. Give it AWS credentials, the same way `lifegrowth` has them (variable set
-   or env vars `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`).
-3. Terraform variables: `google_client_id` (same value as lifegrowth) and
-   `allowed_emails` (HCL, sensitive), e.g. `["you@example.com"]`.
-4. After the first apply, copy the `api_endpoint` output into the GitHub
+1. Secret `TFVARS_EMAIL_QUERY`: `google_client_id` (same value as lifegrowth)
+   and `allowed_emails`, e.g. `["you@example.com"]`.
+2. After the first apply, copy the `api_endpoint` output into the GitHub
    **variable** `EMAIL_QUERY_ENDPOINT`, then rerun the site deploy so
    `/talk` and `/talks` point at it.
 

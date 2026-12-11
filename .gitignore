@@ -160,3 +160,7 @@ dist/
 public/diagrams/
 
 .claude/**
+
+# Terraform variables and state copies stay local (infra/README.md)
+infra/**/*.tfvars
+*.tfstate

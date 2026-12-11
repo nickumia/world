@@ -12,13 +12,12 @@ A simple web-based data entry system for tracking interactions, value statements
 ## Deploying (CI)
 
 Changes here deploy themselves: `.github/workflows/infra.yml` runs Terraform
-remotely in the Terraform Cloud workspace `kamutiv/lifegrowth` (state,
-variables and AWS credentials live there). A pull request touching
+in GitHub Actions with a short-lived AWS role; the state is
+`lifegrowth.tfstate` in the S3 state bucket and the variables are the
+`TFVARS_LIFEGROWTH` secret (see `infra/README.md`). A pull request touching
 `infra/lifegrowth/` gets a read-only plan in its checks; merging to `main`
 applies it. It can also be run by hand from the Actions tab (on `main`).
-It needs the repo secret `TF_API_TOKEN`, a Terraform Cloud token that can
-plan and apply in that workspace. Running `terraform plan` / `apply` from
-this directory with the CLI still works the same way.
+For a code-only fix when CI can't run: `scripts/deploy-lambda.sh lifegrowth`.
 
 ## Archived (December 2026)
 
@@ -47,9 +46,9 @@ One-time setup:
    is served from, and `http://localhost:4321` for `npm run dev`. No redirect
    URIs are needed. If asked, set up the OAuth consent screen as *External*
    with only the basic scopes (`openid`, `email`, `profile`).
-2. **Terraform Cloud workspace `lifegrowth` → Variables:**
+2. **GitHub secret `TFVARS_LIFEGROWTH`** (see `infra/README.md`):
    - `google_client_id` = the client ID
-   - `allowed_emails` = `["you@gmail.com"]` (HCL, sensitive)
+   - `allowed_emails` = `["you@gmail.com"]`
 3. **GitHub repo → Settings → Secrets and variables → Actions → Variables:**
    `GOOGLE_CLIENT_ID` = the same client ID. It's public by design, which is
    why it's a variable rather than a secret.

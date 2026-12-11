@@ -1,26 +1,43 @@
 # lottery: the daily numbers email
 
-A 5am ET email with lottery picks and stats and NFL guesses. Plan and background:
-issue #180.
+A 5am ET email, from "nickumia's Picks" <numbers@setsunaya.com>, with NFL and
+lottery predictions, then results. Plan and background: issue #180.
 
-| When | Section |
-|---|---|
-| Every day | Florida evening draws (Fantasy 5, Pick 3, Pick 4): last night's numbers with our pick for them (matches in green), our pick for tonight, and the stats it comes from (hot lately and overdue numbers; for Pick 3/4, the hot and overdue digit in each spot) |
-| Mon, Wed, Sat | Powerball: the last drawing with how our pick did, our pick for tonight, hot and overdue white balls, hot red balls |
-| Tue, Thu, Sun | Powerball results: last night's numbers and how our pick did |
-| Two days before NFL games | Each game: kickoff, Vegas line, each starting QB's passing-yards guess with a range that should catch about half of outcomes, and the 3 players most likely to score a touchdown (Sunday's games go out Friday, Monday's Saturday, Thursday's Tuesday) |
-| Morning after a game day | Final scores, every QB's guess vs. what he threw, the touchdown picks that scored, and the season record (QBs inside the range; touchdown picks that scored vs. how many the percentages predicted) |
+The email has two clearly separate parts, then a scoreboard:
 
-Dates are spelled out everywhere: the "In today's email" box has one row
-per day ("Last night · Monday, Dec 7", "Tonight · Tuesday, Dec 8",
-"Thursday, Dec 10 · in 2 days"), and every result and pick carries the same
-kind of tag (grey for what happened, green for today, blue for what's coming).
+1. **Predictions** (dark green band, "Predictions · NFL for Sun, Dec 6 ·
+   lottery for tonight"): what we think will happen. NFL games first, then
+   tonight's lottery picks.
+2. **Results** (grey band, muted cards, "Results · from last night"): what
+   already happened. The NFL recap, then last night's winning numbers with
+   how our picks matched, best match first.
+3. **Scoreboard**: every running record in one place, at the end.
+
+Wording keeps them apart: "Prediction" and "Our pick" only in part 1;
+"Result", "Final" and "How we did" only in part 2. A headline of up to 3
+lines at the top gives the most useful thing in each part. Each section has
+one short "how to read" sentence and ends with a "Next: ..." pointer. The
+longer explanations are in the footer, and the email ends with "Made with
+love (and math) by nickumia."
+
+| When | Part | Section |
+|---|---|---|
+| Two days before NFL games | Predictions | One table per game day: each game's kickoff, Vegas total, our total, our over/under lean and predicted score (best lean first); each starting QB's predicted yards with its range ("250 ±40") and touchdown passes with the chance of 2+; the 3 players per game most likely to score. Sunday's games go out Friday, Monday's Saturday, Thursday's Tuesday |
+| Mon, Wed, Sat | Predictions | Powerball: our pick for tonight, why each number, hot and overdue white balls, hot red balls |
+| Every day | Predictions | Florida evening picks (Fantasy 5, Pick 3, Pick 4), why each number, and the stats (hot lately and overdue; for Pick 3/4, each spot's hot and overdue digit) |
+| Morning after a game day | Results | Each final with its total vs. Vegas and our lean (✓/✗; pushes and no-lean games don't count), each QB's predicted vs. actual yards and touchdown passes, the touchdown picks that scored |
+| Every day | Results | Last night's winning numbers, one line per game (Powerball the morning after its drawing too), with our pick under it, matches in green |
+| Every day | Scoreboard | QBs in range, touchdown picks, QB touchdown passes, over/under leans, and each lottery game's picks vs. what random picks average |
+
+The subject starts with the same tag every day, so it's easy to filter and
+search for, and then names what's inside, predictions first, under about 60
+characters: `nickumia's Picks · NFL Sun: 12 games · NFL results`,
+`nickumia's Picks · Powerball tonight · lottery results`.
+
 If last night's numbers aren't posted by 5am, the email says so instead of
-showing an older draw as last night's.
-
-Each section opens with a "How to read this" line, and every stat shows its
-typical value ("a typical number: about 7 times"), so the email can be read
-without knowing statistics.
+showing an older draw as last night's. Every stat shows its typical value
+("a typical number: about 14 times"), so the email can be read without
+knowing statistics.
 
 ## Our picks
 
@@ -63,8 +80,8 @@ text (tables and inline styles only, since Gmail drops the rest), `sources.py`
 downloads the data, `lotto.py` and `nfl.py` do the math, and `luck.py` makes the picks. Standard library
 only (plus boto3, which the Lambda runtime includes).
 
-The email is about 65 KB at most (the Friday with Sunday's games). Gmail clips anything over
-about 102 KB, so each send logs its size.
+The email is about 70 KB at most (a Monday recapping a full Sunday). Gmail
+clips anything over about 102 KB, so each send logs its size.
 
 ## Data (all public, no keys)
 
@@ -75,13 +92,23 @@ about 102 KB, so each send logs its size.
 | NFL games, lines, box scores | ESPN's public site API | `dates=` is Eastern time |
 | NFL player stats by game | nflverse `stats_player_week_<season>.csv.gz` | Refreshed daily |
 
-## How the NFL guesses work
+## How the NFL predictions work
 
 - **Starting QB**: whoever started his team's last game.
 - **Passing yards**: 60% season average and 40% last 3 games, pulled toward
   the league average by 3 games' worth, times how the opponent's pass
   defense compares with the league. The range is ±0.67 of his usual
   game-to-game swing, about half of outcomes.
+- **QB touchdown passes**: the same blend and pull toward the league as the
+  yards, times how many touchdown passes the opponent allows, then the
+  chance of 2 or more (Poisson).
+- **Game total**: each team's points scored and allowed per game, 60%
+  season and 40% last 3 games, pulled toward the league average by 3 games.
+  Each side scores league average x its offense x the other side's defense,
+  plus 1 point for the home team. Final scores of every earlier week are
+  cached in the bucket (`nfl/scores/<season>.json`), so a run fetches only
+  the missing weeks. We lean over or under only when our total is 1.5+
+  points from Vegas's; otherwise "No lean".
 - **Touchdowns**: each player's touchdowns per game, blended with his share
   of the team's carries and targets over the last 4 games, scaled by the
   points Vegas expects his team to score, then turned into a chance of at
@@ -92,6 +119,16 @@ about 102 KB, so each send logs its size.
   scaled by `TD_CALIBRATION = 0.85`. After that, the picks were expected to
   produce 165.6 scorers and 163 scored. That was tuned on the same weeks, so
   the season record in the email is the real test.
+- **Game totals, replayed the same way** (129 games, closing lines from
+  ESPN): the leans were right 50 of 102 times (49%), with 27 games under
+  the 1.5-point gap. That's a coin flip; betting them at standard odds
+  needs 52.4%. Bigger gaps didn't help (3-5 points: 52%, 5+: 52%). Our
+  totals missed the real score by 11.1 points on average, Vegas's by 10.4.
+  So the leans are for fun, like the lottery picks, and the email says so.
+  In December they lean "over" a lot because Vegas sets lower lines in cold
+  weather than the season's scoring suggests.
+- **QB touchdown passes, replayed** (224 starts): predicted 344, actual 336;
+  2+ touchdown games expected 98, happened 97.
 
 ## Cost
 
@@ -115,20 +152,21 @@ To keep it there:
 
 ## Deploy
 
-Terraform runs in Terraform Cloud, workspace **`kamutiv/lottery`**, through
-`.github/workflows/infra.yml`, which plans on PRs and applies on main. One-time
-setup, before the first PR plan:
+Terraform runs in GitHub Actions through `.github/workflows/infra.yml`, which
+plans on PRs and applies on main, with state `lottery.tfstate` in the S3 state
+bucket (see `infra/README.md`). Setup:
 
-1. In TF Cloud, create the workspace `lottery` (CLI-driven) and set its
-   Terraform version to **1.17.3**.
-2. Attach the "AWS Credentials" variable set. Those keys need SES, Route 53
-   (record changes in the `setsunaya.com` zone), EventBridge Scheduler, Lambda,
-   IAM, S3 and CloudWatch Logs.
-3. Terraform variable `recipients` (HCL, **sensitive**), for example
+1. Its variables go in the secret `TFVARS_LOTTERY`. AWS access is CI's
+   apply role, so there's nothing else to set up.
+2. Terraform variable `recipients` (**sensitive**), for example
    `["someone@example.com"]`. You can add your own address to get a copy.
    The stack only looks the zone up and adds its own 3 DKIM records, so it
    doesn't conflict with `infra/site`, which manages the zone itself (see the
    domain migration guide). Mail goes out as `numbers@setsunaya.com`.
+3. Optional: Terraform variable `reply_to` (**sensitive**), the address a
+   reply goes to; it only reaches the Lambda's environment. Add it to the
+   `LOG_MASKS` repository secret too. Optional: `dmarc_rua`, an address for
+   DMARC reports. It's published in DNS, so use one meant for reports.
 4. If `setsunaya.com` is already an SES identity in this account, import it
    first: `terraform import aws_sesv2_email_identity.domain setsunaya.com`.
 
@@ -165,6 +203,25 @@ After the first apply:
   shows an address anyway, delete it:
   `gh api -X DELETE repos/<owner>/<repo>/actions/runs/<run id>/logs`.
 - DKIM for `setsunaya.com` usually verifies within an hour (up to 72 h).
+
+## How it's made trustworthy (and lands in the inbox)
+
+- **Sender name**: "nickumia's Picks" (`sender_name`), the same words as the
+  subject's tag (`SUBJECT_TAG` in `daily.py`).
+- **DKIM**: 3 CNAME records, so Gmail can check the mail really came from
+  setsunaya.com.
+- **Custom MAIL FROM** `mail.setsunaya.com` (an MX and an SPF TXT record):
+  SPF then matches the From domain, and Gmail stops showing "via
+  amazonses.com".
+- **DMARC** `_dmarc.setsunaya.com`, `p=none`: tells mail providers both
+  checks should pass, and never blocks anything. It's in this stack because
+  this is the only thing sending as setsunaya.com; `infra/site` owns the
+  zone but has no `_dmarc` record. Move it to `infra/site` if anything else
+  starts sending mail from the domain.
+- **Reply-To**: a reply reaches a real person, not a no-reply box.
+
+For the recipient, once: add `numbers@setsunaya.com` to contacts, and if the
+first email lands in spam, mark it "Not spam". Gmail learns from both.
 - Test without waiting for 5am:
   ```
   aws lambda invoke --function-name daily_numbers --cli-binary-format raw-in-base64-out \
@@ -192,8 +249,9 @@ of a game day saves guesses that the next day's preview will score.
 - If the Lambda fails outright, no email goes out and nothing alerts. Check
   the `/aws/lambda/daily_numbers` logs. A section that fails is listed at the
   bottom of the email instead.
-- NFL guesses go out two days early, so injuries and QB changes announced
-  after that are missed.
+- NFL predictions go out two days early, so injuries, QB changes and
+  weather announced after that are missed. That matters most for game
+  totals, which Vegas keeps adjusting until kickoff.
 - If last night's numbers post after 5am, that morning shows the previous
   draw (labelled as such) and scores the pick the next morning instead.
   If that starts happening (the Florida rebuild might not move with daylight
