@@ -51,17 +51,20 @@ def body(stack, plan, outcome):
     summary, errors, changes = summarize(plan)
     ok = outcome == "success"
     out = [marker, f"### {'✅' if ok else '❌'} Terraform plan: `{stack}`", ""]
-    if summary:
-        out.append(f"**{summary}**")
+    # Always visible: the summary line, and errors (a failed plan has no summary).
+    out.append(f"**{summary}**" if summary else "**No plan summary** (see errors / the run log)")
     if errors:
         out += ["", "**Errors:**"] + [f"- {e}" for e in errors[:10]]
+    # Everything else is collapsed.
+    out += ["", "<details><summary>Show plan</summary>", ""]
     if changes:
-        out += ["", "Changes (imports not listed):"]
+        out.append("Changes (imports not listed):")
         out += [f"- `{c}`" for c in changes[:MAX_CHANGES]]
         if len(changes) > MAX_CHANGES:
             out.append(f"- …and {len(changes) - MAX_CHANGES} more")
+        out.append("")
     full = plan if len(plan) <= MAX_PLAN else plan[:MAX_PLAN] + "\n\n… (cut; the full plan is in the run log)"
-    out += ["", "<details><summary>Full plan</summary>", "", "````text", full, "````", "</details>", ""]
+    out += ["````text", full, "````", "</details>", ""]
     sha = os.environ.get("SHA", "")[:7]
     out.append(f"<sub>Commit {sha} · [run]({os.environ.get('RUN_URL', '')}) · "
                "account ID, emails and secret values replaced with ***</sub>")
