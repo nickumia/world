@@ -148,6 +148,9 @@ jobs:
           while IFS= read -r v; do
             echo "::add-mask::$v"
           done < "$RUNNER_TEMP/masks.txt"
+          # A stack without variables gets no tfvars file (its secret, if any,
+          # only feeds the masks above).
+          [ -f variables.tf ] || exit 0
           name=$(tr 'a-z-' 'A-Z_' <<<"$STACK")
           value="${!name:-}"
           if [ -z "$value" ]; then
