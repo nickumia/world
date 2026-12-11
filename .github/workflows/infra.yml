@@ -139,6 +139,15 @@ jobs:
           LOTTERY: ${{ secrets.TFVARS_LOTTERY }}
           SITE: ${{ secrets.TFVARS_SITE }}
         run: |
+          # Mask every stack's values, not only this one's: stacks look up
+          # each other's resources (lottery reads the site's zone, for one).
+          # The plan comment redacts the same list ($RUNNER_TEMP/masks.txt).
+          umask 077
+          printf '%s\n' "$LIFEGROWTH" "$EMAIL_QUERY" "$LOTTERY" "$SITE" \
+            | { grep -oE '"[^"]+"' || true; } | tr -d '"' | sort -u > "$RUNNER_TEMP/masks.txt"
+          while IFS= read -r v; do
+            echo "::add-mask::$v"
+          done < "$RUNNER_TEMP/masks.txt"
           name=$(tr 'a-z-' 'A-Z_' <<<"$STACK")
           value="${!name:-}"
           if [ -z "$value" ]; then
@@ -147,10 +156,7 @@ jobs:
             fi
             exit 0
           fi
-          grep -oE '"[^"]+"' <<<"$value" | tr -d '"' | while IFS= read -r v; do
-            echo "::add-mask::$v"
-          done
-          (umask 077; printf '%s\n' "$value" > ci.auto.tfvars)
+          printf '%s\n' "$value" > ci.auto.tfvars
 
       - name: aws credentials
         uses: aws-actions/configure-aws-credentials@v5
@@ -211,7 +217,7 @@ jobs:
           SHA: ${{ github.event.pull_request.head.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           GITHUB_TOKEN: ${{ github.token }}
-          TFVARS_FILE: ci.auto.tfvars
+          MASKS_FILE: ${{ runner.temp }}/masks.txt
           AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
           LOG_MASKS: ${{ secrets.LOG_MASKS }}
         run: python3 "$GITHUB_WORKSPACE/.github/scripts/plan_comment.py"

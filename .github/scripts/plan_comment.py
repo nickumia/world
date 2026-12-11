@@ -7,7 +7,7 @@ redacted here too, plus anything that looks like an account ID or an email.
 
 Env: STACK, PLAN_FILE, PLAN_OUTCOME, PR_NUMBER, GITHUB_TOKEN,
 GITHUB_REPOSITORY, RUN_URL, SHA, and the mask sources AWS_ACCOUNT_ID,
-LOG_MASKS, TFVARS_FILE (ci.auto.tfvars, may be missing).
+LOG_MASKS, MASKS_FILE (every stack's tfvars values, from the tfvars step).
 """
 import json
 import os
@@ -21,9 +21,9 @@ MAX_CHANGES = 40
 def masks():
     values = [os.environ.get("AWS_ACCOUNT_ID", "")]
     values += os.environ.get("LOG_MASKS", "").splitlines()
-    path = os.environ.get("TFVARS_FILE", "")
+    path = os.environ.get("MASKS_FILE", "")   # every stack's tfvars values, one per line
     if path and os.path.exists(path):
-        values += re.findall(r'"([^"]+)"', open(path).read())
+        values += open(path).read().splitlines()
     values = {v.strip() for v in values if v.strip()}
     return sorted(values, key=len, reverse=True)   # longest first
 
