@@ -1,0 +1,13 @@
+# Template for the TFVARS_EMAIL_QUERY repository secret (infra/README.md).
+# Fill in, paste the whole thing as the secret's value. Never commit the
+# filled-in copy (infra/**/*.tfvars is gitignored for a local one).
+
+# Same Web OAuth client ID as lifegrowth.
+google_client_id = "000000000000-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com"
+
+# Accounts that may manage talks and read the lists.
+allowed_emails = ["you@example.com"]
+
+# Optional, defaults shown:
+# throttle_rate  = 10
+# throttle_burst = 50

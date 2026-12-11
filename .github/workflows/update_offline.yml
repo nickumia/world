@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write   # GitHub's OIDC token, exchanged for the deploy role (#179)
 
 concurrency:
   group: deploy-${{ github.ref }}
@@ -43,22 +44,24 @@ jobs:
           EMAIL_QUERY_ENDPOINT: ${{ vars.EMAIL_QUERY_ENDPOINT }}
         run: npm run build
 
+      # One-hour session as setsuna-site-deploy (infra/bootstrap), which only
+      # trusts main and may only upload. Branches build but never deploy.
       - name: Configure AWS credentials
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: aws-actions/configure-aws-credentials@v5
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/setsuna-site-deploy
+          role-session-name: site-deploy-${{ github.run_id }}
           aws-region: us-east-1
 
       - name: Upload
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: ./scripts/deploy.sh
 
       # Nutrition knowledge (content/nutrition/, validated during the build)
       # goes to the PRIVATE tracker bucket, never the public site bucket.
       - name: Upload nutrition knowledge
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: >
           aws s3 cp build/nutrition_knowledge.json
           s3://kamutiv-life-tracker-data/nutrition_knowledge.json
