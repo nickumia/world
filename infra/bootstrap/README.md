@@ -24,20 +24,27 @@ AWS_PROFILE=<admin profile> infra/bootstrap/bootstrap.sh
    `TFVARS_EMAIL_QUERY`, `TFVARS_LOTTERY`, `TFVARS_SITE` (see
    [../README.md](../README.md#variables)), with the values from each Terraform
    Cloud workspace's Variables page.
-3. In Terraform Cloud, lock all four workspaces (Settings → Locking), so
-   nothing applies there any more.
-4. For each stack: `AWS_PROFILE=<admin> infra/bootstrap/migrate-state.sh <stack>`
-   (`lifegrowth`, `email-query`, `lottery`, `site`). Copies are kept in
-   `~/tfstate-backup-<date>/`.
-5. Open the pull request. CI plans all four stacks with the new roles: each
-   should say **No changes**. Anything else: stop and look before merging.
-6. Merge. Applies run (no changes), and the site deploys with
-   `setsuna-site-deploy`.
-7. Clean up, once both have run green:
+3. Terraform Cloud was down for days, so instead of copying its states
+   (`migrate-state.sh`, which needs it reachable), each stack got an
+   `imports.tf` and a `.first-apply` marker: the first CI run builds a fresh
+   S3 state by importing what exists. Expected first plans (checked locally):
+
+   | Stack | Import | Add | Change | Destroy | Why the add/change |
+   |---|---|---|---|---|---|
+   | lifegrowth | 53 | 3 | 5 | 1 | members table + policy (#185, never applied); lambda env + python3.15; API redeploy (replaces the deployment); tags |
+   | email-query | 14 | 1 | 1 | 0 | new ticket secret (not imported: its ID is the secret) and the lambda env using it |
+   | lottery | 16 | 3 | 2 | 0 | MAIL FROM MX/SPF + DMARC records and lambda env (#180, never applied) |
+   | site | 19 | 1 | 6 | 0 | certificate validation (can't be imported, changes nothing); Terraform-only flags |
+
+   Anything else in the PR's plans: stop and look before merging.
+4. Merge. Applies run, and the site deploys with `setsuna-site-deploy`.
+5. Follow-up PR: delete each stack's `imports.tf` and `.first-apply`. Its
+   plans should say **No changes**.
+6. Clean up, once all of that has run green:
    - GitHub secrets: delete `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
      `TF_API_TOKEN`.
    - IAM: deactivate the access keys those secrets and Terraform Cloud's
      "AWS Credentials" variable set used (check "last used" first); delete
      them a week later.
-   - Terraform Cloud: delete the variable set, then the four workspaces (the
-     backups and the bucket's versions hold the history).
+   - Terraform Cloud, if it ever comes back: delete the variable set, then the
+     four workspaces.
