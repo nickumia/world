@@ -11,7 +11,7 @@ variable "google_client_id" {
 }
 
 variable "allowed_emails" {
-  description = "Owner Google accounts: full access to every tool. Invited members live in the users table instead. Set in the TF Cloud workspace, not in the repo."
+  description = "Owner Google accounts: full access to every tool. Invited members live in the users table instead. Set in the TFVARS_LIFEGROWTH secret, not in the repo."
   type        = list(string)
   sensitive   = true
 

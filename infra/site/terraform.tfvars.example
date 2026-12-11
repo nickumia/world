@@ -1,0 +1,14 @@
+# Template for the TFVARS_SITE repository secret (infra/README.md).
+# Fill in, paste the whole thing as the secret's value. Never commit the
+# filled-in copy (infra/**/*.tfvars is gitignored for a local one).
+# IDs stay out of the repo because CI logs are public (they're masked there).
+
+# Route 53 > Hosted zones > Hosted zone ID
+kamutiv_zone_id   = "Z0000000000000000000"
+setsunaya_zone_id = "Z0000000000000000000"
+
+# CloudFront > Distributions > ID (starts with E)
+distribution_id = "E00000000000000"
+
+# ACM (us-east-1) > the current kamutiv.com certificate's ARN
+certificate_arn = "arn:aws:acm:us-east-1:000000000000:certificate/00000000-0000-0000-0000-000000000000"

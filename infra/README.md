@@ -45,7 +45,7 @@ A stack's Terraform variables live in one repository secret,
 | `TFVARS_LOTTERY` | `recipients`, optional `reply_to`, `dmarc_rua` |
 | `TFVARS_SITE` | `kamutiv_zone_id`, `setsunaya_zone_id`, `distribution_id`, `certificate_arn` |
 
-For example:
+Each stack has a `terraform.tfvars.example` to fill in and paste as the secret. For example:
 
 ```hcl
 google_client_id = "1234-abc.apps.googleusercontent.com"

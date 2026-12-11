@@ -1,5 +1,5 @@
 variable "recipients" {
-  description = "Who gets the email. Set in the TF Cloud workspace (HCL, sensitive), never in the repo."
+  description = "Who gets the email. Set in the TFVARS_LOTTERY secret, never in the repo."
   type        = list(string)
   sensitive   = true
 
@@ -22,7 +22,7 @@ variable "sender_name" {
 }
 
 variable "reply_to" {
-  description = "Where a reply goes. Set in the TF Cloud workspace (sensitive), never in the repo; also add it to the LOG_MASKS repo secret."
+  description = "Where a reply goes. Set in the TFVARS_LOTTERY secret, never in the repo; also add it to the LOG_MASKS repo secret."
   type        = string
   default     = ""
   sensitive   = true
