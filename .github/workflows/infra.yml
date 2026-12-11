@@ -28,7 +28,7 @@ permissions:
   id-token: write   # GitHub's OIDC token, exchanged for the AWS role
 
 env:
-  TF_STATE_BUCKET: setsunaya-terraform-state   # same as every backend "s3" block
+  TF_STATE_BUCKET: setsuna-terraform-state   # same as every backend "s3" block
   AWS_REGION: us-east-1
 
 jobs:
@@ -152,7 +152,7 @@ jobs:
       - name: aws credentials
         uses: aws-actions/configure-aws-credentials@v5
         with:
-          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && 'github-terraform-apply' || 'github-terraform-plan' }}
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && 'setsuna-terraform-apply' || 'setsuna-terraform-plan' }}
           role-session-name: tf-${{ matrix.stack }}-${{ github.run_id }}
           aws-region: ${{ env.AWS_REGION }}
 

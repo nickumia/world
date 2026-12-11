@@ -1,7 +1,7 @@
 # infra/
 
 Each folder with a `versions.tf` is a Terraform stack, with its own state file
-in the private S3 bucket `setsunaya-terraform-state` (us-east-1):
+in the private S3 bucket `setsuna-terraform-state` (us-east-1):
 
 | Stack | State key | What |
 |---|---|---|
@@ -17,11 +17,11 @@ in the private S3 bucket `setsunaya-terraform-state` (us-east-1):
 stack. Nothing stores AWS keys: each job gets a one-hour role session through
 GitHub's OIDC token (#179).
 
-- **Pull request:** `terraform plan` as `github-terraform-plan`. That role can
+- **Pull request:** `terraform plan` as `setsuna-terraform-plan`. That role can
   read every resource's settings but no data (no S3 objects except state, no
   DynamoDB items, no logs). Plans don't lock.
 - **Push to `main`** (or a manual run on `main`): `terraform apply` as
-  `github-terraform-apply` (admin, but it can't change the bootstrap roles,
+  `setsuna-terraform-apply` (admin, but it can't change the bootstrap roles,
   the state bucket's settings or old versions, or create access keys).
 - Locking is S3's own lock file (`use_lockfile`), so two applies of one stack
   can't overlap; infra.yml also queues applies per stack.
@@ -60,9 +60,9 @@ Values that could show up any other way still go in `LOG_MASKS`.
 The bucket is versioned: every apply keeps the state before it for a year.
 
 ```bash
-aws s3api list-object-versions --bucket setsunaya-terraform-state --prefix lifegrowth.tfstate \
+aws s3api list-object-versions --bucket setsuna-terraform-state --prefix lifegrowth.tfstate \
   --query 'Versions[].[VersionId,LastModified,IsLatest]' --output table
-aws s3api get-object --bucket setsunaya-terraform-state --key lifegrowth.tfstate \
+aws s3api get-object --bucket setsuna-terraform-state --key lifegrowth.tfstate \
   --version-id <id> old.tfstate
 ```
 

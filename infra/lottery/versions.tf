@@ -16,7 +16,7 @@ terraform {
   # State in S3 (#179); infra/bootstrap creates the bucket. Versioned, so
   # every older state stays recoverable.
   backend "s3" {
-    bucket       = "setsunaya-terraform-state"
+    bucket       = "setsuna-terraform-state"
     key          = "lottery.tfstate"
     region       = "us-east-1"
     encrypt      = true

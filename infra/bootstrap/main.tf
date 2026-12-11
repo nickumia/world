@@ -1,8 +1,8 @@
 # Terraform state bucket, GitHub Actions OIDC, and the three roles CI assumes
 # instead of static keys (#179):
-#   github-terraform-plan   pull requests: read-only plans
-#   github-terraform-apply  main only: applies
-#   github-site-deploy      main only: upload the built site
+#   setsuna-terraform-plan   pull requests: read-only plans
+#   setsuna-terraform-apply  main only: applies
+#   setsuna-site-deploy      main only: upload the built site
 # GitHub tokens last an hour and nothing has to be stored or rotated.
 
 locals {
@@ -136,7 +136,7 @@ data "aws_iam_policy_document" "trust" {
 # Plans run with -lock=false, so it never writes to the state bucket.
 
 resource "aws_iam_role" "plan" {
-  name                 = "github-terraform-plan"
+  name                 = "setsuna-terraform-plan"
   description          = "GitHub Actions: Terraform plans on pull requests (${var.github_repo})"
   assume_role_policy   = data.aws_iam_policy_document.trust["plan"].json
   max_session_duration = 3600
@@ -182,7 +182,7 @@ resource "aws_iam_role_policy" "plan_no_data" {
 # provider, the state bucket's settings and old versions) or mint static keys.
 
 resource "aws_iam_role" "apply" {
-  name                 = "github-terraform-apply"
+  name                 = "setsuna-terraform-apply"
   description          = "GitHub Actions: Terraform applies from main (${var.github_repo})"
   assume_role_policy   = data.aws_iam_policy_document.trust["apply"].json
   max_session_duration = 3600
@@ -208,7 +208,8 @@ resource "aws_iam_role_policy" "apply_guard" {
           "iam:AttachRolePolicy", "iam:DetachRolePolicy",
           "iam:PutRolePermissionsBoundary", "iam:DeleteRolePermissionsBoundary",
         ]
-        Resource = "arn:aws:iam::*:role/github-*"
+        # Exactly these three: other setsuna-* roles belong to the stacks.
+        Resource = [aws_iam_role.plan.arn, aws_iam_role.apply.arn, aws_iam_role.deploy.arn]
       },
       {
         Sid    = "OIDCProvider"
@@ -256,7 +257,7 @@ resource "aws_iam_role_policy" "apply_guard" {
 # and the one knowledge file in the private bucket.
 
 resource "aws_iam_role" "deploy" {
-  name                 = "github-site-deploy"
+  name                 = "setsuna-site-deploy"
   description          = "GitHub Actions: site upload from main (${var.github_repo})"
   assume_role_policy   = data.aws_iam_policy_document.trust["deploy"].json
   max_session_duration = 3600

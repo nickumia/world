@@ -1,7 +1,7 @@
 variable "state_bucket" {
   description = "S3 bucket for every stack's Terraform state. Must match the backend blocks."
   type        = string
-  default     = "setsunaya-terraform-state"
+  default     = "setsuna-terraform-state"
 }
 
 variable "github_repo" {

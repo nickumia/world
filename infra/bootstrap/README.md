@@ -1,13 +1,13 @@
 # bootstrap
 
-The state bucket (`setsunaya-terraform-state`), GitHub's OIDC provider, and the
+The state bucket (`setsuna-terraform-state`), GitHub's OIDC provider, and the
 three roles CI assumes (#179):
 
 | Role | Who can assume it | Can do |
 |---|---|---|
-| `github-terraform-plan` | pull requests in this repo | read settings, read state; no data |
-| `github-terraform-apply` | `main` only | admin, except changing this stack or creating access keys |
-| `github-site-deploy` | `main` only | upload to the site bucket, plus `nutrition_knowledge.json` |
+| `setsuna-terraform-plan` | pull requests in this repo | read settings, read state; no data |
+| `setsuna-terraform-apply` | `main` only | admin, except changing this stack or creating access keys |
+| `setsuna-site-deploy` | `main` only | upload to the site bucket, plus `nutrition_knowledge.json` |
 
 CI never applies this stack (infra.yml skips it), so it can't widen its own
 access. Apply it by hand, with admin credentials, whenever it changes:
@@ -32,7 +32,7 @@ AWS_PROFILE=<admin profile> infra/bootstrap/bootstrap.sh
 5. Open the pull request. CI plans all four stacks with the new roles: each
    should say **No changes**. Anything else: stop and look before merging.
 6. Merge. Applies run (no changes), and the site deploys with
-   `github-site-deploy`.
+   `setsuna-site-deploy`.
 7. Clean up, once both have run green:
    - GitHub secrets: delete `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
      `TF_API_TOKEN`.

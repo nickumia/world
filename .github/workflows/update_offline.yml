@@ -44,13 +44,13 @@ jobs:
           EMAIL_QUERY_ENDPOINT: ${{ vars.EMAIL_QUERY_ENDPOINT }}
         run: npm run build
 
-      # One-hour session as github-site-deploy (infra/bootstrap), which only
+      # One-hour session as setsuna-site-deploy (infra/bootstrap), which only
       # trusts main and may only upload. Branches build but never deploy.
       - name: Configure AWS credentials
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: aws-actions/configure-aws-credentials@v5
         with:
-          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/github-site-deploy
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/setsuna-site-deploy
           role-session-name: site-deploy-${{ github.run_id }}
           aws-region: us-east-1
 

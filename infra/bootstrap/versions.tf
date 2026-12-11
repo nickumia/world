@@ -12,7 +12,7 @@ terraform {
   # and then moves it here (see bootstrap.sh). CI never runs this stack: it
   # is applied by hand with admin access (infra.yml skips it).
   backend "s3" {
-    bucket       = "setsunaya-terraform-state"
+    bucket       = "setsuna-terraform-state"
     key          = "bootstrap.tfstate"
     region       = "us-east-1"
     encrypt      = true
