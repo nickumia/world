@@ -8,6 +8,13 @@ night's winning numbers with how our picks matched. Then a scoreboard.
 Lambda: EventBridge Scheduler invokes lambda_handler every morning.
 Event fields (all optional): "date": "YYYY-MM-DD", "force": true (send even if
 that date already went out), "dry_run": true (build, don't send or save).
+One-off notes, sent by hand (send-note.sh): "note": "text" (blank lines split
+paragraphs) with optional "subject"; alone it's a short email of just the
+note, and with "with_daily": true it goes on top of that day's email, which
+is sent again to everyone.
+
+Local preview, no AWS needed:
+    python3 daily.py --date 2026-12-13   # writes .dev-data/preview.html
 """
 import concurrent.futures
 import datetime as dt
@@ -694,9 +701,38 @@ def build(today, store, dry_run=False):
     return subject, headline, parts, problems
 
 
-def render(subject, headline, parts):
-    return (layout.render_text(subject, headline, parts, FOOTER, SIGNOFF),
-            layout.render_html(subject, headline, parts, FOOTER, SIGNOFF))
+def render(subject, headline, parts, footer=FOOTER):
+    return (layout.render_text(subject, headline, parts, footer, SIGNOFF),
+            layout.render_html(subject, headline, parts, footer, SIGNOFF))
+
+
+def note_part(text, title):
+    paras = [" ".join(p.split()) for p in str(text).split("\n\n") if p.strip()]
+    if not paras:
+        raise ValueError("the note is empty")
+    return {"kind": "note", "label": "A note from nickumia",
+            "sections": [{"title": title, "blocks": [{"t": "para", "text": p} for p in paras]}]}
+
+
+def send_note(event, today, store, dry_run):
+    """A one-off message (see the event fields at the top). Never touches the
+    daily sent/ marker, so it can't stop or repeat the 5am email."""
+    title = (event.get("subject") or "").strip()
+    if event.get("with_daily"):
+        subject, headline, parts, problems = build(today, store, dry_run)
+        parts = [note_part(event["note"], title or "Before today's numbers")] + parts
+        footer = FOOTER
+    else:
+        subject, headline, problems = f"{SUBJECT_TAG} · {title or 'A quick note'}", [], []
+        parts, footer = [note_part(event["note"], title or "A quick note")], []
+    text, html_body = render(subject, headline, parts, footer)
+    if dry_run:
+        return {"subject": subject, "from": sender(), "text": text, "problems": problems}
+    sent_now, failed = send(subject, text, html_body)
+    log.info("sent note %r to %d, failed %d", subject, len(sent_now), len(failed))
+    if failed:
+        raise RuntimeError(f"{len(failed)} recipient(s) failed: {', '.join(failed)}")
+    return {"sent": True, "subject": subject, "problems": problems}
 
 
 def recipient_key(address):
@@ -747,6 +783,8 @@ def lambda_handler(event, context):
     today = dt.date.fromisoformat(event["date"]) if event.get("date") else dt.datetime.now(EASTERN).date()
     dry_run = bool(event.get("dry_run"))
     store = Store(bucket=os.environ["BUCKET"])
+    if event.get("note"):
+        return send_note(event, today, store, dry_run)
     marker = f"sent/{today}.json"
     # Who already has today's email, so a retry only goes to the rest.
     done = [] if event.get("force") else (store.get(marker) or {}).get("done", [])
