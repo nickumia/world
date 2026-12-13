@@ -7,19 +7,27 @@
     <title>Checklist</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        /* Fresh = recently done. Nothing here signals "late": open items
-           just sort higher. */
+        /* Open items (due, and every one-off on top) carry the warm gold: ring,
+           full bar and an edge, so they're the ones that catch the eye. Items
+           waiting for their next cycle stay quiet in gray. Green is only for the
+           moment of checking off. Nothing turns red. */
         :root { --fresh: #6fae78; --fresh-bg: #edf6ee;
+                --open: #c89b45; --open-bg: #fdf8ee; --waiting: #d6d0c6;
                 --sand: #c7a97b; --page: #faf7f2;
                 --obe: #8a83bd; --obe-bg: #f2f0fa; }
         body { background: var(--page); }
         .card { background: #fff; border: 1px solid #ece6dc; border-radius: .75rem; }
         .row { display: flex; align-items: center; gap: .85rem; padding: .8rem 1rem; transition: background .5s; }
         .row + .row { border-top: 1px solid #f1ece4; }
+        .row.ready, #once .row { background: var(--open-bg); box-shadow: inset 3px 0 0 var(--open); }
+        .row.ready .check, #once .row .check { border-color: var(--open); }
+        .card > .row:first-child { border-top-left-radius: calc(.75rem - 1px); border-top-right-radius: calc(.75rem - 1px); }
+        .card > .row:last-child { border-bottom-left-radius: calc(.75rem - 1px); border-bottom-right-radius: calc(.75rem - 1px); }
+        #once .row .text-red-700 { color: #9a5f12; font-weight: 600; }   /* overdue: deep amber, not red */
         .row.flash { background: var(--fresh-bg); }
         .row .bar { height: 3px; border-radius: 3px; background: #f1ece4; overflow: hidden; margin-top: .4rem; max-width: 12rem; }
-        .row .bar span { display: block; height: 100%; background: var(--sand); opacity: .55; border-radius: 3px; }
-        .row.fresh .bar span { background: var(--fresh); opacity: .7; }
+        .row .bar span { display: block; height: 100%; background: var(--open); border-radius: 3px; }
+        .row.fresh .bar span { background: var(--waiting); }
         /* The check-off button: an empty ring that fills and pops. */
         .check { position: relative; flex: none; width: 2.1rem; height: 2.1rem; border-radius: 999px;
                  border: 2px solid #d8cfc1; background: #fff; display: grid; place-items: center;
@@ -27,7 +35,7 @@
         .check:hover { border-color: var(--fresh); }
         .check svg { width: 1.1rem; height: 1.1rem; stroke: #fff; stroke-width: 3; fill: none;
                      stroke-dasharray: 24; stroke-dashoffset: 24; transition: stroke-dashoffset .35s .1s; }
-        .row.fresh .check { border-color: var(--fresh); }
+        .row.fresh .check { border-color: var(--waiting); }
         .check.on { background: var(--fresh); border-color: var(--fresh); }
         .check.on svg { stroke-dashoffset: 0; }
         .check.pop { animation: pop .45s ease-out; }
