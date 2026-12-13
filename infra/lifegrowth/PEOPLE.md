@@ -2,7 +2,10 @@
 
 How to let someone else use the private tools (nutrition, checklist), and
 how sharing checklist items with them works. Run the commands from the repo
-root with AWS credentials for the account (`AWS_PROFILE=...`).
+root with AWS credentials for the account (`AWS_PROFILE=...`, a profile that
+can write the `life-tracker-users` table) and `boto3` installed
+(`python3 -m pip install --user boto3 "botocore[crt]"`; the crt extra is what
+`aws login` credentials need). The script uses us-east-1 by itself.
 
 ## Who can use what
 
@@ -25,11 +28,10 @@ root with AWS credentials for the account (`AWS_PROFILE=...`).
 
    Running `add` again for the same email updates their name or tools.
 
-2. **Let them sign in with Google.** While the OAuth consent screen is in
-   *Testing* mode (fine for up to 100 people), add their email as a test
-   user: Google Cloud Console → APIs & Services → OAuth consent screen →
-   Audience → Test users. Publishing the consent screen, so that anyone can
-   be invited without this step, is tracked in #188.
+2. **That's it on Google's side.** The OAuth consent screen is published
+   (not in *Testing* mode), so any Google account can get through Google's
+   sign-in. The invite list above is what decides who gets in: anyone not
+   on it is told their account isn't allowed.
 
 3. **They sign in** on `/nutrition` or `/checklist`. The first sign-in ties
    the invite to their Google account. After that, a different account using

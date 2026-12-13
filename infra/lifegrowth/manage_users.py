@@ -20,11 +20,14 @@ with no email):
 `restore` copies that version back as the current file; the version it
 replaces stays in the history, so a restore can be undone the same way.
 
-The person also has to be a test user on the Google OAuth consent screen while
-it's in "Testing" mode. Changes reach a warm lambda within ~60 s.
+The Google OAuth consent screen is published, so any Google account gets
+through Google's sign-in; this invite list is what lets someone in. Changes
+reach a warm lambda within ~60 s. Everything is in us-east-1 (set AWS_REGION
+to override); a profile's own default region is ignored.
 """
 import argparse
 import json
+import os
 import sys
 from datetime import datetime, timezone
 
@@ -35,6 +38,7 @@ TABLE = 'life-tracker-users'
 BUCKET = 'kamutiv-life-tracker-data'
 FILE = 'users/{}/nutrition.json'
 TOOLS = ('nutrition', 'checklist', 'energy', 'tracker')
+REGION = os.environ.get('AWS_REGION') or 'us-east-1'   # where the lambda, table and bucket live
 
 
 def main():
@@ -55,7 +59,7 @@ def main():
     rs.add_argument('who')
     rs.add_argument('version_id')
     args = ap.parse_args()
-    table = boto3.resource('dynamodb').Table(TABLE)
+    table = boto3.resource('dynamodb', region_name=REGION).Table(TABLE)
 
     if args.cmd in ('files', 'versions', 'restore'):
         return data_command(args, table)
@@ -104,7 +108,7 @@ def account_id(who, table):
 
 
 def data_command(args, table):
-    s3 = boto3.client('s3')
+    s3 = boto3.client('s3', region_name=REGION)
     if args.cmd == 'files':
         by_sub = {it['sub']: it['email'] for it in table.scan().get('Items', []) if it.get('sub')}
         for page in s3.get_paginator('list_objects_v2').paginate(Bucket=BUCKET, Prefix='users/'):
