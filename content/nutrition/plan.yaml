@@ -309,6 +309,20 @@ items:
       - Potatoes are high oxalate: logged as an estimate ~12 mg/oz (~48 mg for a medium), more for skin-on fries. Eat with cheese or milk, and on fries days go easy on tofu / hash browns.
       - The upside: a medium is ~650 mg potassium, one of the bigger potassium sources on the list.
 
+  - id: cinnaholic-old-skool
+    name: Cinnaholic Old Skool cinnamon roll
+    unit: roll
+    serving: "1 frosted roll (~5 oz)"
+    tip: "A big treat: nearly the whole day's added-sugar cap in one roll."
+    default_servings: 1
+    section: Carbs
+    order: 58
+    nutrients: { calories_kcal: 730, protein_g: 8, sodium_mg: 600, sugar_g: 50, added_sugar_g: 48, fiber_g: 2, potassium_mg: 150, calcium_mg: 30, magnesium_mg: 20, oxalate_mg: 25, oxalate_max_mg: 45 }
+    notes: |-
+      Cinnaholic (100% plant-based, so no dairy or eggs). Their published nutrition table has no "Old Skool" row; the closest is "Cinnamon roll w/vanilla frosting": 730 kcal, 28 g fat, 600 mg sodium, 109 g carbs, 8 g protein (cinnaholic.com/ingredients). For comparison: plain roll, no frosting, 470 kcal / 410 mg sodium / 78 g carbs / 7 g protein; a 2 oz side of frosting 260 kcal / 190 mg sodium / 31 g carbs.
+      Estimates (not published): sugar ~50 g (frosting is nearly all sugar, plus the sweetened dough and cinnamon-sugar filling; scaled from similar rolls), almost all added (48 g). Fiber, potassium, calcium and magnesium are small estimates for ~100 g of white flour.
+      Oxalate is an estimate: cinnamon is high in oxalate by weight, but a roll's filling holds well under a teaspoon, plus wheat flour; logged ~25 mg, worst case 45 mg.
+
   - id: frozen-mango
     name: Frozen mango
     unit: cup
@@ -500,6 +514,21 @@ items:
       - Citrate: citric acid + citron are the same stone-inhibiting citrate as lemon, a small plus.
       - Sugar: listed last among the actives, so a trace (logged 0.2 g).
       - Vitamin C (amla) and calcium (filler) are too small per dose to count.
+
+  - id: magnesium
+    name: Magnesium (oxide + citrate)
+    unit: capsule
+    serving: "1 capsule = 500 mg magnesium (label serving)"
+    tip: "500 mg is above the 350 mg/day supplement limit; loose stools mean too much."
+    default_servings: 1
+    section: Supplements
+    order: 82
+    nutrients: { magnesium_mg: 500 }
+    notes: |-
+      Nobi Nutrition magnesium, per capsule: 500 mg magnesium (as magnesium oxide and magnesium citrate), 119% DV. Other ingredients: hypromellose (plant-based capsule), magnesium stearate, silicon dioxide, microcrystalline cellulose. Free of gluten, dairy and soy.
+      The label doesn't split oxide vs citrate. Oxide packs the most magnesium per capsule but is the least absorbed form, so the body takes up much less than 500 mg; logged at the label amount.
+      The upper limit for magnesium from supplements is 350 mg/day for adults (food magnesium doesn't count toward it); the usual first sign of too much is loose stools. Taking it with a meal is gentler.
+      Magnesium binds oxalate in the gut and citrate is a natural stone inhibitor, so it's best taken with meals.
 
   # ---- pizza (whole slice: crust + sauce + cheese; 1/8 of a 14" hand-tossed pie)
   - id: pizza-light
