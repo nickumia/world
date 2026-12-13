@@ -107,13 +107,26 @@
     var frame = document.getElementById('oyl-map');
     var current = null;
     var previews = {};
+    // On phones the panel sits above the map. While the map's slider is
+    // driving, every day it passes re-renders the panel (and its preview
+    // loads in later), which would push the slider out from under the
+    // finger; so the page scrolls by however much the map moved.
+    var stacked = matchMedia('(max-width: 800px)');
+    var pinMap = false;
+    function keepMap(fn) {
+      if (!pinMap || !stacked.matches) return fn();
+      var top = frame.getBoundingClientRect().top;
+      fn();
+      var moved = frame.getBoundingClientRect().top - top;
+      if (moved) scrollBy(0, moved);
+    }
 
     // Opening of a posted reflection: its first paragraphs as text (no
     // video embeds; the panel already shows those), cut at ~450 chars.
     function loadPreview(x) {
       var box = document.getElementById('oyl-preview');
       if (!box) return;
-      function show(html) { if (current === x) box.innerHTML = html; }
+      function show(html) { if (current === x) keepMap(function () { box.innerHTML = html; }); }
       if (previews[x.day]) return show(previews[x.day]);
       fetch('/spiritualtech/' + x.day)
         .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
@@ -176,6 +189,7 @@
       var t = e.target.closest('[data-date],[data-step]');
       if (!t) return;
       e.preventDefault();
+      pinMap = false;
       if (t.dataset.date) select(byDate[t.dataset.date]);
       else step(Number(t.dataset.step));
     });
@@ -183,10 +197,14 @@
       var n = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[e.key];
       if (!n) return;
       e.preventDefault();
+      pinMap = false;
       step(n);
     });
     addEventListener('message', function (e) {
-      if (e.origin === location.origin && e.data && e.data.type === 'oyl-select' && byDate[e.data.date]) select(byDate[e.data.date], true);
+      if (e.origin === location.origin && e.data && e.data.type === 'oyl-select' && byDate[e.data.date]) {
+        pinMap = true;
+        keepMap(function () { select(byDate[e.data.date], true); });
+      }
     });
 
     select(initial, true);
