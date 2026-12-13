@@ -765,6 +765,12 @@ def handle_nutrition(event, headers, user):
 #          was checked off here (starting point for new items)
 #   done: completion timestamps (UTC ISO), oldest first
 #   archived: hidden from the main list until unarchived
+# Optional, and left off the item when empty:
+#   space: id of a space (see SPACES below); the item then shows only there
+#   code: short label like "A1", unique within its list (a space or the main list)
+#   status: one-offs only, in_progress or waiting (to do = no status);
+#           waiting_on: who or what it waits on. Done and OBE clear both.
+#   links: [{label, url}], http(s) only, at most MAX_LINKS
 # Timestamps are UTC so they can later be lined up with energy check-ins.
 # The page works out what's due in local calendar days.
 # ---------------------------------------------------------------------------
@@ -809,7 +815,8 @@ def inbox_key(email):
 
 def _checklist_doc(raw):
     raw = raw if isinstance(raw, dict) else {}
-    return {'version': 2, 'items': raw.get('items', []), 'metadata': raw.get('metadata', {})}
+    return {'version': 2, 'items': raw.get('items', []), 'spaces': raw.get('spaces', []),
+            'metadata': raw.get('metadata', {})}
 
 
 def load_checklist(user):
@@ -974,6 +981,162 @@ def clean_item_fields(item):
     }
 
 
+# Spaces: a separate list inside the same checklist, for a body of work that
+# would distract from everyday items (e.g. a company). The main list shows each
+# space as one row; opening it shows only its items. Everything else (items,
+# recurrence, check-offs, OBE, sharing, history) is the same code as before:
+# an item simply carries `space`. doc['spaces'] holds
+#   {id, name, description, links, archived, created_at}
+MAX_LINKS = 10
+MAX_IMPORT = 200
+STATUSES = ('in_progress', 'waiting')
+CODE_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9.\-]{0,11}$')
+ITEM_EXTRAS = ('space', 'code', 'status', 'waiting_on', 'links')
+
+
+def clean_links(links):
+    if links is None:
+        return []
+    if not isinstance(links, list):
+        raise ValueError('links must be a list')
+    if len(links) > MAX_LINKS:
+        raise ValueError(f'at most {MAX_LINKS} links')
+    out = []
+    for link in links:
+        if not isinstance(link, dict):
+            raise ValueError('each link needs a label and an address')
+        url = _text(link.get('url'), 'link address', 500)
+        parts = urllib.parse.urlsplit(url)
+        if parts.scheme not in ('http', 'https') or not parts.netloc or any(c.isspace() for c in url):
+            raise ValueError('links must be http or https addresses')
+        out.append({'label': _text(link.get('label'), 'link label', 80) or parts.netloc, 'url': url})
+    return out
+
+
+def clean_item_extras(item):
+    """The optional fields present in a POSTed item, validated one by one.
+    Only keys that were sent come back, so an older page saving an item
+    never wipes fields it doesn't know about."""
+    out = {}
+    if 'space' in item:
+        space = item['space'] or None
+        if space is not None and not isinstance(space, str):
+            raise ValueError('space must be an id')
+        out['space'] = space
+    if 'code' in item:
+        code = _text(item['code'], 'code', 12)
+        if code and not CODE_RE.match(code):
+            raise ValueError('code can only have letters, digits, dots and dashes')
+        out['code'] = code
+    if 'status' in item:
+        status = item['status'] or None
+        if status == 'todo':
+            status = None
+        if status is not None and status not in STATUSES:
+            raise ValueError('status must be to do, in progress or waiting')
+        out['status'] = status
+    if 'waiting_on' in item:
+        out['waiting_on'] = _text(item['waiting_on'], 'waiting on', 120)
+    if 'links' in item:
+        out['links'] = clean_links(item['links'])
+    return out
+
+
+def _settle_item(doc, item):
+    """Cross-field rules, after an item's fields are merged. Raises ValueError."""
+    for key in ITEM_EXTRAS:            # empty optional fields are left off
+        if key in item and item[key] in (None, '', []):
+            del item[key]
+    space = item.get('space')
+    if space is not None and not any(sp['id'] == space for sp in doc['spaces']):
+        raise ValueError('Unknown space')
+    if item['recurrence']['type'] != 'once':
+        if item.get('status'):
+            raise ValueError('Only one-offs can have a status')
+    if item.get('status') != 'waiting':
+        item.pop('waiting_on', None)
+    code = item.get('code')
+    if code:
+        same = [i for i in doc['items'] if i is not item and i.get('id') != item.get('id')
+                and i.get('space') == space and (i.get('code') or '').lower() == code.lower()]
+        if same:
+            raise ValueError(f'Code {code} is already used by "{same[0]["name"]}"')
+
+
+def _close_one_off(item):
+    item.pop('status', None)
+    item.pop('waiting_on', None)
+
+
+def _find_space(doc, space_id):
+    space = next((sp for sp in doc['spaces'] if sp.get('id') == space_id), None)
+    if not space:
+        raise ValueError('Unknown space')
+    return space
+
+
+def clean_space_fields(space):
+    if not isinstance(space, dict):
+        raise ValueError('space must be an object')
+    name = _text(space.get('name'), 'space name', 60)
+    if not name:
+        raise ValueError('space name is required')
+    return {'name': name, 'description': _text(space.get('description'), 'description', 500),
+            'links': clean_links(space.get('links'))}
+
+
+def import_items(doc, space_id, entries):
+    """Add or update one-offs in a space from a prepared list, matched by code.
+    Never deletes. All entries are checked first: one bad entry refuses all."""
+    _find_space(doc, space_id)
+    if not isinstance(entries, list) or not entries:
+        raise ValueError('items must be a non-empty list')
+    if len(entries) > MAX_IMPORT:
+        raise ValueError(f'at most {MAX_IMPORT} items per import')
+    work = json.loads(json.dumps(doc))  # apply to a copy; swap in only if all are fine
+    seen = set()
+    for n, entry in enumerate(entries, 1):
+        try:
+            if not isinstance(entry, dict):
+                raise ValueError('must be an object')
+            fields = clean_item_extras({k: v for k, v in entry.items() if k in ITEM_EXTRAS and k != 'space'})
+            code = fields.get('code') or ''
+            if code:
+                if code.lower() in seen:
+                    raise ValueError(f'code {code} appears twice in this import')
+                seen.add(code.lower())
+            match = next((i for i in work['items'] if code and i.get('space') == space_id
+                          and (i.get('code') or '').lower() == code.lower()), None)
+            for key in ('name', 'area', 'notes'):
+                if key in entry:
+                    fields[key] = _text(entry[key], key, {'name': 120, 'area': 40, 'notes': 2000}[key])
+            if 'due' in entry or 'remind_days' in entry:
+                rec = {'type': 'once', 'due': entry.get('due') or None}
+                if 'remind_days' in entry:
+                    rec['remind_days'] = entry['remind_days']
+                fields['recurrence'] = clean_recurrence(rec)
+            if match is None:
+                if not fields.get('name'):
+                    raise ValueError('name is required')
+                item = {'id': uuid.uuid4().hex[:12], 'name': fields['name'], 'area': '', 'notes': '',
+                        'recurrence': {'type': 'once'}, 'since': None, **fields, 'space': space_id,
+                        'done': [], 'archived': False, 'created_at': _now_iso()}
+                work['items'].append(item)
+            else:
+                fields.pop('code', None)   # matched without regard to case: keep the stored spelling
+                if match['recurrence']['type'] != 'once' and ('recurrence' in fields or fields.get('status')):
+                    raise ValueError('only one-offs take a due date or a status')
+                if 'name' in fields and not fields['name']:
+                    raise ValueError('name is required')
+                item = match
+                item.update(fields)
+            _settle_item(work, item)
+        except ValueError as e:
+            label = entry.get('code') or entry.get('name') if isinstance(entry, dict) else None
+            raise ValueError(f'Item {n}{f" ({label})" if label else ""}: {e}')
+    doc['items'] = work['items']
+
+
 def _find_item(doc, item_id):
     item = next((i for i in doc['items'] if i.get('id') == item_id), None)
     if not item:
@@ -996,20 +1159,25 @@ def apply_checklist_action(doc, body, people=()):
             # with (so a person losing access doesn't block saving the item).
             already = {sh['email'] for sh in (_find_item(doc, item_id).get('share') or [])} if item_id else set()
             fields['share'] = clean_share(body['item']['share'], set(people) | already)
+        fields.update(clean_item_extras(body.get('item')))
         if item_id:
             existing = _find_item(doc, item_id)
             for dropped in ('minutes', 'energy'):  # fields removed in Dec 2026
                 existing.pop(dropped, None)
             existing.update(fields)
+            _settle_item(doc, existing)
         else:
-            doc['items'].append({'id': uuid.uuid4().hex[:12], **fields, 'done': [],
-                                 'archived': False, 'created_at': _now_iso()})
+            item = {'id': uuid.uuid4().hex[:12], **fields, 'done': [],
+                    'archived': False, 'created_at': _now_iso()}
+            _settle_item(doc, item)
+            doc['items'].append(item)
 
     elif action == 'done':
         item = _find_item(doc, body.get('item_id'))
         item['done'].append(_now_iso())
         if item['recurrence']['type'] == 'once':
             item['archived'] = True     # a one-off is finished once it's done
+            _close_one_off(item)
 
     elif action == 'undo_done':
         # Takes back one completion (the toast's Undo), matched exactly.
@@ -1031,6 +1199,7 @@ def apply_checklist_action(doc, body, people=()):
         else:
             item['obe_at'] = _now_iso()
             item['archived'] = True
+            _close_one_off(item)
 
     elif action == 'archive':
         archived = body.get('archived')
@@ -1045,6 +1214,30 @@ def apply_checklist_action(doc, body, people=()):
         item = _find_item(doc, body.get('item_id'))
         doc['items'].remove(item)
 
+    elif action == 'save_space':
+        space = body.get('space')
+        fields = clean_space_fields(space)
+        if space.get('id'):
+            _find_space(doc, space['id']).update(fields)
+        else:
+            doc['spaces'].append({'id': 'sp_' + uuid.uuid4().hex[:10], **fields,
+                                  'archived': False, 'created_at': _now_iso()})
+
+    elif action == 'archive_space':
+        archived = body.get('archived')
+        if not isinstance(archived, bool):
+            raise ValueError('archived must be true or false')
+        _find_space(doc, body.get('space_id'))['archived'] = archived
+
+    elif action == 'delete_space':
+        space = _find_space(doc, body.get('space_id'))
+        if any(i.get('space') == space['id'] for i in doc['items']):
+            raise ValueError('Move or delete its items first')
+        doc['spaces'].remove(space)
+
+    elif action == 'import_items':
+        import_items(doc, body.get('space_id'), body.get('items'))
+
     else:
         raise ValueError('Unknown action')
 
@@ -1057,6 +1250,8 @@ def handle_checklist(event, headers, user):
         method = event['httpMethod']
         if method == 'GET':
             doc, _ = load_checklist(user)
+            if (event.get('queryStringParameters') or {}).get('export'):
+                return reply(200, doc)    # just this person's own file
             return reply(200, checklist_response(user, doc))
         if method != 'POST':
             return reply(405, {'error': 'Method not allowed'})
