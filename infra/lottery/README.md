@@ -22,7 +22,7 @@ love (and math) by nickumia."
 
 | When | Part | Section |
 |---|---|---|
-| Two days before NFL games | Predictions | One table per game day: each game's kickoff, Vegas total, our total, our over/under lean and predicted score (best lean first); each starting QB's predicted yards with its range ("250 ±40") and touchdown passes with the chance of 2+; the 3 players per game most likely to score. Sunday's games go out Friday, Monday's Saturday, Thursday's Tuesday |
+| Two days before NFL games, through game day | Predictions | One table per game day: each game's kickoff, Vegas total, our total, our over/under lean and predicted score (best lean first); each starting QB's predicted yards with its range ("250 ±40") and touchdown passes with the chance of 2+; the 3 players per game most likely to score. Sunday's games first go out Friday, Monday's Saturday, Thursday's Tuesday, and are shown again each morning until game day (worked out once and re-sent from the bucket, so the repeats cost no downloads) |
 | Mon, Wed, Sat | Predictions | Powerball: our pick for tonight, why each number, hot and overdue white balls, hot red balls |
 | Every day | Predictions | Florida evening picks (Fantasy 5, Pick 3, Pick 4), why each number, and the stats (hot lately and overdue; for Pick 3/4, each spot's hot and overdue digit) |
 | Morning after a game day | Results | Each final with its total vs. Vegas and our lean (✓/✗; pushes and no-lean games don't count), each QB's predicted vs. actual yards and touchdown passes, the touchdown picks that scored |
@@ -229,6 +229,19 @@ first email lands in spam, mark it "Not spam". Gmail learns from both.
   aws lambda invoke --function-name daily_numbers --cli-binary-format raw-in-base64-out \
     --payload '{"force": true}' /dev/stdout       # sends today's email now
   ```
+
+## Sending something by hand
+
+`send-note.sh` invokes the lambda for anything outside the 5am run. It needs
+credentials that can invoke it (`AWS_PROFILE=setsuna-lambda`). Notes never
+touch the daily "already sent" marker, so the 5am email still goes out.
+
+```
+./send-note.sh today                                        # today's email again, to everyone
+./send-note.sh note "Text" --subject "NFL picks are back"   # a short email of just the note
+./send-note.sh note - --with-today < note.txt               # the note on top of today's email
+./send-note.sh note "Text" --dry-run                        # print it, send nothing
+```
 
 ## Local preview
 

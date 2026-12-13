@@ -7,18 +7,36 @@
     <title>Checklist</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        /* Fresh = recently done. Nothing here signals "late": open items
-           just sort higher. */
+        /* Open items (recurring ones that are due, and one-offs with a due date
+           that's coming up) carry the warm gold: ring, full bar and an edge, so
+           they're the ones that catch the eye. Everything in good standing
+           (waiting for its next cycle, or a one-off with no date) is green.
+           Checking off sweeps the whole row green. Nothing turns red. */
         :root { --fresh: #6fae78; --fresh-bg: #edf6ee;
+                --open: #c89b45; --open-bg: #fdf8ee;
                 --sand: #c7a97b; --page: #faf7f2;
                 --obe: #8a83bd; --obe-bg: #f2f0fa; }
         body { background: var(--page); }
         .card { background: #fff; border: 1px solid #ece6dc; border-radius: .75rem; }
-        .row { display: flex; align-items: center; gap: .85rem; padding: .8rem 1rem; transition: background .5s; }
+        .row { position: relative; isolation: isolate; display: flex; align-items: center; gap: .85rem; padding: .8rem 1rem;
+               transition: background .5s, box-shadow .4s; }
         .row + .row { border-top: 1px solid #f1ece4; }
-        .row.flash { background: var(--fresh-bg); }
+        .row.ready, .row.dated { background: var(--open-bg); box-shadow: inset 3px 0 0 var(--open); }
+        .row.ready .check, .row.dated .check { border-color: var(--open); }
+        #once .row:not(.dated) .check { border-color: var(--fresh); }
+        .card > .row:first-child { border-top-left-radius: calc(.75rem - 1px); border-top-right-radius: calc(.75rem - 1px); }
+        .card > .row:last-child { border-bottom-left-radius: calc(.75rem - 1px); border-bottom-right-radius: calc(.75rem - 1px); }
+        #once .row .text-red-700 { color: #9a5f12; font-weight: 600; }   /* overdue: deep amber, not red */
+        /* Checked off: green spreads out from the check across the whole row. */
+        .row.flash { box-shadow: inset 3px 0 0 var(--fresh); }
+        .row.flash .check { border-color: var(--fresh); }
+        .row.flash .bar span { background: var(--fresh); opacity: .85; transition: background .4s .15s; }
+        .row.flash::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+                             background: linear-gradient(90deg, #d2ead6, #e4f3e6 60%);
+                             animation: sweep .6s cubic-bezier(.2, .7, .3, 1) forwards; }
+        @keyframes sweep { from { clip-path: circle(0 at 2.05rem 50%); } to { clip-path: circle(150% at 2.05rem 50%); } }
         .row .bar { height: 3px; border-radius: 3px; background: #f1ece4; overflow: hidden; margin-top: .4rem; max-width: 12rem; }
-        .row .bar span { display: block; height: 100%; background: var(--sand); opacity: .55; border-radius: 3px; }
+        .row .bar span { display: block; height: 100%; background: var(--open); border-radius: 3px; }
         .row.fresh .bar span { background: var(--fresh); opacity: .7; }
         /* The check-off button: an empty ring that fills and pops. */
         .check { position: relative; flex: none; width: 2.1rem; height: 2.1rem; border-radius: 999px;
@@ -109,7 +127,7 @@
         .link-edit { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: .4rem; margin-bottom: .4rem; }
         .import-table { width: 100%; font-size: .8rem; }
         .import-table td { padding: .25rem .4rem; border-top: 1px solid #f1ece4; vertical-align: top; }
-        @media (prefers-reduced-motion: reduce) { .check.pop, .check.pop::after, .spark, .row.let-go { animation: none; } }
+        @media (prefers-reduced-motion: reduce) { .check.pop, .check.pop::after, .spark, .row.let-go, .row.flash::before { animation: none; } }
     </style>
 </head>
 <body class="min-h-screen text-stone-800">
@@ -504,7 +522,7 @@
 
         function onceRow(it) {
             const s = standing(it);
-            return `<div class="row" data-id="${it.id}">
+            return `<div class="row${s.ready && s.due != null ? ' dated' : ''}" data-id="${it.id}">
                 <button class="check" data-check="${it.id}" aria-label="Check off ${esc(it.name)}">${checkSvg}</button>
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-1.5 min-w-0">${codeTag(it)}<div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>${sharedIcon(it)}${infoBtn(it)}</div>
@@ -789,7 +807,7 @@
                 await call({ action: 'done', item_id: id });
                 const at = items.find((x) => x.id === id).done.find((ts) => !before.has(ts));
                 toast(`${NICE[Math.floor(Math.random() * NICE.length)]} ${it.name}`, () => undo(id, at));
-                setTimeout(render, 750);
+                setTimeout(render, 1100);   // time to enjoy the green
             } catch (e) { showStatus(e.message); render(); }
         }
         // OBE: the row drifts up and fades, then the item rests in Archived.
@@ -933,28 +951,41 @@
             .map((el) => ({ email: el.dataset.person, notes: el.querySelector('.share-notes').checked, history: el.querySelector('.share-history').checked }));
 
         $('add').addEventListener('click', () => openEditor(null));
-        $('once-add').addEventListener('submit', async (e) => {
+        // One save at a time per form: a second tap while the first is still
+        // on its way (the first save of a list can be slow) is ignored, and the
+        // buttons are disabled meanwhile, so nothing gets added twice.
+        async function oneAtATime(form, run) {
+            if (form.dataset.busy) return;
+            form.dataset.busy = '1';
+            const buttons = [...form.querySelectorAll('button')];
+            buttons.forEach((b) => (b.disabled = true));
+            try { await run(); }
+            finally { delete form.dataset.busy; buttons.forEach((b) => (b.disabled = false)); }
+        }
+        $('once-add').addEventListener('submit', (e) => {
             e.preventDefault();
             const name = $('once-name').value.trim();
             if (!name) return;
-            try {
-                await call({ action: 'save_item', item: { name, recurrence: onceRec($('once-due').value, 7), space: curSpace } });
-                $('once-name').value = ''; $('once-due').value = ''; render();
-            }
-            catch (err) { showStatus(err.message); }
+            oneAtATime($('once-add'), async () => {
+                try {
+                    await call({ action: 'save_item', item: { name, recurrence: onceRec($('once-due').value, 7), space: curSpace } });
+                    $('once-name').value = ''; $('once-due').value = ''; render();
+                }
+                catch (err) { showStatus(err.message); }
+            });
         });
         $('f-cancel').addEventListener('click', () => $('editor').close());
-        $('f-archive').addEventListener('click', async () => {
+        $('f-archive').addEventListener('click', () => oneAtATime($('edit-form'), async () => {
             try { await call({ action: 'archive', item_id: editing.id, archived: !editing.archived }); $('editor').close(); render(); }
             catch (e) { showStatus(e.message); }
-        });
+        }));
         $('f-delete').addEventListener('click', () => { $('f-delete').classList.add('hidden'); $('f-confirm').classList.remove('hidden'); });
         $('f-delete-no').addEventListener('click', () => { $('f-delete').classList.remove('hidden'); $('f-confirm').classList.add('hidden'); });
-        $('f-delete-yes').addEventListener('click', async () => {
+        $('f-delete-yes').addEventListener('click', () => oneAtATime($('edit-form'), async () => {
             try { await call({ action: 'delete_item', item_id: editing.id }); $('editor').close(); render(); }
             catch (e) { showStatus(e.message); }
-        });
-        $('edit-form').addEventListener('submit', async (e) => {
+        }));
+        $('edit-form').addEventListener('submit', (e) => {
             e.preventDefault();
             const recurrence = recType === 'interval' ? { type: 'interval', days: Number($('f-days').value) }
                 : recType === 'window' ? { type: 'window', from: Number($('f-from').value), to: Number($('f-to').value) }
@@ -969,8 +1000,10 @@
             if (!$('f-space-wrap').classList.contains('hidden')) item.space = $('f-space').value || null;
             else if (!editing) item.space = curSpace;
             if (!$('f-share-wrap').classList.contains('hidden')) item.share = shareFromForm();
-            try { await call({ action: 'save_item', item }); $('editor').close(); render(); }
-            catch (err) { showStatus(err.message); }
+            oneAtATime($('edit-form'), async () => {
+                try { await call({ action: 'save_item', item }); $('editor').close(); render(); }
+                catch (err) { showStatus(err.message); }
+            });
         });
 
         // ---- Spaces: add / edit ---------------------------------------------------
@@ -990,16 +1023,16 @@
         $('space-new').addEventListener('click', () => openSpaceEditor(null));
         $('space-edit').addEventListener('click', () => openSpaceEditor(spaceOf(curSpace)));
         $('s-cancel').addEventListener('click', () => $('space-editor').close());
-        $('space-form').addEventListener('submit', async (e) => {
+        $('space-form').addEventListener('submit', (e) => {
             e.preventDefault();
             const space = { id: editingSpace?.id, name: $('s-name').value, description: $('s-desc').value, links: linksFrom($('s-links')) };
-            try {
+            oneAtATime($('space-form'), async () => { try {
                 const before = new Set(spaces.map((sp) => sp.id));
                 await call({ action: 'save_space', space });
                 $('space-editor').close();
                 const made = spaces.find((sp) => !before.has(sp.id));
                 made ? openSpace(made.id) : render();
-            } catch (err) { showStatus(err.message); }
+            } catch (err) { showStatus(err.message); } });
         });
         $('s-archive').addEventListener('click', async () => {
             try {
@@ -1047,10 +1080,10 @@
             $('i-go').classList.toggle('hidden', !importing);
             $('i-go').textContent = `Import ${count('New') + count('Changes')}`;
         });
-        $('i-go').addEventListener('click', async () => {
+        $('i-go').addEventListener('click', () => oneAtATime($('importer'), async () => {
             try { await call({ action: 'import_items', space_id: curSpace, items: importing }); $('importer').close(); render(); toast('Imported.'); }
             catch (e) { $('i-preview').insertAdjacentHTML('afterbegin', `<p class="text-sm text-amber-800 mb-2">${esc(e.message)}</p>`); }
-        });
+        }));
 
         // ---- Download my checklist -------------------------------------------------
         $('export').addEventListener('click', async () => {

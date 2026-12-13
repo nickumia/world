@@ -9,7 +9,8 @@ The email: a short headline, then parts, each under a full-width band:
   SCOREBOARD (how the predictions are doing so far)
 then a footer (the longer explanations) and a sign-off line.
 
-A part is {"label", "kind": "predict" | "result" | "score", "sections"}.
+A part is {"label", "kind": "predict" | "result" | "score" | "note", "sections"}.
+(A "note" part is a one-off message from nickumia, sent by hand.)
 A section is {"title", "how" (one sentence, optional), "blocks", "next"
 (optional "Next: ..." pointer)}. Blocks are dicts with a "t" (type):
   card    {"title", "sub", "blocks"}            a white box (one game)
@@ -39,7 +40,7 @@ RED = "#c8102e"
 ORANGE = "#e8590c"
 GREY_BAND = "#6b7078"
 FONT = "-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif"
-BANDS = {"predict": GREEN, "result": GREY_BAND, "score": "#1f5fa8"}
+BANDS = {"predict": GREEN, "result": GREY_BAND, "score": "#1f5fa8", "note": "#8a5a12"}
 
 
 def ball(n, colour=None, digits=False, size=32, hit=False, pick=False):
@@ -83,6 +84,8 @@ def _numbers_text(numbers, marks, digits):
 
 def _html_block(b, muted=False):
     t = b["t"]
+    if t == "para":
+        return f'<p style="font-size:16px;margin:8px 0">{e(b["text"])}</p>'
     if t == "help":
         return f'<div style="color:{MUTED};font-size:13px;margin:4px 0">{e(b["text"])}</div>'
     if t == "label":
@@ -231,6 +234,8 @@ def _plain_numbers(numbers, marks, digits):
 
 def _text_block(b, indent=""):
     t = b["t"]
+    if t == "para":
+        return ["", f"{indent}{b['text']}"]
     if t == "help":
         return [f"{indent}({b['text']})"]
     if t == "label":

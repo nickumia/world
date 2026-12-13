@@ -1,12 +1,17 @@
-"""The 5am email, in two parts. PREDICTIONS first: NFL predictions two days
-before each game day (game totals over/under, quarterbacks, touchdown
-scorers), Powerball picks on draw days (Mon/Wed/Sat) and Florida's evening
+"""The 5am email, in two parts. PREDICTIONS first: NFL predictions for each
+game day, from two days before through the day itself (game totals
+over/under, quarterbacks, touchdown scorers; worked out once, two days
+ahead, and re-sent from the bucket after that), Powerball picks on draw days (Mon/Wed/Sat) and Florida's evening
 picks every day. RESULTS second: how yesterday's NFL predictions did, and last
 night's winning numbers with how our picks matched. Then a scoreboard.
 
 Lambda: EventBridge Scheduler invokes lambda_handler every morning.
 Event fields (all optional): "date": "YYYY-MM-DD", "force": true (send even if
 that date already went out), "dry_run": true (build, don't send or save).
+One-off notes, sent by hand (send-note.sh): "note": "text" (blank lines split
+paragraphs) with optional "subject"; alone it's a short email of just the
+note, and with "with_daily": true it goes on top of that day's email, which
+is sent again to everyone.
 
 Local preview, no AWS needed:
     python3 daily.py --date 2026-12-13   # writes .dev-data/preview.html
@@ -91,6 +96,8 @@ def history(store, key, update):
 
 def in_parallel(jobs):
     """Run independent downloads at once; the Lambda is billed while it waits."""
+    if not jobs:
+        return []   # (a pool of 0 workers is an error: every game already had its line)
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(jobs)) as pool:
         return list(pool.map(lambda job: job(), jobs))
 
@@ -180,10 +187,24 @@ def nfl_scores(store, game, dry_run):
 
 
 def nfl_preview(game_day, today, store, dry_run):
-    """Predictions for the games on `game_day` (two days ahead)."""
+    """Predictions for the games on `game_day`, shown every day from two days
+    before through game day. Worked out once (normally two days ahead) and
+    saved; later emails re-show the saved ones, so the repeats cost one small
+    read and no downloads. A day with no games is saved as [] for the same
+    reason."""
+    key = f"nfl/guesses/{game_day}.json"
+    saved = store.get(key)
+    if saved is None:
+        saved = nfl_guesses(game_day, store, dry_run)
+        if not dry_run:
+            store.put(key, saved)
+    return nfl_preview_section(saved, game_day, today) if saved else None
+
+
+def nfl_guesses(game_day, store, dry_run):
     games = sources.nfl_games(game_day)
     if not games:
-        return None
+        return []
     first = games[0]
     rows = sources.nfl_player_weeks(first["season"])
     if first["week"]:
@@ -200,8 +221,11 @@ def nfl_preview(game_day, today, store, dry_run):
     # The best lean first, then kickoff order.
     saved.sort(key=lambda g: (-abs((g["total"] or {}).get("edge") or 0)
                               if (g["total"] or {}).get("lean") else 0, g["game"]["kickoff"]))
-    if not dry_run:
-        store.put(f"nfl/guesses/{game_day}.json", saved)
+    return saved
+
+
+def nfl_preview_section(saved, game_day, today):
+    games = [g["game"] for g in saved]
     blocks = []
     game_rows, favs = [], []
     for g in saved:
@@ -235,14 +259,16 @@ def nfl_preview(game_day, today, store, dry_run):
         blocks.append({"t": "list", "label": "Anytime touchdown: our top 3 per game", "items": scorers})
     n = len(games)
     leans = [g for g in saved if (g["total"] or {}).get("lean")]
-    hook = f"{game_day:%a} — {plural(n, 'NFL game')}"
+    rel = {0: "today", 1: "tomorrow"}.get((game_day - today).days)
+    hook = f"{rel.capitalize() if rel else f'{game_day:%a}'} — {plural(n, 'NFL game')}"
     if leans:
         best = leans[0]
         hook += (f". Best lean: {best['game']['away']}/{best['game']['home']} "
                  f"{best['total']['lean']} {best['total']['line']:g}")
     return {
         "part": "predict", "rank": 0, "day": game_day,
-        "title": f"NFL predictions: {game_day:%A}'s {'game' if n == 1 else 'games'}",
+        "title": f"NFL predictions: {game_day:%A}'s {'game' if n == 1 else 'games'}"
+                 + (f" ({rel})" if rel else ""),
         "short": f"{game_day:%A}'s NFL predictions",
         "how": "Our total vs. Vegas's (we lean only when 1.5+ points apart), each starting QB's "
                "passing, and the likeliest touchdown scorers.",
@@ -550,7 +576,8 @@ FOOTER = [
     "Reading the results: green numbers and ✓ were right. Pushes and games with no lean don't "
     "count. The scoreboard at the end keeps the running record for everything.",
 ]
-NFL_DAYS_AHEAD = 2  # football predictions go out two days before the games
+NFL_DAYS_AHEAD = 2  # football predictions first go out two days before the games...
+NFL_STEPS = ("NFL today", "NFL tomorrow", "NFL ahead")[:NFL_DAYS_AHEAD + 1]   # ...and every day until then
 
 
 def fit(pieces, limit=90):
@@ -564,16 +591,14 @@ def fit(pieces, limit=90):
 def build(today, store, dry_run=False):
     """Returns (subject, headline, parts, problems)."""
     yesterday = today - dt.timedelta(days=1)
-    game_day = today + dt.timedelta(days=NFL_DAYS_AHEAD)
     steps = [("Florida", lambda: florida(today, store, dry_run))]
     if today.weekday() in POWERBALL_DAYS or yesterday.weekday() in POWERBALL_DAYS:
         steps.append(("Powerball", lambda: powerball(today, store, dry_run)))
     steps.append(("NFL results", lambda: nfl_recap(today, store, dry_run)))
-    # Today's games normally went out two days ago; if they didn't (a failed
-    # run, or the first week on this schedule), send them today.
-    if not store.get(f"nfl/guesses/{today}.json"):
-        steps.append(("NFL today", lambda: nfl_preview(today, today, store, dry_run)))
-    steps.append(("NFL ahead", lambda: nfl_preview(game_day, today, store, dry_run)))
+    # Each game day's predictions show from two days before through the day;
+    # saved ones are re-shown, and a missed day is worked out when it's next seen.
+    for k, name in enumerate(NFL_STEPS):
+        steps.append((name, lambda d=today + dt.timedelta(days=k): nfl_preview(d, today, store, dry_run)))
 
     def attempt(step):
         name, run = step
@@ -588,7 +613,7 @@ def build(today, store, dry_run=False):
     out = {name: value for name, value, _ in ran}
 
     predict, result, lottery_results, tiles = [], [], [], []
-    for name in ("NFL today", "NFL ahead"):
+    for name in NFL_STEPS:
         if out.get(name):
             predict.append(out[name])
     nfl_record = None
@@ -676,9 +701,38 @@ def build(today, store, dry_run=False):
     return subject, headline, parts, problems
 
 
-def render(subject, headline, parts):
-    return (layout.render_text(subject, headline, parts, FOOTER, SIGNOFF),
-            layout.render_html(subject, headline, parts, FOOTER, SIGNOFF))
+def render(subject, headline, parts, footer=FOOTER):
+    return (layout.render_text(subject, headline, parts, footer, SIGNOFF),
+            layout.render_html(subject, headline, parts, footer, SIGNOFF))
+
+
+def note_part(text, title):
+    paras = [" ".join(p.split()) for p in str(text).split("\n\n") if p.strip()]
+    if not paras:
+        raise ValueError("the note is empty")
+    return {"kind": "note", "label": "A note from nickumia",
+            "sections": [{"title": title, "blocks": [{"t": "para", "text": p} for p in paras]}]}
+
+
+def send_note(event, today, store, dry_run):
+    """A one-off message (see the event fields at the top). Never touches the
+    daily sent/ marker, so it can't stop or repeat the 5am email."""
+    title = (event.get("subject") or "").strip()
+    if event.get("with_daily"):
+        subject, headline, parts, problems = build(today, store, dry_run)
+        parts = [note_part(event["note"], title or "Before today's numbers")] + parts
+        footer = FOOTER
+    else:
+        subject, headline, problems = f"{SUBJECT_TAG} · {title or 'A quick note'}", [], []
+        parts, footer = [note_part(event["note"], title or "A quick note")], []
+    text, html_body = render(subject, headline, parts, footer)
+    if dry_run:
+        return {"subject": subject, "from": sender(), "text": text, "problems": problems}
+    sent_now, failed = send(subject, text, html_body)
+    log.info("sent note %r to %d, failed %d", subject, len(sent_now), len(failed))
+    if failed:
+        raise RuntimeError(f"{len(failed)} recipient(s) failed: {', '.join(failed)}")
+    return {"sent": True, "subject": subject, "problems": problems}
 
 
 def recipient_key(address):
@@ -729,6 +783,8 @@ def lambda_handler(event, context):
     today = dt.date.fromisoformat(event["date"]) if event.get("date") else dt.datetime.now(EASTERN).date()
     dry_run = bool(event.get("dry_run"))
     store = Store(bucket=os.environ["BUCKET"])
+    if event.get("note"):
+        return send_note(event, today, store, dry_run)
     marker = f"sent/{today}.json"
     # Who already has today's email, so a retry only goes to the rest.
     done = [] if event.get("force") else (store.get(marker) or {}).get("done", [])
