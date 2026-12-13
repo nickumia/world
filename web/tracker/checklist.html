@@ -335,9 +335,16 @@
         let curSpace = null, query = '';
         const PREF_KEY = 'checklist_prefs';
         const prefs = Object.assign({ view: 'list', collapsed: [], spaces: {} }, JSON.parse(localStorage.getItem(PREF_KEY) || '{}'));
-        prefs.spaces = prefs.spaces || {};
+        prefs.spaces = Object.assign(Object.create(null), prefs.spaces && typeof prefs.spaces === 'object' ? prefs.spaces : {});
         // View settings (list / by area / by code, collapsed areas) per list.
-        const vp = () => curSpace ? (prefs.spaces[curSpace] ||= { view: 'list', collapsed: [] }) : prefs;
+        // Space ids look like sp_xxxx; anything else (say, from a hand-typed
+        // address) is never used as a key, so prefs can't touch Object.prototype.
+        const SPACE_ID = /^sp_[A-Za-z0-9]{1,32}$/;
+        const vp = () => {
+            if (!curSpace || !SPACE_ID.test(curSpace)) return prefs;
+            if (!Object.hasOwn(prefs.spaces, curSpace)) prefs.spaces[curSpace] = { view: 'list', collapsed: [] };
+            return prefs.spaces[curSpace];
+        };
         const inScope = (it) => (it.space || null) === curSpace;
         const spaceOf = (id) => spaces.find((sp) => sp.id === id);
         // Search: words must all appear in the code, name, area, notes or link labels.
@@ -711,7 +718,8 @@
                                 return parts.length ? '#' + parts.join('&') : location.pathname; };
         function readHash() {
             const parts = location.hash.replace(/^#/, '').split('&');
-            curSpace = (parts.find((x) => x.startsWith('space=')) || '').slice(6) || null;
+            const id = (parts.find((x) => x.startsWith('space=')) || '').slice(6);
+            curSpace = SPACE_ID.test(id) ? id : null;
             curTab = parts.includes('history') ? 'history' : 'list';
         }
         function setTab(name) {
