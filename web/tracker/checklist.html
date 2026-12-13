@@ -713,28 +713,41 @@
             .map((el) => ({ email: el.dataset.person, notes: el.querySelector('.share-notes').checked, history: el.querySelector('.share-history').checked }));
 
         $('add').addEventListener('click', () => openEditor(null));
-        $('once-add').addEventListener('submit', async (e) => {
+        // One save at a time per form: a second tap while the first is still
+        // on its way (the first save of a list can be slow) is ignored, and the
+        // buttons are disabled meanwhile, so nothing gets added twice.
+        async function oneAtATime(form, run) {
+            if (form.dataset.busy) return;
+            form.dataset.busy = '1';
+            const buttons = [...form.querySelectorAll('button')];
+            buttons.forEach((b) => (b.disabled = true));
+            try { await run(); }
+            finally { delete form.dataset.busy; buttons.forEach((b) => (b.disabled = false)); }
+        }
+        $('once-add').addEventListener('submit', (e) => {
             e.preventDefault();
             const name = $('once-name').value.trim();
             if (!name) return;
-            try {
-                await call({ action: 'save_item', item: { name, recurrence: onceRec($('once-due').value, 7) } });
-                $('once-name').value = ''; $('once-due').value = ''; render();
-            }
-            catch (err) { showStatus(err.message); }
+            oneAtATime($('once-add'), async () => {
+                try {
+                    await call({ action: 'save_item', item: { name, recurrence: onceRec($('once-due').value, 7) } });
+                    $('once-name').value = ''; $('once-due').value = ''; render();
+                }
+                catch (err) { showStatus(err.message); }
+            });
         });
         $('f-cancel').addEventListener('click', () => $('editor').close());
-        $('f-archive').addEventListener('click', async () => {
+        $('f-archive').addEventListener('click', () => oneAtATime($('edit-form'), async () => {
             try { await call({ action: 'archive', item_id: editing.id, archived: !editing.archived }); $('editor').close(); render(); }
             catch (e) { showStatus(e.message); }
-        });
+        }));
         $('f-delete').addEventListener('click', () => { $('f-delete').classList.add('hidden'); $('f-confirm').classList.remove('hidden'); });
         $('f-delete-no').addEventListener('click', () => { $('f-delete').classList.remove('hidden'); $('f-confirm').classList.add('hidden'); });
-        $('f-delete-yes').addEventListener('click', async () => {
+        $('f-delete-yes').addEventListener('click', () => oneAtATime($('edit-form'), async () => {
             try { await call({ action: 'delete_item', item_id: editing.id }); $('editor').close(); render(); }
             catch (e) { showStatus(e.message); }
-        });
-        $('edit-form').addEventListener('submit', async (e) => {
+        }));
+        $('edit-form').addEventListener('submit', (e) => {
             e.preventDefault();
             const recurrence = recType === 'interval' ? { type: 'interval', days: Number($('f-days').value) }
                 : recType === 'window' ? { type: 'window', from: Number($('f-from').value), to: Number($('f-to').value) }
@@ -745,8 +758,10 @@
                 area: $('f-area').value, notes: $('f-notes').value, since: $('f-since').value || null,
             };
             if (!$('f-share-wrap').classList.contains('hidden')) item.share = shareFromForm();
-            try { await call({ action: 'save_item', item }); $('editor').close(); render(); }
-            catch (err) { showStatus(err.message); }
+            oneAtATime($('edit-form'), async () => {
+                try { await call({ action: 'save_item', item }); $('editor').close(); render(); }
+                catch (err) { showStatus(err.message); }
+            });
         });
 
         // Re-render at midnight-ish and when coming back to the tab, so "today" stays true.
