@@ -8,11 +8,12 @@ setsunaya.com becomes the site's address, and kamutiv.com sends visitors there w
 
 | Piece | What happens |
 | --- | --- |
-| kamutiv.com hosted zone | Brought under Terraform (imported). Kept until Phase 5. |
-| setsunaya.com hosted zone | Route 53 creates it when you register the domain. Imported. |
-| Domain registrations (both) | Imported, so auto-renew and the transfer lock are set in code. |
-| ACM certificate (us-east-1) | Replaced by one certificate for setsunaya.com, www.setsunaya.com, kamutiv.com and www.kamutiv.com. |
+| kamutiv.com hosted zone | Imported. Kept until Phase 5. |
+| setsunaya.com hosted zone | Route 53 created it when the domain was registered. Imported. |
+| Domain registrations (both) | Kept out of Terraform, because a plan would print the registrant contacts into the public Actions logs. Auto-renew and the transfer lock are set in the Route 53 console. |
+| ACM certificate (us-east-1) | Replaced by one certificate for setsunaya.com, www.setsunaya.com, kamutiv.com, www.kamutiv.com and offline.kamutiv.com. |
 | CloudFront distribution | Imported. Gains the setsunaya.com names and a redirect function. |
+| offline.kamutiv.com hostname | A live name on the distribution, with its own A record. It redirects like kamutiv.com and is retired with it in Phase 5. |
 | S3 bucket `offline.kamutiv.com` | Untouched and left outside Terraform. A bucket can't be renamed, and CloudFront reaches it at its Amazon address, so the name doesn't matter. |
 | `kamutiv-life-tracker-data` bucket, TFC org `kamutiv`, utterances comments | Unchanged. |
 | Brand text on the site | "Kamutiv Tech" becomes "Setsuna". |
@@ -23,14 +24,28 @@ setsunaya.com becomes the site's address, and kamutiv.com sends visitors there w
 4. **Outside the repo.** Google sign-in, Search Console, and links elsewhere.
 5. **Retire kamutiv.com** before it expires.
 
+## Status
+
+As of 2026-12-09, Phases 1–3 are live and Phase 4 is done except for the Search Console change of address and the external links.
+
+| Phase | Status | Notes |
+| --- | --- | --- |
+| 1 — Adopt | Done | PR #182 imported 6 resources with no changes: both hosted zones, the kamutiv.com and offline.kamutiv.com A records, the certificate and the distribution. |
+| 2 — Add setsunaya.com | Done | New certificate. setsunaya.com A/AAAA records and the missing www.kamutiv.com records were added. The distribution was updated in place. |
+| 3 — Switch | Done | Redirect shipped as 302, verified, then switched to 301. Site renamed to Setsuna. email-query CORS allows setsunaya.com. |
+| 4 — Outside the repo | Mostly done | Open: Search Console change of address, and external links. |
+| 5 — Retire kamutiv.com | Planned | Renew once at the 2027-03-08 expiry, then retire in early 2028. |
+
+A separate known issue, which predates the migration: pages whose address ends in a slash, such as `/talks/`, return 404 on both domains.
+
 ## Before you start
 
 These four steps are done by hand. Nothing in the repo changes until they're finished.
 
-- [ ] **Register setsunaya.com in Route 53.** Turn on auto-renew, the transfer lock and privacy protection. Route 53 creates the hosted zone for you.
-- [ ] **Create the Terraform Cloud workspace `site`** in the `kamutiv` org. Set it up like `email-query`: CLI-driven, with AWS credentials as sensitive environment variables. The credentials need Route 53, Route 53 Domains, ACM and CloudFront permissions. The existing `infra.yml` workflow picks up the new folder automatically.
-- [ ] **Put the existing IDs in the workspace as Terraform variables**, not in code. That keeps account-specific values out of the public repo.
-- [ ] **Check the distribution for an existing function.** In CloudFront, open Behaviors, then the default behavior, then Function associations. If something is already attached at *viewer request*, Phase 3 merges the redirect into it, because CloudFront allows only one function per event.
+- [x] **Register setsunaya.com in Route 53**, with auto-renew, the transfer lock and privacy protection on. Route 53 creates the hosted zone.
+- [x] **Create the Terraform Cloud workspace** in the `kamutiv` org. It's `world-domains`. The code lives in `infra/site`, whose `versions.tf` names that workspace. Give it AWS credentials as sensitive environment variables, with Route 53, ACM and CloudFront permissions.
+- [x] **Put the existing IDs in the workspace as Terraform variables**, not in code.
+- [x] **Check the distribution for an existing viewer-request function.** CloudFront allows only one per event, so any existing one would need the redirect merged into it.
 
 | Variable | Where to find it |
 | --- | --- |
@@ -39,7 +54,7 @@ These four steps are done by hand. Nothing in the repo changes until they're fin
 | `distribution_id` | CloudFront → Distributions (starts with E) |
 | `certificate_arn` | ACM, region us-east-1 → the kamutiv.com certificate (mark it sensitive) |
 
-The repo's GitHub Actions logs are public. Plan output can print values such as the certificate ARN, which includes the account ID. Marking the variable sensitive hides it in that plan output. Values AWS computes, like the ARN of the new certificate, can still appear when they change.
+**CI and the public logs.** The repo's GitHub Actions logs are public, and import plans print ARNs that contain the AWS account ID. CI masks the account ID using an `AWS_ACCOUNT_ID` repository secret, and `certificate_arn` is marked sensitive. A newer push to a pull request cancels that PR's older plans. Applies run in their own queue and are never cancelled.
 
 ## Phase 1 — Adopt the existing setup
 
@@ -47,13 +62,15 @@ This phase brings what exists today under Terraform without changing anything. I
 
 **Files** in `infra/site/`:
 
-- `versions.tf`: copy it from `infra/email-query`. Change the workspace name to `site`, drop the `archive` and `random` providers, set `region = "us-east-1"` (where CloudFront certificates live), and tag with `Project = "Site"`.
-- `variables.tf`: the four variables from *Before you start*. Mark `certificate_arn` as `sensitive = true`.
+- `versions.tf`: copied from `infra/email-query`. It points at workspace `world-domains`, uses only the `aws` provider, and sets `region = "us-east-1"` (where CloudFront certificates live). It has **no `default_tags` yet**: tags would show up as changes and spoil the zero-change plan. They're added in Phase 2.
+- `variables.tf`: the four variables from *Before you start*, with `certificate_arn` marked `sensitive = true`.
 - `imports.tf`: one import block per resource, with every ID taken from a variable.
 - `main.tf`: the resource definitions, generated in step 2 below.
 
 ```hcl
 # imports.tf
+# Domain registrations stay out of Terraform: a plan would print the
+# registrant contacts into the public Actions logs.
 import {
   to = aws_route53_zone.kamutiv
   id = var.kamutiv_zone_id
@@ -63,14 +80,6 @@ import {
   id = var.setsunaya_zone_id
 }
 import {
-  to = aws_route53domains_registered_domain.kamutiv
-  id = "kamutiv.com"
-}
-import {
-  to = aws_route53domains_registered_domain.setsunaya
-  id = "setsunaya.com"
-}
-import {
   to = aws_acm_certificate.site
   id = var.certificate_arn
 }
@@ -78,11 +87,15 @@ import {
   to = aws_cloudfront_distribution.site
   id = var.distribution_id
 }
-# One block per existing kamutiv.com record that points at CloudFront.
-# The record ID format is <zone id>_<name>_<type>.
+# The two existing records that point at CloudFront.
+# Record IDs are <zone id>_<name>_<type>.
 import {
   to = aws_route53_record.kamutiv["kamutiv.com_A"]
   id = "${var.kamutiv_zone_id}_kamutiv.com_A"
+}
+import {
+  to = aws_route53_record.kamutiv["offline.kamutiv.com_A"]
+  id = "${var.kamutiv_zone_id}_offline.kamutiv.com_A"
 }
 ```
 
@@ -92,13 +105,14 @@ import {
 2. Generate the resource code on your machine. A plan that generates config never writes state, so this is safe to run.
    1. In a scratch copy of the folder, comment out the `cloud { … }` block.
    2. Put the four variable values in a `scratch.auto.tfvars`, and never commit that file.
-   3. Run `terraform init`, then `terraform plan -generate-config-out=generated.tf`.
+   3. Config generation can't target a `for_each` key. For this step only, point the record imports at plain names, for example `aws_route53_record.kamutiv_apex`.
+   4. Run `terraform init`, then `terraform plan -generate-config-out=generated.tf`.
 3. Copy the generated resources into `main.tf` and tidy them up:
+   - Merge the records into the keyed `aws_route53_record.kamutiv` map by hand, and change the import blocks back to the keyed addresses.
    - Replace literal IDs with references, for example `zone_id = aws_route53_zone.kamutiv.zone_id`.
    - Delete any line holding an account ID or ARN that isn't needed.
-   - Rename the resources to match the import blocks.
 4. Open a pull request. The speculative plan in Actions must show imports only. If it shows a change, adjust `main.tf` until it doesn't.
-5. Merge. The apply records the resources in the `site` state, and AWS doesn't change.
+5. Merge. The apply records the resources in the workspace's state, and AWS doesn't change.
 
 Once a resource is imported, deleting its code makes Terraform destroy the real thing. To stop managing something, use a `removed` block with `destroy = false`. *Checks and rollback* below shows how.
 
@@ -111,7 +125,11 @@ Changing a certificate's names forces AWS to replace it. `create_before_destroy`
 ```hcl
 locals {
   primary = "setsunaya.com"
-  names   = ["setsunaya.com", "www.setsunaya.com", "kamutiv.com", "www.kamutiv.com"]
+  # offline.kamutiv.com is a live name on the distribution; it stays until Phase 5.
+  names = [
+    "setsunaya.com", "www.setsunaya.com",
+    "kamutiv.com", "www.kamutiv.com", "offline.kamutiv.com",
+  ]
 }
 
 resource "aws_acm_certificate" "site" {
@@ -153,6 +171,9 @@ resource "aws_route53_record" "setsunaya" {
     evaluate_target_health = false
   }
 }
+
+# www.kamutiv.com had no DNS record before the migration; it gets the same
+# alias records, in the kamutiv.com zone.
 ```
 
 In the distribution, which was imported in Phase 1:
@@ -167,8 +188,9 @@ viewer_certificate {
 }
 ```
 
+- **Default tags arrive here.** Add `default_tags` to the provider in this pull request. The plan then shows tag updates on the imported resources, which is expected.
 - Drop the `AAAA` records if the distribution has IPv6 turned off (`is_ipv6_enabled = false`).
-- The plan should show: a new certificate, its validation records, four setsunaya.com records, and an in-place update to the distribution. If it shows the distribution being replaced, stop and check before merging.
+- The plan should show: a new certificate and its validation records, the setsunaya.com and www.kamutiv.com records, tag updates, and an in-place update to the distribution. If it shows the distribution being replaced, stop and check before merging.
 - The apply waits for ACM to validate the certificate. That usually takes a few minutes.
 
 ## Phase 3 — Make setsunaya.com the main address
@@ -218,7 +240,7 @@ function_association {
 }
 ```
 
-- **Start with 302, then switch to 301.** Browsers remember a 301 indefinitely, so a mistake in it is hard to take back. Ship 302, test with the checks below, then send a one-line pull request changing it to `301` / `Moved Permanently`. Search Console's change of address needs the 301.
+- **Shipped as 302, then switched to 301.** Browsers remember a 301 indefinitely, so a mistake in it is hard to take back. Ship 302, test with the checks below, then send a one-line pull request changing it to `301` / `Moved Permanently`. Search Console's change of address needs the 301.
 - **If a function already exists** (see *Before you start*), keep its logic and put the host check at the top. Return the redirect early, otherwise carry on with the existing code.
 - The same function also sends www.setsunaya.com to the bare domain, so there's one address for search engines.
 
@@ -236,28 +258,28 @@ function_association {
 | `README.md`, `infra/email-query/README.md`, `infra/lifegrowth/README_TRACKER.md` | Domain and name references |
 | `package.json`, `package-lock.json` | `kamutiv-site` → `setsuna-site` (optional, cosmetic) |
 
-Leave these as they are: the bucket names in `scripts/deploy.sh`, `scripts/seed-checklist.py`, `update_offline.yml` and `infra/lifegrowth`; the TFC org name `kamutiv`; and the `kamutiv.com timeline` column in `one-year-later.csv`, which is historical data. Leave the ™ off until the trademark check is done.
+Leave these as they are: the bucket names in `scripts/deploy.sh`, `scripts/seed-checklist.py`, `update_offline.yml` and `infra/lifegrowth`; the TFC org name `kamutiv`; and the `kamutiv.com timeline` column in `one-year-later.csv`, which is historical data. The footer reads "Setsuna" and the year, with no ™. Whether to add © or ™ is tracked in issue #183.
 
 ## Phase 4 — Outside the repo
 
 These steps happen in other services. The first one has to be done before Phase 3 merges, or Google sign-in on the tracker breaks.
 
-- [ ] **Google sign-in.** In Google Cloud Console, open APIs & Services → Credentials → the OAuth client, and add `https://setsunaya.com` to *Authorized JavaScript origins*. Keep kamutiv.com there until Phase 5.
-- [ ] **Search Console: add the new site.** Add setsunaya.com as a *Domain* property. Put the verification TXT record Google gives you into Terraform as an `aws_route53_record` in the setsunaya zone, not by hand.
-- [ ] **Search Console: change of address.** Once the 301 is live, open the kamutiv.com property → Settings → Change of address → setsunaya.com. It checks the redirects before accepting.
-- [ ] **Comments.** Open a post with comments and confirm the old utterances thread still shows. They're keyed on the page path, so they should.
+- [x] **Google sign-in.** `https://setsunaya.com` is added to the OAuth client's *Authorized JavaScript origins*. kamutiv.com stays there until Phase 5.
+- [x] **Search Console: add the new site.** setsunaya.com is a *Domain* property, and its verification TXT record is in Terraform in the setsunaya zone.
+- [ ] **Search Console: change of address.** Open the kamutiv.com property, go to Settings, then Change of address, and choose setsunaya.com. It checks the 301s before accepting.
+- [x] **Checks on setsunaya.com.** Tracker sign-in, talk sign-up and utterances comments all work.
 - [ ] **Links you control.** Update your résumé PDF, GitHub profile, YouTube @nickumia channel and video descriptions, social bios and email signature.
 
 ## Phase 5 — Retire kamutiv.com
 
-kamutiv.com expires on **2027-03-08** (registry record, checked 2026-12-08). Google asks for redirects to stay up at least 180 days after a change of address, and March 2027 is only about three months away. The plan is to renew once more (about $15) and retire it in early 2028. The other option is to let it lapse in March 2027 and accept that some old links break sooner.
+kamutiv.com expires on **2027-03-08** (registry record, checked 2026-12-08), and auto-renew is on. Google asks for redirects to stay up at least 180 days after a change of address, and March 2027 is only about three months away. Decision: renew once more (about $15) and retire it in early 2028.
 
-Merge this pull request **at least a month before the expiry date you choose**:
+Merge this pull request **at least a month before the 2028 expiry**:
 
-1. **Certificate.** Remove `kamutiv.com` and `www.kamutiv.com` from `local.names`. Do this first: ACM renews a certificate only if every name on it still validates, so a lapsed domain would take setsunaya.com's HTTPS down with it.
+1. **Certificate.** Remove `kamutiv.com`, `www.kamutiv.com` and `offline.kamutiv.com` from `local.names`. Do this first: ACM renews a certificate only if every name on it still validates, so a lapsed domain would take setsunaya.com's HTTPS down with it.
 2. **Distribution.** The aliases follow `local.names`, so they update by themselves. Keep the redirect function, because it still sends www.setsunaya.com to the bare domain.
-3. **Registration.** Set `auto_renew = false` on `aws_route53domains_registered_domain.kamutiv`. Then stop managing it with a `removed` block (`lifecycle { destroy = false }`).
-4. **kamutiv.com zone.** Set `force_destroy = true` and apply, because the zone still has records Terraform doesn't manage, such as the old Google verification TXT. Then delete the zone resource, its records and its import block, and apply again.
+3. **Registration.** In the Route 53 console, open Registered domains, choose kamutiv.com, and turn off auto-renew. Do this after the March 2027 renewal has gone through. The registration isn't in Terraform, so this step is manual.
+4. **kamutiv.com zone.** Set `force_destroy = true` and apply, because the zone still has records Terraform doesn't manage, such as the old Google verification TXT. Then delete the zone resource, its records (kamutiv.com, www and offline) and their import blocks, and apply again.
 5. **Origins.** Remove the kamutiv entries from `cors_origins` and from the Google OAuth client.
 
 After the domain lapses it goes through roughly 30–75 days of grace and redemption periods. After that anyone can register it, and old links will lead wherever the new owner points them.
@@ -271,9 +293,10 @@ Run these checks after each merge. A phase counts as finished only when every ch
 | Phase 1 | The plan in the pull request | Imports only: 0 to add, 0 to change, 0 to destroy |
 | Phase 2 | `curl -sI https://setsunaya.com` | `HTTP/2 200` |
 | Phase 2 | `curl -sI https://kamutiv.com` | `HTTP/2 200` (still served, not redirected yet) |
-| Phase 3 | `curl -sI "https://kamutiv.com/talk?t=x"` | `302` (then `301`), `location: https://setsunaya.com/talk?t=x` |
-| Phase 3 | `curl -sI https://www.setsunaya.com/` | Redirect to `https://setsunaya.com/` |
-| Phase 3 | Sign in on the tracker, and submit a talk sign-up | Both work on setsunaya.com |
+| Phase 3 | `curl -sI "https://kamutiv.com/talk?t=x"` | `301`, `location: https://setsunaya.com/talk?t=x` |
+| Phase 3 | `curl -sI https://offline.kamutiv.com/` | `301` to `https://setsunaya.com/` |
+| Phase 3 | `curl -sI https://www.setsunaya.com/` | `301` to `https://setsunaya.com/` |
+| Phase 3 | Tracker sign-in and a talk sign-up | Both work on setsunaya.com |
 | Phase 5 | `curl -sI https://setsunaya.com` | Still `200` on the new certificate |
 
 **Rolling back:**
