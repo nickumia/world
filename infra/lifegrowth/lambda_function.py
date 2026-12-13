@@ -1134,19 +1134,41 @@ def _handle_doc_tool(event, headers, label, load, save, apply):
 # The very first check-in is the 0 anchor, so its step is stored as 0. The
 # running total is the sum of all steps, uncapped. Check-ins can be deleted
 # but not edited. UTC timestamps line up with checklist completions.
+# Each check-in also stores `total`, the running total after it, and the doc
+# keeps the latest as `total`, so nothing has to add up the whole history:
+# a check-in adds its step, a delete takes its step off the ones after it.
+# GET ?view=summary returns just the total and the last check-in.
 # ---------------------------------------------------------------------------
 ENERGY_FILE = 'energy_data.json'
 
 
+def _retotal(checkins, start=0):
+    """Refill `total` on check-ins from index start on."""
+    t = checkins[start - 1]['total'] if start else 0
+    for c in checkins[start:]:
+        t += c['step']
+        c['total'] = t
+    return t
+
+
 def get_energy_doc():
     doc = _get_json(ENERGY_FILE, {})
-    return {'version': 1, 'checkins': doc.get('checkins', []), 'metadata': doc.get('metadata', {})}
+    checkins = doc.get('checkins', [])
+    if any('total' not in c for c in checkins):
+        _retotal(checkins)          # files from before totals were stored
+    return {'version': 1, 'checkins': checkins, 'total': checkins[-1]['total'] if checkins else None,
+            'metadata': doc.get('metadata', {})}
+
+
+def energy_summary(doc):
+    return {'total': doc['total'], 'last': doc['checkins'][-1] if doc['checkins'] else None,
+            'count': len(doc['checkins'])}
 
 
 def save_energy_doc(doc):
     doc['metadata']['last_updated'] = _now_iso()
     s3.put_object(Bucket=BUCKET_NAME, Key=ENERGY_FILE,
-                  Body=json.dumps(doc, indent=2), ContentType='application/json')
+                  Body=json.dumps(doc, separators=(',', ':')), ContentType='application/json')
 
 
 def apply_energy_action(doc, body):
@@ -1164,19 +1186,25 @@ def apply_energy_action(doc, body):
                  'texture': _text(body.get('texture'), 'texture', 1000)}
         if first:
             entry['anchor'] = True
+        entry['total'] = (0 if first else doc['checkins'][-1]['total']) + step
         doc['checkins'].append(entry)
+        doc['total'] = entry['total']
 
     elif action == 'delete':
         entry = next((c for c in doc['checkins'] if c.get('id') == body.get('id')), None)
         if not entry:
             raise ValueError('Unknown check-in')
-        doc['checkins'].remove(entry)
+        i = doc['checkins'].index(entry)
+        doc['checkins'].pop(i)
+        doc['total'] = _retotal(doc['checkins'], i) if doc['checkins'] else None
 
     else:
         raise ValueError('Unknown action')
 
 
 def handle_energy(event, headers):
+    if event['httpMethod'] == 'GET' and (event.get('queryStringParameters') or {}).get('view') == 'summary':
+        return _handle_doc_tool(event, headers, 'Energy', lambda: energy_summary(get_energy_doc()), None, None)
     return _handle_doc_tool(event, headers, 'Energy', get_energy_doc,
                             save_energy_doc, apply_energy_action)
 

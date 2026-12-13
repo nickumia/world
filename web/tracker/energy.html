@@ -118,6 +118,7 @@
                 <div class="flex items-center gap-4 text-xs text-stone-500 mb-1">
                     <span class="inline-flex items-center gap-1"><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" fill="var(--flow)" stroke="#fff" stroke-width="1.5"/></svg>flow</span>
                     <span class="inline-flex items-center gap-1"><svg width="12" height="12"><circle cx="6" cy="6" r="4" fill="#fff" stroke="var(--line)" stroke-width="2"/></svg>no flow</span>
+                    <span class="inline-flex items-center gap-1"><svg width="16" height="12"><rect width="16" height="12" rx="2" fill="var(--flow)" fill-opacity=".14"/><line x1="1" y1="6" x2="15" y2="6" stroke="var(--flow)" stroke-width="2"/></svg>in flow until the next check-in</span>
                 </div>
                 <div class="relative">
                     <svg id="chart" class="w-full block" role="img" aria-label="Running total over time"></svg>
@@ -146,9 +147,16 @@
         let busy = false;
 
         // Running totals, oldest first. The first ever is the 0 anchor (stored as step 0).
+        // The API stores each check-in's total; this only adds them up for an
+        // older response without one, and runs once per load, not per render.
+        let totalsCache = null, summary = null, full = false;
         function withTotals() {
-            let t = 0;
-            return checkins.map((c) => ({ ...c, total: (t += c.step), time: new Date(c.at) }));
+            if (totalsCache?.src !== checkins) {
+                const stored = checkins.every((c) => typeof c.total === 'number');
+                let t = 0;
+                totalsCache = { src: checkins, all: checkins.map((c) => ({ ...c, total: stored ? c.total : (t += c.step), time: new Date(c.at) })) };
+            }
+            return totalsCache.all;
         }
 
         function showStatus(msg) {
@@ -164,6 +172,7 @@
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
             checkins = data.checkins || [];
+            summary = null; full = true;
         }
 
         function relTime(d) {
@@ -177,7 +186,9 @@
 
         // ---- Check in -------------------------------------------------------------
         function renderNow() {
-            const all = withTotals(), last = all[all.length - 1];
+            // Until the full history arrives, the summary (total + last check-in) is enough.
+            const all = summary ? null : withTotals();
+            const last = summary ? summary.last && { ...summary.last, total: summary.total, time: new Date(summary.last.at) } : all[all.length - 1];
             $('total').textContent = last ? signed(last.total) : '–';
             $('last').innerHTML = last
                 ? `last check-in ${relTime(last.time)} · ${last.anchor ? 'starting point' : signed(last.step)}${last.flow ? ' · <span style="color:var(--flow)">flow</span>' : ''}`
@@ -225,6 +236,27 @@
         const svgNS = 'http://www.w3.org/2000/svg';
         const el = (tag, attrs) => { const n = document.createElementNS(svgNS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; };
 
+        // Monotone cubic (as d3's curveMonotoneX): one "C" segment per pair of
+        // knots, each starting where the one before ended.
+        function smoothSegments(k) {
+            const n = k.length, h = [], s = [], m = [];
+            for (let i = 0; i < n - 1; i++) {
+                h[i] = k[i + 1].px - k[i].px;
+                s[i] = h[i] > 0 ? (k[i + 1].py - k[i].py) / h[i] : 0;
+            }
+            for (let i = 1; i < n - 1; i++) {
+                const p = (h[i - 1] + h[i]) > 0 ? (s[i - 1] * h[i] + s[i] * h[i - 1]) / (h[i - 1] + h[i]) : 0;
+                m[i] = (Math.sign(s[i - 1]) + Math.sign(s[i])) * Math.min(Math.abs(s[i - 1]), Math.abs(s[i]), 0.5 * Math.abs(p)) || 0;
+            }
+            m[0] = n > 2 ? (3 * s[0] - m[1]) / 2 : s[0] || 0;
+            m[n - 1] = n > 2 ? (3 * s[n - 2] - m[n - 2]) / 2 : s[0] || 0;
+            const segs = [];
+            for (let i = 0; i < n - 1; i++) {
+                const a = k[i], b = k[i + 1], dx = h[i] / 3;
+                segs.push(h[i] > 0 ? `C${a.px + dx},${a.py + dx * m[i]},${b.px - dx},${b.py - dx * m[i + 1]},${b.px},${b.py}` : `L${b.px},${b.py}`);
+            }
+            return segs;
+        }
         function renderTimeline() {
             document.querySelectorAll('[data-range]').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.range) === range));
             const all = withTotals(), now = new Date();
@@ -272,15 +304,22 @@
                 lbl.textContent = fmtTick(new Date(t)); svg.appendChild(lbl);
             });
 
-            // Step line: the total holds until the next check-in.
-            let d = '', prevY = null;
-            if (before) { d = `M${x(t0)},${y(before.total)}`; prevY = y(before.total); }
-            pts.forEach((p) => {
-                const px = x(+p.time), py = y(p.total);
-                d += d ? `L${px},${prevY}L${px},${py}` : `M${px},${py}`; prevY = py;
+            // Smooth line through the check-ins (monotone, so it never swings past
+            // a real total). Knots: the total carried in from before the range,
+            // each check-in, then now. A flow check-in shades the stretch until the
+            // next check-in and draws that part of the line in the flow colour.
+            const knots = (before ? [{ px: x(t0), py: y(before.total), flow: before.flow }] : [])
+                .concat(pts.map((p) => ({ px: x(+p.time), py: y(p.total), flow: p.flow })));
+            knots.push({ px: x(t1), py: knots[knots.length - 1].py });
+            const segs = smoothSegments(knots);
+            const band = svg.insertBefore(el('g', { fill: 'var(--flow)', 'fill-opacity': .12 }), svg.firstChild);
+            knots.slice(0, -1).forEach((k, i) => {
+                if (k.flow && knots[i + 1].px > k.px) band.appendChild(el('rect', { x: k.px, y: m.t, width: knots[i + 1].px - k.px, height: H - m.t - m.b }));
             });
-            d += `L${x(t1)},${prevY}`;
-            svg.appendChild(el('path', { d, fill: 'none', stroke: 'var(--line)', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+            svg.appendChild(el('path', { d: `M${knots[0].px},${knots[0].py}` + segs.join(''), fill: 'none', stroke: 'var(--line)', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+            knots.slice(0, -1).forEach((k, i) => {
+                if (k.flow) svg.appendChild(el('path', { d: `M${k.px},${k.py}${segs[i]}`, fill: 'none', stroke: 'var(--flow)', 'stroke-width': 2.5, 'stroke-linecap': 'round' }));
+            });
 
             const cross = el('line', { y1: m.t, y2: H - m.b, stroke: '#a8a29e', 'stroke-dasharray': '3 3', visibility: 'hidden' });
             svg.appendChild(cross);
@@ -367,6 +406,11 @@
         setInterval(() => checkins.length && renderNow(), 60000);
 
         setTab(location.hash === '#timeline' ? 'timeline' : 'now');
+        // The total shows from a small summary first; the history (for the
+        // timeline and the next check-in) loads alongside it.
+        authFetch(API + '?view=summary').then((r) => r.ok ? r.json() : null).then((s) => {
+            if (s && !full && 'total' in s) { summary = s; renderNow(); }
+        }).catch(() => {});
         call().then(() => { renderNow(); renderTimeline(); }, (e) => showStatus(e.message));
     })();
     </script>
