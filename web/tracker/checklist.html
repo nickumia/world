@@ -109,6 +109,24 @@
         @keyframes drift { 0% { opacity: 1; transform: translateY(0); }
                            30% { opacity: 1; transform: translateY(-2px); }
                            100% { opacity: 0; transform: translateY(-14px); filter: blur(1.5px); } }
+        /* Spaces: a whole list folded into one row on the main view. */
+        .space-row { width: 100%; text-align: left; cursor: pointer; }
+        .space-row:hover { background: #fbf8f3; }
+        .space-icon { flex: none; width: 2.1rem; height: 2.1rem; border-radius: .6rem; display: grid; place-items: center;
+                      background: #f5efe5; color: #a8957a; font-weight: 600; }
+        .soon-dot { display: inline-block; width: .45rem; height: .45rem; border-radius: 999px; background: var(--sand); margin-left: .35rem; vertical-align: middle; }
+        .code-tag { flex: none; font-size: .72rem; font-weight: 600; color: #a8957a; letter-spacing: .02em; }
+        .status-tag { font-size: .72rem; font-weight: 600; border-radius: 999px; padding: .05rem .5rem; }
+        .status-tag.in_progress { color: #4f7f8a; background: #eaf3f4; }
+        .status-tag.waiting { color: #8a7346; background: #f6f0e3; }
+        .links { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .3rem; }
+        .link-chip { font-size: .72rem; color: #57534e; border: 1px solid #e2dacd; border-radius: 999px; padding: .1rem .55rem;
+                     background: #fff; text-decoration: none; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .link-chip:hover { border-color: #a8957a; background: #f5efe5; }
+        .note a, #space-desc a { text-decoration: underline; color: #6b5b3e; }
+        .link-edit { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: .4rem; margin-bottom: .4rem; }
+        .import-table { width: 100%; font-size: .8rem; }
+        .import-table td { padding: .25rem .4rem; border-top: 1px solid #f1ece4; vertical-align: top; }
         @media (prefers-reduced-motion: reduce) { .check.pop, .check.pop::after, .spark, .row.let-go, .row.flash::before { animation: none; } }
     </style>
 </head>
@@ -117,12 +135,19 @@
     <!-- Generic page: the items themselves load from the private API after
          sign-in. Nothing personal lives in this file. -->
     <div class="container mx-auto px-4 py-6 max-w-3xl">
+        <button id="space-back" class="hidden mb-3 text-sm text-stone-500 hover:text-stone-800">← Checklist</button>
         <div class="flex items-end justify-between gap-4 mb-5">
-            <div>
-                <h1 class="text-2xl font-semibold text-stone-900">Checklist</h1>
+            <div class="min-w-0">
+                <h1 class="text-2xl font-semibold text-stone-900 flex items-center gap-2"><span id="page-title">Checklist</span>
+                    <button id="space-edit" class="hidden p-1 text-base font-normal rounded-md text-stone-400 hover:text-stone-700" aria-label="Edit this space">✎</button></h1>
                 <p id="summary" class="text-stone-600 mt-1">&nbsp;</p>
             </div>
             <button id="add" class="shrink-0 px-4 py-2 rounded-lg text-white font-medium" style="background:var(--sand)">+ Add</button>
+        </div>
+        <!-- A space's description and pinned links, shown only inside it. -->
+        <div id="space-head" class="hidden mb-5">
+            <p id="space-desc" class="text-sm text-stone-600 whitespace-pre-wrap"></p>
+            <div id="space-links" class="links"></div>
         </div>
 
         <div class="flex gap-1 mb-5 bg-stone-200/70 rounded-lg p-1 text-sm font-medium" role="tablist">
@@ -133,6 +158,18 @@
         <div id="status" class="hidden mb-4 p-3 rounded-md text-sm"></div>
 
         <div id="panel-list" class="panel">
+        <!-- Each space is one row here; tapping it opens the space as its own list. -->
+        <section id="spaces-wrap" class="mb-5">
+            <div class="flex items-center justify-between mb-2">
+                <h2 class="text-xs font-semibold uppercase tracking-wide text-stone-500">Spaces</h2>
+                <button id="space-new" class="text-xs text-stone-500 hover:text-stone-800">+ New space</button>
+            </div>
+            <div id="spaces" class="card empty:hidden"></div>
+        </section>
+
+        <input id="search" type="search" placeholder="Search…" aria-label="Search this list" autocomplete="off"
+               class="hidden w-full mb-5 border border-stone-300 rounded-lg px-3 py-2 bg-white text-sm">
+
         <section class="mb-5">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-2">One-offs</h2>
             <div id="once" class="card mb-2 empty:hidden"></div>
@@ -160,7 +197,10 @@
             <div class="seg" role="group" aria-label="View">
                 <button data-view="list">Everything</button>
                 <button data-view="area">By area</button>
+                <button data-view="code" id="view-code" class="hidden">By code</button>
             </div>
+            <span class="flex-1"></span>
+            <button id="import-open" class="hidden text-sm text-stone-500 hover:text-stone-800">Import items</button>
         </div>
 
         <div id="list"></div>
@@ -176,6 +216,7 @@
             <summary class="text-sm text-stone-500"><span class="caret">▸</span> Archived (<span id="archived-count"></span>)</summary>
             <div id="archived" class="card mt-2"></div>
         </details>
+        <p class="mt-10 text-center"><button id="export" class="text-xs text-stone-400 hover:text-stone-700 underline">Download my checklist</button></p>
         </div>
 
         <div id="panel-history" class="panel">
@@ -192,7 +233,11 @@
     <dialog id="editor">
         <form id="edit-form" method="dialog" class="p-5 space-y-4">
             <h2 id="edit-title" class="text-lg font-semibold">Add item</h2>
-            <div class="field"><label for="f-name">Name</label><input id="f-name" required maxlength="120"></div>
+            <div class="grid grid-cols-[5.5rem_1fr] gap-3">
+                <div class="field"><label for="f-code">Code</label><input id="f-code" maxlength="12" placeholder="A1"></div>
+                <div class="field"><label for="f-name">Name</label><input id="f-name" required maxlength="120"></div>
+            </div>
+            <div id="f-space-wrap" class="field hidden"><label for="f-space">List</label><select id="f-space"></select></div>
             <div class="field">
                 <label>Comes around</label>
                 <div class="seg" role="group" aria-label="Recurrence">
@@ -218,6 +263,14 @@
                         show it <input id="f-remind" type="number" min="0" max="365" value="7" class="!w-20"> days before;
                         until then it waits under Later
                     </div>
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                        <div class="seg" role="group" aria-label="Status">
+                            <button type="button" data-status="">To do</button>
+                            <button type="button" data-status="in_progress">In progress</button>
+                            <button type="button" data-status="waiting">Waiting</button>
+                        </div>
+                        <input id="f-waiting" maxlength="120" placeholder="on whom or what" class="hidden flex-1 min-w-[10rem] border border-stone-300 rounded-lg px-2 py-1">
+                    </div>
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-4">
@@ -226,6 +279,8 @@
                     <p class="text-xs text-stone-500 mt-1">Counts until you check it off here.</p></div>
             </div>
             <div class="field"><label for="f-notes">Notes</label><textarea id="f-notes" rows="2" maxlength="2000" placeholder="optional"></textarea></div>
+            <div class="field"><label>Links</label><div id="f-links"></div>
+                <button type="button" id="f-link-add" class="text-xs text-stone-500 hover:text-stone-800">+ Add a link</button></div>
             <div id="f-share-wrap" class="field hidden">
                 <label>Share with <span class="font-normal text-stone-500">(they can see it, not change it)</span></label>
                 <div id="f-share" class="space-y-2"></div>
@@ -244,6 +299,40 @@
         </form>
     </dialog>
 
+    <dialog id="space-editor">
+        <form id="space-form" method="dialog" class="p-5 space-y-4">
+            <h2 id="space-form-title" class="text-lg font-semibold">New space</h2>
+            <p class="text-sm text-stone-500">A separate list for a body of work. It shows as one row on your checklist and opens into its own view.</p>
+            <div class="field"><label for="s-name">Name</label><input id="s-name" required maxlength="60"></div>
+            <div class="field"><label for="s-desc">Description</label><textarea id="s-desc" rows="2" maxlength="500" placeholder="optional"></textarea></div>
+            <div class="field"><label>Pinned links</label><div id="s-links"></div>
+                <button type="button" id="s-link-add" class="text-xs text-stone-500 hover:text-stone-800">+ Add a link</button></div>
+            <div class="flex flex-wrap items-center gap-2 pt-2">
+                <button type="submit" value="save" class="px-4 py-2 rounded-lg text-white font-medium" style="background:var(--sand)">Save</button>
+                <button type="button" id="s-cancel" class="px-3 py-2 rounded-lg text-stone-600 hover:bg-stone-100">Cancel</button>
+                <span class="flex-1"></span>
+                <button type="button" id="s-archive" class="hidden px-3 py-2 rounded-lg text-stone-600 hover:bg-stone-100">Archive</button>
+                <button type="button" id="s-delete" class="hidden px-3 py-2 rounded-lg text-stone-500 hover:bg-stone-100">Delete</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Import: paste a prepared list, see what would change, then confirm. -->
+    <dialog id="importer">
+        <div class="p-5 space-y-3">
+            <h2 class="text-lg font-semibold">Import items</h2>
+            <p class="text-sm text-stone-500">Paste a list as JSON, <code>{"items": [{"code", "name", "area", "notes", "status", "waiting_on", "due", "links"}]}</code>.
+                Items are matched by code; nothing is ever deleted.</p>
+            <textarea id="i-text" rows="7" class="w-full border border-stone-300 rounded-lg p-2 font-mono text-xs" spellcheck="false"></textarea>
+            <div id="i-preview" class="hidden max-h-64 overflow-auto"></div>
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+                <button type="button" id="i-check" class="px-4 py-2 rounded-lg border border-stone-300 bg-white font-medium">Preview</button>
+                <button type="button" id="i-go" class="hidden px-4 py-2 rounded-lg text-white font-medium" style="background:var(--sand)">Import</button>
+                <button type="button" id="i-cancel" class="px-3 py-2 rounded-lg text-stone-600 hover:bg-stone-100">Cancel</button>
+            </div>
+        </div>
+    </dialog>
+
     <div id="toast" class="hide fixed left-1/2 bottom-6 -translate-x-1/2 bg-stone-800 text-white text-sm rounded-full pl-4 pr-2 py-2 shadow-lg flex items-center gap-3">
         <span id="toast-msg"></span>
         <button id="toast-undo" class="px-3 py-1 rounded-full bg-white/15 hover:bg-white/25">Undo</button>
@@ -257,9 +346,29 @@
         const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-        let items = [], people = [], sharedWithMe = [];
+        let items = [], people = [], sharedWithMe = [], spaces = [];
+        // Spaces: the same list, narrowed. curSpace null = the main checklist
+        // (items with no space); an id = only that space's items. Everything
+        // below (rows, Later, by area, archived, history) works on `scope`.
+        let curSpace = null, query = '';
         const PREF_KEY = 'checklist_prefs';
-        const prefs = Object.assign({ view: 'list', collapsed: [] }, JSON.parse(localStorage.getItem(PREF_KEY) || '{}'));
+        const prefs = Object.assign({ view: 'list', collapsed: [], spaces: {} }, JSON.parse(localStorage.getItem(PREF_KEY) || '{}'));
+        prefs.spaces = Object.assign(Object.create(null), prefs.spaces && typeof prefs.spaces === 'object' ? prefs.spaces : {});
+        // View settings (list / by area / by code, collapsed areas) per list.
+        // Space ids look like sp_xxxx; anything else (say, from a hand-typed
+        // address) is never used as a key, so prefs can't touch Object.prototype.
+        const SPACE_ID = /^sp_[A-Za-z0-9]{1,32}$/;
+        const vp = () => {
+            if (!curSpace || !SPACE_ID.test(curSpace)) return prefs;
+            if (!Object.hasOwn(prefs.spaces, curSpace)) prefs.spaces[curSpace] = { view: 'list', collapsed: [] };
+            return prefs.spaces[curSpace];
+        };
+        const inScope = (it) => (it.space || null) === curSpace;
+        const spaceOf = (id) => spaces.find((sp) => sp.id === id);
+        // Search: words must all appear in the code, name, area, notes or link labels.
+        const matches = (it) => !query || query.toLowerCase().split(/\s+/).filter(Boolean).every((w) =>
+            [it.code, it.name, it.area, it.notes, it.waiting_on, ...(it.links || []).map((l) => l.label)]
+                .some((f) => String(f || '').toLowerCase().includes(w)));
         ['minutes', 'energy', 'sort'].forEach((k) => delete prefs[k]);  // filters/sort that were removed
         const savePrefs = () => localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
 
@@ -358,7 +467,9 @@
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
             items = data.items || [];
+            spaces = data.spaces || [];
             people = data.people || [];
+            if (curSpace && !spaceOf(curSpace)) curSpace = null;
             // View-only copies; without the history they carry just the last check-off.
             sharedWithMe = (data.shared_with_me || []).map((f) => ({ ...f, items: f.items.map((it) =>
                 ({ ...it, done: it.done || (it.last_done ? [it.last_done] : []), sharedHistory: Array.isArray(it.done) })) }));
@@ -374,8 +485,18 @@
         const openNotes = new Set();
         const infoBtn = (it, key = it.id) => it.notes
             ? `<button class="info-btn" data-info="${esc(key)}" aria-expanded="${openNotes.has(key)}" aria-label="Notes for ${esc(it.name)}">i</button>` : '';
+        // Addresses in notes become links (after escaping, so nothing else can).
+        const linkify = (text) => esc(text).replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g,
+            (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
         const noteText = (it, key = it.id) => it.notes
-            ? `<div class="note ${openNotes.has(key) ? '' : 'hidden'}" data-note="${esc(key)}">${esc(it.notes)}</div>` : '';
+            ? `<div class="note ${openNotes.has(key) ? '' : 'hidden'}" data-note="${esc(key)}">${linkify(it.notes)}</div>` : '';
+        const safeUrl = (u) => /^https?:\/\//i.test(u || '') ? u : '#';
+        const linkChips = (links) => links?.length ? `<div class="links">${links.map((l) =>
+            `<a class="link-chip" href="${esc(safeUrl(l.url))}" target="_blank" rel="noopener noreferrer" title="${esc(l.url)}">${esc(l.label)}</a>`).join('')}</div>` : '';
+        const codeTag = (it) => it.code ? `<span class="code-tag">${esc(it.code)}</span>` : '';
+        const STATUS = { in_progress: 'In progress', waiting: 'Waiting' };
+        const statusTag = (it) => it.status && STATUS[it.status]
+            ? `<span class="status-tag ${it.status}">${STATUS[it.status]}${it.status === 'waiting' && it.waiting_on ? ` on ${esc(it.waiting_on)}` : ''}</span> ` : '';
 
         // Shared items get a small icon by the name; who and what is in the editor.
         const sharedIcon = (it) => it.share?.length
@@ -387,9 +508,9 @@
             return `<div class="row ${s.ready ? 'ready' : 'fresh'}" data-id="${it.id}">
                 <button class="check ${doneToday ? 'on' : ''}" data-check="${it.id}" aria-label="Check off ${esc(it.name)}">${checkSvg}</button>
                 <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-1.5 min-w-0"><div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>${sharedIcon(it)}${infoBtn(it)}</div>
+                    <div class="flex items-center gap-1.5 min-w-0">${codeTag(it)}<div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>${sharedIcon(it)}${infoBtn(it)}</div>
                     <div class="text-sm text-stone-600">${esc(s.text)}${s.sub ? ` <span class="text-stone-400">· ${esc(s.sub)}</span>` : ''}</div>
-                    ${noteText(it)}
+                    ${noteText(it)}${linkChips(it.links)}
                     <div class="bar"><span style="width:${Math.round((s.fill ?? 0) * 100)}%"></span></div>
                 </div>
                 <button class="p-2 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
@@ -404,9 +525,9 @@
             return `<div class="row${s.ready && s.due != null ? ' dated' : ''}" data-id="${it.id}">
                 <button class="check" data-check="${it.id}" aria-label="Check off ${esc(it.name)}">${checkSvg}</button>
                 <div class="flex-1 min-w-0">
-                    <div class="flex items-center gap-1.5 min-w-0"><div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>${sharedIcon(it)}${infoBtn(it)}</div>
-                    <div class="text-sm ${s.overdue ? 'text-red-700' : 'text-stone-500'}">${esc(s.text)}${s.sub ? ` <span class="text-stone-400">· ${esc(s.sub)}</span>` : ''}</div>
-                    ${noteText(it)}
+                    <div class="flex items-center gap-1.5 min-w-0">${codeTag(it)}<div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>${sharedIcon(it)}${infoBtn(it)}</div>
+                    <div class="text-sm ${s.overdue ? 'text-red-700' : 'text-stone-500'}">${statusTag(it)}${esc(s.text)}${s.sub ? ` <span class="text-stone-400">· ${esc(s.sub)}</span>` : ''}</div>
+                    ${noteText(it)}${linkChips(it.links)}
                 </div>
                 <button class="obe-btn" data-obe="${it.id}" title="Overtaken by events: let it go without doing it" aria-label="Let ${esc(it.name)} go (OBE)">OBE</button>
                 <button class="p-2 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
@@ -447,8 +568,8 @@
             const s = standing(it), on = lastDay(it) === today() && it.done.length;
             return `<div class="card daily" data-id="${it.id}">
                 <button class="check ${on ? 'on' : ''}" data-check="${it.id}" aria-label="Touch ${esc(it.name)}">${checkSvg}</button>
-                <div class="flex-1 min-w-0"><div class="flex items-center gap-1.5 min-w-0"><div class="font-medium name-scroll">${esc(it.name)}</div>${infoBtn(it)}</div>
-                    <div class="text-xs text-stone-500">${esc(s.text)}</div>${noteText(it)}</div>
+                <div class="flex-1 min-w-0"><div class="flex items-center gap-1.5 min-w-0">${codeTag(it)}<div class="font-medium name-scroll">${esc(it.name)}</div>${infoBtn(it)}</div>
+                    <div class="text-xs text-stone-500">${esc(s.text)}</div>${noteText(it)}${linkChips(it.links)}</div>
                 <button class="p-1 text-stone-400 hover:text-stone-700" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
             </div>`;
         }
@@ -459,19 +580,62 @@
             return list.slice().sort((a, b) => sc.get(b.id) - sc.get(a.id) || a.name.localeCompare(b.name));
         }
 
+        const byCode = (a, b) => (a.code ? 0 : 1) - (b.code ? 0 : 1)
+            || String(a.code || '').localeCompare(String(b.code || ''), undefined, { numeric: true, sensitivity: 'base' })
+            || a.name.localeCompare(b.name);
+
+        // A space folded into one row: what's open in it, what's waiting, the next date.
+        function spaceRow(sp) {
+            const its = items.filter((it) => it.space === sp.id && !it.archived);
+            const st = its.map((it) => ({ it, s: standing(it) }));
+            const open = st.filter(({ it, s }) => s.ready && it.recurrence.type !== 'daily').length;
+            const waiting = its.filter((it) => it.status === 'waiting').length;
+            const dues = st.filter(({ s }) => s.due != null).map(({ s }) => s.due).sort((a, b) => a - b);
+            const soon = st.some(({ s }) => s.due != null && s.ready);
+            const bits = [open ? `${open} open` : (its.length ? 'nothing open' : 'empty'),
+                          waiting && `${waiting} waiting`, dues.length && `next due ${fmtDay(dues[0])}`].filter(Boolean);
+            return `<button class="row space-row" data-space="${esc(sp.id)}" aria-label="Open ${esc(sp.name)}">
+                <span class="space-icon" aria-hidden="true">${esc(sp.name.trim().charAt(0).toUpperCase())}</span>
+                <span class="flex-1 min-w-0"><span class="block font-medium text-stone-900 name-scroll">${esc(sp.name)}${soon ? '<span class="soon-dot" title="Something is due soon"></span>' : ''}</span>
+                    <span class="block text-sm text-stone-500">${esc(bits.join(' · '))}</span></span>
+                <span class="text-stone-400" aria-hidden="true">›</span></button>`;
+        }
+
+        // Header: the checklist's own, or the open space's name, description and links.
+        function renderHead() {
+            const sp = curSpace && spaceOf(curSpace);
+            $('page-title').textContent = sp ? sp.name : 'Checklist';
+            document.title = sp ? `${sp.name} · Checklist` : 'Checklist';
+            $('space-back').classList.toggle('hidden', !sp);
+            $('space-edit').classList.toggle('hidden', !sp);
+            $('space-head').classList.toggle('hidden', !sp || !(sp.description || sp.links?.length));
+            $('space-desc').innerHTML = sp?.description ? linkify(sp.description) : '';
+            $('space-links').innerHTML = sp ? linkChips(sp.links).replace(/^<div class="links">|<\/div>$/g, '') : '';
+            $('spaces-wrap').classList.toggle('hidden', !!sp);
+            $('view-code').classList.toggle('hidden', !sp && !items.some((it) => inScope(it) && it.code));
+            $('import-open').classList.toggle('hidden', !sp);
+            const scopeSize = items.filter(inScope).length;
+            $('search').classList.toggle('hidden', scopeSize < 8 && !query);
+            $('once-name').placeholder = sp ? `Something for ${sp.name}…` : 'Something to not forget…';
+        }
+
         function render() {
-            const active = items.filter((it) => !it.archived);
+            renderHead();
+            const scope = items.filter(inScope);
+            const active = scope.filter((it) => !it.archived && matches(it));
             const daily = active.filter((it) => it.recurrence.type === 'daily');
             const once = active.filter((it) => it.recurrence.type === 'once');
             const main = active.filter((it) => !['daily', 'once'].includes(it.recurrence.type));
-            const archived = items.filter((it) => it.archived);
+            const archived = scope.filter((it) => it.archived && matches(it));
+            const openSpaces = spaces.filter((sp) => !sp.archived), closedSpaces = curSpace ? [] : spaces.filter((sp) => sp.archived);
+            $('spaces').innerHTML = curSpace ? '' : openSpaces.slice().sort((a, b) => a.name.localeCompare(b.name)).map(spaceRow).join('');
 
             const fresh = main.filter((it) => !standing(it).ready).length, openCount = main.length - fresh;
             const dailyDone = daily.filter((it) => lastDay(it) === today() && it.done.length).length;
             $('summary').innerHTML = main.length
                 ? (openCount ? `${openCount} open · ${fresh} done` : `<span style="color:var(--fresh)">✓</span> All ${main.length} done`)
                   + (daily.length ? ` <span class="text-stone-400">·</span> daily ${dailyDone} of ${daily.length} today` : '')
-                : (once.length || daily.length ? '' : 'Nothing here yet. Add the first thing to keep in view.');
+                : (once.length || daily.length ? '' : query ? 'Nothing matches.' : 'Nothing here yet. Add the first thing to keep in view.');
 
             // One-offs: dated ones that are due soon (or overdue) first, soonest on
             // top; then undated ones, oldest first so the long-waiting stay up.
@@ -481,22 +645,24 @@
             const later = once.filter((it) => st.get(it.id).later);
             const byDue = (a, b) => (st.get(a.id).due ?? Infinity) - (st.get(b.id).due ?? Infinity)
                 || String(a.created_at).localeCompare(String(b.created_at));
-            $('once').innerHTML = soon.sort(byDue).map(onceRow).join('');
-            $('later-wrap').classList.toggle('hidden', !later.length);
+            // By code: every one-off in code order, Later folded in.
+            const codeView = vp().view === 'code';
+            $('once').innerHTML = (codeView ? once.slice().sort(byCode) : soon.sort(byDue)).map(onceRow).join('');
+            $('later-wrap').classList.toggle('hidden', codeView || !later.length);
             $('later-count').textContent = later.length;
             $('later').innerHTML = later.sort(byDue).map(onceRow).join('');
 
             $('daily-wrap').classList.toggle('hidden', !daily.length);
             $('daily').innerHTML = daily.sort((a, b) => a.name.localeCompare(b.name)).map(dailyCard).join('');
 
-            const shown = sorted(main);
-            if (prefs.view === 'area') {
+            const shown = codeView ? main.slice().sort(byCode) : sorted(main);
+            if (vp().view === 'area') {
                 const groups = new Map();
                 shown.forEach((it) => { const a = it.area || 'No area'; groups.set(a, [...(groups.get(a) || []), it]); });
                 const names = [...groups.keys()].sort((a, b) => (a === 'No area') - (b === 'No area') || a.localeCompare(b));
                 $('list').innerHTML = names.map((a) => {
                     const g = groups.get(a), open = g.filter((it) => standing(it).ready).length;
-                    return `<details class="mb-3" data-area="${esc(a)}" ${prefs.collapsed.includes(a) ? '' : 'open'}>
+                    return `<details class="mb-3" data-area="${esc(a)}" ${vp().collapsed.includes(a) ? '' : 'open'}>
                         <summary class="flex items-center gap-2 px-1 py-1 text-sm font-semibold text-stone-700">
                             <span class="caret">▸</span>${esc(a)}
                             <span class="font-normal text-stone-400">${g.length}${open ? ` · ${open} open` : ''}</span></summary>
@@ -508,14 +674,17 @@
             $('empty').classList.toggle('hidden', !!shown.length || !main.length);
             $('empty').textContent = 'Nothing matches these filters.';
 
-            $('shared-wrap').classList.toggle('hidden', !sharedWithMe.length);
+            $('shared-wrap').classList.toggle('hidden', !sharedWithMe.length || !!curSpace);
             $('shared').innerHTML = sharedWithMe.map((f) => `
                 <h3 class="text-sm font-semibold text-stone-700 mt-3 mb-1 px-1">From ${esc(f.name)}</h3>
                 <div class="card">${sorted(f.items).map(sharedRow).join('')}</div>`).join('');
 
-            $('archived-wrap').classList.toggle('hidden', !archived.length);
-            $('archived-count').textContent = archived.length;
-            $('archived').innerHTML = archived.sort((a, b) => a.name.localeCompare(b.name)).map((it) =>
+            $('archived-wrap').classList.toggle('hidden', !archived.length && !closedSpaces.length);
+            $('archived-count').textContent = archived.length + closedSpaces.length;
+            $('archived').innerHTML = closedSpaces.map((sp) =>
+                `<div class="row"><div class="flex-1 text-stone-600">${esc(sp.name)} <span class="text-xs text-stone-400">· space</span></div>
+                 <button class="text-sm px-3 py-1 rounded-md hover:bg-stone-100" data-unarchive-space="${esc(sp.id)}">Unarchive</button></div>`).join('')
+              + archived.sort((a, b) => a.name.localeCompare(b.name)).map((it) =>
                 `<div class="row"><div class="flex-1 text-stone-600">${esc(it.name)}${it.recurrence.type === 'once' && it.obe_at
                     ? ` <span class="text-xs obe-tag">· OBE ${shortDate(it.obe_at)}</span>`
                     : it.recurrence.type === 'once' && it.done.length
@@ -523,9 +692,9 @@
                  <button class="text-sm px-3 py-1 rounded-md hover:bg-stone-100" data-unarchive="${it.id}">Unarchive</button>
                  <button class="p-2 rounded-md text-stone-400 hover:text-stone-700" data-edit="${it.id}" aria-label="Edit">✎</button></div>`).join('');
 
-            document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === prefs.view));
+            document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === vp().view));
             if ($('panel-history').classList.contains('active')) renderHistory();
-            $('areas').innerHTML = [...new Set(items.map((it) => it.area).filter(Boolean))].sort().map((a) => `<option value="${esc(a)}">`).join('');
+            $('areas').innerHTML = [...new Set(scope.map((it) => it.area).filter(Boolean))].sort().map((a) => `<option value="${esc(a)}">`).join('');
         }
 
         // ---- History ------------------------------------------------------------
@@ -533,10 +702,11 @@
         // ("Last done, roughly" dates aren't check-offs, so they don't show.)
         function renderHistory() {
             const sel = $('history-item'), keep = sel.value;
-            sel.innerHTML = '<option value="">All items</option>' + items.slice().sort((a, b) => a.name.localeCompare(b.name))
+            const scope = items.filter(inScope);
+            sel.innerHTML = '<option value="">All items</option>' + scope.slice().sort((a, b) => a.name.localeCompare(b.name))
                 .map((it) => `<option value="${it.id}">${esc(it.name)}${it.archived ? ' (archived)' : ''}</option>`).join('');
-            sel.value = items.some((it) => it.id === keep) ? keep : '';
-            const rows = items.filter((it) => !sel.value || it.id === sel.value)
+            sel.value = scope.some((it) => it.id === keep) ? keep : '';
+            const rows = scope.filter((it) => !sel.value || it.id === sel.value)
                 .flatMap((it) => [...it.done.map((ts) => ({ it, time: new Date(ts) })),
                                   ...(it.obe_at ? [{ it, time: new Date(it.obe_at), obe: true }] : [])])
                 .sort((a, b) => b.time - a.time);
@@ -558,15 +728,48 @@
         }
         $('history-item').addEventListener('change', renderHistory);
 
+        // The address says where you are: #space=<id> inside a space, #history
+        // on the History tab (both: #space=<id>&history). Opening a space is a
+        // new history entry, so the browser's Back button returns to the list.
+        let curTab = 'list';
+        const hashFor = () => { const parts = [curSpace && `space=${curSpace}`, curTab === 'history' && 'history'].filter(Boolean);
+                                return parts.length ? '#' + parts.join('&') : location.pathname; };
+        function readHash() {
+            const parts = location.hash.replace(/^#/, '').split('&');
+            const id = (parts.find((x) => x.startsWith('space=')) || '').slice(6);
+            curSpace = SPACE_ID.test(id) ? id : null;
+            curTab = parts.includes('history') ? 'history' : 'list';
+        }
         function setTab(name) {
+            curTab = name;
             document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', t.dataset.tab === name));
             document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'panel-' + name));
             $('add').classList.toggle('invisible', name !== 'list');
             if (name === 'history') renderHistory();
-            window.history.replaceState(null, '', name === 'list' ? location.pathname : '#' + name);
+            window.history.replaceState(window.history.state, '', hashFor());
         }
         document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => setTab(t.dataset.tab)));
-        setTab(location.hash === '#history' ? 'history' : 'list');
+        readHash();
+        setTab(curTab);
+
+        function openSpace(id) {
+            curSpace = id; query = ''; $('search').value = '';
+            window.history.pushState({ space: id }, '', hashFor());
+            render(); window.scrollTo(0, 0);
+        }
+        function leaveSpace() {
+            if (window.history.state?.space) { window.history.back(); return; }   // popstate re-renders
+            curSpace = null; query = ''; $('search').value = '';
+            window.history.replaceState(null, '', hashFor());
+            render();
+        }
+        window.addEventListener('popstate', () => { readHash(); query = ''; $('search').value = ''; setTab(curTab); render(); });
+        $('space-back').addEventListener('click', leaveSpace);
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && curSpace && !document.querySelector('dialog[open]')
+                && document.activeElement?.id !== 'search') leaveSpace();
+        });
+        $('search').addEventListener('input', (e) => { query = e.target.value.trim(); render(); });
 
         // ---- Checking off -------------------------------------------------------
         let toastTimer, undoFn;
@@ -637,11 +840,14 @@
             }
             else if (t.dataset.edit) openEditor(items.find((x) => x.id === t.dataset.edit));
             else if (t.dataset.unarchive) call({ action: 'archive', item_id: t.dataset.unarchive, archived: false }).then(render, (err) => showStatus(err.message));
-            else if (t.dataset.view) { prefs.view = t.dataset.view; savePrefs(); render(); }
+            else if (t.dataset.view) { vp().view = t.dataset.view; savePrefs(); render(); }
+            else if (t.dataset.space) openSpace(t.dataset.space);
+            else if (t.dataset.unarchiveSpace) call({ action: 'archive_space', space_id: t.dataset.unarchiveSpace, archived: false }).then(render, (err) => showStatus(err.message));
+            else if (t.dataset.linkRemove !== undefined) t.closest('.link-edit').remove();
         });
         $('list').addEventListener('toggle', (e) => {
             const a = e.target.dataset?.area; if (!a) return;
-            prefs.collapsed = prefs.collapsed.filter((x) => x !== a).concat(e.target.open ? [] : [a]); savePrefs();
+            vp().collapsed = vp().collapsed.filter((x) => x !== a).concat(e.target.open ? [] : [a]); savePrefs();
         }, true);
 
         // ---- Add / edit ---------------------------------------------------------
@@ -662,11 +868,43 @@
         // A one-off's recurrence, with its due date and reminder when one is set.
         const onceRec = (due, remind) => (due ? { type: 'once', due, remind_days: remind } : { type: 'once' });
 
+        // Status on one-offs: to do (no status), in progress or waiting (on someone).
+        let statusVal = '';
+        function setStatus(v) {
+            statusVal = v;
+            document.querySelectorAll('[data-status]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.status === v));
+            $('f-waiting').classList.toggle('hidden', v !== 'waiting');
+        }
+        document.querySelectorAll('[data-status]').forEach((b) => b.addEventListener('click', () => setStatus(b.dataset.status)));
+
+        // Link rows (label + address) for items and spaces.
+        const linkEditRow = (l = {}) => `<div class="link-edit">
+            <input class="l-label border border-stone-300 rounded-md px-2 py-1 text-sm" maxlength="80" placeholder="Label" value="${esc(l.label || '')}">
+            <input class="l-url border border-stone-300 rounded-md px-2 py-1 text-sm" type="url" maxlength="500" placeholder="https://…" value="${esc(l.url || '')}">
+            <button type="button" class="px-2 text-stone-400 hover:text-stone-700" data-link-remove aria-label="Remove link">✕</button></div>`;
+        const renderLinks = (el, links) => { el.innerHTML = links.map(linkEditRow).join(''); };
+        const addLinkRow = (el) => el.insertAdjacentHTML('beforeend', linkEditRow());
+        const linksFrom = (el) => [...el.querySelectorAll('.link-edit')]
+            .map((r) => ({ label: r.querySelector('.l-label').value.trim(), url: r.querySelector('.l-url').value.trim() }))
+            .filter((l) => l.url);
+        $('f-link-add').addEventListener('click', () => addLinkRow($('f-links')));
+        $('s-link-add').addEventListener('click', () => addLinkRow($('s-links')));
+
         function openEditor(it) {
             editing = it || null;
             const r = it?.recurrence || { type: 'interval', days: 7 };
             $('edit-title').textContent = it ? 'Edit item' : 'Add item';
             $('f-name').value = it?.name || '';
+            $('f-code').value = it?.code || '';
+            const inSpace = it ? (it.space || '') : (curSpace || '');
+            $('f-space-wrap').classList.toggle('hidden', !spaces.length);
+            $('f-space').innerHTML = '<option value="">Checklist (main list)</option>' + spaces
+                .filter((sp) => !sp.archived || sp.id === inSpace)
+                .map((sp) => `<option value="${esc(sp.id)}">${esc(sp.name)}</option>`).join('');
+            $('f-space').value = inSpace;
+            setStatus(it?.status || '');
+            $('f-waiting').value = it?.waiting_on || '';
+            renderLinks($('f-links'), it?.links || []);
             $('f-days').value = r.days || 7;
             $('f-from').value = r.from ?? -1;
             $('f-to').value = r.to ?? 2;
@@ -730,7 +968,7 @@
             if (!name) return;
             oneAtATime($('once-add'), async () => {
                 try {
-                    await call({ action: 'save_item', item: { name, recurrence: onceRec($('once-due').value, 7) } });
+                    await call({ action: 'save_item', item: { name, recurrence: onceRec($('once-due').value, 7), space: curSpace } });
                     $('once-name').value = ''; $('once-due').value = ''; render();
                 }
                 catch (err) { showStatus(err.message); }
@@ -756,12 +994,106 @@
             const item = {
                 id: editing?.id, name: $('f-name').value, recurrence,
                 area: $('f-area').value, notes: $('f-notes').value, since: $('f-since').value || null,
+                code: $('f-code').value.trim(), links: linksFrom($('f-links')),
+                status: recType === 'once' ? statusVal : '', waiting_on: recType === 'once' && statusVal === 'waiting' ? $('f-waiting').value : '',
             };
+            if (!$('f-space-wrap').classList.contains('hidden')) item.space = $('f-space').value || null;
+            else if (!editing) item.space = curSpace;
             if (!$('f-share-wrap').classList.contains('hidden')) item.share = shareFromForm();
             oneAtATime($('edit-form'), async () => {
                 try { await call({ action: 'save_item', item }); $('editor').close(); render(); }
                 catch (err) { showStatus(err.message); }
             });
+        });
+
+        // ---- Spaces: add / edit ---------------------------------------------------
+        let editingSpace = null;
+        function openSpaceEditor(sp) {
+            editingSpace = sp || null;
+            $('space-form-title').textContent = sp ? 'Edit space' : 'New space';
+            $('s-name').value = sp?.name || '';
+            $('s-desc').value = sp?.description || '';
+            renderLinks($('s-links'), sp?.links || []);
+            $('s-archive').classList.toggle('hidden', !sp);
+            $('s-archive').textContent = sp?.archived ? 'Unarchive' : 'Archive';
+            $('s-delete').classList.toggle('hidden', !sp || items.some((it) => it.space === sp.id));
+            $('space-editor').showModal();
+            $('s-name').focus();
+        }
+        $('space-new').addEventListener('click', () => openSpaceEditor(null));
+        $('space-edit').addEventListener('click', () => openSpaceEditor(spaceOf(curSpace)));
+        $('s-cancel').addEventListener('click', () => $('space-editor').close());
+        $('space-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const space = { id: editingSpace?.id, name: $('s-name').value, description: $('s-desc').value, links: linksFrom($('s-links')) };
+            oneAtATime($('space-form'), async () => { try {
+                const before = new Set(spaces.map((sp) => sp.id));
+                await call({ action: 'save_space', space });
+                $('space-editor').close();
+                const made = spaces.find((sp) => !before.has(sp.id));
+                made ? openSpace(made.id) : render();
+            } catch (err) { showStatus(err.message); } });
+        });
+        $('s-archive').addEventListener('click', async () => {
+            try {
+                await call({ action: 'archive_space', space_id: editingSpace.id, archived: !editingSpace.archived });
+                $('space-editor').close();
+                if (!editingSpace.archived && curSpace === editingSpace.id) leaveSpace(); else render();
+            } catch (e) { showStatus(e.message); }
+        });
+        $('s-delete').addEventListener('click', async () => {
+            if (!confirm(`Delete the space "${editingSpace.name}"? It's empty, so nothing else goes with it.`)) return;
+            try { await call({ action: 'delete_space', space_id: editingSpace.id }); $('space-editor').close(); leaveSpace(); }
+            catch (e) { showStatus(e.message); }
+        });
+
+        // ---- Import: preview first, then one save ---------------------------------
+        let importing = null;
+        $('import-open').addEventListener('click', () => {
+            importing = null; $('i-text').value = ''; $('i-preview').classList.add('hidden'); $('i-go').classList.add('hidden');
+            $('importer').showModal(); $('i-text').focus();
+        });
+        $('i-cancel').addEventListener('click', () => $('importer').close());
+        $('i-text').addEventListener('input', () => { importing = null; $('i-go').classList.add('hidden'); });
+        const FIELDS = ['name', 'area', 'notes', 'status', 'waiting_on', 'links', 'due'];
+        $('i-check').addEventListener('click', () => {
+            let list;
+            try {
+                const data = JSON.parse($('i-text').value);
+                list = Array.isArray(data) ? data : data.items;
+                if (!Array.isArray(list) || !list.length) throw new Error('No items in that list.');
+            } catch (e) { $('i-preview').innerHTML = `<p class="text-sm text-amber-800">${esc(e.message)}</p>`; $('i-preview').classList.remove('hidden'); return; }
+            const mine = items.filter((it) => it.space === curSpace);
+            const rows = list.map((e) => {
+                const m = e.code && mine.find((it) => (it.code || '').toLowerCase() === String(e.code).toLowerCase());
+                if (!m) return { kind: 'New', e };
+                const cur = { ...m, due: m.recurrence?.due };
+                const changed = FIELDS.filter((f) => f in e && JSON.stringify(e[f] || '') !== JSON.stringify(cur[f] || ''));
+                return { kind: changed.length ? 'Changes' : 'Same', e, changed };
+            });
+            const count = (k) => rows.filter((r) => r.kind === k).length;
+            $('i-preview').innerHTML = `<p class="text-sm text-stone-600 mb-1">${count('New')} new · ${count('Changes')} changed · ${count('Same')} unchanged. Nothing is deleted.</p>
+                <table class="import-table">${rows.map((r) => `<tr><td class="text-stone-500">${r.kind}</td><td class="code-tag">${esc(r.e.code || '')}</td>
+                    <td>${esc(r.e.name || '')}${r.changed?.length ? ` <span class="text-stone-400">· ${esc(r.changed.join(', '))}</span>` : ''}</td></tr>`).join('')}</table>`;
+            $('i-preview').classList.remove('hidden');
+            importing = rows.some((r) => r.kind !== 'Same') ? list : null;
+            $('i-go').classList.toggle('hidden', !importing);
+            $('i-go').textContent = `Import ${count('New') + count('Changes')}`;
+        });
+        $('i-go').addEventListener('click', () => oneAtATime($('importer'), async () => {
+            try { await call({ action: 'import_items', space_id: curSpace, items: importing }); $('importer').close(); render(); toast('Imported.'); }
+            catch (e) { $('i-preview').insertAdjacentHTML('afterbegin', `<p class="text-sm text-amber-800 mb-2">${esc(e.message)}</p>`); }
+        }));
+
+        // ---- Download my checklist -------------------------------------------------
+        $('export').addEventListener('click', async () => {
+            try {
+                const res = await authFetch(API + '?export=1');
+                if (!res.ok) throw new Error(`Download failed (${res.status})`);
+                const url = URL.createObjectURL(new Blob([await res.text()], { type: 'application/json' }));
+                const a = Object.assign(document.createElement('a'), { href: url, download: `checklist-${isoOfDay(today())}.json` });
+                document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+            } catch (e) { showStatus(e.message); }
         });
 
         // Re-render at midnight-ish and when coming back to the tab, so "today" stays true.

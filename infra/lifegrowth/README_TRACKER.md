@@ -192,7 +192,35 @@ un-sharing. Archived items drop out, except a done or OBE one-off, which
 stays visible for 7 days. How to add someone and share with them:
 [PEOPLE.md](PEOPLE.md).
 
-POST actions: `save_item`, `done`, `undo_done`, `obe`, `archive`, `delete_item`.
+POST actions: `save_item`, `done`, `undo_done`, `obe`, `archive`, `delete_item`,
+`save_space`, `archive_space`, `delete_space`, `import_items`.
+`GET /checklist?export=1` returns your own file as it's stored (the
+"Download my checklist" button), without shared copies or people.
+
+**Spaces.** A space is a bigger effort kept out of the everyday list: one
+row on the main checklist ("4 open · 1 waiting · next due Dec 20") that
+opens into its own view of the same page, with a back button (the browser's
+Back works too, and the address is `#space=<id>`). It's the same list and
+the same code underneath: an item with a `space` id shows only inside that
+space, and everything else (rows, Later, by area, History, archive) works
+on whichever list is open. Spaces live in the same `checklist.json`, under
+`spaces`. A space has a name, a description and links, and can be archived
+(it moves to Archived on the main view) or deleted once it's empty.
+
+Items can also carry, optionally:
+- a short **code** (`A2`, `D1`), unique within its list, shown before the
+  name and sortable with the "By code" view;
+- a **status** on one-offs: in progress, or waiting (on someone);
+  checking off or OBE clears it;
+- **links** (label and address), shown as chips that open in a new tab.
+
+**Import** (inside a space) takes a JSON list of one-offs, shows what
+would be new or changed, and then adds or updates by code in one save.
+It never deletes. Keep import files with real items out of the repo.
+
+Older pages and files keep working: none of these fields is required,
+saving from a page that doesn't know them leaves them alone, and shared
+copies don't carry them.
 
 One-offs can be let go as **OBE** ("overtaken by events") instead of being
 checked off: a calm lavender tone and a wave mark, never a ✕ or red. The
