@@ -466,6 +466,23 @@
             const res = await authFetch(API, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+            fresh = true;
+            try { localStorage.setItem(CACHE, JSON.stringify({ me: data.me, data })); } catch {}   // full or blocked: just no copy
+            return use(data);
+        }
+        // The last list this person loaded, kept on the device and shown at once
+        // while the fresh one loads (only for the same signed-in email; signing
+        // out clears it). Anything done meanwhile goes to the server as usual.
+        const CACHE = 'tool_cache:checklist';
+        let fresh = false;
+        function showCached() {
+            if (fresh) return;
+            try {
+                const c = JSON.parse(localStorage.getItem(CACHE) || 'null'), me = window.trackerEmail?.();
+                if (c && me && c.me === me) { use(c.data); render(); }
+            } catch {}
+        }
+        function use(data) {
             items = data.items || [];
             spaces = data.spaces || [];
             people = data.people || [];
@@ -1099,7 +1116,9 @@
         // Re-render at midnight-ish and when coming back to the tab, so "today" stays true.
         document.addEventListener('visibilitychange', () => { if (!document.hidden && (items.length || sharedWithMe.length)) render(); });
 
-        call().then(render, (e) => showStatus(e.message));
+        showCached();
+        if (!fresh) addEventListener('tracker-signin', showCached, { once: true });
+        call().then(render, (e) => showStatus(items.length ? `Showing your last saved copy; couldn't refresh: ${e.message}` : e.message));
     })();
     </script>
 </body>

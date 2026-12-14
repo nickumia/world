@@ -82,9 +82,19 @@ function authScript(clientId: string) {
     $('auth-signout').classList.toggle('hidden', !c);
   }
 
+  // Pages may keep a copy of their data on the device to show at once
+  // (localStorage keys starting "tool_cache:", each holding { me, data }).
+  // trackerEmail() is who's signed in, so a page shows only its own copy;
+  // signing out wipes them all.
+  window.trackerEmail = () => { const t = load(), c = t && claims(t); return c ? c.email : null; };
+  function clearCaches() {
+    try { Object.keys(localStorage).filter((k) => k.startsWith('tool_cache:')).forEach((k) => localStorage.removeItem(k)); } catch {}
+  }
+
   function onCredential(resp) {
     save(resp.credential);
     render();
+    window.dispatchEvent(new Event('tracker-signin'));
     waiting.splice(0).forEach((resolve) => resolve(resp.credential));
   }
 
@@ -108,6 +118,7 @@ function authScript(clientId: string) {
   window.addEventListener('load', () => {
     $('auth-signout').addEventListener('click', () => {
       save(null);
+      clearCaches();
       if (window.google) google.accounts.id.disableAutoSelect();
       render();
     });
