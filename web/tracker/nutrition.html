@@ -1283,7 +1283,6 @@
             if (document.activeElement !== $('wake')) $('wake').value = doc.ui?.wake || '07:00';
             if (document.activeElement !== $('sleep')) $('sleep').value = doc.ui?.sleep || '23:00';
             if (document.activeElement !== $('sitting')) $('sitting').value = sittingMin();
-            $('notes-link').classList.toggle('hidden', !doc.owner);
             $('set-past-meals').checked = !!doc.ui?.past_meals;
 
             const ch = doc.choices || { bases: {}, goals: {}, modules: {} }, preset = doc.preset || { base: null, goals: [] };

@@ -38,6 +38,9 @@ const fail = (where, msg) => errors.push(`${where}: ${msg}`);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
 const plan = YAML.parse(fs.readFileSync(path.join(SRC, 'plan.yaml'), 'utf8'));
+// Notes (#193): knowledge.md is general (everyone); module-<name>.md shows
+// while that module is on; reference.md is the owner's own.
+const knowledge = fs.readFileSync(path.join(SRC, 'knowledge.md'), 'utf8').trim();
 const reference = fs.readFileSync(path.join(SRC, 'reference.md'), 'utf8').trim();
 
 const ids = new Set();
@@ -158,7 +161,13 @@ for (const [name, raw] of Object.entries(plan.presets?.goals || {})) {
 const untracked = plan.untracked ?? [];
 if (!Array.isArray(untracked) || untracked.some((k) => !TRACKABLE.includes(k))) fail('untracked', `must list nutrients from: ${TRACKABLE.join(', ')}`);
 
-if (reference.length > 50000) fail('reference.md', 'too long (max 50,000 chars)');
+for (const [name, md] of [['knowledge.md', knowledge], ['reference.md', reference], ...Object.entries(modules).map(([m, v]) => [`module-${m}.md`, v.notes])]) {
+  if (md.length > 50000) fail(name, 'too long (max 50,000 chars)');
+}
+for (const f of fs.readdirSync(SRC)) {
+  const m = /^module-(.+)\.md$/.exec(f);
+  if (m && !modules[m[1]]) fail(f, `no module "${m[1]}" in plan.yaml`);
+}
 if (!items.length) fail('plan.yaml', 'no items');
 
 if (errors.length) {
@@ -166,5 +175,5 @@ if (errors.length) {
   process.exit(1);
 }
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
-fs.writeFileSync(OUT, JSON.stringify({ version: 2, items, targets, modules, presets: { bases, goals }, untracked, trackable: TRACKABLE, reference }, null, 2) + '\n');
+fs.writeFileSync(OUT, JSON.stringify({ version: 2, items, targets, modules, presets: { bases, goals }, untracked, trackable: TRACKABLE, knowledge, reference }, null, 2) + '\n');
 console.log(`nutrition: ${items.length} items, ${Object.keys(targets).length} targets, ${Object.keys(modules).length} modules, ${Object.keys(bases).length} bases, ${Object.keys(goals).length} goals -> ${OUT}`);

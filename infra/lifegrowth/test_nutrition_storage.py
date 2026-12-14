@@ -253,13 +253,15 @@ class MealSettingsNotesTest(Base):
         for ui in ({'chart': []}, {'chart': ['x'] * 9}, {'chart': ['Bad Key']}, {'past_meals': 'yes'}, {}):
             self.assertEqual(self.post(SAM, {'action': 'save_settings', 'ui': ui})['statusCode'], 400, ui)
 
-    def test_notes_are_the_owners_only(self):
+    def test_reference_notes_are_the_owners_only(self):
         self.assertNotIn('reference', self.get(OWNER)[1])
         self.assertTrue(self.get(OWNER)[1]['owner'])
         self.assertFalse(self.get(SAM)[1]['owner'])
         notes = lambda u: lf.handle_nutrition({'httpMethod': 'GET', 'queryStringParameters': {'notes': '1'}}, {}, u)
-        self.assertEqual(json.loads(notes(OWNER)['body']), {'reference': '# notes'})
-        self.assertEqual(notes(SAM)['statusCode'], 403)
+        self.assertEqual(json.loads(notes(OWNER)['body'])['reference'], '# notes')
+        r = notes(SAM)
+        self.assertEqual(r['statusCode'], 200)
+        self.assertNotIn('reference', json.loads(r['body']))
 
 
 # The knowledge file as the build writes it now (layers: general -> base ->
@@ -282,7 +284,10 @@ LAYERED = {
     'untracked': ['omega3_mg'],
     'trackable': ['protein_g', 'calcium_mg', 'sodium_mg', 'oxalate_mg', 'omega3_mg', 'vitamin_c_mg', 'fiber_g', 'fluid_oz'],
     'reference': '# notes',
+    'knowledge': '# general',
 }
+LAYERED['items'] = [dict(KNOWLEDGE['items'][0], notes='for me: 2 pieces a day'), KNOWLEDGE['items'][1]]
+LAYERED['modules']['stones']['notes'] = '# stones'
 
 
 class PresetTest(Base):
@@ -382,6 +387,23 @@ class PresetTest(Base):
         self.assertEqual(code, 200)
         self.assertEqual(v['ui'], {'weight_unit': 'kg', 'fluid_unit': 'ml', 'wake': '06:30', 'sleep': '22:00', 'sitting_min': 30})
         self.assertEqual(self.settings(SAM, ui={'sleep': '06:30'})[0], 400)            # same as the saved wake time
+
+    def notes(self, user):
+        r = lf.handle_nutrition({'httpMethod': 'GET', 'queryStringParameters': {'notes': '1'}}, {}, user)
+        return r['statusCode'], json.loads(r['body'])
+
+    def test_notes_follow_modules_and_role(self):
+        code, n = self.notes(SAM)
+        self.assertEqual((code, n), (200, {'knowledge': '# general', 'modules': []}))
+        self.settings(SAM, preset={'base': None, 'goals': ['stones']})
+        _, n = self.notes(SAM)
+        self.assertEqual(n['modules'], [{'name': 'stones', 'label': 'Kidney stones', 'notes': '# stones'}])
+        self.assertNotIn('reference', n)
+        self.assertEqual(self.notes(OWNER)[1]['reference'], '# notes')
+
+    def test_food_notes_are_the_owners_only(self):
+        self.assertNotIn('notes', self.get(SAM)[1]['items'][0])
+        self.assertEqual(self.get(OWNER)[1]['items'][0]['notes'], 'for me: 2 pieces a day')
 
     def test_phase_no_longer_saved(self):
         self.post(SAM, {'action': 'save_profile', 'weight_lb': 150, 'phase': 'growth'})

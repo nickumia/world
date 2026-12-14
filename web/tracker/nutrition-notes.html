@@ -16,14 +16,15 @@
 </head>
 <body class="bg-gray-50 min-h-screen">
     <!--NAVBAR-->
-    <!-- The owner's reference notes for /nutrition. The lambda only returns
-         them to the owner (GET /nutrition?notes=1); nothing is in this file. -->
+    <!-- Notes for /nutrition (GET /nutrition?notes=1): the general notes for
+         everyone, the notes of each extra check the person has on, and the
+         owner's own reference (owners only). Nothing is in this file. -->
     <div class="container mx-auto px-4 py-6 max-w-3xl">
         <div class="flex items-center justify-between mb-3">
-            <h1 class="text-lg font-semibold text-gray-900">Reference notes</h1>
+            <h1 class="text-lg font-semibold text-gray-900">Notes</h1>
             <a href="/nutrition" class="text-sm text-blue-600 hover:underline">← Nutrition</a>
         </div>
-        <div id="notes-view" class="notes-body bg-white rounded-lg shadow-sm p-4 text-sm text-gray-800"><p class="text-gray-500">Loading…</p></div>
+        <div id="notes-view" class="space-y-4"><div class="notes-body bg-white rounded-lg shadow-sm p-4 text-sm text-gray-800"><p class="text-gray-500">Loading…</p></div></div>
     </div>
 
     <script>window.API_CONFIG = { ENDPOINT: '{{API_ENDPOINT}}' };</script>
@@ -49,9 +50,15 @@
             const view = document.getElementById('notes-view');
             const res = await authFetch(API + '?notes=1');
             const data = await res.json().catch(() => ({}));
-            if (res.status === 403) { view.innerHTML = '<p class="text-gray-500">These notes are only available to the owner.</p>'; return; }
-            if (!res.ok) { view.innerHTML = `<p class="text-red-700">${esc(data.error || 'Could not load (' + res.status + ')')}</p>`; return; }
-            view.innerHTML = data.reference ? renderMarkdown(data.reference) : '<p class="text-gray-500">No notes yet (content/nutrition/reference.md).</p>';
+            const card = (title, md, sub = '') => `<section class="notes-body bg-white rounded-lg shadow-sm p-4 text-sm text-gray-800">
+                ${title ? `<h2 class="text-xs font-semibold uppercase tracking-wide text-gray-500">${esc(title)}${sub ? ` <span class="normal-case font-normal tracking-normal">· ${esc(sub)}</span>` : ''}</h2>` : ''}${renderMarkdown(md)}</section>`;
+            if (!res.ok) { view.innerHTML = card('', `Could not load (${data.error || res.status})`); return; }
+            // general first, then each extra check that's on, then the owner's own
+            const parts = [];
+            if (data.knowledge) parts.push(card('', data.knowledge));
+            for (const m of data.modules || []) parts.push(card(m.label, m.notes, 'on in My Plan'));
+            if (data.reference) parts.push(card('Yours', data.reference, 'only you see this'));
+            view.innerHTML = parts.join('') || card('', 'No notes yet.');
         }
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load); else load();
     })();

@@ -393,7 +393,7 @@ def get_knowledge():
     if 'modules' not in k and 'oxalate_mg' in targets:   # old file: the stones checks were plain targets
         k['modules'] = {'stones': {'label': 'Kidney stones', 'about': '', 'targets': {x: targets.pop(x) for x in ('oxalate_mg', 'ca_ox_ratio') if x in targets}}}
     presets = k.get('presets') if isinstance(k.get('presets'), dict) else {}
-    return {'items': k.get('items', []), 'targets': targets, 'reference': k.get('reference', ''),
+    return {'items': k.get('items', []), 'targets': targets, 'reference': k.get('reference', ''), 'knowledge': k.get('knowledge', ''),
             'modules': k.get('modules') or {}, 'bases': presets.get('bases') or {}, 'goals': presets.get('goals') or {},
             'untracked': k.get('untracked') or [], 'trackable': k.get('trackable') or list(TRACKABLE)}
 
@@ -883,11 +883,31 @@ def apply_nutrition_action(doc, knowledge, body):
         raise ValueError('Unknown action')
 
 
+def nutrition_notes(doc, knowledge, user):
+    """/nutrition-notes (?notes=1): the general notes, the notes of each module
+    the person has on, and the owner's own reference (owners only)."""
+    on = effective_settings(knowledge, doc)['modules']
+    out = {'knowledge': knowledge['knowledge'],
+           'modules': [{'name': m, 'label': _dict(v).get('label', m), 'notes': _dict(v).get('notes', '')}
+                       for m, v in knowledge['modules'].items() if on.get(m) and _dict(v).get('notes')]}
+    if user['role'] == 'owner':
+        out['reference'] = knowledge['reference']
+    return out
+
+
+def _items_for(knowledge, user):
+    # Each food's long notes are the owner's own (who it's for, what was
+    # tried); everyone else gets the short serving and tip lines.
+    if user['role'] == 'owner':
+        return knowledge['items']
+    return [{k: v for k, v in item.items() if k != 'notes'} for item in knowledge['items']]
+
+
 def nutrition_response(doc, knowledge, user):
-    # The reference notes are the owner's own (/nutrition-notes, ?notes=1).
+    # Notes are their own request (/nutrition-notes, ?notes=1).
     eff = effective_settings(knowledge, doc)
     s = doc['settings']
-    return {'items': knowledge['items'], 'targets': eff['targets'], 'preset_targets': eff['preset_targets'],
+    return {'items': _items_for(knowledge, user), 'targets': eff['targets'], 'preset_targets': eff['preset_targets'],
             'tracked': eff['tracked'], 'trackable': knowledge['trackable'], 'untracked': knowledge['untracked'], 'modules': eff['modules'],
             'preset': s.get('preset'), 'own': {'targets': s['targets'], 'modules': s['modules'], 'tracking': s['tracking']},
             # what can be picked on My Plan
@@ -908,9 +928,8 @@ def handle_nutrition(event, headers, user):
         if method == 'GET':
             query = event.get('queryStringParameters') or {}
             if query.get('notes'):
-                if user['role'] != 'owner':
-                    return reply(403, {'error': 'Not available'})
-                return reply(200, {'reference': get_knowledge()['reference']})
+                (doc, _), knowledge = _at_once(lambda: load_user_doc(user), get_knowledge)
+                return reply(200, nutrition_notes(doc, knowledge, user))
             if query.get('export'):
                 return reply(200, load_user_doc(user)[0])
             (doc, _), knowledge = _at_once(lambda: load_user_doc(user), get_knowledge)   # both reads together
