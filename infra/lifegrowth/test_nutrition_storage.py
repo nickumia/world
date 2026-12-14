@@ -404,6 +404,10 @@ class MigrationTest(Base):
         self.assertIn('oxalate_mg', v['targets'])
         self.assertEqual(v['own']['modules'], {'stones': True})
         self.assertEqual(v['ui'], {'chart': ['protein_g']})
+        self.post(OWNER, {'action': 'save_settings', 'preset': {'base': 'man', 'goals': ['stones']}})
+        _, v = self.get(OWNER)
+        self.assertEqual(v['own']['modules'], {})    # the goal gives it now, so it's no longer a choice of your own
+        self.assertTrue(v['modules']['stones'])
 
     def test_member_v3_default_off_is_dropped(self):
         self.put(SAM, {'version': 3, 'days': {}, 'profile': {}, 'settings': {'targets': {}, 'modules': {'stones': False}, 'ui': {}}})

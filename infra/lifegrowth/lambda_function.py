@@ -849,6 +849,10 @@ def apply_nutrition_action(doc, knowledge, body):
             s['preset'] = _clean_preset(knowledge, body['preset'])
             if s['preset'] is None:
                 del s['preset']
+            # A module switched by hand to what the new goals give anyway is
+            # no longer a choice of the person's own.
+            from_goals = {m for g in (s.get('preset') or {}).get('goals', []) for m in knowledge['goals'][g].get('modules') or []}
+            s['modules'] = {m: on for m, on in s['modules'].items() if on != (m in from_goals)}
             changed = True
         for k, bounds in _clean_map(body, 'targets', knowledge['trackable'], 'nutrient').items():
             if bounds is None:
@@ -884,7 +888,7 @@ def nutrition_response(doc, knowledge, user):
     eff = effective_settings(knowledge, doc)
     s = doc['settings']
     return {'items': knowledge['items'], 'targets': eff['targets'], 'preset_targets': eff['preset_targets'],
-            'tracked': eff['tracked'], 'trackable': knowledge['trackable'], 'modules': eff['modules'],
+            'tracked': eff['tracked'], 'trackable': knowledge['trackable'], 'untracked': knowledge['untracked'], 'modules': eff['modules'],
             'preset': s.get('preset'), 'own': {'targets': s['targets'], 'modules': s['modules'], 'tracking': s['tracking']},
             # what can be picked on My Plan
             'choices': {'bases': {k: {'label': v.get('label', k)} for k, v in knowledge['bases'].items()},

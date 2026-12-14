@@ -84,7 +84,7 @@
                 </div>
                 <div id="tl-chips" class="flex flex-wrap gap-2 mb-2" role="group" aria-label="Nutrients to show"></div>
                 <div id="tl-info" class="hidden text-xs text-gray-500 mb-2 space-y-1"><div id="tl-mode"></div>
-                    <div>Rough model of what's still being digested or absorbed (not measured): food builds up over a ~45 min sitting, fast at first; drinks over ~10 min. Fluids show a hydration trend (each drink fades out over 3 h). Shaded = projection. Dots on the baseline = sittings. Pick which nutrients appear here on My Plan.</div></div>
+                    <div>Rough model of what's still being digested or absorbed (not measured): food builds up over a meal (<span class="tl-sitting">45</span> min, set on My Plan), fast at first; drinks over ~10 min. Fluids show a hydration trend (each drink fades out over 3 h). Shaded = projection. Dots on the baseline = sittings. Pick which nutrients appear here on My Plan.</div></div>
                 <div class="relative">
                     <svg id="tl" class="w-full block" role="img" aria-label="Rough amount of each nutrient still being absorbed, recent hours and the next 6"></svg>
                     <div id="tl-tip" class="tl-tip hidden absolute z-10 bg-white border rounded-md shadow-md px-3 py-2 text-xs text-gray-800"></div>
@@ -153,28 +153,61 @@
             </div>
         </section>
 
-        <!-- My Plan: settings first, then the plan (read-only: it lives in the repo), "Your data" always last -->
+        <!-- My Plan: your starting point and settings, then targets (editable), the foods, and "Your data" last -->
         <section id="tab-plan" class="tab-panel">
             <div class="flex items-center justify-between mb-2">
-                <h2 class="text-lg font-semibold text-gray-900">Settings</h2>
-                <a id="notes-link" href="/nutrition-notes" class="hidden text-sm text-blue-600 hover:underline">Reference notes →</a>
+                <h2 class="text-lg font-semibold text-gray-900">Starting point</h2>
+                <a id="notes-link" href="/nutrition-notes" class="text-sm text-blue-600 hover:underline">Notes →</a>
             </div>
             <div class="bg-white rounded-lg shadow-sm divide-y mb-6 text-sm">
                 <div class="p-4">
-                    <label for="weight" class="block font-medium text-gray-700">Reference body weight (lb) <span class="font-normal text-gray-400">(private)</span></label>
-                    <p class="text-xs text-gray-500">Used for per-lb targets like protein. Update it now and then; it doesn't need to track daily swings.</p>
-                    <div class="flex gap-2 mt-1">
-                        <input id="weight" type="number" min="50" max="700" step="0.5" class="border rounded-md p-2 w-32">
+                    <div class="font-medium text-gray-700">Body</div>
+                    <p class="text-xs text-gray-500 mb-2">Sets the amounts that differ for men and women (fiber, potassium, magnesium, vitamin C, fluids). "General" uses in-between numbers.</p>
+                    <div id="set-base" class="flex flex-wrap gap-2" role="radiogroup" aria-label="Body"></div>
+                </div>
+                <div class="p-4">
+                    <div class="font-medium text-gray-700">Goals</div>
+                    <p class="text-xs text-gray-500 mb-2">Pick any that fit; none is general health.</p>
+                    <div id="set-goals" class="space-y-2" role="group" aria-label="Goals"></div>
+                </div>
+                <div class="p-4 flex flex-wrap items-center gap-3">
+                    <span id="own-count" class="flex-1 text-xs text-gray-500"></span>
+                    <button id="reset-preset" type="button" class="px-3 py-1.5 border rounded-md text-gray-700 hover:bg-gray-50 disabled:opacity-40">Reset to preset</button>
+                </div>
+            </div>
+
+            <h2 class="text-lg font-semibold text-gray-900 mb-2">Settings</h2>
+            <div class="bg-white rounded-lg shadow-sm divide-y mb-6 text-sm">
+                <div class="p-4">
+                    <label for="weight" class="block font-medium text-gray-700">Reference body weight <span class="font-normal text-gray-400">(private)</span></label>
+                    <p class="text-xs text-gray-500">Used for per-weight targets like protein. Update it now and then; it doesn't need to track daily swings.</p>
+                    <div class="flex flex-wrap gap-2 mt-1">
+                        <input id="weight" type="number" min="20" max="700" step="0.5" class="border rounded-md p-2 w-28" aria-label="Body weight">
+                        <select id="weight-unit" class="border rounded-md p-2" aria-label="Weight unit"><option value="lb">lb</option><option value="kg">kg</option></select>
                         <button id="save-weight" class="px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700">Save</button>
                     </div>
                 </div>
                 <div class="p-4">
-                    <label for="phase" class="block font-medium text-gray-700">Phase</label>
-                    <p class="text-xs text-gray-500">Picks which range applies to targets that have one per phase (protein).</p>
-                    <select id="phase" class="border rounded-md p-2 mt-1">
-                        <option value="maintain">Maintain</option>
-                        <option value="growth">Growth</option>
-                    </select>
+                    <label for="fluid-unit" class="block font-medium text-gray-700">Fluids in</label>
+                    <select id="fluid-unit" class="border rounded-md p-2 mt-1"><option value="oz">fl oz</option><option value="ml">ml</option></select>
+                </div>
+                <div class="p-4">
+                    <div class="font-medium text-gray-700">Waking hours</div>
+                    <p class="text-xs text-gray-500">Fluid pacing spreads the day's target over these hours.</p>
+                    <div class="flex flex-wrap items-center gap-2 mt-1">
+                        <label class="flex items-center gap-1">Up <input id="wake" type="time" class="border rounded-md p-1.5"></label>
+                        <label class="flex items-center gap-1">Asleep <input id="sleep" type="time" class="border rounded-md p-1.5"></label>
+                    </div>
+                </div>
+                <div class="p-4">
+                    <label for="sitting" class="block font-medium text-gray-700">Meal window</label>
+                    <p class="text-xs text-gray-500">Foods logged within this many minutes of each other count as one meal (for per-meal protein and calcium).</p>
+                    <div class="flex items-center gap-2 mt-1"><input id="sitting" type="number" min="15" max="120" step="5" class="border rounded-md p-2 w-24"> <span class="text-gray-500">minutes</span></div>
+                </div>
+                <div class="p-4">
+                    <div class="font-medium text-gray-700">Extra checks</div>
+                    <p class="text-xs text-gray-500 mb-2">Goals turn these on; you can switch them yourself too.</p>
+                    <div id="set-modules" class="space-y-2"></div>
                 </div>
                 <label class="p-4 flex items-start gap-3 cursor-pointer">
                     <input id="set-past-meals" type="checkbox" class="w-5 h-5 mt-0.5 accent-blue-600">
@@ -183,14 +216,14 @@
                 </label>
                 <div class="p-4">
                     <div class="font-medium text-gray-700">Chart nutrients</div>
-                    <p class="text-xs text-gray-500 mb-2">Which nutrients the charts on Today and History offer (up to <span id="chart-max"></span>). Tap a chip on a chart to show or hide its line.</p>
+                    <p class="text-xs text-gray-500 mb-2">Which tracked nutrients the charts on Today and History offer (up to <span id="chart-max"></span>). Tap a chip on a chart to show or hide its line.</p>
                     <div id="set-chart" class="viz-root flex flex-wrap gap-2" role="group" aria-label="Chart nutrients"></div>
                 </div>
             </div>
-            <p class="text-xs text-gray-500 mb-3">Items and targets come from <code>content/nutrition/</code> in the repo and update on deploy. Past days keep the numbers they were logged with.</p>
-            <h2 class="text-lg font-semibold text-gray-900 mb-2">Daily targets</h2>
+            <h2 class="text-lg font-semibold text-gray-900 mb-1">Daily targets</h2>
+            <p class="text-xs text-gray-500 mb-2">Switch off what you don't want to follow: it leaves HP, the details and the charts. Edit sets your own number on top of the preset. Past days keep the amounts they were logged with.</p>
             <div id="targets-list" class="bg-white rounded-lg shadow-sm divide-y mb-6 text-sm"></div>
-            <h2 class="text-lg font-semibold text-gray-900 mb-2">Checklist items</h2>
+            <h2 class="text-lg font-semibold text-gray-900 mb-2">Foods</h2>
             <div id="plan-list" class="space-y-2 mb-6"></div>
             <h2 class="text-lg font-semibold text-gray-900 mb-2">Your data</h2>
             <div class="bg-white rounded-lg shadow-sm p-4 mb-6 text-sm">
@@ -291,8 +324,28 @@
             if (typed == null) return;
             try { await post({ action: 'delete_all_data', confirm: typed.trim().toLowerCase() }); status('All your data was deleted', 'ok'); renderAll(); } catch {}
         });
-        // Optional modules (per person): stones = oxalate / Ca:Ox checks.
-        const stones = () => doc?.modules?.stones !== false;
+        // Optional modules (per person; goals turn them on): stones = oxalate /
+        // Ca:Ox checks and stone wording, muscle = per-meal protein hints.
+        const stones = () => doc?.modules?.stones === true;
+        const muscle = () => doc?.modules?.muscle === true;
+        // Tracked nutrients (My Plan): the rest leave HP, details, charts and History.
+        const isTracked = (k) => !Array.isArray(doc?.tracked) || doc.tracked.includes(k);
+        const trackedNutrients = () => NUTRIENTS.filter(([k]) => isTracked(k));
+        // Units: everything is stored in lb and fl oz; ml / kg are display only.
+        const ML_PER_OZ = 29.5735, LB_PER_KG = 2.20462;
+        const metricFluid = () => doc?.ui?.fluid_unit === 'ml';
+        const metricWeight = () => doc?.ui?.weight_unit === 'kg';
+        const unitOf = (k) => (k === 'fluid_oz' && metricFluid() ? 'ml' : NUTRIENTS.find(([x]) => x === k)?.[2] ?? '');
+        const toShown = (k, v) => (k === 'fluid_oz' && metricFluid() && v != null ? v * ML_PER_OZ : v);
+        const fromShown = (k, v) => (k === 'fluid_oz' && metricFluid() && v != null ? v / ML_PER_OZ : v);
+        // An amount in the person's units: ml to the nearest 10.
+        const fmtU = (k, v) => (k === 'fluid_oz' && metricFluid() ? Math.round(toShown(k, v) / 10) * 10 : Math.round(v * 10) / 10).toLocaleString();
+        const amount = (k, v) => `${fmtU(k, v)} ${unitOf(k)}`;
+        // Waking hours (fluid pacing) and the meal window, from My Plan.
+        const clockH = (t, dflt) => { const m = /^(\d\d):(\d\d)$/.exec(t || ''); return m ? +m[1] + +m[2] / 60 : dflt; };
+        const wakingHours = () => { const h = (clockH(doc?.ui?.sleep, 23) - clockH(doc?.ui?.wake, 7) + 24) % 24; return h || 16; };
+        const sittingMin = () => doc?.ui?.sitting_min || 45;
+        const sittingMs = () => sittingMin() * MIN;
 
         // ---- Tabs
         function showTab(name) {
@@ -330,13 +383,10 @@
             return t;
         }
         // Targets can be absolute (min/max) or per pound of body weight
-        // (min_per_lb/max_per_lb × the private profile weight), and can give
-        // one range per phase (maintain/growth, from the private profile).
-        const PHASES = ['maintain', 'growth'];
-        const phase = () => (PHASES.includes(doc.profile?.phase) ? doc.profile.phase : 'growth');
-        const phaseRange = (t) => (t && t[phase()] ? { notes: t.notes, ...t[phase()] } : t);
+        // (min_per_lb/max_per_lb × the private profile weight). The server
+        // works out each person's (preset + their own); untracked ones are absent.
         function effTarget(key) {
-            const t = phaseRange(doc.targets[key]);
+            const t = doc.targets[key];
             if (!t) return null;
             const w = doc.profile && doc.profile.weight_lb;
             const out = { notes: t.notes, min: t.min, max: t.max };
@@ -372,9 +422,9 @@
             const tg = effTarget(key);
             if (!tg) return '';
             if (tg.perLb && tg.min == null && tg.max == null) return 'set weight on My Plan';
-            if (tg.min != null && tg.max != null) return fmt(tg.min) + '–' + fmt(tg.max);
-            if (tg.min != null) return '≥ ' + fmt(tg.min);
-            if (tg.max != null) return (doc.targets[key]?.max_on ? 'added ' : '') + '≤ ' + fmt(tg.max);
+            if (tg.min != null && tg.max != null) return fmtU(key, tg.min) + '–' + fmtU(key, tg.max);
+            if (tg.min != null) return '≥ ' + fmtU(key, tg.min);
+            if (tg.max != null) return (doc.targets[key]?.max_on ? 'added ' : '') + '≤ ' + fmtU(key, tg.max);
             return '';
         }
 
@@ -388,15 +438,17 @@
         const CHART_DEFAULT = ['protein_g', 'calcium_mg', 'sodium_mg', 'fluid_oz', 'potassium_mg', 'oxalate_mg', 'sugar_g', 'magnesium_mg'];
         const MAX_CHART = 8;
         function chartKeys() {
-            const mine = Array.isArray(doc?.ui?.chart) ? doc.ui.chart.filter((k) => meta[k]) : [];
-            return (mine.length ? mine : CHART_DEFAULT.filter((k) => k !== 'oxalate_mg' || stones())).slice(0, MAX_CHART);
+            const mine = Array.isArray(doc?.ui?.chart) ? doc.ui.chart.filter((k) => meta[k] && isTracked(k)) : [];
+            const keys = mine.length ? mine : CHART_DEFAULT.filter(isTracked);
+            return (keys.length ? keys : trackedNutrients().map(([k]) => k)).slice(0, MAX_CHART);
         }
         // A chart's shown lines, limited to what's offered (at least one).
         function shown(sel) { const keys = chartKeys(), v = keys.filter((k) => sel.includes(k)); return v.length ? v : keys.slice(0, 1); }
         const chips = (sel) => chartKeys().map((k) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${sel.includes(k)}">
                 <span class="key" style="background:${color(k)}"></span>${esc(meta[k].label)}</button>`).join('');
         const toggled = (sel, k) => (sel.includes(k) ? sel.filter((x) => x !== k) : chartKeys().filter((c) => sel.includes(c) || c === k));
-        const meta = Object.fromEntries(NUTRIENTS.map(([k, l, u]) => [k, { label: l.replace(/ \(.*\)/, ''), unit: u }]));
+        // label + the person's unit (ml when they picked it)
+        const meta = Object.fromEntries(NUTRIENTS.map(([k, l]) => [k, { label: l.replace(/ \(.*\)/, ''), get unit() { return unitOf(k); } }]));
         let chartSel = ['protein_g', 'calcium_mg', 'sodium_mg', 'fluid_oz'];
         try { const saved = JSON.parse(localStorage.getItem('nutrition_chart') || 'null'); if (Array.isArray(saved) && saved.length) chartSel = saved; } catch {}
         const color = (k) => `var(--series-${Math.max(0, chartKeys().indexOf(k)) + 1})`;
@@ -428,12 +480,12 @@
                 const ref = refOf(k);
                 const raw = dates.map((d) => (doc.days[d] ? dayTotals(doc.days[d])[k] : null));
                 // % mode caps at 300% so one huge value (e.g. oxalate on a high day, against its 50 mg cap) can't flatten the rest; the tooltip keeps the real %
-                const vals = single ? raw : raw.map((v) => (v == null || !ref ? null : Math.min(300, (v / ref) * 100)));
+                const vals = single ? raw.map((v) => toShown(k, v)) : raw.map((v) => (v == null || !ref ? null : Math.min(300, (v / ref) * 100)));
                 return { k, ref, raw, vals, skipped: !single && !ref };
             });
             const t0 = single ? effTarget(chartSel[0]) : null;
             // a max_on cap (sugar) is on a different number than the one plotted: no line
-            const refLines = single ? (doc.targets[chartSel[0]]?.max_on ? [] : [t0?.min, t0?.max].filter((v) => v != null)) : [100];
+            const refLines = single ? (doc.targets[chartSel[0]]?.max_on ? [] : [t0?.min, t0?.max].filter((v) => v != null).map((v) => toShown(chartSel[0], v))) : [100];
             const maxVal = Math.max(...series.flatMap((s) => s.vals.filter((v) => v != null)), ...refLines, single ? 1 : 120);
             const yMax = !single && maxVal >= 300 ? 300 : niceMax(maxVal * 1.08);
             const x = (i) => L + (i / 29) * (W - L - R);
@@ -494,7 +546,7 @@
             const cross = $('chart-cross'); cross.classList.remove('hidden'); cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i));
             const rows = series.map((s) => {
                 const raw = s.raw[i], m = meta[s.k];
-                const val = raw == null ? '—' : `${fmt(raw)} ${m.unit}${!single && s.ref ? ` · ${Math.round((raw / s.ref) * 100)}%` : ''}`;
+                const val = raw == null ? '—' : `${amount(s.k, raw)}${!single && s.ref ? ` · ${Math.round((raw / s.ref) * 100)}%` : ''}`;
                 return `<div class="flex items-center gap-2"><span style="width:10px;height:2px;background:${color(s.k)};display:inline-block"></span><span class="flex-1">${esc(m.label)}</span><b>${val}</b></div>`;
             }).join('');
             const tip = $('chart-tip');
@@ -507,9 +559,9 @@
         $('chart').addEventListener('click', (ev) => { if (chartData && ev.target.id === 'chart-hit') { day = chartData.dates[chartIndex(ev)]; renderToday(); } });
         window.addEventListener('resize', () => { if (doc) { renderChart(); renderTimeline(); } });
         // ---- Timing: each tap is an event (when eaten, +/- servings). Events
-        // become chunks, chunks within 45 min form a sitting, and a rough model
+        // become chunks, chunks within the meal window form a sitting, and a rough model
         // says how much of each nutrient is still being digested/absorbed.
-        const MIN = 60e3, HOUR = 60 * MIN, SITTING_MS = 45 * MIN;
+        const MIN = 60e3, HOUR = 60 * MIN;   // the meal window is a setting: sittingMs()
         // Rough gut kinetics (hours): each dose stays whole for `lag`, then is
         // absorbed evenly over `dur`. Protein is a queue instead: whole-food
         // protein digests at ~`rate` g/h, so meals close together stack up.
@@ -517,7 +569,6 @@
         // counts in full when drunk and fades to 0 over 3 h, since water
         // absorbs within the hour and a curve of that is a blip.
         // Order-of-magnitude only; see the reference notes ("Timing") for sources.
-        const WAKING_H = 16;               // fluids target spread over waking hours
         const KIN = {
             protein_g: { rate: 5 }, calcium_mg: { lag: 0.5, dur: 3 }, sodium_mg: { lag: 0.25, dur: 1.5 },
             fluid_oz: { window: 3, decay: true }, potassium_mg: { lag: 0.25, dur: 2 }, oxalate_mg: { lag: 0.5, dur: 3 },
@@ -581,7 +632,7 @@
             const out = [];
             for (const c of [...chunks].sort((a, b) => a.t - b.t)) {
                 const last = out[out.length - 1];
-                if (last && c.t - last.t <= SITTING_MS) last.chunks.push(c);
+                if (last && c.t - last.t <= sittingMs()) last.chunks.push(c);
                 else out.push({ t: c.t, chunks: [c] });
             }
             out.forEach((s) => { s.tot = chunkTotals(s.chunks); });
@@ -593,7 +644,7 @@
             for (let d = localDate(new Date(from - 24 * HOUR)); d <= localDate(new Date(to)); d = shiftDay(d, 1)) out.push(...dayChunks(d).timed);
             return out.filter((c) => c.t >= from - 24 * HOUR && c.t <= to);
         }
-        // A sitting is eaten over ~45 min, fast at first then leveling off:
+        // A sitting is eaten over the meal window, fast at first then leveling off:
         // each tap is spread from its time to the sitting's end (at least
         // 15 min) along an ease-out curve, in 5-minute pieces.
         // Drinks (fluids) go down faster: ~10 min each, not the whole sitting.
@@ -602,7 +653,7 @@
         function rampedDoses(k, chunks) {
             const out = [];
             for (const s of sittingsOf(chunks)) {
-                const end = Math.max(s.t + SITTING_MS, s.chunks[s.chunks.length - 1].t);
+                const end = Math.max(s.t + sittingMs(), s.chunks[s.chunks.length - 1].t);
                 for (const c of s.chunks) {
                     const a = (c.per[k] || 0) * c.servings; if (!(a > 0)) continue;
                     const span = k === 'fluid_oz' ? DRINK_MS : Math.max(end - c.t, RAMP_MIN), n = Math.max(1, Math.round(span / RAMP_STEP));
@@ -642,14 +693,14 @@
         function dayHints(sittings) {
             const now = Date.now(), isToday = day === localDate(new Date()), h = {};
             const prot = sittings.filter((s) => s.tot.protein_g >= PROTEIN_SITTING_MIN_G && s.t <= now);
-            if (prot.length) {
+            if (prot.length && muscle()) {
                 const last = prot[prot.length - 1], next = last.t + NEXT_PROTEIN_H * HOUR;
                 const lastTxt = `last ${fmt(last.tot.protein_g)} g at ${clock(last.t)}`;
                 h.protein_g = !isToday ? lastTxt : next > now ? `next protein ≥ ${clock(next)}` : `protein ok now (${lastTxt})`;
             }
             if (isToday) {
                 const recent = chunksBetween(now - 3 * HOUR, now).filter((c) => c.t >= now - 3 * HOUR).reduce((a, c) => a + (c.per.fluid_oz || 0) * c.servings, 0);
-                h.fluid_oz = `${fmt(recent)} oz in the last 3 h`;
+                h.fluid_oz = `${amount('fluid_oz', recent)} in the last 3 h`;
             }
             const bigCa = sittings.filter((s) => s.tot.calcium_mg > CALCIUM_SITTING_MG).length;
             if (bigCa) h.calcium_mg = `${bigCa} sitting${bigCa > 1 ? 's' : ''} > ${CALCIUM_SITTING_MG} mg (less absorbed)`;
@@ -666,8 +717,8 @@
             const names = (chunks) => chunks.map((c) => `${esc(c.name)}${c.servings !== 1 ? ' ×' + fmt(c.servings) : ''}`).join(', ');
             const row = (time, chunks, tot) => {
                 const bits = [];
-                if (tot.protein_g >= 1) {
-                    const p = tot.protein_g, tag = p < PROTEIN_SITTING_MIN_G ? '' : p < lo ? ' <span class="text-amber-600">light</span>' : p <= hi ? ' <span class="text-green-700">good dose</span>' : ' <span class="text-gray-500">big meal</span>';
+                if (tot.protein_g >= 1 && isTracked('protein_g')) {
+                    const p = tot.protein_g, tag = !muscle() || p < PROTEIN_SITTING_MIN_G ? '' : p < lo ? ' <span class="text-amber-600">light</span>' : p <= hi ? ' <span class="text-green-700">good dose</span>' : ' <span class="text-gray-500">big meal</span>';
                     bits.push(`<b>${fmt(p)} g</b> protein${tag}`);
                 }
                 if (stones() && tot.oxalate_mg >= 5) {
@@ -675,9 +726,9 @@
                     const wtxt = tot.oxalate_worst_mg > tot.oxalate_mg + 0.5 ? ` (worst ${fmt(worst)} : 1)` : '';
                     bits.push(`<span class="${st}">Ca:Ox ${fmt(tot.calcium_mg / tot.oxalate_mg)} : 1${wtxt}</span>`);
                 }
-                if (tot.calcium_mg > CALCIUM_SITTING_MG) bits.push(`<span class="text-amber-600">${fmt(tot.calcium_mg)} mg calcium at once</span>`);
-                if (tot.vitamin_c_mg > VITC_SITTING_MG) bits.push(`<span class="text-amber-600">${fmt(tot.vitamin_c_mg)} mg vit C at once</span>`);
-                if (tot.fluid_oz) bits.push(`${fmt(tot.fluid_oz)} oz fluid`);
+                if (tot.calcium_mg > CALCIUM_SITTING_MG && isTracked('calcium_mg')) bits.push(`<span class="text-amber-600">${fmt(tot.calcium_mg)} mg calcium at once</span>`);
+                if (tot.vitamin_c_mg > VITC_SITTING_MG && isTracked('vitamin_c_mg')) bits.push(`<span class="text-amber-600">${fmt(tot.vitamin_c_mg)} mg vit C at once</span>`);
+                if (tot.fluid_oz && isTracked('fluid_oz')) bits.push(`${amount('fluid_oz', tot.fluid_oz)} fluid`);
                 return `<li class="px-4 py-2 flex gap-3"><span class="w-20 shrink-0 whitespace-nowrap text-gray-500">${time}</span>
                     <div class="min-w-0"><div class="text-gray-800">${names(chunks)}</div><div class="text-xs text-gray-600">${bits.join(' · ')}</div></div></li>`;
             };
@@ -686,7 +737,7 @@
             $('meals').innerHTML = `<div class="flex items-center justify-between gap-2 px-4 py-2 border-b">
                     <span class="font-semibold text-gray-900 flex items-center gap-1">Meals ${infoBtn('meals-info', 'About meals')}</span>
                     ${doc.ui?.past_meals ? '<button type="button" id="past-meal" class="text-sm text-blue-600 hover:underline">+ Past meal</button>' : ''}</div>
-                <div id="meals-info" class="${infoHidden('meals-info')} px-4 py-2 border-b text-xs text-gray-500">Taps within 45 min are one sitting. Protein: ${lo}–${hi} g per sitting is a good dose, ~${NEXT_PROTEIN_H} h apart.${stones() ? ' Ca:Ox is per sitting, worst case: 2:1 or better is green.' : ''} Taps log as now on today; on other days they're untimed${doc.ui?.past_meals ? ' (use "+ Past meal" to give a time)' : ''}.</div>
+                <div id="meals-info" class="${infoHidden('meals-info')} px-4 py-2 border-b text-xs text-gray-500">Taps within ${sittingMin()} min are one meal (change it on My Plan).${muscle() ? ` Protein: ${lo}–${hi} g per meal is a good dose, ~${NEXT_PROTEIN_H} h apart.` : ''}${stones() ? ' Ca:Ox is per sitting, worst case: 2:1 or better is green.' : ''} Taps log as now on today; on other days they're untimed${doc.ui?.past_meals ? ' (use "+ Past meal" to give a time)' : ''}.</div>
                 ${rows.length ? `<ul class="divide-y">${rows.join('')}</ul>` : '<div class="px-4 py-3 text-gray-500">No meals yet.</div>'}`;
         }
 
@@ -737,6 +788,7 @@
             $('tl-mode').textContent = single
                 ? (KIN[tlSel[0]].window ? `${meta[tlSel[0]].label} trend: recent drinks, each fading over ${KIN[tlSel[0]].window} h (${unit})` : `${meta[tlSel[0]].label} still being absorbed (${unit})`)
                 : `% of daily target still being absorbed${tlSel.some((k) => KIN[k].window) ? ' · fluids vs a 3 h share' : ''}`;
+            document.querySelectorAll('.tl-sitting').forEach((el) => { el.textContent = sittingMin(); });
             const cfg = { id: 'tl', H: 200, ...TL_SCALES[tlBack] };
             $('tl-title').textContent = `Last ${cfg.back} h · next ${cfg.ahead} h`;
             $('tl-scale').querySelectorAll('button').forEach((b) => {
@@ -758,8 +810,8 @@
             const single = tlSel.length === 1;
             const series = tlSel.map((k) => {
                 // fluids compare to a 3-hour share of the day's target
-                const raw = inGut(k, chunks, ts), ref = refOf(k) && KIN[k].window ? (refOf(k) * KIN[k].window) / WAKING_H : refOf(k);
-                const vals = single ? raw : raw.map((v) => (ref ? Math.min(300, (v / ref) * 100) : null));
+                const raw = inGut(k, chunks, ts), ref = refOf(k) && KIN[k].window ? (refOf(k) * KIN[k].window) / wakingHours() : refOf(k);
+                const vals = single ? raw.map((v) => toShown(k, v)) : raw.map((v) => (ref ? Math.min(300, (v / ref) * 100) : null));
                 return { k, raw, vals, ref, skipped: !single && !ref };
             });
             const maxVal = Math.max(...series.flatMap((s) => s.vals.filter((v) => v != null)), single ? 1 : 20);
@@ -785,7 +837,7 @@
             g += `<text x="${x(now) + 4}" y="${T + 10}">${isToday ? 'now' : 'midnight'}</text>`;
             // next-protein marker
             const prot = sittingsOf(chunks.filter((c) => c.t <= now)).filter((s) => s.tot.protein_g >= PROTEIN_SITTING_MIN_G).pop();
-            if (prot && tlSel.includes('protein_g') && isToday) {
+            if (prot && muscle() && tlSel.includes('protein_g') && isToday) {
                 const nt = prot.t + NEXT_PROTEIN_H * HOUR;
                 if (nt > from && nt < to) g += `<line x1="${x(nt)}" x2="${x(nt)}" y1="${T + 14}" y2="${H - B}" stroke="${color('protein_g')}" stroke-width="1.5" stroke-dasharray="1 3" stroke-linecap="round"/><text x="${x(nt) + 4}" y="${T + 24}">next protein</text>`;
             }
@@ -826,7 +878,7 @@
                 const t = from + Math.max(0, Math.min(1, (px - L) / (W - L - R))) * (to - from);
                 const i = Math.max(0, Math.min(ts.length - 1, Math.round((t - from) / (ts[1] - ts[0]))));
                 const cross = svg.querySelector('.tl-cross'); cross.classList.remove('hidden'); cross.setAttribute('x1', x(ts[i])); cross.setAttribute('x2', x(ts[i]));
-                const lines = series.filter((s) => !s.skipped).map((s) => `<div class="flex items-center gap-2"><span class="inline-block w-3 h-0.5" style="background:${color(s.k)}"></span>${esc(meta[s.k].label)}: <b>${fmt(s.raw[i])} ${meta[s.k].unit}</b>${!single && s.ref ? ` <span class="text-gray-500">(${fmt((s.raw[i] / s.ref) * 100)}%)</span>` : ''}</div>`).join('');
+                const lines = series.filter((s) => !s.skipped).map((s) => `<div class="flex items-center gap-2"><span class="inline-block w-3 h-0.5" style="background:${color(s.k)}"></span>${esc(meta[s.k].label)}: <b>${amount(s.k, s.raw[i])}</b>${!single && s.ref ? ` <span class="text-gray-500">(${fmt((s.raw[i] / s.ref) * 100)}%)</span>` : ''}</div>`).join('');
                 tip.innerHTML = `<div class="font-semibold mb-1">${clock(ts[i])}${ts[i] > now ? ' (projected)' : ''}</div>${lines}`;
                 tip.classList.remove('hidden');
                 const left = (x(ts[i]) / W) * r.width;
@@ -867,7 +919,7 @@
         }
         function hpScores(totals, oxBad) {
             const out = [];
-            for (const [k, label] of NUTRIENTS) {
+            for (const [k, label] of trackedNutrients()) {
                 if (k === 'fluid_oz') continue;   // fluids are the EXP bar under HP instead
                 const tg = effTarget(k);
                 if (!tg || (tg.min == null && tg.max == null)) continue;
@@ -880,16 +932,17 @@
             return out;
         }
         // Status conditions, one color each (after the classic battle ones).
+        // The "why" for stones only shows with the stones module on.
         const STATUS = {
-            dry: { code: 'DRY', bg: '#F08030', fg: '#fff', tip: 'Fluids under 75% of the daily target: the biggest single lever for stones' },
-            salty: { code: 'SALTY', bg: '#A040A0', fg: '#fff', tip: 'Sodium over the cap: pushes calcium into urine' },
+            dry: { code: 'DRY', bg: '#F08030', fg: '#fff', get tip() { return 'Fluids under 75% of the daily target' + (stones() ? ': the biggest single lever for stones' : ''); } },
+            salty: { code: 'SALTY', bg: '#A040A0', fg: '#fff', get tip() { return 'Sodium over the cap' + (stones() ? ': pushes calcium into urine' : ''); } },
             oxalate: { code: 'OXALATE', bg: '#F8D030', fg: '#3b3b3b', tip: 'Oxalate over the cap, and a meal was short on calcium (worst case under 2:1)' },
             sugar: { code: 'SUGAR', bg: '#8C888C', fg: '#fff', tip: 'Added sugar over the cap' },
         };
         function statuses(totals, span, oxBad) {
-            const out = [], add = (key, why) => out.push({ ...STATUS[key], why });
+            const out = [], add = (key, why) => out.push({ code: STATUS[key].code, bg: STATUS[key].bg, fg: STATUS[key].fg, tip: STATUS[key].tip, why });
             const fl = effTarget('fluid_oz'), na = effTarget('sodium_mg'), ox = effTarget('oxalate_mg'), sg = effTarget('sugar_g');
-            if (fl?.min && totals.fluid_oz < fl.min * 0.75) add('dry', `${fmt(totals.fluid_oz)} of ${fmt(fl.min)} oz ${span}`);
+            if (fl?.min && totals.fluid_oz < fl.min * 0.75) add('dry', `${fmtU('fluid_oz', totals.fluid_oz)} of ${amount('fluid_oz', fl.min)} ${span}`);
             if (na?.max && totals.sodium_mg > na.max) add('salty', `${fmt(totals.sodium_mg)} mg ${span}`);
             if (ox?.max && oxBad) add('oxalate', `${fmt(totals.oxalate_mg)} mg, worst-case Ca:Ox ${fmt(totals.calcium_mg / (totals.oxalate_worst_mg || 1))} : 1`);
             if (sg?.max && totals.added_sugar_g > sg.max) add('sugar', `${fmt(totals.added_sugar_g)} g added ${span}`);
@@ -936,12 +989,12 @@
                             <span class="font-bold tabular-nums text-gray-900 leading-tight shrink-0">${hp}<span class="text-gray-400 font-normal"> / 100</span></span>
                         </div>
                     </div>
-                    ${flT ? `<div class="flex items-center gap-1.5 px-3 py-1" style="background:#3b3b3b" role="meter" aria-label="Hydration" aria-valuemin="0" aria-valuemax="${flT}" aria-valuenow="${Math.round(fl)}" title="Fluids ${span}: ${fmt(fl)} of ${fmt(flT)} oz">
+                    ${flT ? `<div class="flex items-center gap-1.5 px-3 py-1" style="background:#3b3b3b" role="meter" aria-label="Hydration" aria-valuemin="0" aria-valuemax="${flT}" aria-valuenow="${Math.round(fl)}" title="Fluids ${span}: ${fmtU('fluid_oz', fl)} of ${amount('fluid_oz', flT)}">
                         <span class="text-[10px] leading-none font-black italic tracking-wider" style="color:#7dd3fc">H₂O</span>
                         <div class="flex-1 h-1.5 rounded-full overflow-hidden" style="background:#5a5a5a">
                             <div class="h-full rounded-full" style="width:${exp}%;background:#4fc3f7;transition:width .6s ease"></div>
                         </div>
-                        <span class="text-[10px] leading-none tabular-nums" style="color:#bae6fd">${fmt(fl)}/${fmt(flT)} oz</span>
+                        <span class="text-[10px] leading-none tabular-nums" style="color:#bae6fd">${fmtU('fluid_oz', fl)}/${amount('fluid_oz', flT)}</span>
                     </div>` : ''}
                 </div>
                 <div class="text-xs text-gray-600 mt-2 flex items-start gap-1"><span>${low.length ? 'Low: ' + low.map((x) => `${esc(x.label.toLowerCase())} ${Math.round(x.sc * 100)}%`).join(' · ') : conds.length ? '' : 'All in target'}</span>${infoBtn('hp-info', 'About this bar')}</div>
@@ -973,14 +1026,15 @@
             const sittings = sittingsOf(timed);
             const hints = dayHints(sittings);
 
-            const cells = NUTRIENTS.filter(([k]) => totals[k] > 0 || doc.targets[k]).map(([k, label, unit]) => {
+            const cells = trackedNutrients().filter(([k]) => totals[k] > 0 || doc.targets[k]).map(([k, label]) => {
+                const unit = unitOf(k);
                 const st = targetState(k, totals[k], totals);
                 const tgt = doc.targets[k];
                 const on = doc.targets[k]?.max_on;
                 const sub = on ? `${fmt(totals[on])} ${unit} added · cap ${fmt(effTarget(k).max)}`
                     : st === 'covered' ? `covered by calcium · target ${rangeText(k)} ${unit}` : rangeText(k) ? 'target ' + rangeText(k) + ' ' + unit : '&nbsp;';
                 return `<div title="${esc(tgt?.notes || '')}"><div class="text-gray-500">${esc(label)}</div>
-                    <div class="font-semibold ${STATE_CLASS[st]}">${fmt(totals[k])} ${unit}</div>
+                    <div class="font-semibold ${STATE_CLASS[st]}">${amount(k, totals[k])}</div>
                     <div class="text-xs text-gray-400">${sub}</div>${hints[k] ? `<div class="text-xs text-blue-700">${esc(hints[k])}</div>` : ''}</div>`;
             });
             if (stones() && (totals.oxalate_mg > 0 || doc.targets.ca_ox_ratio)) {
@@ -991,7 +1045,7 @@
                     <div class="font-semibold ${STATE_CLASS[st]}">${ratio == null ? '—' : fmt(ratio) + ' : 1'}</div>
                     <div class="text-xs text-gray-400">${worstCaOx(totals) != null && totals.oxalate_worst_mg > totals.oxalate_mg + 0.5 ? 'worst case ' + fmt(worstCaOx(totals)) + ' : 1' : r ? 'target ' + r + ' : 1' : 'calcium ÷ oxalate'}</div></div>`);
             }
-            $('totals').innerHTML = cells.join('') || '<div class="col-span-full text-gray-500">Nothing logged yet.</div>';
+            $('totals').innerHTML = cells.join('') || '<div class="col-span-full text-gray-500">Nothing logged yet, or no nutrients tracked (My Plan).</div>';
             renderHp(totals, hints);
             renderMeals(sittings, untimed);
             renderTimeline();
@@ -1025,7 +1079,7 @@
         const matches = (item, q) => !q || q.split(/\s+/).every((w) => `${item.name} ${item.section || ''} ${item.unit || ''}`.toLowerCase().includes(w));
         $('item-search').addEventListener('input', () => { if (doc) renderToday(); });
         function nutrientSummary(n) {
-            return NUTRIENTS.filter(([k]) => n[k]).map(([k, , unit, short]) => `${fmt(n[k])}${unit}${short === unit ? '' : ' ' + short}${k === 'sugar_g' && n.added_sugar_g ? ` (${fmt(n.added_sugar_g)} added)` : ''}`).join(' · ');
+            return trackedNutrients().filter(([k]) => n[k]).map(([k, , u, short]) => `${fmtU(k, n[k])}${unitOf(k)}${short === u ? '' : ' ' + short}${k === 'sugar_g' && n.added_sugar_g ? ` (${fmt(n.added_sugar_g)} added)` : ''}`).join(' · ');
         }
         function itemRow(item, entry) {
             const checked = !!entry;
@@ -1172,8 +1226,8 @@
             renderChart();
             const n = +$('history-range').value;
             const today = localDate(new Date());
-            const keys = NUTRIENTS.filter(([k]) => doc.targets[k] || Object.values(doc.days).some((d) => dayTotals(d)[k] > 0));
-            $('history-head').innerHTML = `<tr><th class="p-2">Date</th><th class="p-2">Items</th>${keys.map(([, l, u]) => `<th class="p-2 whitespace-nowrap">${esc(l)} <span class="font-normal">(${u})</span></th>`).join('')}<th class="p-2">Note</th></tr>`;
+            const keys = trackedNutrients().filter(([k]) => doc.targets[k] || Object.values(doc.days).some((d) => dayTotals(d)[k] > 0));
+            $('history-head').innerHTML = `<tr><th class="p-2">Date</th><th class="p-2">Items</th>${keys.map(([k, l]) => `<th class="p-2 whitespace-nowrap">${esc(l)} <span class="font-normal">(${unitOf(k)})</span></th>`).join('')}<th class="p-2">Note</th></tr>`;
             const rows = [];
             const inRange = { logged: 0, hits: Object.fromEntries(keys.map(([k]) => [k, 0])), sums: Object.fromEntries(keys.map(([k]) => [k, 0])) };
             for (let i = 0; i < n; i++) {
@@ -1187,14 +1241,14 @@
                 rows.push(`<tr class="border-b hover:bg-gray-50 cursor-pointer" data-day="${d}">
                     <td class="p-2 whitespace-nowrap">${d}</td>
                     <td class="p-2 text-gray-600">${count}</td>
-                    ${keys.map(([k]) => { const st = targetState(k, t[k], t); return `<td class="p-2 ${STATE_CLASS[st]}"${st === 'covered' ? ' title="Over, but covered by calcium (worst case)"' : doc.targets[k]?.max_on ? ` title="${fmt(t[doc.targets[k].max_on])} added"` : ''}>${t[k] ? fmt(t[k]) : '·'}</td>`; }).join('')}
+                    ${keys.map(([k]) => { const st = targetState(k, t[k], t); return `<td class="p-2 ${STATE_CLASS[st]}"${st === 'covered' ? ' title="Over, but covered by calcium (worst case)"' : doc.targets[k]?.max_on ? ` title="${fmt(t[doc.targets[k].max_on])} added"` : ''}>${t[k] ? fmtU(k, t[k]) : '·'}</td>`; }).join('')}
                     <td class="p-2 text-gray-500 max-w-[12rem] truncate" title="${esc(dd.note)}">${esc(dd.note)}</td></tr>`);
             }
             $('history-body').innerHTML = rows.join('');
             const L = inRange.logged;
             $('history-summary').innerHTML = L
-                ? `<div class="mb-2 text-gray-700">Logged <b>${L}</b> of ${n} days.</div><div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${keys.map(([k, l, u]) =>
-                    `<div><div class="text-gray-500">${esc(l)}</div><div><b>${fmt(inRange.sums[k] / L)}</b> ${u}/day avg</div>${targetState(k, 0) !== 'none' ? `<div class="text-xs text-gray-500">in target ${inRange.hits[k]}/${L} days</div>` : ''}</div>`).join('')}</div>`
+                ? `<div class="mb-2 text-gray-700">Logged <b>${L}</b> of ${n} days.</div><div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${keys.map(([k, l]) =>
+                    `<div><div class="text-gray-500">${esc(l)}</div><div><b>${fmtU(k, inRange.sums[k] / L)}</b> ${unitOf(k)}/day avg</div>${targetState(k, 0) !== 'none' ? `<div class="text-xs text-gray-500">in target ${inRange.hits[k]}/${L} days</div>` : ''}</div>`).join('')}</div>`
                 : 'No logged days in this range yet.';
         }
         $('history-range').addEventListener('change', renderHistory);
@@ -1203,42 +1257,104 @@
             if (tr) { day = tr.dataset.day; renderToday(); showTab('today'); }
         });
 
-        // ---- Plan (read-only)
+        // ---- My Plan: starting point (preset), settings, targets
+        // The preset is a base (body) plus goals; the person's own targets,
+        // modules and tracking sit on top until "Reset to preset".
+        const ownCount = () => ['targets', 'modules', 'tracking'].reduce((n, f) => n + Object.keys(doc.own?.[f] || {}).length, 0);
+        const goalModules = () => new Set((doc.preset?.goals || []).flatMap((g) => doc.choices?.goals?.[g]?.modules || []));
+        const perWeight = (t) => t && (t.min_per_lb != null || t.max_per_lb != null);
+        const wUnit = () => (metricWeight() ? 'kg' : 'lb');
+        const perW = (v) => (metricWeight() ? Math.round(v * LB_PER_KG * 100) / 100 : v);       // g/lb -> g/kg
+        const perWBack = (v) => (metricWeight() ? Math.round((v / LB_PER_KG) * 10000) / 10000 : v);
+        function rangeOf(k, t) {   // a target as text, in the person's units (for "back to preset")
+            if (!t) return 'no target';
+            if (perWeight(t)) return `${[t.min_per_lb, t.max_per_lb].map((v) => (v == null ? '' : fmt2(perW(v)))).join('–').replace(/^–/, '≤ ').replace(/–$/, '+')} ${unitOf(k)}/${wUnit()}`;
+            if (t.min != null && t.max != null) return `${fmtU(k, t.min)}–${amount(k, t.max)}`;
+            if (t.min != null) return `≥ ${amount(k, t.min)}`;
+            if (t.max != null) return `${t.max_on ? 'added ' : ''}≤ ${amount(k, t.max)}`;
+            return 'no target';
+        }
+        let editingTarget = null;
         function renderPlan() {
             const w = doc.profile && doc.profile.weight_lb;
-            if (document.activeElement !== $('weight')) $('weight').value = w ?? '';
-            $('phase').value = phase();
+            if (document.activeElement !== $('weight')) $('weight').value = w ? Math.round((metricWeight() ? w / LB_PER_KG : w) * 10) / 10 : '';
+            $('weight-unit').value = wUnit();
+            $('fluid-unit').value = metricFluid() ? 'ml' : 'oz';
+            if (document.activeElement !== $('wake')) $('wake').value = doc.ui?.wake || '07:00';
+            if (document.activeElement !== $('sleep')) $('sleep').value = doc.ui?.sleep || '23:00';
+            if (document.activeElement !== $('sitting')) $('sitting').value = sittingMin();
             $('notes-link').classList.toggle('hidden', !doc.owner);
             $('set-past-meals').checked = !!doc.ui?.past_meals;
+
+            const ch = doc.choices || { bases: {}, goals: {}, modules: {} }, preset = doc.preset || { base: null, goals: [] };
+            $('set-base').innerHTML = [[null, 'General'], ...Object.entries(ch.bases).map(([k, b]) => [k, b.label])].map(([k, label]) =>
+                `<button type="button" class="chip" role="radio" data-base="${esc(k ?? '')}" aria-checked="${(preset.base ?? null) === k}" aria-pressed="${(preset.base ?? null) === k}">${esc(label)}</button>`).join('');
+            $('set-goals').innerHTML = Object.entries(ch.goals).map(([k, g]) => `<label class="flex items-start gap-3 cursor-pointer">
+                    <input type="checkbox" class="w-5 h-5 mt-0.5 accent-blue-600" data-goal="${esc(k)}" ${preset.goals.includes(k) ? 'checked' : ''}>
+                    <span><span class="block text-gray-800">${esc(g.label)}</span>${g.about ? `<span class="text-xs text-gray-500">${esc(g.about)}</span>` : ''}</span></label>`).join('')
+                + `<div class="text-xs text-gray-500">${preset.goals.length ? '' : 'No goal picked: general health.'}</div>`;
+            const n = ownCount();
+            $('own-count').textContent = n ? `${n} change${n > 1 ? 's' : ''} of your own on top of the preset.` : 'Everything follows the preset.';
+            $('reset-preset').disabled = !n;
+            const fromGoals = goalModules();
+            $('set-modules').innerHTML = Object.entries(ch.modules).map(([k, m]) => `<label class="flex items-start gap-3 cursor-pointer">
+                    <input type="checkbox" class="w-5 h-5 mt-0.5 accent-blue-600" data-module="${esc(k)}" ${doc.modules?.[k] ? 'checked' : ''}>
+                    <span><span class="block text-gray-800">${esc(m.label)} <span class="text-xs text-gray-400">${k in (doc.own?.modules || {}) ? '(your choice)' : fromGoals.has(k) ? '(from your goals)' : ''}</span></span>
+                    ${m.about ? `<span class="text-xs text-gray-500">${esc(m.about)}</span>` : ''}</span></label>`).join('') || '<div class="text-xs text-gray-500">None available.</div>';
+
             $('chart-max').textContent = MAX_CHART;
             const keys = chartKeys(), full = keys.length >= MAX_CHART;
-            $('set-chart').innerHTML = NUTRIENTS.filter(([k]) => k !== 'oxalate_mg' || stones()).map(([k]) => {
+            $('set-chart').innerHTML = trackedNutrients().map(([k]) => {
                 const on = keys.includes(k);
                 return `<button type="button" class="chip" data-k="${k}" aria-pressed="${on}" ${!on && full ? 'disabled style="opacity:.45"' : ''}>${on ? `<span class="key" style="background:${color(k)}"></span>` : ''}${esc(meta[k].label)}</button>`;
             }).join('');
-            $('targets-list').innerHTML = [...NUTRIENTS, ['ca_ox_ratio', 'Ca : Ox ratio', ': 1']].filter(([k]) => doc.targets[k]).map(([k, l, u]) => {
-                const t = phaseRange(doc.targets[k]), r = rangeText(k);
-                const perLbText = (x) => (x.min_per_lb != null || x.max_per_lb != null ? `${[x.min_per_lb, x.max_per_lb].filter((v) => v != null).join('–')} ${u}/lb` : '');
-                const phased = PHASES.every((p) => doc.targets[k][p]);
-                const perLb = phased
-                    ? `<span class="text-gray-500">${PHASES.map((p) => `${p === phase() ? '<b>' : ''}${p} ${perLbText(doc.targets[k][p])}${p === phase() ? '</b>' : ''}`).join(' · ')}</span>`
-                    : perLbText(t) ? `<span class="text-gray-500">${perLbText(t)}</span>` : '';
-                return `<div class="p-3"><div class="flex justify-between gap-3"><span class="font-medium">${esc(l)}</span>
-                    <span>${r ? esc(r) + (r.startsWith('set') ? '' : ' ' + u) : '<span class="text-gray-400">no range</span>'} ${perLb}</span></div>
-                    ${t.notes ? `<div class="text-xs text-gray-500 mt-1">${esc(t.notes)}</div>` : ''}</div>`;
-            }).join('') || '<div class="p-3 text-gray-500">No targets.</div>';
+
+            // Targets: every nutrient that can be tracked (oxalate only with its module).
+            const trackable = NUTRIENTS.filter(([k]) => (doc.trackable || []).includes(k) && (k !== 'oxalate_mg' || stones()));
+            const rows = trackable.map(([k, label]) => {
+                const on = isTracked(k), t = doc.targets[k], pre = doc.preset_targets?.[k], mine = k in (doc.own?.targets || {});
+                const r = on ? rangeText(k) : '';
+                const perLbNote = on && perWeight(t) ? ` <span class="text-gray-500">(${rangeOf(k, t)})</span>` : '';
+                const head = `<div class="flex items-center gap-3">
+                    <input type="checkbox" class="w-5 h-5 accent-blue-600 shrink-0" data-track="${k}" ${on ? 'checked' : ''} aria-label="Track ${esc(label)}">
+                    <span class="font-medium flex-1 min-w-0 ${on ? '' : 'text-gray-400'}">${esc(label)}${mine ? ' <span class="text-xs font-normal text-blue-700">yours</span>' : ''}</span>
+                    ${on ? `<span class="text-right">${r ? esc(r) + (r.startsWith('set') ? '' : ' ' + unitOf(k)) : '<span class="text-gray-400">no target</span>'}${perLbNote}</span>
+                        <button type="button" class="text-blue-600 hover:underline shrink-0" data-edit="${k}" aria-expanded="${editingTarget === k}">Edit</button>` : '<span class="text-xs text-gray-400">not tracked</span>'}</div>`;
+                if (!on) return `<div class="p-3">${head}</div>`;
+                let edit = '';
+                if (editingTarget === k) {
+                    const pw = perWeight(t ?? pre), u = pw ? `${unitOf(k)}/${wUnit()}` : unitOf(k);
+                    const val = (b) => { const v = t?.[pw ? b + '_per_lb' : b]; return v == null ? '' : pw ? perW(v) : Math.round(toShown(k, v) * 100) / 100; };
+                    edit = `<form class="target-form mt-2 ml-8 flex flex-wrap items-end gap-2 text-xs" data-k="${k}" data-pw="${pw ? 1 : ''}">
+                        <label>At least<input name="min" type="number" min="0" step="any" value="${val('min')}" class="block w-24 border rounded-md p-1.5 text-sm"></label>
+                        <label>At most<input name="max" type="number" min="0" step="any" value="${val('max')}" class="block w-24 border rounded-md p-1.5 text-sm"></label>
+                        <span class="pb-2 text-gray-500">${esc(u)}</span>
+                        <button class="px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700">Save</button>
+                        <button type="button" data-cancel class="px-2 py-1.5 text-gray-600 hover:underline">Cancel</button>
+                        ${mine ? `<button type="button" data-preset="${k}" class="px-2 py-1.5 text-blue-600 hover:underline">Back to preset (${esc(rangeOf(k, pre))})</button>` : ''}
+                        <div class="basis-full text-gray-500">Leave a box empty for no limit on that side.</div></form>`;
+                }
+                return `<div class="p-3">${head}${edit}${t?.notes ? `<div class="text-xs text-gray-500 mt-1 ml-8">${esc(t.notes)}</div>` : ''}</div>`;
+            });
+            if (stones() && doc.targets.ca_ox_ratio) rows.push(`<div class="p-3"><div class="flex justify-between gap-3 ml-8"><span class="font-medium">Ca : Ox ratio</span><span class="text-gray-500">shown, no target</span></div>
+                ${doc.targets.ca_ox_ratio.notes ? `<div class="text-xs text-gray-500 mt-1 ml-8">${esc(doc.targets.ca_ox_ratio.notes)}</div>` : ''}</div>`);
+            $('targets-list').innerHTML = rows.join('') || '<div class="p-3 text-gray-500">No targets.</div>';
+
             const items = [...doc.items].sort((a, b) => a.archived - b.archived || a.order - b.order || a.name.localeCompare(b.name));
             $('plan-list').innerHTML = items.length ? `<div class="bg-white rounded-lg shadow-sm"><ul class="divide-y">${items.map((i) => `<li class="px-4 py-2 text-sm ${i.archived ? 'opacity-50' : ''}">
                 <div class="font-medium">${esc(i.name)}${i.archived ? ' <span class="text-xs text-gray-400">(archived)</span>' : ''}</div>
                 <div class="text-xs text-gray-500">${i.kind === 'habit' ? 'habit' : `${fmt(i.default_servings)} ${esc(i.unit)} · ${esc(nutrientSummary(i.nutrients || {})) || 'no nutrients set'}`}</div>
                 ${i.notes ? `<details class="mt-1"><summary class="text-xs text-blue-600 cursor-pointer">Why</summary><div class="text-xs text-gray-600 whitespace-pre-wrap mt-1">${esc(i.notes)}</div></details>` : ''}
-            </li>`).join('')}</ul></div>` : '<div class="text-sm text-gray-500">No items yet. Add them in content/nutrition/plan.yaml.</div>';
+            </li>`).join('')}</ul></div>` : '<div class="text-sm text-gray-500">No foods yet.</div>';
         }
-        function saveUi(ui, msg) {
-            doc.ui = { ...(doc.ui || {}), ...ui };   // optimistic
+        // One save_settings call; page settings (ui) show at once, the rest
+        // when the server has worked out the new targets.
+        function saveSettings(body, msg) {
+            if (body.ui) doc.ui = { ...(doc.ui || {}), ...body.ui };   // optimistic
             renderAll();
-            post({ action: 'save_settings', ui }).then(() => { renderAll(); status(msg, 'ok'); }, () => {});
+            return post({ action: 'save_settings', ...body }).then(() => { renderAll(); status(msg, 'ok'); }, () => {});
         }
+        const saveUi = (ui, msg) => saveSettings({ ui }, msg);
         $('set-past-meals').addEventListener('change', (e) => saveUi({ past_meals: e.target.checked }, e.target.checked ? '"+ Past meal" is on the Meals card' : 'Past meals off'));
         $('set-chart').addEventListener('click', (e) => {
             const b = e.target.closest('.chip'); if (!b || b.disabled) return;
@@ -1247,18 +1363,70 @@
             if (!next.length) { status('Keep at least one nutrient on the charts'); return; }
             saveUi({ chart: next }, 'Chart nutrients saved');
         });
+        $('set-base').addEventListener('click', (e) => {
+            const b = e.target.closest('[data-base]'); if (!b) return;
+            saveSettings({ preset: { base: b.dataset.base || null, goals: doc.preset?.goals || [] } }, 'Starting point saved');
+        });
+        $('set-goals').addEventListener('change', (e) => {
+            const g = e.target.dataset.goal; if (!g) return;
+            const goals = new Set(doc.preset?.goals || []);
+            e.target.checked ? goals.add(g) : goals.delete(g);
+            saveSettings({ preset: { base: doc.preset?.base ?? null, goals: [...goals] } }, 'Goals saved');
+        });
+        $('reset-preset').addEventListener('click', () => {
+            const n = ownCount();
+            if (!n || !confirm(`Drop your ${n} change${n > 1 ? 's' : ''} (targets, extra checks and tracked nutrients) and go back to the preset?`)) return;
+            editingTarget = null;
+            saveSettings({ reset: 'preset' }, 'Back to the preset');
+        });
+        // A switch set back to what the preset gives is sent as null, so it
+        // follows the preset again instead of staying a choice of your own.
+        $('set-modules').addEventListener('change', (e) => {
+            const m = e.target.dataset.module; if (!m) return;
+            const on = e.target.checked;
+            saveSettings({ modules: { [m]: on === goalModules().has(m) ? null : on } }, on ? 'Turned on' : 'Turned off');
+        });
+        $('targets-list').addEventListener('change', (e) => {
+            const k = e.target.dataset.track; if (!k) return;
+            const on = e.target.checked, dflt = !(doc.untracked || []).includes(k);
+            if (!on && editingTarget === k) editingTarget = null;
+            saveSettings({ tracking: { [k]: on === dflt ? null : on } }, `${meta[k].label} ${on ? 'tracked' : 'not tracked'}`);
+        });
+        $('targets-list').addEventListener('click', (e) => {
+            const ed = e.target.closest('[data-edit]');
+            if (ed) { editingTarget = editingTarget === ed.dataset.edit ? null : ed.dataset.edit; renderPlan(); return; }
+            if (e.target.closest('[data-cancel]')) { editingTarget = null; renderPlan(); return; }
+            const back = e.target.closest('[data-preset]');
+            if (back) { editingTarget = null; saveSettings({ targets: { [back.dataset.preset]: null } }, 'Back to the preset'); }
+        });
+        $('targets-list').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const f = e.target, k = f.dataset.k, pw = !!f.dataset.pw;
+            const read = (name) => { const v = f.elements[name].value.trim(); return v === '' ? null : +v; };
+            const lo = read('min'), hi = read('max');
+            if ([lo, hi].some((v) => v != null && !(v >= 0))) { status('Targets are numbers of 0 or more'); return; }
+            if (lo != null && hi != null && lo > hi) { status('"At least" is above "at most"'); return; }
+            const conv = (v) => (v == null ? null : pw ? perWBack(v) : Math.round(fromShown(k, v) * 1000) / 1000);
+            const bounds = pw ? { min_per_lb: conv(lo), max_per_lb: conv(hi) } : { min: conv(lo), max: conv(hi) };
+            editingTarget = null;
+            saveSettings({ targets: { [k]: Object.fromEntries(Object.entries(bounds).filter(([, v]) => v != null)) } }, `${meta[k].label} target saved`);
+        });
         $('save-weight').addEventListener('click', () => {
             const v = $('weight').value;
-            post({ action: 'save_profile', weight_lb: v === '' ? null : +v }).then(() => { renderAll(); status('Weight saved', 'ok'); }, () => {});
+            const lb = v === '' ? null : Math.round((metricWeight() ? +v * LB_PER_KG : +v) * 10) / 10;
+            post({ action: 'save_profile', weight_lb: lb }).then(() => { renderAll(); status('Weight saved', 'ok'); }, () => {});
         });
-        // Always send the weight too: a lambda from before phases clears the
-        // weight when weight_lb is missing.
-        $('phase').addEventListener('change', (e) => {
-            const w = doc.profile && doc.profile.weight_lb;
-            post({ action: 'save_profile', weight_lb: w ?? null, phase: e.target.value }).then(() => {
-                if (doc.profile?.phase !== e.target.value) { status('Phase not saved: the lambda needs a redeploy', 'error'); renderAll(); }
-                else { renderAll(); status('Phase saved', 'ok'); }
-            }, () => {});
+        $('weight-unit').addEventListener('change', (e) => saveUi({ weight_unit: e.target.value }, `Weight in ${e.target.value}`));
+        $('fluid-unit').addEventListener('change', (e) => saveUi({ fluid_unit: e.target.value }, `Fluids in ${e.target.value === 'ml' ? 'ml' : 'fl oz'}`));
+        ['wake', 'sleep'].forEach((id) => $(id).addEventListener('change', (e) => {
+            if (!/^\d\d:\d\d$/.test(e.target.value)) return;
+            if (e.target.value === (id === 'wake' ? $('sleep') : $('wake')).value) { status('Up and asleep need different times'); return; }
+            saveUi({ [id]: e.target.value }, 'Waking hours saved');
+        }));
+        $('sitting').addEventListener('change', (e) => {
+            const v = Math.round(+e.target.value);
+            if (!(v >= 15 && v <= 120)) { status('The meal window is 15 to 120 minutes'); e.target.value = sittingMin(); return; }
+            saveUi({ sitting_min: v }, 'Meal window saved');
         });
 
         // ---- Add past meal: pick a time and everything eaten, saved in one request
