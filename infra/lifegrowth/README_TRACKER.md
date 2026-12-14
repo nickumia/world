@@ -121,22 +121,36 @@ any bad save):
 A second tool on the same API and lambda (routed by path), so it shares the
 sign-in and the private bucket.
 
-- **Knowledge** (items, nutrients per serving, "why" notes, targets, reference
-  notes) lives in the repo at `content/nutrition/`. `npm run build` validates
+- **Knowledge** (items, nutrients per serving, "why" notes, targets,
+  modules, presets, notes) lives in the repo at `content/nutrition/`. `npm run build` validates
   it (`scripts/build-nutrition.mjs`) into `build/nutrition_knowledge.json`, and
   CI uploads that to the bucket on deploy.
 - **Personal data** is one file per person, `users/<Google account ID>/nutrition.json`:
   `{version, days, profile, settings, metadata}`. The key comes only from the
   verified sign-in, never from the request. Each log entry keeps a copy of
   the item's nutrients, so editing the plan later doesn't change history.
-  - `settings.targets`: overrides on the shared default targets, e.g.
-    `{"fiber_g": {"min": 25}}` (only `min`/`max`/`min_per_lb`/`max_per_lb`;
-    set by hand until there's a settings screen).
-  - `settings.modules.stones`: the oxalate / Ca:Ox checks. On for owners, off
-    for new members (their page then shows no oxalate target or Ca:Ox).
-  - `settings.ui`: page settings from My Plan, so they follow the person
-    across devices: `chart` (the 1-8 nutrients the charts offer) and
-    `past_meals` (the "+ Past meal" button on the Meals card).
+  - **Targets come in layers** (`effective_settings` in the lambda): the
+    general `targets` in `plan.yaml` -> the preset's base (Adult man /
+    Adult woman) -> the targets of each module that's on (stones adds
+    oxalate and Ca:Ox) -> each goal (Build muscle, Lower sodium, Kidney
+    stones) -> the person's own. All of it is set on My Plan.
+  - `settings.preset`: `{base, goals}`, the starting point (absent = the
+    general numbers).
+  - `settings.targets`: the person's own targets, e.g. `{"fiber_g": {"min": 30}}`
+    (`min`/`max` or `min_per_lb`/`max_per_lb`; `{}` = no target).
+  - `settings.modules`: modules switched on or off by hand (otherwise the
+    goals decide): `stones` (oxalate / Ca:Ox checks and stone wording),
+    `muscle` (per-meal protein hints).
+  - `settings.tracking`: nutrients switched on or off by hand (omega-3
+    starts off). An untracked nutrient has no target and leaves the page.
+  - "Reset to preset" (`reset: "preset"`) clears targets, modules and tracking.
+  - `settings.ui`: page settings, so they follow the person across devices:
+    `chart` (the 1-8 nutrients the charts offer), `past_meals`,
+    `weight_unit` (lb/kg) and `fluid_unit` (oz/ml; stored values stay lb
+    and oz), `wake`/`sleep` (HH:MM, for fluid pacing) and `sitting_min`
+    (the meal window, 15-120, default 45).
+  - Files from before presets (version 3) keep the owner's stones module
+    on; a member's stored "off" was only the default and is dropped.
   - The old single file `nutrition_data.json` is copied to the owner's file
     the first time an owner opens the page (`metadata.migrated_from`), and
     left as it was as a backup.
@@ -151,12 +165,13 @@ sign-in and the private bucket.
   `delete_all_data` action with `confirm: "delete"`; it replaces the
   file with an empty one (so the old file is never copied back), and earlier
   versions expire with the bucket's 90-day rule.
-- **Reference notes** (`content/nutrition/reference.md`) are the owner's:
-  `GET /nutrition?notes=1` returns them to owners only (403 for members), for
-  the `/nutrition-notes` page; the main response no longer includes them.
-- `test_nutrition_storage.py` covers isolation, the migration, defaults,
-  overrides, clashing saves, export, delete, past meals, settings and the
-  notes.
+- **Notes** (`/nutrition-notes`, `GET /nutrition?notes=1`): `knowledge.md`
+  is for everyone, `module-<name>.md` shows while that module is on, and
+  `reference.md` is the owner's own (owners only). Each food's long `notes`
+  are also only sent to owners; everyone gets the short serving and tip.
+- `test_nutrition_storage.py` covers isolation, the migrations, presets and
+  layers, own targets, tracking, reset, clashing saves, export, delete, past
+  meals, settings and the notes.
 
 POST actions:
 - `log` `{date, item_id, servings, at}`: set one item's servings for the day
@@ -164,8 +179,10 @@ POST actions:
 - `log_meal` `{date, at, items: [{item_id, servings}]}`: a past meal, every
   item's servings *added* at one time, in one save. All items are checked
   before any change (unknown item, or a day's total over 50, refuses it all).
-- `note`, `save_profile`, `save_settings` `{ui: {chart?, past_meals?}}`
-  (only the keys sent change), `delete_all_data`.
+- `save_settings` `{preset?, targets?, modules?, tracking?, reset?, ui?}`:
+  only what's sent changes; `null` for a target, module or nutrient goes
+  back to the preset's.
+- `note`, `save_profile` `{weight_lb}`, `delete_all_data`.
 
 ## Checklist (`/checklist`)
 
