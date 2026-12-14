@@ -144,3 +144,9 @@ pages at build).
 Until late 2026 this repo was `nlp-web`: a Flask app (EC2 + RDS) with a
 React/MUI front-end, later exported to S3 via `static.sh` + docker. All of
 that is in git history before the `revamp/slim-down` branch.
+
+## License
+
+- **Code** (everything not listed below): [MIT](LICENSE), Copyright (c) 2026 nickumia.
+- **Writing and data** in `content/`, `docs/` and `mermaid/`: [CC BY 4.0](LICENSE-CONTENT). Credit it as "by nickumia, setsunaya.com".
+- **Photos, logos and other images** in `public/static/img/` are not covered by either license. Some are other people's logos or show other people, so they stay all rights reserved.
