@@ -128,6 +128,10 @@ resource "aws_lambda_function" "life_tracker_lambda" {
   handler       = "lambda_function.lambda_handler"
   runtime       = "python3.15"
   timeout       = 30
+  # CPU comes with memory: at 128 MB a cold start took ~0.5 s and each request
+  # 0.45-0.8 s. Billing is memory x time, so the faster runs cost about the
+  # same, and this stays far inside the free tier.
+  memory_size = 512
 
   environment {
     variables = {
@@ -162,6 +166,9 @@ data "archive_file" "lambda_zip" {
 resource "aws_api_gateway_rest_api" "life_tracker_api" {
   name        = "Life Tracker API"
   description = "API Gateway for Life Tracker MVP"
+  # gzip responses over 1 KB when the browser asks (they all do): the JSON
+  # documents, check-off histories most of all, shrink to about a tenth.
+  minimum_compression_size = "1024"
 
   tags = {
     Name        = "Life Tracker API Gateway"
@@ -405,6 +412,7 @@ resource "aws_api_gateway_deployment" "life_tracker_deployment" {
 
   triggers = {
     redeployment = sha1(jsonencode([
+      aws_api_gateway_rest_api.life_tracker_api.minimum_compression_size,
       aws_api_gateway_resource.life_tracker_resource.id,
       values(aws_api_gateway_method.life_tracker_method)[*].id,
       values(aws_api_gateway_integration.life_tracker_integration)[*].id,

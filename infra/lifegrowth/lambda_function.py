@@ -6,6 +6,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from botocore.exceptions import ClientError
 
@@ -701,10 +702,10 @@ def handle_nutrition(event, headers, user):
                 if user['role'] != 'owner':
                     return reply(403, {'error': 'Not available'})
                 return reply(200, {'reference': get_knowledge()['reference']})
-            doc, _ = load_user_doc(user)
             if query.get('export'):
-                return reply(200, doc)
-            return reply(200, nutrition_response(doc, get_knowledge(), user))
+                return reply(200, load_user_doc(user)[0])
+            (doc, _), knowledge = _at_once(lambda: load_user_doc(user), get_knowledge)   # both reads together
+            return reply(200, nutrition_response(doc, knowledge, user))
         if method != 'POST':
             return reply(405, {'error': 'Method not allowed'})
         try:
@@ -930,11 +931,25 @@ def sync_shares(user, before, doc):
             print('Checklist share: inbox busy, will catch up on the next save')
 
 
-def checklist_response(user, doc):
-    raw, _ = _read(inbox_key(user['email']))
+def _at_once(*jobs):
+    """Run independent reads (S3, the users table) at the same time; each is
+    mostly waiting on the network. Results in order; the first error is raised.
+    Set up any boto3 client a job needs before calling (creating one isn't
+    thread-safe); see checklist_people's callers."""
+    with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+        return [f.result() for f in [pool.submit(job) for job in jobs]]
+
+
+def checklist_response(user, doc, inbox=None, people=None):
+    """inbox (the raw shared inbox, or {} if none) and people may come already
+    read; otherwise they're read here, together."""
+    if inbox is None or people is None:
+        users_table()   # before the threads
+        inbox, people = _at_once(lambda: _read(inbox_key(user['email']))[0] or {},
+                                 lambda: checklist_people(user))
     shared = [{'name': f['name'], 'email': f['email'], 'items': f['items']}
-              for sub, f in ((raw or {}).get('from') or {}).items() if sub != user['sub']]
-    return {**doc, 'me': user['email'], 'people': checklist_people(user),
+              for sub, f in (inbox.get('from') or {}).items() if sub != user['sub']]
+    return {**doc, 'me': user['email'], 'people': people,
             'shared_with_me': sorted(shared, key=lambda f: f['name'].lower())}
 
 
@@ -1249,10 +1264,14 @@ def handle_checklist(event, headers, user):
     try:
         method = event['httpMethod']
         if method == 'GET':
-            doc, _ = load_checklist(user)
             if (event.get('queryStringParameters') or {}).get('export'):
-                return reply(200, doc)    # just this person's own file
-            return reply(200, checklist_response(user, doc))
+                return reply(200, load_checklist(user)[0])    # just this person's own file
+            # The list, the shared inbox and who they can share with, read together.
+            users_table()   # before the threads
+            (doc, _), inbox, people = _at_once(lambda: load_checklist(user),
+                                               lambda: _read(inbox_key(user['email']))[0] or {},
+                                               lambda: checklist_people(user))
+            return reply(200, checklist_response(user, doc, inbox, people))
         if method != 'POST':
             return reply(405, {'error': 'Method not allowed'})
         try:
