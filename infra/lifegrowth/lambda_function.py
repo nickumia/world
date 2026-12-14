@@ -376,9 +376,26 @@ def _get_json(key, default):
         return default
 
 
+# Every nutrient a person can track (the build sends its own list; this is
+# the fallback for an older knowledge file).
+TRACKABLE = ('protein_g', 'calcium_mg', 'sodium_mg', 'potassium_mg', 'oxalate_mg', 'omega3_mg', 'vitamin_c_mg',
+             'b12_mcg', 'sugar_g', 'magnesium_mg', 'fiber_g', 'calories_kcal', 'fluid_oz')
+
+
 def get_knowledge():
     k = _get_json(KNOWLEDGE_FILE, {})
-    return {'items': k.get('items', []), 'targets': k.get('targets', {}), 'reference': k.get('reference', '')}
+    targets = k.get('targets', {})
+    # A knowledge file from before presets gave protein one range per phase
+    # (maintain / growth): read it as the maintain range until the new one lands.
+    for key, t in list(targets.items()):
+        if isinstance(t, dict) and isinstance(t.get('maintain'), dict) and not any(b in t for b in TARGET_BOUNDS):
+            targets[key] = {'notes': t.get('notes', ''), **t['maintain']}
+    if 'modules' not in k and 'oxalate_mg' in targets:   # old file: the stones checks were plain targets
+        k['modules'] = {'stones': {'label': 'Kidney stones', 'about': '', 'targets': {x: targets.pop(x) for x in ('oxalate_mg', 'ca_ox_ratio') if x in targets}}}
+    presets = k.get('presets') if isinstance(k.get('presets'), dict) else {}
+    return {'items': k.get('items', []), 'targets': targets, 'reference': k.get('reference', ''),
+            'modules': k.get('modules') or {}, 'bases': presets.get('bases') or {}, 'goals': presets.get('goals') or {},
+            'untracked': k.get('untracked') or [], 'trackable': k.get('trackable') or list(TRACKABLE)}
 
 
 # Each person's log is its own object, keyed by their Google account ID:
@@ -386,16 +403,24 @@ def get_knowledge():
 # Nothing from the request picks the key, so nobody can name someone else's
 # file. The pre-#186 single file (NUTRITION_FILE) is copied to the owner's
 # object the first time an owner opens /nutrition, and left as it was.
-# settings: {targets: {key: {min/max/...}} overrides on the shared defaults,
-#            modules: {stones: bool},  (stones = the oxalate / Ca:Ox checks;
-#            on for owners, off for new members)
-#            ui: {chart: [nutrient keys], past_meals: bool}}  page settings:
-#            which nutrients the charts offer, and the "Add past meal" button
+# settings: {preset: {base, goals: [...]} | absent,  the starting point:
+#              a base (man / woman, or none for the general numbers) and goals
+#            targets: {key: {min/max or min_per_lb/max_per_lb}}  the person's
+#              own targets, on top of everything else ({} = no target)
+#            modules: {name: bool}   switched on/off by hand (else: the goals')
+#            tracking: {key: bool}   nutrients switched on/off by hand
+#            ui: {chart, past_meals, weight_unit, fluid_unit, wake, sleep,
+#                 sitting_min}  page settings (see _clean_ui)}
+# What a person sees is worked out in layers (effective_settings):
+#   general targets -> base -> modules that are on -> goals -> own targets.
+# "Reset to preset" clears targets, modules and tracking.
 # Saves are conditional on the ETag read ("only if unchanged"); a clash
 # re-reads, re-applies the action and tries again.
 USER_KEY_RE = re.compile(r'^[A-Za-z0-9_-]{1,128}$')
 SAVE_ATTEMPTS = 3   # the first try + 2 retries
 TARGET_BOUNDS = ('min', 'max', 'min_per_lb', 'max_per_lb')
+ABS_BOUNDS, PER_LB_BOUNDS = ('min', 'max'), ('min_per_lb', 'max_per_lb')
+DOC_VERSION = 4
 
 
 class SaveConflict(Exception):
@@ -410,29 +435,49 @@ def user_doc_key(user):
 
 
 def _blank_doc(user):
-    return {'version': 3, 'days': {}, 'profile': {}, 'settings': {'targets': {}, 'modules': {'stones': user['role'] == 'owner'}, 'ui': {}},
+    return {'version': DOC_VERSION, 'days': {}, 'profile': {}, 'settings': {'targets': {}, 'modules': {}, 'tracking': {}, 'ui': {}},
             'metadata': {'created_at': utcnow().isoformat()}}
+
+
+def _dict(v):
+    return v if isinstance(v, dict) else {}
 
 
 def _normalize(doc, user):
     # Only known keys survive (older files had items and other leftovers).
-    settings = doc.get('settings') if isinstance(doc.get('settings'), dict) else {}
-    modules = settings.get('modules') if isinstance(settings.get('modules'), dict) else {}
-    return {
-        'version': 3,
-        'days': doc.get('days', {}) if isinstance(doc.get('days'), dict) else {},
-        'profile': doc.get('profile', {}) if isinstance(doc.get('profile'), dict) else {},
+    settings = _dict(doc.get('settings'))
+    modules = {k: v for k, v in _dict(settings.get('modules')).items() if isinstance(v, bool)}
+    if not isinstance(doc.get('version'), int) or doc['version'] < 4:
+        # Before presets, modules held each person's state, not a choice:
+        # stones was on for owners and off for everyone else. Keep the owner's
+        # on (their page stays the same); "off" was only ever the default.
+        modules = {k: v for k, v in modules.items() if v}
+        if user['role'] == 'owner' and 'stones' not in _dict(settings.get('modules')):
+            modules['stones'] = True
+    out = {
+        'version': DOC_VERSION,
+        'days': _dict(doc.get('days')),
+        'profile': _dict(doc.get('profile')),
         'settings': {
-            'targets': settings.get('targets', {}) if isinstance(settings.get('targets'), dict) else {},
-            'modules': {'stones': bool(modules.get('stones', user['role'] == 'owner'))},
+            'targets': {k: v for k, v in _dict(settings.get('targets')).items() if isinstance(v, dict)},
+            'modules': modules,
+            'tracking': {k: v for k, v in _dict(settings.get('tracking')).items() if isinstance(v, bool)},
             'ui': _clean_ui(settings.get('ui')),
         },
-        'metadata': doc.get('metadata', {}) if isinstance(doc.get('metadata'), dict) else {},
+        'metadata': _dict(doc.get('metadata')),
     }
+    preset = settings.get('preset')
+    if isinstance(preset, dict):
+        out['settings']['preset'] = {'base': preset.get('base') if isinstance(preset.get('base'), str) else None,
+                                     'goals': [g for g in preset.get('goals') or [] if isinstance(g, str)]}
+    return out
 
 
 NUTRIENT_KEY_RE = re.compile(r'^[a-z0-9_]{1,40}$')
 MAX_CHART = 8   # one color each from the chart palette
+CLOCK_RE = re.compile(r'^([01]\d|2[0-3]):[0-5]\d$')
+UI_CHOICES = {'weight_unit': ('lb', 'kg'), 'fluid_unit': ('oz', 'ml')}
+SITTING_MIN = (15, 120)   # minutes: taps this close together are one meal
 
 
 def _clean_ui(ui, strict=False):
@@ -451,6 +496,26 @@ def _clean_ui(ui, strict=False):
             out['past_meals'] = ui['past_meals']
         elif strict:
             raise ValueError('past_meals must be true or false')
+    for key, choices in UI_CHOICES.items():
+        if key in ui:
+            if ui[key] in choices:
+                out[key] = ui[key]
+            elif strict:
+                raise ValueError(f"{key} must be {' or '.join(choices)}")
+    for key in ('wake', 'sleep'):   # waking hours, HH:MM (fluid pacing)
+        if key in ui:
+            if isinstance(ui[key], str) and CLOCK_RE.match(ui[key]):
+                out[key] = ui[key]
+            elif strict:
+                raise ValueError(f'{key} must be a time like 07:00')
+    if out.get('wake') is not None and out.get('wake') == out.get('sleep') and strict:
+        raise ValueError('wake and sleep must be different times')
+    if 'sitting_min' in ui:
+        v = ui['sitting_min']
+        if isinstance(v, int) and not isinstance(v, bool) and SITTING_MIN[0] <= v <= SITTING_MIN[1]:
+            out['sitting_min'] = v
+        elif strict:
+            raise ValueError(f'sitting_min must be a whole number from {SITTING_MIN[0]} to {SITTING_MIN[1]}')
     return out
 
 
@@ -517,18 +582,79 @@ def update_user_doc(user, change):
     raise SaveConflict()
 
 
+def _is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _apply_layer(targets, layer):
+    """A base / module / goal layer: changes only what it names (None removes a bound)."""
+    for k, t in _dict(layer).items():
+        if not isinstance(t, dict):
+            continue
+        cur = dict(targets.get(k, {}))
+        given = {b: t[b] for b in TARGET_BOUNDS if b in t and (t[b] is None or _is_num(t[b]))}
+        if any(given.get(b) is not None for b in ABS_BOUNDS):   # one kind of range replaces the other
+            for b in PER_LB_BOUNDS:
+                cur.pop(b, None)
+        if any(given.get(b) is not None for b in PER_LB_BOUNDS):
+            for b in ABS_BOUNDS:
+                cur.pop(b, None)
+        for b, v in given.items():
+            if v is None:
+                cur.pop(b, None)
+            else:
+                cur[b] = v
+        for key in ('notes', 'covered_ca_ox', 'max_on'):
+            if key in t:
+                cur[key] = t[key]
+        targets[k] = cur
+
+
+def _own_target(cur, over):
+    """The person's own target replaces the range (all four bounds), keeping the notes.
+    A malformed one (hand-edited file) is ignored rather than clearing the range."""
+    if any(b not in TARGET_BOUNDS or not _is_num(v) for b, v in over.items()):
+        return cur
+    out = {key: v for key, v in cur.items() if key not in TARGET_BOUNDS}
+    out.update({b: over[b] for b in TARGET_BOUNDS if _is_num(over.get(b))})
+    if 'max' not in out:
+        out.pop('max_on', None)
+    return out
+
+
+def effective_settings(knowledge, doc):
+    """What this person sees: modules on, nutrients tracked, and targets (with
+    and without their own overrides). See the layers above user_doc_key."""
+    s = doc['settings']
+    preset = s.get('preset') or {}
+    base = knowledge['bases'].get(preset.get('base')) if preset.get('base') else None
+    goals = [knowledge['goals'][g] for g in knowledge['goals'] if g in (preset.get('goals') or [])]   # in the file's order
+    from_goals = {m for g in goals for m in g.get('modules') or []}
+    modules = {m: s['modules'].get(m, m in from_goals) for m in knowledge['modules']}
+
+    targets = {k: dict(v) for k, v in knowledge['targets'].items() if isinstance(v, dict)}
+    if base:
+        _apply_layer(targets, base.get('targets'))
+    for name, mod in knowledge['modules'].items():
+        if modules[name]:
+            _apply_layer(targets, _dict(mod).get('targets'))
+    for g in goals:
+        _apply_layer(targets, g.get('targets'))
+
+    # A nutrient that only a module gives a target to (oxalate) comes and goes with it.
+    module_only = {k: name for name, mod in knowledge['modules'].items() for k in _dict(_dict(mod).get('targets'))
+                   if k not in knowledge['targets']}
+    tracked = [k for k in knowledge['trackable']
+               if (k not in module_only or modules[module_only[k]])
+               and s['tracking'].get(k, k not in knowledge['untracked'])]
+    keep = lambda k: k in tracked or (k not in knowledge['trackable'] and (k not in module_only or modules[module_only[k]]))
+    preset_targets = {k: v for k, v in targets.items() if keep(k)}
+    own = {k: _own_target(v, s['targets'][k]) if k in s['targets'] else v for k, v in preset_targets.items()}
+    return {'modules': modules, 'tracked': tracked, 'preset_targets': preset_targets, 'targets': own}
+
+
 def effective_targets(knowledge, doc):
-    """Shared default targets with this user's overrides; stones-only ones dropped when that module is off."""
-    targets = {k: dict(v) for k, v in knowledge['targets'].items()}
-    for k, over in doc['settings']['targets'].items():
-        if k in targets and isinstance(over, dict):
-            bounds = {b: over[b] for b in TARGET_BOUNDS if isinstance(over.get(b), (int, float))}
-            if bounds:
-                targets[k] = {'notes': targets[k].get('notes', ''), **bounds}
-    if not doc['settings']['modules']['stones']:
-        for k in ('oxalate_mg', 'ca_ox_ratio'):
-            targets.pop(k, None)
-    return targets
+    return effective_settings(knowledge, doc)['targets']
 
 
 def _num(value, name, lo=0, hi=100000):
@@ -615,6 +741,49 @@ def _set_servings(doc, date, item, servings, at):
         del doc['days'][date]
 
 
+def _clean_preset(knowledge, preset):
+    """{base, goals} or None (no preset: the general numbers)."""
+    if preset is None:
+        return None
+    if not isinstance(preset, dict):
+        raise ValueError('preset must be {base, goals}')
+    base, goals = preset.get('base'), preset.get('goals') or []
+    if base is not None and base not in knowledge['bases']:
+        raise ValueError(f"base must be one of: {', '.join(knowledge['bases'])} (or none)")
+    if not isinstance(goals, list) or any(g not in knowledge['goals'] for g in goals):
+        raise ValueError(f"goals must be from: {', '.join(knowledge['goals'])}")
+    return {'base': base, 'goals': [g for g in knowledge['goals'] if g in goals]}
+
+
+def _clean_map(body, field, allowed, what):
+    m = body.get(field)
+    if m is None:
+        return {}
+    if not isinstance(m, dict):
+        raise ValueError(f'{field} must be an object')
+    for k in m:
+        if k not in allowed:
+            raise ValueError(f'Unknown {what}: {k}')
+    return m
+
+
+def _clean_bounds(bounds, key):
+    """The person's own target: min/max, or min_per_lb/max_per_lb; {} = no target."""
+    if not isinstance(bounds, dict) or any(b not in TARGET_BOUNDS for b in bounds):
+        raise ValueError(f'{key}: a target is min/max or min_per_lb/max_per_lb')
+    out = {}
+    for b, v in bounds.items():
+        if v is None:
+            continue
+        out[b] = _num(v, f'{key} {b}', 0, 10 if b.endswith('per_lb') else 100000)
+    if any(b in out for b in ABS_BOUNDS) and any(b in out for b in PER_LB_BOUNDS):
+        raise ValueError(f'{key}: use either min/max or per-lb, not both')
+    for lo, hi in (ABS_BOUNDS, PER_LB_BOUNDS):
+        if lo in out and hi in out and out[lo] > out[hi]:
+            raise ValueError(f'{key}: the minimum is above the maximum')
+    return out
+
+
 def apply_nutrition_action(doc, knowledge, body):
     """Mutate the personal doc for one POSTed action. Raises ValueError on bad input."""
     action = body.get('action')
@@ -665,18 +834,46 @@ def apply_nutrition_action(doc, knowledge, body):
                 doc['profile'].pop('weight_lb', None)
             else:
                 doc['profile']['weight_lb'] = _num(weight, 'weight_lb', 50, 700)
-        if 'phase' in body:
-            phase = body.get('phase')
-            if phase not in ('maintain', 'growth'):
-                raise ValueError('phase must be maintain or growth')
-            doc['profile']['phase'] = phase
 
     elif action == 'save_settings':
-        # Page settings; only the keys sent change.
-        ui = _clean_ui(body.get('ui'), strict=True)
-        if not ui:
+        # Only what's sent changes. reset: 'preset' first drops the person's
+        # own targets, modules and tracking (back to exactly the preset).
+        s = doc['settings']
+        changed = False
+        if body.get('reset') is not None:
+            if body['reset'] != 'preset':
+                raise ValueError('reset must be "preset"')
+            s['targets'], s['modules'], s['tracking'] = {}, {}, {}
+            changed = True
+        if 'preset' in body:
+            s['preset'] = _clean_preset(knowledge, body['preset'])
+            if s['preset'] is None:
+                del s['preset']
+            changed = True
+        for k, bounds in _clean_map(body, 'targets', knowledge['trackable'], 'nutrient').items():
+            if bounds is None:
+                s['targets'].pop(k, None)
+            else:
+                s['targets'][k] = _clean_bounds(bounds, k)
+            changed = True
+        for field, allowed, what in (('modules', list(knowledge['modules']), 'module'), ('tracking', knowledge['trackable'], 'nutrient')):
+            for k, on in _clean_map(body, field, allowed, what).items():
+                if on is None:
+                    s[field].pop(k, None)
+                elif isinstance(on, bool):
+                    s[field][k] = on
+                else:
+                    raise ValueError(f'{field}.{k} must be true, false or null')
+                changed = True
+        if 'ui' in body:
+            ui = _clean_ui(body.get('ui'), strict=True)
+            merged = {**s['ui'], **ui}
+            if 'wake' in merged and merged.get('wake') == merged.get('sleep'):
+                raise ValueError('wake and sleep must be different times')
+            s['ui'].update(ui)
+            changed = changed or bool(ui)
+        if not changed:
             raise ValueError('Nothing to save')
-        doc['settings']['ui'].update(ui)
 
     else:
         raise ValueError('Unknown action')
@@ -684,8 +881,16 @@ def apply_nutrition_action(doc, knowledge, body):
 
 def nutrition_response(doc, knowledge, user):
     # The reference notes are the owner's own (/nutrition-notes, ?notes=1).
-    return {'items': knowledge['items'], 'targets': effective_targets(knowledge, doc), 'days': doc['days'], 'profile': doc['profile'],
-            'modules': doc['settings']['modules'], 'ui': doc['settings']['ui'], 'owner': user['role'] == 'owner'}
+    eff = effective_settings(knowledge, doc)
+    s = doc['settings']
+    return {'items': knowledge['items'], 'targets': eff['targets'], 'preset_targets': eff['preset_targets'],
+            'tracked': eff['tracked'], 'trackable': knowledge['trackable'], 'modules': eff['modules'],
+            'preset': s.get('preset'), 'own': {'targets': s['targets'], 'modules': s['modules'], 'tracking': s['tracking']},
+            # what can be picked on My Plan
+            'choices': {'bases': {k: {'label': v.get('label', k)} for k, v in knowledge['bases'].items()},
+                        'goals': {k: {'label': v.get('label', k), 'about': v.get('about', ''), 'modules': v.get('modules', [])} for k, v in knowledge['goals'].items()},
+                        'modules': {k: {'label': _dict(v).get('label', k), 'about': _dict(v).get('about', '')} for k, v in knowledge['modules'].items()}},
+            'days': doc['days'], 'profile': doc['profile'], 'ui': s['ui'], 'owner': user['role'] == 'owner'}
 
 
 DELETE_CONFIRM = 'delete'

@@ -22,14 +22,16 @@ const ITEM_KEYS = ['id', 'name', 'kind', 'unit', 'default_servings', 'section', 
 // Targets on values computed from the day's totals rather than logged per item.
 const DERIVED = ['ca_ox_ratio'];
 const BOUNDS = ['min', 'max', 'min_per_lb', 'max_per_lb'];
-// A target can instead give one range per phase; the page uses the one for
-// the private profile's phase (maintain | growth).
-const PHASES = ['maintain', 'growth'];
+const ABS = ['min', 'max'], PER_LB = ['min_per_lb', 'max_per_lb'];
 // covered_ca_ox (oxalate only): over the max shows as "covered by calcium"
 // (gray) instead of red when the day's worst-case Ca:Ox is at least this.
 // max_on: the max is checked against another nutrient's total (sugar_g's
 // cap applies to added_sugar_g; the total shows green otherwise)
-const TARGET_KEYS = [...BOUNDS, ...PHASES, 'covered_ca_ox', 'max_on', 'notes'];
+const TARGET_KEYS = [...BOUNDS, 'covered_ca_ox', 'max_on', 'notes'];
+// What a person can track: everything logged per item except the parts that
+// only refine another number (oxalate_max_mg, added_sugar_g).
+const TRACKABLE = NUTRIENTS.filter((k) => !['oxalate_max_mg', 'added_sugar_g'].includes(k));
+const NAME_RE = /^[a-z][a-z0-9_]{0,31}$/;
 
 const errors = [];
 const fail = (where, msg) => errors.push(`${where}: ${msg}`);
@@ -70,42 +72,91 @@ const items = (plan.items || []).map((raw, n) => {
   return it;
 });
 
-const targets = {};
-for (const [k, raw] of Object.entries(plan.targets || {})) {
-  const where = `targets.${k}`;
-  if (!NUTRIENTS.includes(k) && !DERIVED.includes(k)) { fail(where, 'unknown nutrient'); continue; }
-  const t = { notes: (raw?.notes ?? '').trim() };
-  for (const key of Object.keys(raw || {})) if (!TARGET_KEYS.includes(key)) fail(where, `unknown key "${key}"`);
-  const phased = PHASES.filter((p) => raw?.[p] != null);
-  if (phased.length && BOUNDS.some((b) => raw?.[b] != null)) fail(where, `use either ${PHASES.join('/')} ranges or a single range, not both`);
-  if (phased.length && phased.length !== PHASES.length) fail(where, `give a range for every phase (${PHASES.join(', ')})`);
-  const range = (src, at, out) => {
-    if (typeof src !== 'object' || Array.isArray(src)) { fail(at, 'must be a map of bounds'); return out; }
-    for (const key of Object.keys(src)) if (!BOUNDS.includes(key)) fail(at, `unknown key "${key}"`);
+// One layer of targets. The general layer (layer=false) is complete; later
+// layers (bases, modules, goals) only change what they name, and may use null
+// to remove a bound. Absolute (min/max) and per-lb bounds can't be mixed in
+// one entry: a layer giving one kind replaces the other when applied.
+function parseTargets(raw, where, layer) {
+  const out = {};
+  if (raw == null) return out;
+  if (typeof raw !== 'object' || Array.isArray(raw)) { fail(where, 'must be a map of nutrients'); return out; }
+  for (const [k, t] of Object.entries(raw)) {
+    const at = `${where}.${k}`;
+    if (!TRACKABLE.includes(k) && !DERIVED.includes(k)) { fail(at, 'unknown nutrient'); continue; }
+    if (t == null || typeof t !== 'object' || Array.isArray(t)) { fail(at, 'must be a map'); continue; }
+    const o = {};
+    for (const key of Object.keys(t)) if (!TARGET_KEYS.includes(key)) fail(at, `unknown key "${key}"`);
     for (const b of BOUNDS) {
-      if (src[b] == null) continue;
-      if (!isNum(src[b]) || src[b] < 0) fail(at, `${b} must be a number ≥ 0`);
-      out[b] = src[b];
+      if (!(b in t)) continue;
+      if (t[b] === null && layer) { o[b] = null; continue; }
+      if (!isNum(t[b]) || t[b] < 0) fail(at, `${b} must be a number ≥ 0${layer ? ' (or null to remove it)' : ''}`);
+      else o[b] = t[b];
     }
-    if (out.min != null && out.max != null && out.min > out.max) fail(at, 'min is above max');
-    if (out.min_per_lb != null && out.max_per_lb != null && out.min_per_lb > out.max_per_lb) fail(at, 'min_per_lb is above max_per_lb');
-    if ((out.min != null || out.max != null) && (out.min_per_lb != null || out.max_per_lb != null)) fail(at, 'use either min/max or min_per_lb/max_per_lb, not both');
-    return out;
-  };
-  if (raw?.covered_ca_ox != null) {
-    if (k !== 'oxalate_mg') fail(where, 'covered_ca_ox only applies to oxalate_mg');
-    else if (!isNum(raw.covered_ca_ox) || raw.covered_ca_ox <= 0) fail(where, 'covered_ca_ox must be a number > 0');
-    else t.covered_ca_ox = raw.covered_ca_ox;
+    if (ABS.some((b) => o[b] != null) && PER_LB.some((b) => o[b] != null)) fail(at, 'use either min/max or min_per_lb/max_per_lb, not both');
+    if (o.min != null && o.max != null && o.min > o.max) fail(at, 'min is above max');
+    if (o.min_per_lb != null && o.max_per_lb != null && o.min_per_lb > o.max_per_lb) fail(at, 'min_per_lb is above max_per_lb');
+    if (t.covered_ca_ox != null) {
+      if (k !== 'oxalate_mg') fail(at, 'covered_ca_ox only applies to oxalate_mg');
+      else if (!isNum(t.covered_ca_ox) || t.covered_ca_ox <= 0) fail(at, 'covered_ca_ox must be a number > 0');
+      else o.covered_ca_ox = t.covered_ca_ox;
+    }
+    if (t.max_on != null) {
+      if (!NUTRIENTS.includes(t.max_on) || t.max_on === k) fail(at, 'max_on must name another nutrient');
+      else if (t.max == null) fail(at, 'max_on needs a max');
+      else o.max_on = t.max_on;
+    }
+    if (t.notes != null) {
+      if (typeof t.notes !== 'string' || t.notes.length > 2000) fail(at, 'notes must be text (max 2000 chars)');
+      else o.notes = t.notes.trim();
+    } else if (!layer) o.notes = '';
+    out[k] = o;
   }
-  if (raw?.max_on != null) {
-    if (!NUTRIENTS.includes(raw.max_on) || raw.max_on === k) fail(where, 'max_on must name another nutrient');
-    else if (raw.max == null) fail(where, 'max_on needs a max');
-    else t.max_on = raw.max_on;
-  }
-  if (phased.length) for (const p of phased) t[p] = range(raw[p], `${where}.${p}`, {});
-  else { const { notes, ...bounds } = raw || {}; range(Object.fromEntries(Object.entries(bounds).filter(([b]) => BOUNDS.includes(b))), where, t); }
-  targets[k] = t;
+  return out;
 }
+const text = (v, at, max, required = false) => {
+  if (v == null && !required) return '';
+  if (typeof v !== 'string' || !v.trim() || v.length > max) { fail(at, `must be text (max ${max} chars)`); return ''; }
+  return v.trim();
+};
+const keysOnly = (raw, at, allowed) => { for (const k of Object.keys(raw || {})) if (!allowed.includes(k)) fail(at, `unknown key "${k}"`); };
+
+const targets = parseTargets(plan.targets, 'targets', false);
+
+const modules = {};
+for (const [name, raw] of Object.entries(plan.modules || {})) {
+  const at = `modules.${name}`;
+  if (!NAME_RE.test(name)) fail(at, 'module names are lowercase letters, digits and _');
+  keysOnly(raw, at, ['label', 'about', 'targets']);
+  const notesFile = path.join(SRC, `module-${name}.md`);
+  modules[name] = {
+    label: text(raw?.label, `${at}.label`, 40, true), about: text(raw?.about, `${at}.about`, 300),
+    targets: parseTargets(raw?.targets, `${at}.targets`, true),
+    notes: fs.existsSync(notesFile) ? fs.readFileSync(notesFile, 'utf8').trim() : '',
+  };
+}
+
+const bases = {}, goals = {};
+keysOnly(plan.presets, 'presets', ['bases', 'goals']);
+for (const [name, raw] of Object.entries(plan.presets?.bases || {})) {
+  const at = `presets.bases.${name}`;
+  if (!NAME_RE.test(name)) fail(at, 'base names are lowercase letters, digits and _');
+  keysOnly(raw, at, ['label', 'targets']);
+  bases[name] = { label: text(raw?.label, `${at}.label`, 40, true), targets: parseTargets(raw?.targets, `${at}.targets`, true) };
+}
+for (const [name, raw] of Object.entries(plan.presets?.goals || {})) {
+  const at = `presets.goals.${name}`;
+  if (!NAME_RE.test(name)) fail(at, 'goal names are lowercase letters, digits and _');
+  keysOnly(raw, at, ['label', 'about', 'modules', 'targets']);
+  const mods = raw?.modules ?? [];
+  if (!Array.isArray(mods) || mods.some((m) => !modules[m])) fail(`${at}.modules`, `must list modules from: ${Object.keys(modules).join(', ')}`);
+  goals[name] = {
+    label: text(raw?.label, `${at}.label`, 40, true), about: text(raw?.about, `${at}.about`, 300),
+    modules: Array.isArray(mods) ? mods : [], targets: parseTargets(raw?.targets, `${at}.targets`, true),
+  };
+}
+
+const untracked = plan.untracked ?? [];
+if (!Array.isArray(untracked) || untracked.some((k) => !TRACKABLE.includes(k))) fail('untracked', `must list nutrients from: ${TRACKABLE.join(', ')}`);
 
 if (reference.length > 50000) fail('reference.md', 'too long (max 50,000 chars)');
 if (!items.length) fail('plan.yaml', 'no items');
@@ -115,5 +166,5 @@ if (errors.length) {
   process.exit(1);
 }
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
-fs.writeFileSync(OUT, JSON.stringify({ version: 1, items, targets, reference }, null, 2) + '\n');
-console.log(`nutrition: ${items.length} items, ${Object.keys(targets).length} targets -> ${OUT}`);
+fs.writeFileSync(OUT, JSON.stringify({ version: 2, items, targets, modules, presets: { bases, goals }, untracked, trackable: TRACKABLE, reference }, null, 2) + '\n');
+console.log(`nutrition: ${items.length} items, ${Object.keys(targets).length} targets, ${Object.keys(modules).length} modules, ${Object.keys(bases).length} bases, ${Object.keys(goals).length} goals -> ${OUT}`);

@@ -12,8 +12,8 @@
 #          omega3_mg, vitamin_c_mg, b12_mcg, sugar_g, added_sugar_g (the part
 #          of sugar_g that's added; leave out when 0), magnesium_mg, fiber_g,
 #          calories_kcal, fluid_oz
-# targets: per nutrient: min / max, or min_per_lb / max_per_lb (× the private
-#          body weight), plus notes.
+# targets, modules, presets, untracked: see the bottom of this file (layers:
+#          general targets -> base -> modules -> goals -> the person's own).
 
 items:
   # ---- protein
@@ -646,59 +646,142 @@ items:
       Not counted toward Fluids: have a glass of water with it.
       Count the mixer separately (OJ is on the list; tonic and cola are ~30-40 g sugar per can).
 
+# ---------------------------------------------------------------------------
+# Targets come in layers. Each person sees:
+#   targets (general, for any adult)
+#   -> their preset's base (Adult man / Adult woman)
+#   -> the targets of each module they have on (stones adds oxalate, Ca:Ox)
+#   -> each goal they picked (Build muscle, Lower sodium, Kidney stones)
+#   -> their own overrides (set on My Plan)
+# A layer only changes what it names. Giving min/max swaps out min_per_lb /
+# max_per_lb and the other way around; null removes a bound. Notes replace
+# the earlier notes, so a goal can explain its own number.
+# ---------------------------------------------------------------------------
 targets:
   protein_g:
-    # per pound of body weight; the weight and the phase (maintain | growth)
-    # are private settings on the page. A target with maintain/growth ranges
-    # uses the one for the current phase.
-    maintain: { min_per_lb: 0.55, max_per_lb: 0.7 }
-    growth: { min_per_lb: 0.65, max_per_lb: 0.85 }
-    notes: Body weight (lb) × g/lb. Maintain 0.55-0.70 (≈ 1.2-1.5 g/kg, enough to hold muscle for an active adult). Growth 0.65-0.85 (≈ 1.4-1.9 g/kg; studies see gains level off around 0.73 g/lb, so the low end has some slack). Above ~1.0 g/lb no extra muscle, just more acid load (lower urine pH and citrate).
+    # per pound of body weight (set on My Plan)
+    min_per_lb: 0.55
+    max_per_lb: 0.7
+    notes: Body weight × 0.55-0.70 g/lb (≈ 1.2-1.5 g/kg), enough to keep muscle for an active adult. The bare minimum (RDA) is 0.36 g/lb (0.8 g/kg). Going over the top of the range isn't harmful; it just isn't needed.
   calcium_mg:
     min: 1000
-    notes: Stone-former guidance is 1,000-1,200 mg/day from food (not supplements). Never cut it to "help" stones; less calcium in the gut lets more oxalate through. What matters most is eating it at the same meal as the oxalate (cheese with tofu). 2 tofu pieces (~520 mg) + cheese/milk covers the floor. No ceiling here, since it's all from food, food calcium is linked to fewer stones (supplements to more), and the gut absorbs a smaller share as intake rises. The 2,500 mg adult upper limit is mostly a supplement concern.
+    notes: Adult RDA is 1,000 mg (1,200 for women over 50 and everyone over 70). Food is the best source; the 2,500 mg upper limit is mostly a supplement concern.
   sodium_mg:
     max: 2300
-    notes: Sodium pushes calcium into urine (+2,300 mg Na ≈ +40 mg urine Ca). Big-four lever, but moderate is the goal, not zero; the kidneys pass ~100-250 mg calcium/day regardless, and sodium is essential. ~1,500 is a bonus if easy.
+    notes: The US guideline cap is 2,300 mg (about a teaspoon of salt). Most sodium comes from packaged and restaurant food, not the salt shaker. ~1,500 is a bonus for blood pressure.
   potassium_mg:
-    min: 3400
-    notes: US adequate intake for adult men (a population "enough" level, not a deficiency line; typical US intake is ~2,500-3,000). For stone formers more is better (offsets sodium, raises urine citrate), so treat it as a direction, not a pass/fail. Fruit (mango especially), OJ, milk and potatoes are the easy sources; tomato sauce helps a little (a pizza slice is ~200-260 mg).
-  oxalate_mg:
-    max: 50
-    # over 50 shows gray "covered by calcium" (not red) when the day's
-    # worst-case Ca:Ox (using each item's oxalate_max_mg) is still ≥ 4:1
-    covered_ca_ox: 4
-    notes: Estimates of total oxalate (tofu's varies a lot by test). What counts is the oxalate absorbed into urine, so pair what there is with calcium at the same meal. Over 50 turns gray ("covered by calcium") instead of red when, even at worst case (tofu at 100 mg/piece), the day has ≥ 4:1 calcium by weight (~9× what binding needs). Covered means less gets absorbed, not none, so fluids still carry it. Red means over 50 without that cover. Self-paired sources like poppy seeds bring their own calcium, which counts toward both the day and the per-sitting Ca:Ox.
+    min: 3000
+    notes: Adequate intake is 3,400 mg for men and 2,600 for women (pick a base on My Plan); most people get less. Fruit, potatoes, beans, milk and leafy greens are the easy sources. It offsets sodium's effect on blood pressure.
   omega3_mg:
-    min: 500
+    min: 250
     max: 3000
-    notes: EPA+DHA from algae oil; 2 softgels = 1,020 mg. 500-1,000 mg/day is the useful range; up to 3 g/day combined is the FDA's long-standing "generally safe" level, so that's the ceiling.
+    notes: EPA + DHA. ~250-500 mg/day is the common advice (about two servings of fatty fish a week, or an algae-oil supplement). Up to 3,000 mg/day combined is the FDA's "generally safe" level. Not tracked unless you turn it on, since most foods have none.
   vitamin_c_mg:
-    min: 90
-    max: 1000
-    notes: 90 mg is the adult male RDA (collagen for joints). Men taking ≥ 1,000 mg/day as supplements had more stones (vitamin C converts to oxalate), so that's the ceiling. Food vitamin C is fine.
+    min: 80
+    max: 2000
+    notes: RDA is 90 mg for men and 75 for women (pick a base on My Plan); smokers need ~35 mg more. 2,000 mg is the adult upper limit (stomach upset above it).
   b12_mcg:
     min: 2.4
-    notes: Adult daily need is ~2.4 mcg. The half multivitamin covers it many times over; cheese and milk add a little.
+    notes: Adult daily need is ~2.4 mcg. It comes almost only from animal foods, fortified foods and supplements, so vegetarians and vegans usually need a fortified source or a multivitamin.
   sugar_g:
     # the total shows green; it turns red only when added sugar is over the max
     max: 50
     max_on: added_sugar_g
-    notes: Shows total sugar, green, since natural sugar from fruit, OJ and milk comes with potassium, fiber or calcium. Turns red only when added sugar (snack bars, cider, sauces, bread) passes 50 g, about 10% of calories (the usual added-sugar limit). 100% juice counts as natural here, as on US labels (WHO would count it as "free" sugar), so keep the OJ to a pour.
+    notes: Shows total sugar, green, since natural sugar from fruit and milk comes with potassium, fiber or calcium. Turns red only when added sugar passes 50 g, about 10% of a 2,000 kcal day (the usual added-sugar limit). 100% juice counts as natural here, as on US labels.
   magnesium_mg:
-    min: 400
-    notes: Adult male RDA (~400-420 mg). Another stone inhibitor that binds oxalate in the gut like calcium and slows crystal growth in urine. Tofu is the main source here.
+    min: 370
+    notes: RDA is 420 mg for men and 320 for women over 30 (400 and 310 under 30); pick a base on My Plan. Nuts, seeds, whole grains, beans, tofu and leafy greens are the main sources.
   fiber_g:
     min: 30
-    notes: Adequate intake for men is ~38 g; 30 is the floor. Supports digestion alongside the digestive herbs.
+    notes: Adequate intake is 38 g for men and 25 for women (pick a base on My Plan). Fruit, vegetables, beans and whole grains; most people get about half.
   calories_kcal:
-    notes: No target on purpose; shown so the bulk phase (+250-300 kcal/day) is visible when it comes.
-  # derived: day's calcium ÷ oxalate (by weight)
-  # Display only (no range): with calcium ≥ 1,000 and oxalate ≤ 50 it can't
-  # drop below 20:1, so as a target it only repeated those two.
-  ca_ox_ratio:
-    notes: Display only, with the worst case alongside (each item at its oxalate_max_mg, e.g. tofu at 100 mg/piece); the worst case decides whether oxalate over 50 is "covered". Calcium and oxalate bind 1:1 by molecule in the gut, so a high ratio leaves calcium to spare; but it's the day's totals, so it can't show whether the calcium was eaten with the oxalate (cheese or milk with tofu), which is what matters. The calcium and oxalate targets do the real work.
+    notes: No target on purpose; shown so changes are visible (a +250-300 kcal/day surplus for building muscle, a small deficit for losing fat).
   fluid_oz:
-    min: 100
-    max: 120
-    notes: The biggest single lever against stones (dilute urine can't crystallize). Enough for ≥ 2.5 L urine/day; pale urine is the check.
+    min: 85
+    notes: Drinks per day. Total water needs are ~125 oz for men and ~91 oz for women, about a fifth of it from food, so ~100 oz and ~72 oz to drink (pick a base on My Plan). More in heat or with exercise; pale urine is the check.
+
+# Optional modules: extra checks a person can turn on (My Plan). Goals can
+# turn them on too. A module's targets only exist while it's on, and its
+# notes (content/nutrition/module-<name>.md) only show then.
+modules:
+  stones:
+    label: Kidney stones
+    about: Oxalate and calcium-to-oxalate checks, per meal and per day, for calcium oxalate stones.
+    targets:
+      oxalate_mg:
+        max: 50
+        # over 50 shows gray "covered by calcium" (not red) when the day's
+        # worst-case Ca:Ox (using each item's oxalate_max_mg) is still ≥ 4:1
+        covered_ca_ox: 4
+        notes: Estimates of total oxalate (some foods, like tofu, vary a lot by test). What counts is the oxalate absorbed into urine, so pair what there is with calcium at the same meal. Over 50 turns gray ("covered by calcium") instead of red when, even at worst case, the day has ≥ 4:1 calcium by weight (~9× what binding needs). Covered means less gets absorbed, not none, so fluids still carry it.
+      # derived: day's calcium ÷ oxalate (by weight)
+      # Display only (no range): with calcium ≥ 1,000 and oxalate ≤ 50 it can't
+      # drop below 20:1, so as a target it only repeated those two.
+      ca_ox_ratio:
+        notes: Display only, with the worst case alongside (each item at its highest oxalate estimate); the worst case decides whether oxalate over 50 is "covered". Calcium and oxalate bind 1:1 by molecule in the gut, so a high ratio leaves calcium to spare; but it's the day's totals, so it can't show whether the calcium was eaten with the oxalate, which is what matters. The per-meal check on the Meals card does that.
+  muscle:
+    label: Muscle
+    about: Protein per meal (a good dose for building muscle) and when the next protein meal is due.
+
+# Presets: a starting point picked on My Plan. One base (or none, for the
+# in-between general numbers) plus any goals; "Reset to preset" drops the
+# person's own overrides and goes back to exactly this.
+presets:
+  bases:
+    man:
+      label: Adult man
+      targets:
+        potassium_mg: { min: 3400 }
+        vitamin_c_mg: { min: 90 }
+        magnesium_mg: { min: 420 }
+        fiber_g: { min: 38 }
+        fluid_oz: { min: 100 }
+    woman:
+      label: Adult woman
+      targets:
+        potassium_mg: { min: 2600 }
+        vitamin_c_mg: { min: 75 }
+        magnesium_mg: { min: 320 }
+        fiber_g: { min: 25 }
+        fluid_oz: { min: 72 }
+  # "General health" is no goal at all: the base as it is.
+  goals:
+    muscle:
+      label: Build muscle
+      about: Higher protein, with the per-meal protein hints.
+      modules: [muscle]
+      targets:
+        protein_g:
+          min_per_lb: 0.65
+          max_per_lb: 0.85
+          notes: Body weight × 0.65-0.85 g/lb (≈ 1.4-1.9 g/kg); studies see gains level off around 0.73 g/lb, so the low end has some slack. Above ~1.0 g/lb there's no extra muscle. Spread it over 2-4 meals.
+    low_sodium:
+      label: Lower sodium
+      about: Sodium capped at 1,500 mg, the lower limit for blood pressure.
+      targets:
+        sodium_mg:
+          max: 1500
+          notes: 1,500 mg is the lower goal for blood pressure (American Heart Association). Cooking at home and checking labels on bread, cheese, sauces and plant-based meats does most of it.
+    stones:
+      label: Kidney stones
+      about: For calcium oxalate stones; turns on the oxalate checks, more fluids, and a vitamin C ceiling.
+      modules: [stones]
+      targets:
+        calcium_mg:
+          notes: Stone-former guidance is 1,000-1,200 mg/day from food (not supplements). Never cut it to "help" stones; less calcium in the gut lets more oxalate through. What matters most is eating it at the same meal as the oxalate. No ceiling here, since food calcium is linked to fewer stones (supplements to more).
+        sodium_mg:
+          notes: Sodium pushes calcium into urine (+2,300 mg sodium ≈ +40 mg urine calcium). One of the big four for stones, but moderate is the goal, not zero; ~1,500 is a bonus if easy.
+        potassium_mg:
+          notes: For stone formers more is better (it offsets sodium and raises urine citrate, the main inhibitor), so treat the target as a direction, not a pass/fail. Fruit (melon, mango, oranges), OJ, milk and potatoes are the easy sources.
+        vitamin_c_mg:
+          max: 1000
+          notes: Men taking ≥ 1,000 mg/day as supplements had more stones (vitamin C converts to oxalate), so that's the ceiling here. Food vitamin C is fine.
+        magnesium_mg:
+          notes: Another stone inhibitor that binds oxalate in the gut like calcium and slows crystal growth in urine.
+        fluid_oz:
+          min: 100
+          max: 120
+          notes: The biggest single lever against stones (dilute urine can't crystallize). Enough for ≥ 2.5 L urine/day; pale urine is the check.
+
+# Nutrients that start switched off (each person can turn them on).
+untracked: [omega3_mg]
