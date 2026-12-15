@@ -239,6 +239,15 @@ Older pages and files keep working: none of these fields is required,
 saving from a page that doesn't know them leaves them alone, and shared
 copies don't carry them.
 
+**Monthly** items have a due day (the 1st to the 31st, or counted from the
+month's end) and show up a set number of days before it. One that isn't
+checked off by its due day stays open: it moves to the top of the list and
+reads "overdue by N days" in deep amber (never red) until it's checked off,
+and then it waits, green, until next month's lead-in. One check-off covers
+any months missed before it. Items saved as the older "monthly window"
+(`{type: window, from, to}`) keep working the same way (open on `from`, due
+on `to`) and are saved as monthly the next time they're edited.
+
 One-offs can be let go as **OBE** ("overtaken by events") instead of being
 checked off: a calm lavender tone and a wave mark, never a ✕ or red. The
 row drifts up and fades, the item moves to Archived ("OBE · Dec 9"), and

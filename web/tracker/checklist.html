@@ -27,6 +27,11 @@
         .card > .row:first-child { border-top-left-radius: calc(.75rem - 1px); border-top-right-radius: calc(.75rem - 1px); }
         .card > .row:last-child { border-bottom-left-radius: calc(.75rem - 1px); border-bottom-right-radius: calc(.75rem - 1px); }
         #once .row .text-red-700 { color: #9a5f12; font-weight: 600; }   /* overdue: deep amber, not red */
+        /* A monthly item past its due day: the same deep amber, on the edge and the ring too. */
+        .text-overdue { color: #9a5f12; font-weight: 600; }
+        .row.overdue { box-shadow: inset 4px 0 0 #9a5f12; }
+        .row.overdue .check { border-color: #9a5f12; }
+        .row.overdue .bar span { background: #9a5f12; }
         /* Checked off: green spreads out from the check across the whole row. */
         .row.flash { box-shadow: inset 3px 0 0 var(--fresh); }
         .row.flash .check { border-color: var(--fresh); }
@@ -243,15 +248,17 @@
                 <div class="seg" role="group" aria-label="Recurrence">
                     <button type="button" data-rec="interval">Every N days</button>
                     <button type="button" data-rec="daily">Daily</button>
-                    <button type="button" data-rec="window">Monthly window</button>
+                    <button type="button" data-rec="monthly">Monthly</button>
                     <button type="button" data-rec="once">One-off</button>
                 </div>
                 <div data-show="interval" class="mt-2 flex items-center gap-2 text-sm">
                     every <input id="f-days" type="number" min="1" max="3650" value="7" class="!w-24"> days since it was last done
                 </div>
-                <div data-show="window" class="mt-2 flex flex-wrap items-center gap-2 text-sm">
-                    from <select id="f-from" class="!w-auto"></select> to <select id="f-to" class="!w-auto"></select>
-                    <span class="text-stone-500 text-xs w-full">If the end comes before the start, it runs into the next month.</span>
+                <div data-show="monthly" class="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                    due <select id="f-dueday" class="!w-auto"></select> of each month; show it
+                    <input id="f-lead" type="number" min="0" max="27" value="7" class="!w-20"> days before
+                    <span class="text-stone-500 text-xs w-full">If it isn't done by the due day, it stays open at the top until you check it off.
+                        The 29th to 31st fall on the last day in shorter months.</span>
                 </div>
                 <p data-show="daily" class="mt-2 text-sm text-stone-500">Shows in the Daily strip with “last touched”. No streaks.</p>
                 <div data-show="once" class="mt-2 text-sm">
@@ -391,9 +398,13 @@
         const ago = (d) => d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
         const opensIn = (n) => n === 1 ? 'opens tomorrow' : `opens in ${plural(n, 'day')}`;
 
-        // Monthly window for the month starting at (y, m), as [startDay, endDay].
+        // Monthly items: a due day each month and a lead-in. Each month's cycle
+        // opens lead_days before the due day; one not checked off by its due
+        // day stays open (overdue) until it is. Older items saved as
+        // {type: window, from, to} read the same way: open on `from`, due on `to`.
+        const dim = (y, m) => new Date(y, m + 1, 0).getDate();
+        // Older shape: the window for the month starting at (y, m), as [opens, due].
         function windowIn(y, m, rec) {
-            const dim = (yy, mm) => new Date(yy, mm + 1, 0).getDate();
             const start = rec.from > 0 ? dayOf(y, m, rec.from) : dayOf(y, m, dim(y, m) + 1 + rec.from);
             const startDate = dateOfDay(start);
             let ey = startDate.getFullYear(), em = startDate.getMonth();
@@ -402,9 +413,31 @@
         }
         const ordinal = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
         const fromLabel = (f) => f > 0 ? `the ${ordinal(f)}` : f === -1 ? 'the last day' : `the ${ordinal(-f)}-to-last day`;
-        function windowLabel(rec) {
-            const wraps = rec.from < 0 || rec.to < rec.from;
-            return `${fromLabel(rec.from)} → the ${ordinal(rec.to)}${wraps ? ' of next month' : ''}`;
+        // Month (y, m)'s cycle as [opens, due]: due on day `due` (clamped to the
+        // month's length, or counted from its end), opening lead_days before.
+        function cycleIn(y, m, rec) {
+            if (rec.type === 'window') return windowIn(y, m, rec);
+            const n = dim(y, m), due = dayOf(y, m, rec.due > 0 ? Math.min(rec.due, n) : n + 1 + rec.due);
+            return [due - (rec.lead_days ?? 7), due];
+        }
+        function cycleLabel(rec) {
+            if (rec.type === 'window') return `due the ${ordinal(rec.to)} monthly · opens ${fromLabel(rec.from)}`;
+            const lead = rec.lead_days ?? 7;
+            return `due ${fromLabel(rec.due)} monthly${lead ? ` · shows ${plural(lead, 'day')} before` : ''}`;
+        }
+        // The cycle that's owed now: the first one that opened after the last
+        // check-off (a check-off on or after the day a cycle opens covers it,
+        // and any missed ones before it). With nothing checked off yet, cycles
+        // that were already due before the item was added don't count.
+        function owedCycle(it, last, t) {
+            const added = it.created_at ? dayOfDate(new Date(it.created_at)) : t;
+            const from = dateOfDay(last ?? Math.min(added, t));
+            const y = from.getFullYear();
+            for (let m = from.getMonth() - 1, k = 0; k < 1200; m++, k++) {
+                const c = cycleIn(y, m, it.recurrence);
+                if (last !== null ? c[0] > last : c[1] >= Math.min(added, t)) return c;
+            }
+            return cycleIn(y, from.getMonth(), it.recurrence);
         }
 
         // Where an item stands today, in one vocabulary everywhere: an item is
@@ -414,23 +447,22 @@
         // items by how soon they open (score = -days until open).
         function standing(it) {
             const t = today(), rec = it.recurrence, last = lastDay(it);
-            if (rec.type === 'window') {
-                const now = dateOfDay(t);
-                let open = null, next = null;
-                for (let k = -1; k <= 2; k++) {
-                    const w = windowIn(now.getFullYear(), now.getMonth() + k, rec);
-                    if (w[0] <= t && t <= w[1]) open = w;
-                    if (w[0] > t && (!next || w[0] < next[0])) next = w;
+            if (rec.type === 'monthly' || rec.type === 'window') {
+                // Not open yet: waits, green, until its lead-in. Open: due soon.
+                // Past the due day and still not done: overdue, on top, in deep amber.
+                const [opens, due] = owedCycle(it, last, t), left = due - t;
+                if (t < opens) {
+                    return { ready: false, due, score: -(opens - t), text: opensIn(opens - t),
+                             fill: last !== null ? (t - last) / (opens - last) : 0,
+                             sub: cycleLabel(rec) + (last !== null ? ` · last done ${ago(t - last)}` : '') };
                 }
-                if (open) {
-                    const doneIn = doneDays(it).some((d) => d >= open[0] && d <= open[1]);
-                    return doneIn
-                        ? { ready: false, score: -(next[0] - t), text: opensIn(next[0] - t), sub: windowLabel(rec), fill: 1 }
-                        : { ready: true, score: 1.5 + (t - open[0]) * 0.01, text: 'open', sub: `until ${fmtDay(open[1])}`, fill: 1 };
+                if (left < 0) {
+                    return { ready: true, overdue: true, due, score: 100 + (t - due) * 0.01, fill: 1,
+                             text: `overdue by ${plural(-left, 'day')}`, sub: `was due ${fmtDay(due)}` };
                 }
-                const until = next[0] - t;
-                return { ready: false, score: -until, fill: 0,
-                         text: opensIn(until), sub: windowLabel(rec) + (last !== null ? ` · last done ${ago(t - last)}` : '') };
+                return { ready: true, due, score: 1.5 + (t - opens) * 0.01, fill: 1,
+                         text: left > 1 ? `due in ${plural(left, 'day')}` : left === 1 ? 'due tomorrow' : 'due today',
+                         sub: fmtDay(due) };
             }
             if (rec.type === 'once') {
                 if (rec.due) {
@@ -522,11 +554,11 @@
 
         function row(it) {
             const s = standing(it), doneToday = lastDay(it) === today() && it.done.length;
-            return `<div class="row ${s.ready ? 'ready' : 'fresh'}" data-id="${it.id}">
+            return `<div class="row ${s.ready ? 'ready' : 'fresh'}${s.overdue ? ' overdue' : ''}" data-id="${it.id}">
                 <button class="check ${doneToday ? 'on' : ''}" data-check="${it.id}" aria-label="Check off ${esc(it.name)}">${checkSvg}</button>
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-1.5 min-w-0">${codeTag(it)}<div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>${sharedIcon(it)}${infoBtn(it)}</div>
-                    <div class="text-sm text-stone-600">${esc(s.text)}${s.sub ? ` <span class="text-stone-400">· ${esc(s.sub)}</span>` : ''}</div>
+                    <div class="text-sm ${s.overdue ? 'text-overdue' : 'text-stone-600'}">${esc(s.text)}${s.sub ? ` <span class="text-stone-400">· ${esc(s.sub)}</span>` : ''}</div>
                     ${noteText(it)}${linkChips(it.links)}
                     <div class="bar"><span style="width:${Math.round((s.fill ?? 0) * 100)}%"></span></div>
                 </div>
@@ -566,9 +598,10 @@
                 const s = standing(it), ready = it.recurrence.type === 'daily' ? lastDay(it) !== today() : s.ready;
                 const last = lastDay(it), rec = it.recurrence;
                 const often = rec.type === 'interval' ? `every ${plural(rec.days, 'day')}` : rec.type === 'daily' ? 'daily'
-                    : rec.type === 'window' ? windowLabel(rec) : 'one-off';
+                    : rec.type === 'monthly' || rec.type === 'window' ? cycleLabel(rec) : 'one-off';
                 mark = `<span class="seen ${ready ? '' : 'fresh'}" aria-hidden="true">${ready ? '' : '✓'}</span>`;
-                text = `${last === null ? 'not done yet' : `last done ${esc(fmtDay(last))}`} <span class="text-stone-400">· ${esc(often)}</span>`;
+                text = `${last === null ? 'not done yet' : `last done ${esc(fmtDay(last))}`} <span class="text-stone-400">· ${esc(often)}</span>`
+                    + (s.overdue ? ` <span class="text-overdue">· ${esc(s.text)}</span>` : '');
             }
             const hist = it.sharedHistory && it.done.length ? `<details class="mt-1 text-xs text-stone-500">
                     <summary>History (${it.done.length})</summary>
@@ -869,9 +902,15 @@
 
         // ---- Add / edit ---------------------------------------------------------
         let editing = null, recType = 'interval';
-        $('f-from').innerHTML = [...Array(28)].map((_, i) => `<option value="${i + 1}">the ${ordinal(i + 1)}</option>`).join('')
-            + [-1, -2, -3].map((v) => `<option value="${v}">${fromLabel(v)}</option>`).join('');
-        $('f-to').innerHTML = [...Array(31)].map((_, i) => `<option value="${i + 1}">the ${ordinal(i + 1)}</option>`).join('');
+        $('f-dueday').innerHTML = [...Array(31)].map((_, i) => `<option value="${i + 1}">the ${ordinal(i + 1)}</option>`).join('')
+            + [-1, -2, -3, -4, -5, -6, -7].map((v) => `<option value="${v}">${fromLabel(v)}</option>`).join('');
+        // An older {type: window, from, to} item opens in the editor as monthly:
+        // due on `to`, shown as many days before as this month's window is long.
+        function asMonthly(r) {
+            if (r.type !== 'window') return r;
+            const now = dateOfDay(today()), [opens, due] = windowIn(now.getFullYear(), now.getMonth(), r);
+            return { type: 'monthly', due: r.to, lead_days: Math.max(0, Math.min(27, due - opens)) };
+        }
 
         function setRec(type) {
             recType = type;
@@ -909,7 +948,7 @@
 
         function openEditor(it) {
             editing = it || null;
-            const r = it?.recurrence || { type: 'interval', days: 7 };
+            const r = asMonthly(it?.recurrence || { type: 'interval', days: 7 });
             $('edit-title').textContent = it ? 'Edit item' : 'Add item';
             $('f-name').value = it?.name || '';
             $('f-code').value = it?.code || '';
@@ -923,12 +962,12 @@
             $('f-waiting').value = it?.waiting_on || '';
             renderLinks($('f-links'), it?.links || []);
             $('f-days').value = r.days || 7;
-            $('f-from').value = r.from ?? -1;
-            $('f-to').value = r.to ?? 2;
+            $('f-dueday').value = r.due != null && r.type === 'monthly' ? r.due : 1;
+            $('f-lead').value = r.type === 'monthly' ? r.lead_days ?? 7 : 7;
             $('f-area').value = it?.area || '';
             $('f-notes').value = it?.notes || '';
             $('f-since').value = it?.since || '';
-            $('f-due').value = r.due || '';
+            $('f-due').value = r.type === 'once' ? r.due || '' : '';
             $('f-remind').value = r.remind_days ?? 7;
             showRemind();
             setRec(r.type);
@@ -1005,7 +1044,7 @@
         $('edit-form').addEventListener('submit', (e) => {
             e.preventDefault();
             const recurrence = recType === 'interval' ? { type: 'interval', days: Number($('f-days').value) }
-                : recType === 'window' ? { type: 'window', from: Number($('f-from').value), to: Number($('f-to').value) }
+                : recType === 'monthly' ? { type: 'monthly', due: Number($('f-dueday').value), lead_days: Number($('f-lead').value) }
                 : recType === 'once' ? onceRec($('f-due').value, Number($('f-remind').value))
                 : { type: recType };  // daily
             const item = {

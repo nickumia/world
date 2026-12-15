@@ -986,10 +986,17 @@ def handle_nutrition(event, headers, user):
 #                                           days before it's due
 #   obe_at: one-offs only, set when one is let go as OBE ("overtaken by
 #           events"): closed and archived without counting as done
+#               {type: monthly, due: D, lead_days: N}
+#                   due on day D of every month (1..31, clamped to the
+#                   month's length, or -1 = last day, -2 = second to last,
+#                   ... -7); it opens N days before (0..27). If it isn't
+#                   checked off by D it stays open, overdue, until it is.
 #               {type: window, from: F, to: T}
-#                   monthly window from day F (1..28, or -1 = last day, -2 =
-#                   second to last, ...) to day T (1..31, clamped to the
-#                   month's length); if T comes before F it ends next month.
+#                   the older shape of a monthly item, still read and
+#                   accepted: opens on day F (1..28, or -1 = last day, ...)
+#                   and is due on day T (1..31, clamped); if T comes before
+#                   F it's due next month. The page saves it as monthly the
+#                   next time it's edited.
 #   since: optional YYYY-MM-DD counted as "last done" when nothing later
 #          was checked off here (starting point for new items)
 #   done: completion timestamps (UTC ISO), oldest first
@@ -1031,6 +1038,7 @@ def _int(value, name, lo, hi):
 # check-offs and un-sharing. A recipient can't change anything shared.
 CLOSED_ONE_OFF_SHOWN_DAYS = 7   # a done/OBE shared one-off stays visible this long
 DEFAULT_REMIND_DAYS = 7         # a dated one-off comes back this many days before it's due
+DEFAULT_LEAD_DAYS = 7           # a monthly item opens this many days before its due day
 _people_cache = {'at': 0, 'people': None}
 
 
@@ -1197,12 +1205,21 @@ def clean_recurrence(rec):
             return {'type': 'once'}
         remind = rec.get('remind_days', DEFAULT_REMIND_DAYS)
         return {'type': 'once', 'due': _date(due), 'remind_days': _int(remind, 'remind days', 0, 365)}
+    if kind == 'monthly':
+        # A due day each month and a lead-in: the page shows it lead_days
+        # before the due day, and keeps it open past the due day until done.
+        due = _int(rec.get('due'), 'due day', -7, 31)
+        if due == 0:
+            raise ValueError('due day must be a day of the month or counted from its end')
+        lead = rec.get('lead_days', DEFAULT_LEAD_DAYS)
+        return {'type': 'monthly', 'due': due, 'lead_days': _int(lead, 'lead days', 0, 27)}
     if kind == 'window':
+        # Older monthly shape, kept so existing items and older pages still save.
         start = _int(rec.get('from'), 'window start', -7, 28)
         if start == 0:
             raise ValueError('window start must be a day of the month or counted from its end')
         return {'type': 'window', 'from': start, 'to': _int(rec.get('to'), 'window end', 1, 31)}
-    raise ValueError('recurrence type must be interval, daily, window or once')
+    raise ValueError('recurrence type must be interval, daily, monthly, window or once')
 
 
 def clean_item_fields(item):
