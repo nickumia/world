@@ -256,7 +256,7 @@
                 </div>
                 <div data-show="monthly" class="mt-2 flex flex-wrap items-center gap-2 text-sm">
                     due <select id="f-dueday" class="!w-auto"></select> of each month; show it
-                    <input id="f-lead" type="number" min="0" max="27" value="3" class="!w-20"> days before
+                    <input id="f-lead" type="number" min="0" max="27" value="7" class="!w-20"> days before
                     <span class="text-stone-500 text-xs w-full">If it isn't done by the due day, it stays open at the top until you check it off.
                         The 29th to 31st fall on the last day in shorter months.</span>
                 </div>
@@ -418,11 +418,11 @@
         function cycleIn(y, m, rec) {
             if (rec.type === 'window') return windowIn(y, m, rec);
             const n = dim(y, m), due = dayOf(y, m, rec.due > 0 ? Math.min(rec.due, n) : n + 1 + rec.due);
-            return [due - (rec.lead_days ?? 0), due];
+            return [due - (rec.lead_days ?? 7), due];
         }
         function cycleLabel(rec) {
             if (rec.type === 'window') return `due the ${ordinal(rec.to)} monthly · opens ${fromLabel(rec.from)}`;
-            const lead = rec.lead_days ?? 0;
+            const lead = rec.lead_days ?? 7;
             return `due ${fromLabel(rec.due)} monthly${lead ? ` · shows ${plural(lead, 'day')} before` : ''}`;
         }
         // The cycle that's owed now: the first one that opened after the last
@@ -963,7 +963,7 @@
             renderLinks($('f-links'), it?.links || []);
             $('f-days').value = r.days || 7;
             $('f-dueday').value = r.due != null && r.type === 'monthly' ? r.due : 1;
-            $('f-lead').value = r.type === 'monthly' ? r.lead_days ?? 3 : 3;
+            $('f-lead').value = r.type === 'monthly' ? r.lead_days ?? 7 : 7;
             $('f-area').value = it?.area || '';
             $('f-notes').value = it?.notes || '';
             $('f-since').value = it?.since || '';

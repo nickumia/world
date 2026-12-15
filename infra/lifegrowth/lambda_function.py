@@ -1038,7 +1038,7 @@ def _int(value, name, lo, hi):
 # check-offs and un-sharing. A recipient can't change anything shared.
 CLOSED_ONE_OFF_SHOWN_DAYS = 7   # a done/OBE shared one-off stays visible this long
 DEFAULT_REMIND_DAYS = 7         # a dated one-off comes back this many days before it's due
-DEFAULT_LEAD_DAYS = 3           # a monthly item opens this many days before its due day
+DEFAULT_LEAD_DAYS = 7           # a monthly item opens this many days before its due day
 _people_cache = {'at': 0, 'people': None}
 
 
