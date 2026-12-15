@@ -5,6 +5,8 @@
 //                     so it's styled with the Tailwind they already load)
 //   {{API_ENDPOINT}}  API Gateway URL, from the API_ENDPOINT env var
 //                     (GitHub secret in CI; local default otherwise)
+//   footer            a privacy link (/privacy#tools: what's stored, who
+//                     sees it, how long it's kept), before </body>
 //   sign-in           a Google sign-in bar under the navbar, plus
 //                     window.authFetch(), which waits for sign-in and sends
 //                     the Google ID token as a Bearer token. The client ID
@@ -42,7 +44,12 @@ const authBar = (title: string) =>
   `<h1 class="text-2xl font-semibold text-gray-900">${title}</h1>` +
   `<p id="auth-gate-msg">This is a private tool. Sign in with Google to continue.</p>` +
   `<div id="auth-gate-button"></div>` +
+  `<p class="text-xs text-gray-500">What's stored, who can see it and how long it's kept: <a href="/privacy#tools" class="underline">privacy policy</a>.</p>` +
   `</div>`;
+
+const toolFooter =
+  `<footer class="px-6 py-6 text-center text-xs text-gray-500">` +
+  `Your data here is private to you · <a href="/privacy#tools" class="underline hover:text-gray-700">Privacy policy</a></footer>`;
 
 // Kept dependency-free: Google Identity Services gives us an ID token (a JWT,
 // valid ~1h) which the lambda verifies. sessionStorage keeps it across the
@@ -149,6 +156,7 @@ export function renderTool(raw: string, title: string): Response {
   const html = raw
     .replace('<!--NAVBAR-->', navbar() + (dev ? devBar : authBar(title)))
     .replace('</head>', (dev ? devScript : authScript(clientId)) + '\n</head>')
+    .replace('</body>', toolFooter + '\n</body>')
     .replaceAll('{{API_ENDPOINT}}', endpoint);
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }

@@ -116,6 +116,21 @@ any bad save):
    back as the current file. The version it replaces stays in the history,
    so a restore can be undone the same way. The next page load shows it.
 
+## Privacy page: keep it matching the infra
+
+`/privacy` (`content/posts/privacy.html`, the `#tools` section) tells people
+what the tools keep and for how long; every tool page links to it. Its
+numbers come from here, so change both together:
+
+| The page says | Where it comes from |
+|---|---|
+| Earlier versions of a save kept 90 days | bucket lifecycle `expire-old-versions` (`s3_tracker.tf`) |
+| Invite list backups go back 35 days | DynamoDB point-in-time recovery (`users.tf`) |
+| Logs keep error types only, 30 days | the lambda's `print`s and `aws_cloudwatch_log_group.life_tracker_lambda` |
+| Talk lists: backups 35 days, logs 30 days | `infra/email-query` (PITR, its log group) |
+| Encrypted at rest, US, never public | bucket SSE + public access block, `us-east-1` |
+| Signing out wipes the copy kept in the browser | `clearCaches()` in `web/tracker/render.ts` |
+
 ## Nutrition checklist (`/nutrition`)
 
 A second tool on the same API and lambda (routed by path), so it shares the
