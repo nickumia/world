@@ -41,8 +41,12 @@ can write the `life-tracker-users` table) and `boto3` installed
 
 ## Sharing checklist items with them
 
-Once they can use the checklist, they appear under **Share with** in the
-item editor.
+Once they can use the checklist, you can share with them by typing their
+email under **Share with** in the item editor (the one they sign in with).
+Nobody sees a list of who else uses the checklist. If the email doesn't
+use it, the item saves without sharing and the page says so. People
+you've shared with before show up under "Shared with before" for one tap
+next time (× removes one from those suggestions).
 
 - Ticking a person shares the item **view-only**. They see its name and
   status, e.g. "last done Dec 9 · every 10 days", under **Shared with you**.

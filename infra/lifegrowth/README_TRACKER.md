@@ -213,8 +213,12 @@ gitignored `private/checklist-seed.json` and run
 effect for an owner who hasn't opened the checklist yet. It refuses to
 replace a list that already has items.
 
-**Sharing (view-only).** In the editor, "Share with" lists everyone else who
-uses the checklist. Ticking a person sends them the item's name and
+**Sharing (view-only).** In the editor, "Share with" takes an email. The
+lambda checks it against who may use the checklist (the invite list, never
+sent to the page); an email that doesn't use it isn't shared and comes back
+in `share_skipped` so the page can say so. People you've shared with are
+kept in your own file as `contacts` (newest first, up to 30) and offered as
+"Shared with before"; `forget_contact` removes one. Ticking a person sends them the item's name and
 whether it's open (its recurrence and last check-off); its notes and full
 check-off history go along only if ticked as well. They see it under
 "Shared with you", with no way to change it. The copy lives in their inbox,
@@ -225,7 +229,7 @@ stays visible for 7 days. How to add someone and share with them:
 [PEOPLE.md](PEOPLE.md).
 
 POST actions: `save_item`, `done`, `undo_done`, `obe`, `archive`, `delete_item`,
-`save_space`, `archive_space`, `delete_space`, `import_items`.
+`save_space`, `archive_space`, `delete_space`, `import_items`, `forget_contact`.
 `GET /checklist?export=1` returns your own file as it's stored (the
 "Download my checklist" button), without shared copies or people.
 

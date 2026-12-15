@@ -57,11 +57,20 @@ class ChecklistTest(unittest.TestCase):
         self.assertEqual([i['name'] for i in mine['items']], ['Old'])
         self.assertEqual([i['name'] for i in hers['items']], ['Water plants'])   # no migration for members
 
-    def test_people_are_checklist_users_but_not_me(self):
-        _, doc = self.get(OWNER)
-        self.assertEqual([p['email'] for p in doc['people']], ['mom@example.com'])
+    def test_nobody_sees_who_else_uses_the_checklist(self):
         _, doc = self.get(MOM)
-        self.assertEqual([p['email'] for p in doc['people']], ['owner@example.com'])
+        self.assertNotIn('people', doc)
+        self.assertEqual(doc['contacts'], [])
+
+    def test_sharing_remembers_who_for_next_time(self):
+        self.add(OWNER, 'Pool filter', share=[{'email': ' Mom@Example.com '}])
+        _, doc = self.get(OWNER)
+        self.assertEqual(doc['contacts'], [{'email': 'mom@example.com', 'name': 'Mom'}])
+        it = next(i for i in doc['items'] if i['name'] == 'Pool filter')
+        self.post(OWNER, {'action': 'save_item', 'item': {**it, 'share': []}})
+        self.assertEqual(self.get(OWNER)[1]['contacts'][0]['email'], 'mom@example.com')   # still offered after un-sharing
+        _, doc = self.post(OWNER, {'action': 'forget_contact', 'email': 'mom@example.com'})
+        self.assertEqual(doc['contacts'], [])
 
     def test_sharing_sends_name_and_status_only(self):
         it = self.add(OWNER, 'Pool filter', share=[{'email': 'mom@example.com'}])
@@ -98,11 +107,31 @@ class ChecklistTest(unittest.TestCase):
         self.post(OWNER, {'action': 'save_item', 'item': {**item, 'name': 'Pool filter (big)'}})
         self.assertEqual(self.get(MOM)[1]['shared_with_me'][0]['items'][0]['name'], 'Pool filter (big)')
 
-    def test_cannot_share_with_someone_outside_the_checklist(self):
+    def test_email_outside_the_checklist_is_not_shared_but_the_item_saves(self):
+        # Sam doesn't use the checklist, the stranger isn't invited, and you can't share with yourself.
         for email in ('sam@example.com', 'stranger@example.com', 'owner@example.com'):
             status, body = self.post(OWNER, {'action': 'save_item', 'item': {
+                'name': 'X ' + email, 'recurrence': {'type': 'daily'}, 'share': [{'email': email}, {'email': 'mom@example.com'}]}})
+            self.assertEqual(status, 200, email)
+            self.assertEqual(body['share_skipped'], [email])
+            item = next(i for i in body['items'] if i['name'] == 'X ' + email)
+            self.assertEqual([sh['email'] for sh in item['share']], ['mom@example.com'])
+            self.assertNotIn(email, [c['email'] for c in body['contacts']])
+        self.assertNotIn(lf.inbox_key('stranger@example.com'), self.s3.objects)
+
+    def test_bad_email_is_refused(self):
+        for email in ('', 'mom', 'mom@', '@example.com', 'a b@example.com'):
+            status, _ = self.post(OWNER, {'action': 'save_item', 'item': {
                 'name': 'X', 'recurrence': {'type': 'daily'}, 'share': [{'email': email}]}})
             self.assertEqual(status, 400, email)
+
+    def test_someone_losing_access_doesnt_block_saving(self):
+        it = self.add(OWNER, 'Pool filter', share=[{'email': 'mom@example.com'}])
+        lf._people_cache.update(at=0, people=None)
+        with mock.patch.object(lf, '_users_table', FakeTable([])):
+            status, body = self.post(OWNER, {'action': 'save_item', 'item': {**it, 'name': 'Pool filter 2'}})
+        self.assertEqual(status, 200)
+        self.assertNotIn('share_skipped', body)
 
     def test_archived_recurring_items_are_hidden_closed_one_offs_show_a_while(self):
         rec = self.add(OWNER, 'Wash car', share=[{'email': 'mom@example.com'}])

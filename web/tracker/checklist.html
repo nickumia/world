@@ -288,9 +288,15 @@
             <div class="field"><label for="f-notes">Notes</label><textarea id="f-notes" rows="2" maxlength="2000" placeholder="optional"></textarea></div>
             <div class="field"><label>Links</label><div id="f-links"></div>
                 <button type="button" id="f-link-add" class="text-xs text-stone-500 hover:text-stone-800">+ Add a link</button></div>
-            <div id="f-share-wrap" class="field hidden">
-                <label>Share with <span class="font-normal text-stone-500">(they can see it, not change it)</span></label>
+            <div id="f-share-wrap" class="field">
+                <label for="f-share-email">Share with <span class="font-normal text-stone-500">(they can see it, not change it)</span></label>
                 <div id="f-share" class="space-y-2"></div>
+                <div class="flex gap-2 mt-1">
+                    <input id="f-share-email" type="email" autocomplete="off" placeholder="Their email" class="flex-1 min-w-0">
+                    <button type="button" id="f-share-add" class="!w-auto px-3 rounded-lg border border-stone-300 text-sm text-stone-700 hover:bg-stone-50">Add</button>
+                </div>
+                <p class="text-xs text-stone-400 mt-1">It's shared only if that email uses the checklist.</p>
+                <div id="f-share-picks" class="flex flex-wrap items-center gap-1.5 mt-1 text-xs text-stone-500"></div>
             </div>
             <div id="f-history" class="hidden text-xs text-stone-500"></div>
             <div class="flex flex-wrap items-center gap-2 pt-2">
@@ -353,7 +359,7 @@
         const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-        let items = [], people = [], sharedWithMe = [], spaces = [];
+        let items = [], contacts = [], sharedWithMe = [], spaces = [];
         // Spaces: the same list, narrowed. curSpace null = the main checklist
         // (items with no space); an id = only that space's items. Everything
         // below (rows, Later, by area, archived, history) works on `scope`.
@@ -517,7 +523,7 @@
         function use(data) {
             items = data.items || [];
             spaces = data.spaces || [];
-            people = data.people || [];
+            contacts = data.contacts || [];
             if (curSpace && !spaceOf(curSpace)) curSpace = null;
             // View-only copies; without the history they carry just the last check-off.
             sharedWithMe = (data.shared_with_me || []).map((f) => ({ ...f, items: f.items.map((it) =>
@@ -528,7 +534,8 @@
         // ---- Rendering ----------------------------------------------------------
         const checkSvg = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-        const personName = (email) => { const p = people.find((x) => x.email === email); return p && p.name !== p.email ? p.name : email; };
+        // Names of people you've shared with (from your own contacts); otherwise the email.
+        const personName = (email) => { const p = contacts.find((x) => x.email === email); return p && p.name && p.name !== p.email ? p.name : email; };
         // Notes stay out of the way: an (i) by the name, only on items that have
         // notes, opens them under the row. Open ones stay open across redraws.
         const openNotes = new Set();
@@ -982,27 +989,60 @@
             $('editor').showModal();
             $('f-name').focus();
         }
-        // Sharing: tick a person and they see the name and whether it's open.
-        // Notes and the check-off history go along only if ticked too.
+        // Sharing: add someone by email (it goes through only if that email uses
+        // the checklist; the server says which didn't), or pick someone you've
+        // shared with before. Ticked people see the name and whether it's open;
+        // notes and the check-off history go along only if ticked too.
+        const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
+        const shareRow = (email, sh) => `<div data-person="${esc(email)}">
+                <label class="!flex items-center gap-2 !font-normal !text-sm !text-stone-700 !mb-0">
+                    <input type="checkbox" class="share-on !w-auto" ${sh ? 'checked' : ''}> ${esc(personName(email))}${personName(email) !== email ? ` <span class="text-xs text-stone-400">${esc(email)}</span>` : ''}</label>
+                <div class="share-opts ${sh ? '' : 'hidden'}">They'll see the name and whether it's open. Also share:
+                    <br><label><input type="checkbox" class="share-notes !w-auto" ${sh?.notes ? 'checked' : ''}> notes</label>
+                    <label><input type="checkbox" class="share-history !w-auto" ${sh?.history ? 'checked' : ''}> check-off history</label></div>
+            </div>`;
+        const shareRows = () => [...document.querySelectorAll('#f-share [data-person]')];
         function renderShare(share) {
-            const by = new Map(share.map((sh) => [sh.email, sh]));
-            const list = [...people, ...share.filter((sh) => !people.some((p) => p.email === sh.email)).map((sh) => ({ email: sh.email, name: sh.email }))];
-            $('f-share-wrap').classList.toggle('hidden', !list.length);
-            $('f-share').innerHTML = list.map((p) => {
-                const sh = by.get(p.email);
-                return `<div data-person="${esc(p.email)}">
-                    <label class="!flex items-center gap-2 !font-normal !text-sm !text-stone-700 !mb-0">
-                        <input type="checkbox" class="share-on !w-auto" ${sh ? 'checked' : ''}> ${esc(p.name !== p.email ? p.name : p.email)}</label>
-                    <div class="share-opts ${sh ? '' : 'hidden'}">They'll see the name and whether it's open. Also share:
-                        <br><label><input type="checkbox" class="share-notes !w-auto" ${sh?.notes ? 'checked' : ''}> notes</label>
-                        <label><input type="checkbox" class="share-history !w-auto" ${sh?.history ? 'checked' : ''}> check-off history</label></div>
-                </div>`;
-            }).join('');
+            $('f-share').innerHTML = share.map((sh) => shareRow(sh.email, sh)).join('');
+            $('f-share-email').value = '';
+            renderPicks();
         }
+        function renderPicks() {
+            const listed = new Set(shareRows().map((el) => el.dataset.person));
+            const picks = contacts.filter((c) => !listed.has(c.email));
+            $('f-share-picks').innerHTML = picks.length ? '<span>Shared with before:</span>' + picks.map((c) =>
+                `<span class="chip !py-0.5 inline-flex items-center gap-1"><button type="button" data-pick="${esc(c.email)}" title="${esc(c.email)}">${esc(personName(c.email))}</button>`
+                + `<button type="button" data-forget="${esc(c.email)}" class="text-stone-400 hover:text-stone-700" title="Don't suggest ${esc(c.email)} again" aria-label="Don't suggest ${esc(personName(c.email))} again">×</button></span>`).join('') : '';
+        }
+        // Adds (or re-ticks) a person; false if the email doesn't look like one.
+        function addShare(raw) {
+            const email = raw.trim().toLowerCase();
+            if (!EMAIL_RE.test(email)) return false;
+            let row = shareRows().find((el) => el.dataset.person === email);
+            if (!row) { $('f-share').insertAdjacentHTML('beforeend', shareRow(email, { notes: false, history: false })); row = shareRows().pop(); }
+            row.querySelector('.share-on').checked = true;
+            row.querySelector('.share-opts').classList.remove('hidden');
+            renderPicks();
+            return true;
+        }
+        function addTyped() {
+            const v = $('f-share-email').value;
+            if (!v.trim()) return true;
+            if (!addShare(v)) { showStatus(`"${v.trim()}" isn't an email address`); return false; }
+            $('f-share-email').value = '';
+            return true;
+        }
+        $('f-share-add').addEventListener('click', addTyped);
+        $('f-share-email').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addTyped(); } });
+        $('f-share-picks').addEventListener('click', (e) => {
+            const pick = e.target.closest('[data-pick]'), forget = e.target.closest('[data-forget]');
+            if (pick) addShare(pick.dataset.pick);
+            if (forget) call({ action: 'forget_contact', email: forget.dataset.forget }).then(renderPicks, (err) => showStatus(err.message));
+        });
         $('f-share').addEventListener('change', (e) => {
             if (e.target.classList.contains('share-on')) e.target.closest('[data-person]').querySelector('.share-opts').classList.toggle('hidden', !e.target.checked);
         });
-        const shareFromForm = () => [...document.querySelectorAll('#f-share [data-person]')]
+        const shareFromForm = () => shareRows()
             .filter((el) => el.querySelector('.share-on').checked)
             .map((el) => ({ email: el.dataset.person, notes: el.querySelector('.share-notes').checked, history: el.querySelector('.share-history').checked }));
 
@@ -1055,9 +1095,15 @@
             };
             if (!$('f-space-wrap').classList.contains('hidden')) item.space = $('f-space').value || null;
             else if (!editing) item.space = curSpace;
-            if (!$('f-share-wrap').classList.contains('hidden')) item.share = shareFromForm();
+            if (!addTyped()) return;   // an email typed but not added yet counts too
+            item.share = shareFromForm();
             oneAtATime($('edit-form'), async () => {
-                try { await call({ action: 'save_item', item }); $('editor').close(); render(); }
+                try {
+                    const data = await call({ action: 'save_item', item });
+                    $('editor').close(); render();
+                    const skipped = data.share_skipped || [];
+                    if (skipped.length) showStatus(`Saved, but not shared with ${skipped.join(', ')}: ${skipped.length > 1 ? "those emails don't" : "that email doesn't"} use the checklist. Check the spelling, or ask them which email they sign in with.`);
+                }
                 catch (err) { showStatus(err.message); }
             });
         });
