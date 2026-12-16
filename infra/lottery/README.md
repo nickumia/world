@@ -95,9 +95,22 @@ clips anything over about 102 KB, so each send logs its size.
 ## How the NFL predictions work
 
 - **Starting QB**: whoever started his team's last game.
-- **Passing yards**: 60% season average and 40% last 3 games, pulled toward
-  the league average by 3 games' worth, times how the opponent's pass
-  defense compares with the league. The range is a fixed ±25 yards
+- **Passing yards**: a small model (`QB_MODEL` in `nfl.py`), a weighted
+  sum of the QB's season and last-3 averages, his starts and usual pass
+  attempts, what the opponent allows, the league average, and the Vegas
+  total, spread and implied team points, plus home field. It's ridge
+  regression fitted on every start since 2021 by `fit_qb_model.py` (standard
+  library, run by hand once a year; `--test` replays this season). The Vegas
+  line matters most: a high total or being favored means more yards. Replayed
+  on 2026 weeks 5-14 (each week fitted only on earlier data) its median miss
+  was 44 yards against 49 for the old formula, within ±25 28.5% vs 27.3%,
+  within ±50 56% vs 51%. About 30 more inputs (rest, prime time, dome, wind,
+  cold, QB efficiency and air yards, opponent sacks, team pass rate) didn't
+  help, and guessing which side of the number the yards land on was a coin
+  flip. Without a Vegas line it falls back to the old formula: 60% season
+  average and 40% last 3 games, pulled toward the league average by 3
+  games' worth, times how the opponent's pass defense compares with the
+  league. The range is a fixed ±25 yards
   (`QB_RANGE`), asked for by the reader. Replayed on 2026 weeks 5-14 (253
   starts) it caught 27%, about 1 in 4; the median miss was 49 yards, and
   ±50 would catch about half. Before Dec 15 the range was ±0.67 of the

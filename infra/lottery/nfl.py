@@ -23,6 +23,20 @@ TOTAL_PRIOR_GAMES = 3    # game totals: same pull toward the league as the QB gu
 HOME_FIELD = 1.0         # points
 LEAN_MIN = 1.5           # lean over/under only when we differ from Vegas by this much
 
+# QB passing yards model: a weighted sum of the inputs in Season.qb_features,
+# fitted by fit_qb_model.py (ridge regression on every regular-season start
+# since 2021). Used whenever the game has a Vegas line; otherwise the formula
+# in qb_guess. Refit once a year: python3 fit_qb_model.py
+# Fitted Dec 15, 2026 on 2,602 starts (2021-2026 week 14). Replayed on 2026
+# weeks 5-14, each week fitted only on data before it: median miss 44 yards
+# (formula: 49), within ±25 28.5% (27.3%), within ±50 56% (51%).
+QB_MODEL = {
+    "intercept": 39.278,
+    # season avg, last-3 avg, starts, avg attempts, opponent allowed, league avg,
+    # team implied points, Vegas total, team spread (+ = favored), home
+    "weights": [0.1201, 0.0417, -0.5735, 0.7442, 0.1834, -0.2409, 2.3634, 2.1149, 0.7070, 2.3549],
+}
+
 
 def norm(name):
     """'A.J. Brown Jr.' and 'AJ Brown' compare equal."""
@@ -86,8 +100,19 @@ class Season:
 
     # ------------------------------------------------------------ guesses
 
-    def qb_guess(self, team, opp):
-        """The QB who started the team's last game, and his yards guess."""
+    def qb_features(self, mine, opp, total, team_spread, home):
+        """The model's inputs, from the QB's starts so far (oldest first) and
+        the Vegas line. team_spread: + when this team is favored."""
+        ys = [_num(r, "passing_yards") for r in mine]
+        att = [_num(r, "attempts") for r in mine]
+        allowed = self.allowed.get(opp)
+        return [statistics.mean(ys), statistics.mean(ys[-3:]), len(ys), statistics.mean(att),
+                statistics.mean(allowed) if allowed else self.league_pass, self.league_pass,
+                (total + team_spread) / 2, total, team_spread, float(home)]
+
+    def qb_guess(self, team, opp, lines=None):
+        """The QB who started the team's last game, and his yards guess.
+        lines: (total, team_spread, home) from Vegas, for the model."""
         games = self.by_team.get(team)
         if not games:
             return None
@@ -105,6 +130,9 @@ class Season:
         factor = statistics.mean(allowed) / self.league_pass if allowed else 1.0
         factor = (len(allowed) * factor + DEFENSE_PRIOR_GAMES) / (len(allowed) + DEFENSE_PRIOR_GAMES)
         guess = round(base * factor / 5) * 5
+        if lines and QB_MODEL:
+            x = self.qb_features(mine, opp, *lines)
+            guess = round((QB_MODEL["intercept"] + sum(w * v for w, v in zip(QB_MODEL["weights"], x))) / 5) * 5
         # Passing touchdowns: same blend and pull, times how many the opponent allows.
         tds = [_num(r, "passing_tds") for r in mine]
         td_base = 0.6 * statistics.mean(tds) + 0.4 * statistics.mean(tds[-3:])
@@ -206,12 +234,22 @@ def score_total(pred, home_score, away_score):
     return "hit" if (actual > pred["line"]) == (pred["lean"] == "over") else "miss"
 
 
+def team_lines(game, team):
+    """(total, team_spread, home) for the QB model, or None without a line.
+    ESPN's spread is the home line: -3.5 means the home team is favored."""
+    if game.get("total") is None or game.get("spread") is None:
+        return None
+    home = team == game["home"]
+    spread = float(game["spread"])
+    return float(game["total"]), -spread if home else spread, home
+
+
 def guesses_for(season, game, td_per_game=3, scores=None):
     pts = implied_points(game)
     out = {"game": game, "qbs": [], "tds": [],
            "total": predict_total(scores, game) if scores is not None else None}
     for team, opp in ((game["away"], game["home"]), (game["home"], game["away"])):
-        qb = season.qb_guess(team, opp)
+        qb = season.qb_guess(team, opp, team_lines(game, team))
         if qb:
             out["qbs"].append(qb)
         out["tds"] += season.td_guesses(team, pts.get(team))
