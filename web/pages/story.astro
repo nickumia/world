@@ -1,0 +1,40 @@
+---
+// The Setsuna story, in nickumia's words. Linked from the home page under
+// the mission. Like the name, mission and tagline, the story belongs to
+// nickumia (all rights reserved); the Commons' open licenses don't cover it.
+// Paragraphs are kept in order here; the third ("Some moments open up") is
+// held back until nickumia reworks it.
+import Base from '../layouts/Base.astro';
+import Sky from '../components/Sky.astro';
+import { site } from '../data/site';
+
+const year = new Date().getFullYear();
+const paragraphs = [
+  "After the first 30 days on the road, it felt like I had lived a whole year. By the end, 330 days later, the beginning felt like yesterday. The days didn't feel special while I was living them. It was only later, piecing them together, that I saw what they meant.",
+  "You spend hours getting to a landmark, a concert, a city. Out of all that time and energy, a few short moments define the whole experience. Years later, those are what you remember or are the feelings you still can't put a name to. There's a disproportionate amount of value in them, and most of the time they pass without us noticing.",
+  "We each live these moments our own way, but never in a world of entirely our own making. We live individual experiences in shared spaces. How I showed up in each state was tied to the energy I shared with the people I was with. Certain people made a feeling easier to reach, even though they didn't define it. And when I really talk to someone, I see all of the life that went into becoming them today. Value becomes visible at the moment of contact.",
+  "But sometimes we overlook them. Sometimes life moves fast. In all of the super highs and lows, it’s hard to fully appreciate what’s in motion. Walking a high school hallway on the trip, I felt a sense of literal opportunity. As a student, I didn’t recognize what was around me or how it tied to my future. With the experience I carry now, I saw it with a whole new understanding. I didn't have the opportunity to see the opportunity. Every moment like that we miss is energy that goes nowhere. And when we do keep something, it often ends up in a box in a cage: preserved, but no longer usable.",
+  "Setsuna means an instant, the smallest unit of time. The moments that define us are often overlooked. Setsuna helps people catch them as they happen, in themselves and with each other, and use their sparks as reference points for what comes next. Every new experience gets richer because of them.",
+  "That's what I was trying to capture on the road: the unspoken moments that make life more than what you live.",
+];
+---
+<Base title="The Setsuna story" comments={false} theme="auto">
+  <Sky />
+  <main class="story ui">
+    <p class="story-kicker">{site.tagline}</p>
+    <h1>The Setsuna story</h1>
+    {paragraphs.map((p) => <p>{p}</p>)}
+    <p class="story-rights">© {year} nickumia. All rights reserved.</p>
+    <p class="story-next"><a href="/commons">See Setsuna Commons →</a></p>
+  </main>
+</Base>
+
+<style>
+  .story { max-width: 680px; margin: 40px auto 0; padding-inline: 16px; font-size: 1.12rem; line-height: 1.75; }
+  @media (min-width: 900px) { .story { margin-top: 72px; } }
+  .story h1 { color: var(--primary); font-weight: 700; margin-bottom: 28px; }
+  .story-kicker { color: var(--text-secondary); font-size: 0.95rem; letter-spacing: 0.04em; margin-bottom: 6px; }
+  .story p { color: var(--text); margin-bottom: 1.2em; }
+  .story-rights { margin-top: 40px; color: var(--text-secondary) !important; font-size: 0.9rem; }
+  .story-next a { color: var(--primary); font-weight: 700; text-decoration: none; }
+</style>

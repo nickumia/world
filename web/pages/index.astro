@@ -20,6 +20,7 @@ const doors = [
     <section class="front-hero">
       <h1>{site.tagline}</h1>
       <p class="front-mission">{site.mission}</p>
+      <p class="front-story"><a href="/story">Read the story <span aria-hidden="true">→</span></a></p>
     </section>
 
     <section class="front-doors" aria-label="Where to start">
@@ -42,10 +43,6 @@ const doors = [
       ))}
     </section>
 
-    <p class="front-note">
-      New conversations from the SpiritualTech road trip come out every month, starting in January 2027.{' '}
-      <a href="/commons/research">About the series</a>
-    </p>
   </main>
 </Base>
 
@@ -56,6 +53,8 @@ const doors = [
   .front-hero { text-align: center; max-width: 720px; margin: 0 auto 56px; }
   .front-hero h1 { color: var(--primary); font-weight: 700; line-height: 1.15; margin-bottom: 20px; }
   .front-mission { font-size: 1.2rem; line-height: 1.6; color: var(--text); margin: 0; text-align: center; }
+  .front-story { margin: 18px 0 0; text-align: center; }
+  .front-story a { color: var(--primary); font-weight: 700; text-decoration: none; }
 
   .front-doors {
     display: grid; gap: 48px 56px; grid-template-columns: 1fr;
@@ -161,6 +160,4 @@ const doors = [
     .door-leaf, .door-view, .door-light, .door-arrow { transition: none; }
   }
 
-  .front-note { text-align: center; margin-top: 56px; color: var(--text-secondary); }
-  .front-note a { color: var(--primary); font-weight: 600; }
 </style>
