@@ -2,7 +2,7 @@
 
 export const site = {
   name: 'Setsuna',
-  tagline: 'More than what you live.',
+  tagline: 'More in every moment.',
   mission:
     'The moments that define us are often overlooked. Setsuna helps people catch them as they happen, ' +
     'in themselves and with each other, and use their sparks as reference points for what comes next.',
