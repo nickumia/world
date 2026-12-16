@@ -26,6 +26,10 @@ GitHub's OIDC token (#179).
 - **Push to `main`** (or a manual run on `main`): `terraform apply` as
   `setsuna-terraform-apply` (admin, but it can't change the bootstrap roles,
   the state bucket's settings or old versions, or create access keys).
+  Applies run in the `production` environment and wait until a reviewer
+  approves the run (the run's page → **Review deployments**). Only jobs in
+  that environment can assume the apply role, so a push to `main` on its own
+  can't change AWS. Approve after reading the stack's plan on the pull request.
 - Locking is S3's own lock file (`use_lockfile`), so two applies of one stack
   can't overlap; infra.yml also queues applies per stack.
 - The job stops if the stack's state isn't in the bucket, so a missing state

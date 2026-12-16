@@ -10,6 +10,12 @@ variable "github_repo" {
   default     = "nickumia/world"
 }
 
+variable "apply_environment" {
+  description = "GitHub environment the apply jobs run in. Its approval rule is what makes an apply wait for a person; only jobs in it can assume the apply role."
+  type        = string
+  default     = "production"
+}
+
 variable "github_oidc_provider_arn" {
   description = "ARN of an existing GitHub Actions OIDC provider in the account. Empty: create one. bootstrap.sh fills this in when one exists."
   type        = string
