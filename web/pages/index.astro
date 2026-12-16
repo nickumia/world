@@ -67,12 +67,13 @@ const doors = [
      wooden door that stands ajar. On hover (or keyboard focus) the door
      swings open, the view comes closer and the light behind it warms.
      Drawn from storybook doors in general, not any one film's. */
+    /* Doors: evergreen for the Commons, honey oak for the Notebook. */
   .door {
-    --leaf-a: #6b4a2b; --leaf-b: #4e3520;
+    --leaf-a: #946233; --leaf-b: #6e4622;
     display: flex; flex-direction: column; align-items: center;
     color: var(--text); text-decoration: none;
   }
-  .door[data-hinge='right'] { --leaf-a: #2f4a52; --leaf-b: #203439; }
+  .door[data-hinge='right'] { --leaf-a: #2f4b3c; --leaf-b: #213629; }
 
   .door-frame {
     display: block; width: 100%; aspect-ratio: 5 / 4; padding: 7px;
