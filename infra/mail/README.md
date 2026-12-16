@@ -19,8 +19,8 @@ and runs in CI before each plan.
 
 1. Add the `TFVARS_MAIL` repository secret from `terraform.tfvars.example`
    (your inbox's address goes there, never in the repo).
-2. Merge. CI applies the stack (`.first-apply` lets it start without a state;
-   delete that file in a follow-up once the first apply has run).
+2. Merge. CI applies the stack. (The first apply, December 2026, started
+   without a state through a `.first-apply` file, deleted once it had run.)
 3. **While the account is in the SES sandbox**, SES only sends to verified
    addresses, so verify `forward_to` once, by hand, as for the lottery
    recipients (`infra/lottery/README.md`, "After the first apply"). If it's
