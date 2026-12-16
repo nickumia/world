@@ -44,6 +44,12 @@ const sky = {
     backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   }
 
+  /* The site's older link hover is a green pill (styles/content.css). On these
+     pages the doors need no box, since they open on hover, and other links
+     get a soft gold instead. */
+  :global(html:has(.sky) a:hover) { background: rgba(212, 167, 44, 0.16); }
+  :global(html:has(.sky) a.door:hover) { background: none; }
+
   /* Dark mode: the night before it. */
   @media (prefers-color-scheme: dark) {
     :global(html[data-theme='auto']) .sky {
