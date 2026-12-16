@@ -9,6 +9,7 @@ in the private S3 bucket `setsuna-terraform-state` (us-east-1):
 | `email-query/` | `email-query.tfstate` | talk email lists |
 | `lottery/` | `lottery.tfstate` | daily numbers email |
 | `site/` | `site.tfstate` | domains, certificate, CloudFront |
+| `mail/` | `mail.tfstate` | receives mail for hello@setsunaya.com and forwards it to a private inbox |
 | `bootstrap/` | `bootstrap.tfstate` | the state bucket and CI's AWS roles. **Applied by hand only**, see [bootstrap/README.md](bootstrap/README.md) |
 
 ## How it runs
@@ -26,6 +27,10 @@ GitHub's OIDC token (#179).
 - **Push to `main`** (or a manual run on `main`): `terraform apply` as
   `setsuna-terraform-apply` (admin, but it can't change the bootstrap roles,
   the state bucket's settings or old versions, or create access keys).
+  Applies run in the `production` environment and wait until a reviewer
+  approves the run (the run's page → **Review deployments**). Only jobs in
+  that environment can assume the apply role, so a push to `main` on its own
+  can't change AWS. Approve after reading the stack's plan on the pull request.
 - Locking is S3's own lock file (`use_lockfile`), so two applies of one stack
   can't overlap; infra.yml also queues applies per stack.
 - The job stops if the stack's state isn't in the bucket, so a missing state
@@ -46,6 +51,7 @@ A stack's Terraform variables live in one repository secret,
 | `TFVARS_LIFEGROWTH` | `google_client_id`, `allowed_emails` |
 | `TFVARS_EMAIL_QUERY` | `google_client_id`, `allowed_emails` |
 | `TFVARS_LOTTERY` | `recipients`, optional `reply_to`, `dmarc_rua` |
+| `TFVARS_MAIL` | `forward_to`, optional `aliases` |
 | `TFVARS_SITE` | none any more; keep it anyway: its zone and distribution IDs are masked in every stack's log (lottery looks the zone up) |
 
 Each stack with variables has a `terraform.tfvars.example` to fill in and paste as the secret. For example:

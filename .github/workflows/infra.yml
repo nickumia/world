@@ -4,8 +4,12 @@ name: Infra (Terraform)
 # in the S3 bucket below (see infra/README.md). infra/bootstrap is skipped:
 # it holds CI's own roles and is applied by hand.
 #   pull request  -> plan (read-only role, no lock) for each changed stack
-#   push to main  -> apply each changed stack
-#   manual run    -> apply every stack (on main)
+#   push to main  -> apply each changed stack, once approved
+#   manual run    -> apply every stack (on main), once approved
+# Applies run in the "production" environment, which waits for a reviewer
+# to approve the run (Actions -> the run -> Review deployments). Only jobs in
+# that environment can assume the apply role (infra/bootstrap), so a push to
+# main alone can't change AWS.
 # A change to this file (or the plan comment script) counts as a change to
 # every stack. Pull requests also get each stack's plan as a comment.
 # AWS access is a one-hour OIDC role session (#179); no keys are stored.
@@ -75,6 +79,8 @@ jobs:
       fail-fast: false
       matrix:
         stack: ${{ fromJSON(needs.stacks.outputs.stacks) }}
+    # Applies wait here for approval; plans run in no environment ('').
+    environment: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && 'production' || '' }}
     # Pull requests: a new push cancels that PR's older plans (speculative
     # plans hold no lock, so cancelling one is harmless).
     # Applies get their own queue per stack and are never cancelled midway.
@@ -138,12 +144,13 @@ jobs:
           EMAIL_QUERY: ${{ secrets.TFVARS_EMAIL_QUERY }}
           LOTTERY: ${{ secrets.TFVARS_LOTTERY }}
           SITE: ${{ secrets.TFVARS_SITE }}
+          MAIL: ${{ secrets.TFVARS_MAIL }}
         run: |
           # Mask every stack's values, not only this one's: stacks look up
           # each other's resources (lottery reads the site's zone, for one).
           # The plan comment redacts the same list ($RUNNER_TEMP/masks.txt).
           umask 077
-          printf '%s\n' "$LIFEGROWTH" "$EMAIL_QUERY" "$LOTTERY" "$SITE" \
+          printf '%s\n' "$LIFEGROWTH" "$EMAIL_QUERY" "$LOTTERY" "$SITE" "$MAIL" \
             | { grep -oE '"[^"]+"' || true; } | tr -d '"' | sort -u > "$RUNNER_TEMP/masks.txt"
           while IFS= read -r v; do
             echo "::add-mask::$v"

@@ -6,7 +6,7 @@ three roles CI assumes (#179):
 | Role | Who can assume it | Can do |
 |---|---|---|
 | `setsuna-terraform-plan` | pull requests in this repo | read settings, read state; no data |
-| `setsuna-terraform-apply` | `main` only | admin, except changing this stack or creating access keys |
+| `setsuna-terraform-apply` | jobs in the `production` environment (`main` only, after approval) | admin, except changing this stack or creating access keys |
 | `setsuna-site-deploy` | `main` only | upload to the site bucket, plus `nutrition_knowledge.json` |
 
 CI never applies this stack (infra.yml skips it), so it can't widen its own
@@ -15,6 +15,30 @@ access. Apply it by hand, with admin credentials, whenever it changes:
 ```bash
 AWS_PROFILE=<admin profile> infra/bootstrap/bootstrap.sh
 ```
+
+## Approval before applies
+
+The apply role trusts only jobs in the GitHub environment `production`
+(`var.apply_environment`), not every push to `main`. The environment's rules
+live in GitHub, not here: Settings → Environments → `production`.
+
+- **Required reviewers:** the people who may approve an apply. With one
+  reviewer, leave "Prevent self-review" off so they can approve their own runs.
+- **Deployment branches and tags:** selected branches, `main` only. This is
+  what keeps another branch's workflow out of the environment.
+- **Allow administrators to bypass configured protection rules:** on, so an
+  admin can still start a waiting apply without the usual review.
+
+Setting it up, in this order (each step fails safe: until all three are done,
+applies stop at sign-in instead of running unreviewed):
+
+1. Create the `production` environment with the rules above.
+2. Merge the pull request that adds it. Its push starts an apply of every
+   stack, which waits for approval; leave it waiting.
+3. `AWS_PROFILE=<admin profile> infra/bootstrap/bootstrap.sh` to switch the
+   apply role's trust to the environment (CI can't: the apply role is denied
+   changes to its own trust). Then approve the waiting run; every plan should
+   be **No changes**.
 
 ## One-time move from Terraform Cloud (December 2026)
 

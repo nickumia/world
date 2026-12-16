@@ -1,0 +1,10 @@
+# Template for the TFVARS_MAIL repository secret (infra/README.md).
+# Fill in, paste the whole thing as the secret's value. Never commit the
+# filled-in copy (infra/**/*.tfvars is gitignored for a local one).
+# While the account is in the SES sandbox, this address must be verified in
+# SES (README.md, "After the first apply").
+
+forward_to = "you@example.com"
+
+# Optional, default shown: hello@<domain>.
+# aliases = ["hello"]
