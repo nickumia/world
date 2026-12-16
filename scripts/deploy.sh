@@ -26,7 +26,12 @@ DRY="${DRY_RUN:+--dryrun}"
 aws s3 sync $DRY --size-only "$DIST/static/" "s3://$BUCKET/static/"
 
 # 2. Other assets (css/js/svg/pdf/...): normal sync.
-aws s3 sync $DRY "$DIST/" "s3://$BUCKET/" --exclude "*.html" --exclude "static/*"
+aws s3 sync $DRY "$DIST/" "s3://$BUCKET/" --exclude "*.html" --exclude "static/*" --exclude "data/*"
+
+# 2b. Data files (the /nutrition USDA food catalog, ~1.2 MB, ~270 KB
+#     compressed by CloudFront): browsers keep them a day. Their names carry a
+#     version (usda-foods-v1.json), bumped when the format changes.
+aws s3 sync $DRY "$DIST/data/" "s3://$BUCKET/data/" --cache-control "max-age=86400"
 
 # 3. Pages: extensionless keys served as HTML.
 find "$DIST" -name '*.html' -print0 | while IFS= read -r -d '' file; do
