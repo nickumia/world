@@ -1,145 +1,65 @@
 ---
-// Home page (port of jsx/home_main.js). Served as both / and /index.
-import { getCollection } from 'astro:content';
+// Home page: Setsuna's front door. Served as both / and /index.
+// Points people to the two sides of the site: Setsuna Commons (the open
+// research) and the personal journal. Wording lives in data/site.ts.
 import Base from '../layouts/Base.astro';
-import { featured, extraListed, quickLinks } from '../data/featured';
+import { site, commons, personal } from '../data/site';
 
-const posts = await getCollection('posts', ({ data }) => !data.draft);
-const featuredIds = new Set([...featured, ...quickLinks].map((f) => f.link));
-
-// Same list static.sh built: every content page in order, minus featured
-// tiles and quick links.
-const explore = [
-  ...posts
-    .filter((p) => !p.data.unlisted) // built, but not in the list (privacy is re-added via extraListed)
-    .map((p) => ({ id: p.id, name: p.data.title, date: p.data.posted_time, order: p.data.order, pinned: p.data.pinned })),
-  ...extraListed.map((p) => ({ ...p, date: '', pinned: false })),
-]
-  .filter((p) => !featuredIds.has(p.id))
-  // Pinned first, then newest (highest order) first. See content.config.ts.
-  .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.order - a.order);
-
-const isExternal = (link: string) => link.startsWith('http');
+const paths = [
+  { ...commons, cta: 'See the research' },
+  { ...personal, cta: `Read the ${personal.name.toLowerCase()}` },
+];
 ---
 <Base comments={false}>
-  <main class="home ui">
-    <h1 class="home-title">Connecting People through Technology for a Better Tomorrow</h1>
-    <h2 class="home-subtitle heading-accent">
-      True victory isn't about winning against someone strong.<br />
-      True victory is about defending what's most important to you.
-    </h2>
+  <main class="front ui">
+    <section class="front-hero">
+      <h1>{site.tagline}</h1>
+      <p class="front-mission">{site.mission}</p>
+    </section>
 
-    <nav class="quick-links" aria-label="Quick links">
-      {quickLinks.map((q) => <a href={`/${q.link}`}>{q.title}</a>)}
-    </nav>
-
-    <div class="tiles">
-      {featured.map((tile) => (
-        <a
-          class="tile"
-          href={tile.link}
-          style={`--w: ${tile.width}`}
-          target={isExternal(tile.link) ? '_blank' : undefined}
-          rel={isExternal(tile.link) ? 'noopener noreferrer' : undefined}
-        >
-          <span class="tile-image" style={`background-image: url(${tile.url})`}></span>
-          <span class="tile-backdrop"></span>
-          <span class="tile-label">
-            <span class="tile-title">{tile.title}<span class="tile-mark"></span></span>
-          </span>
+    <section class="front-paths" aria-label="Where to start">
+      {paths.map((p) => (
+        <a class="front-path" href={p.link}>
+          <h2>{p.name}</h2>
+          <p>{p.blurb}</p>
+          <span class="front-cta">{p.cta} →</span>
         </a>
       ))}
-    </div>
+    </section>
 
-    {explore.length > 0 && (
-      <section class="explore">
-        <h2 class="home-subtitle heading-accent">Explore More</h2>
-        <nav class="explore-grid">
-          {explore.map((page) => (
-            <a class="explore-card" href={`/${page.id}`}>
-              <h3>{page.name}</h3>
-              {page.date && <span class="explore-date">{page.date}</span>}
-            </a>
-          ))}
-        </nav>
-      </section>
-    )}
+    <p class="front-note">
+      Coming in January 2027: the first interview from the SpiritualTech road trip.
+      <a href="/commons/research">About the series</a>
+    </p>
   </main>
 </Base>
 
 <style>
-  .home { max-width: 1200px; margin: 32px auto 48px; padding-inline: 16px; }
-  @media (min-width: 600px) { .home { padding-inline: 24px; } }
-  @media (min-width: 900px) { .home { margin-top: 64px; } }
+  .front { max-width: 960px; margin: 48px auto 0; padding-inline: 16px; }
+  @media (min-width: 900px) { .front { margin-top: 96px; } }
 
-  .home-title {
-    text-align: center; font-weight: 700; color: var(--primary);
-    font-size: 1.75rem; line-height: 1.235; margin-bottom: 32px;
+  .front-hero { text-align: center; max-width: 720px; margin: 0 auto 56px; }
+  .front-hero h1 {
+    color: var(--primary); font-weight: 700; line-height: 1.15; margin-bottom: 20px;
   }
-  @media (min-width: 600px) { .home-title { font-size: 2.125rem; } }
-  .home-subtitle {
-    text-align: center; font-weight: 600; font-size: 1.5rem; line-height: 1.334;
-    letter-spacing: 0.5px; color: rgba(0, 0, 0, 0.87); margin-bottom: 48px;
-  }
+  .front-mission { font-size: 1.2rem; line-height: 1.6; color: var(--text); margin: 0; }
 
-  .quick-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin: -16px 0 32px; }
-  .quick-links a {
-    padding: 6px 18px; border: 1px solid var(--primary-light); border-radius: 999px;
-    color: var(--primary); font-weight: 600; text-decoration: none; transition: background 150ms, color 150ms;
+  .front-paths { display: grid; gap: 20px; grid-template-columns: 1fr; }
+  @media (min-width: 700px) { .front-paths { grid-template-columns: 1fr 1fr; } }
+  .front-path {
+    display: flex; flex-direction: column; padding: 28px;
+    border: 1px solid var(--divider); border-radius: 12px; background: #fff;
+    color: var(--text); text-decoration: none;
+    transition: border-color 200ms, box-shadow 200ms, transform 200ms;
   }
-  .quick-links a:hover { background: var(--primary); color: #fff; }
+  .front-path:hover {
+    border-color: var(--primary-light); transform: translateY(-3px);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+  }
+  .front-path h2 { font-size: 1.5rem; font-weight: 700; margin-bottom: 10px; }
+  .front-path p { color: var(--text-secondary); flex-grow: 1; }
+  .front-cta { color: var(--primary); font-weight: 600; }
 
-  .tiles { display: flex; flex-wrap: wrap; }
-  .tile {
-    position: relative; display: block; overflow: hidden;
-    width: 100%; height: 200px; flex: 0 0 auto; color: #fff; text-decoration: none;
-  }
-  @media (min-width: 900px) { .tile { width: var(--w); height: 40vh; } }
-  .tile:hover { z-index: 1; background: none; border-radius: 0; }
-  .tile-image {
-    position: absolute; inset: 0; background-size: cover; background-position: center;
-    transition: transform 375ms cubic-bezier(0.4, 0, 0.2, 1);
-  }
-  .tile-image:hover { transform: scale(1.05); }
-  .tile-backdrop {
-    position: absolute; inset: 0; background: #000; opacity: 0.5;
-    transition: opacity 150ms cubic-bezier(0.4, 0, 0.2, 1); pointer-events: none;
-  }
-  .tile:hover .tile-backdrop { opacity: 0.15; }
-  .tile-label {
-    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    pointer-events: none;
-  }
-  .tile-title {
-    position: relative; padding: 16px 32px 12px; font-size: 1.25rem; font-weight: 500;
-    line-height: 1.6; text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); border: 4px solid transparent;
-  }
-  .tile:hover .tile-title { border-color: currentColor; }
-  .tile-mark {
-    position: absolute; bottom: -2px; left: calc(50% - 9px); width: 18px; height: 3px;
-    background: #fff; transition: opacity 200ms;
-  }
-  .tile:hover .tile-mark { opacity: 0; }
-
-  .explore { margin-top: 80px; max-width: 1200px; margin-inline: auto; padding-inline: 16px; }
-  @media (min-width: 600px) { .explore { padding-inline: 24px; } }
-  .explore-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
-  @media (min-width: 600px) { .explore-grid { grid-template-columns: repeat(2, 1fr); } }
-  @media (min-width: 900px) { .explore-grid { grid-template-columns: repeat(3, 1fr); } }
-  @media (min-width: 1200px) { .explore-grid { grid-template-columns: repeat(4, 1fr); } }
-  .explore-card {
-    display: flex; flex-direction: column; align-items: flex-start;
-    min-height: 120px; padding: 20px; border: 1px solid var(--divider); border-radius: 8px;
-    background: #fff; color: rgba(0, 0, 0, 0.87); text-decoration: none;
-    transition: transform 200ms, box-shadow 200ms, border-color 200ms;
-  }
-  .explore-card:hover {
-    transform: translateY(-4px); border-color: var(--primary-light); background: #fff;
-    border-radius: 8px;
-    box-shadow: 0 3px 3px -2px rgba(0, 0, 0, 0.2), 0 3px 4px 0 rgba(0, 0, 0, 0.14), 0 1px 8px 0 rgba(0, 0, 0, 0.12);
-  }
-  .explore-card h3 { font-size: 1rem; font-weight: 500; line-height: 1.75; margin: 0; }
-  .explore-card:hover h3 { color: var(--primary); }
-  .explore-date { display: block; margin-top: 4px; font-size: 0.75rem; font-style: italic; color: var(--text-secondary); }
-  .explore-card:hover .explore-date { color: var(--primary-light); }
+  .front-note { text-align: center; margin-top: 40px; color: var(--text-secondary); }
+  .front-note a { color: var(--primary); font-weight: 600; margin-left: 4px; }
 </style>

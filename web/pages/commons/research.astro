@@ -1,0 +1,55 @@
+---
+// Setsuna Commons research: the SpiritualTech study and its interview series.
+// Add each interview to `episodes` as it comes out (newest last).
+import Commons from '../../layouts/Commons.astro';
+
+const episodes: { title: string; date: string; link: string }[] = [];
+---
+<Commons title="Research">
+  <h1>Research</h1>
+  <p class="lead">
+    The first study comes from SpiritualTech, a road trip across the United States from
+    August 2024 to July 2025.
+  </p>
+
+  <h2>The SpiritualTech study</h2>
+  <p>
+    Over 330 days on the road, nickumia recorded conversations with people about technology,
+    meaning and how they connect with each other, and kept notes every day. Those
+    conversations and notes are the starting material for the Commons.
+  </p>
+  <p>The study asks:</p>
+  <ul>
+    <li>Which moments do people remember as turning points, and what made them notice?</li>
+    <li>When does technology help people notice those moments, alone and with others, and when does it get in the way?</li>
+    <li>What would help people catch those moments as they happen?</li>
+  </ul>
+
+  <h2>Interview series</h2>
+  <p>
+    One interview from the trip comes out each month, starting in January 2027, on
+    <a href="https://www.youtube.com/@nickumia">YouTube</a>. Each one is listed here as it’s released.
+  </p>
+  {episodes.length > 0 ? (
+    <ol>
+      {episodes.map((e) => (
+        <li><a href={e.link}>{e.title}</a> <span class="quiet">· {e.date}</span></li>
+      ))}
+    </ol>
+  ) : (
+    <p class="quiet">The first interview comes out in January 2027.</p>
+  )}
+
+  <h2>How findings are shared</h2>
+  <p>
+    Findings are published as they take shape, then gathered into a research brief.
+    Everything is free to read and reuse under open licenses.
+  </p>
+
+  <h2>From the trip</h2>
+  <ul>
+    <li><a href="/spiritual-tech">SpiritualTech: the road trip</a></li>
+    <li><a href="/spiritualtech/one-year-later">One year later, day by day</a></li>
+    <li><a href="/keep-notes">Notes taken during the trip</a></li>
+  </ul>
+</Commons>

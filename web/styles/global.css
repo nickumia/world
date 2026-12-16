@@ -65,47 +65,55 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
   clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important;
 }
 
-/* ---- App bar (was MUI AppBar, color="primary") ---- */
-.appbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 56px;
-  padding: 0 16px;
-  background: var(--primary);
-  color: #fff;
-  box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.2), 0 4px 5px 0 rgba(0, 0, 0, 0.14),
-    0 1px 10px 0 rgba(0, 0, 0, 0.12);
+/* ---- Header (components/Navbar.astro) ---- */
+.site-header {
+  background: #fff;
+  border-bottom: 1px solid var(--divider);
   font-family: var(--ui-font);
 }
-@media (min-width: 600px) { .appbar { min-height: 64px; padding: 0 24px; } }
-.appbar-title {
-  flex-grow: 1;
-  color: #fff;
-  text-decoration: none;
-  font-size: 1.25rem;
-  font-weight: 500;
-  line-height: 1.6;
+.site-header-inner {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  max-width: 1200px; margin-inline: auto; min-height: 60px; padding: 0 16px;
 }
-.appbar-title:hover { background: none; }
-.appbar-menu { display: flex; }
-.appbar-menu a {
-  display: inline-flex;
-  padding: 12px;
-  border-radius: 50%;
-  color: inherit;
+@media (min-width: 600px) { .site-header-inner { min-height: 68px; padding: 0 24px; } }
+.site-brand {
+  color: var(--primary); text-decoration: none;
+  font-size: 1.4rem; font-weight: 700; letter-spacing: 0.02em;
 }
-.appbar-menu a:hover { background: rgba(255, 255, 255, 0.12); }
-.appbar-menu svg { width: 24px; height: 24px; fill: currentColor; }
+.site-nav { display: flex; gap: 4px; }
+.site-nav a {
+  padding: 8px 12px; border-radius: 6px;
+  color: var(--text); text-decoration: none; font-weight: 600;
+}
+.site-nav a:hover { background: rgba(199, 169, 123, 0.12); }
+.site-nav a[aria-current='page'] { color: var(--primary); box-shadow: inset 0 -2px 0 var(--primary); border-radius: 0; }
 
 .page { padding-top: 20px; }
 
-/* ---- Footer ---- */
-.site-footer { clear: both; text-align: center; font-family: 'Hind Guntur', var(--body-font); }
-.site-footer h6 { margin-top: 1.5rem; }
-.site-footer p { text-align: center; }
+/* ---- Footer (layouts/Base.astro) ---- */
+.site-footer {
+  clear: both; margin-top: 64px; padding: 40px 16px 32px;
+  border-top: 1px solid var(--divider); background: #faf8f4;
+  font-family: var(--ui-font); color: var(--text-secondary); font-size: 0.95rem;
+}
+.site-footer-inner {
+  display: grid; gap: 24px; max-width: 1200px; margin-inline: auto;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 700px) { .site-footer-inner { grid-template-columns: 2fr 1fr 1fr; padding-inline: 8px; } }
+.site-footer h2 { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text); margin-bottom: 10px; }
+.site-footer .footer-brand { font-size: 1.2rem; font-weight: 700; color: var(--primary); margin-bottom: 4px; }
+.site-footer p { margin-bottom: 6px; }
+.site-footer ul { list-style: none; padding: 0; margin: 0; }
+.site-footer li { margin-bottom: 6px; }
+.site-footer a { color: inherit; text-decoration: none; }
+.site-footer a:hover { color: var(--primary); text-decoration: underline; }
+.site-footer-base {
+  max-width: 1200px; margin: 24px auto 0; padding-top: 16px; padding-inline: 8px;
+  border-top: 1px solid var(--divider); font-size: 0.85rem;
+}
 /* Private-tools link: there for the owner, easy to miss for everyone else. */
-.site-footer .footer-quiet, .site-footer .footer-quiet a { color: inherit; opacity: 0.45; font-size: 0.85em; text-decoration: none; }
+.site-footer .footer-quiet, .site-footer .footer-quiet a { color: inherit; opacity: 0.45; text-decoration: none; }
 .site-footer .footer-quiet a:hover { opacity: 1; text-decoration: underline; }
 
 /* ---- Shared page pieces ---- */

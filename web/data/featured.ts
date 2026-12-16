@@ -19,6 +19,7 @@ export const featured = [
 export const quickLinks = [
   { title: 'Ideas', link: 'ideas' },
   { title: 'Hacks', link: 'hacks' },
+  { title: 'NLP', link: 'nlp' },
 ];
 
 // Data-driven pages that appeared in the old "Explore More" list alongside

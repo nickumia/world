@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Navbar from '../components/Navbar.astro';
+import { site, commons, personal } from '../data/site';
 import '../styles/global.css';
 import '../styles/content.css'; // post-content styles, after global so they win
 
@@ -72,8 +73,33 @@ const year = new Date().getFullYear();
     </div>
 
     <footer class="site-footer">
-      <h6>Setsuna<br />{year}</h6>
-      <p><a href="/privacy">Privacy Policy</a> <span class="footer-quiet">· <a href="/tools">Tools</a></span></p>
+      <div class="site-footer-inner">
+        <div>
+          <p class="footer-brand">{site.name}</p>
+          <p>{site.tagline}</p>
+          {site.contactEmail && <p><a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a></p>}
+        </div>
+        <div>
+          <h2>Explore</h2>
+          <ul>
+            <li><a href={commons.link}>{commons.name}</a></li>
+            <li><a href={personal.link}>{personal.name}</a></li>
+            <li><a href="https://www.youtube.com/@nickumia">YouTube</a></li>
+          </ul>
+        </div>
+        <div>
+          <h2>About</h2>
+          <ul>
+            <li><a href="/commons/about">About the Commons</a></li>
+            <li><a href="/privacy">Privacy policy</a></li>
+            <li><a href="https://github.com/nickumia/world">Source on GitHub</a></li>
+          </ul>
+        </div>
+      </div>
+      <p class="site-footer-base">
+        © {year} nickumia. Writing under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, code under <a href="https://github.com/nickumia/world/blob/main/LICENSE">MIT</a>.
+        <span class="footer-quiet">· <a href="/tools">Tools</a></span>
+      </p>
     </footer>
 
     <script>
