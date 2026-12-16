@@ -1,17 +1,39 @@
 ---
-// Site header: the Setsuna name on the left, the main sections on the right.
-// Links come from `nav` in data/site.ts. The current section is underlined.
-import { nav, site } from '../data/site';
+// Site header: the Setsuna name on the left, the two sides of the site on
+// the right. Hovering over (or tabbing to) Commons or Notebook opens a thin
+// row under the header with a few more pages on that side. Touch screens
+// can't hover, so Base.astro shows the Notebook's row in the page instead
+// (the Commons pages have their own sub-navigation).
+import { site, commons, personal } from '../data/site';
 
-const here = Astro.url.pathname.replace(/\.html$/, '');
-const isActive = (link: string) => here === link || here.startsWith(link + '/');
+interface Props {
+  /** Which side the page is on, to underline it. */
+  side?: 'commons' | 'notebook';
+  /** Name of the current page within that side, to mark in its row. */
+  current?: string;
+}
+const { side, current } = Astro.props;
+
+const groups = [
+  { key: 'commons', name: 'Commons', link: commons.link, pages: commons.pages },
+  { key: 'notebook', name: personal.name, link: personal.link, pages: personal.pages },
+].map((g) => ({ ...g, pages: g.pages.filter((p) => p.link !== g.link) })); // the top link is the overview
 ---
 <header class="site-header">
   <div class="site-header-inner">
     <a class="site-brand" href="/">{site.name}</a>
     <nav class="site-nav" aria-label="Main">
-      {nav.map((item) => (
-        <a href={item.link} aria-current={isActive(item.link) ? 'page' : undefined}>{item.name}</a>
+      {groups.map((g) => (
+        <div class="nav-group">
+          <a class="nav-top" href={g.link} aria-current={side === g.key ? 'true' : undefined}>{g.name}</a>
+          <div class="nav-row">
+            <div class="nav-row-inner">
+              {g.pages.map((p) => (
+                <a href={p.link} aria-current={side === g.key && p.name === current ? 'page' : undefined}>{p.name}</a>
+              ))}
+            </div>
+          </div>
+        </div>
       ))}
     </nav>
   </div>

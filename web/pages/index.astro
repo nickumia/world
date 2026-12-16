@@ -1,82 +1,155 @@
 ---
 // Home page: Setsuna's front door. Served as both / and /index.
-// Points people to the two sides of the site: Setsuna Commons (the open
-// research) and the personal notebook. Wording lives in data/site.ts.
+// Two doorways point people to the two sides of the site: Setsuna Commons
+// (the research) and the personal Notebook. Wording and pictures live in
+// data/site.ts.
 import Base from '../layouts/Base.astro';
 import { site, commons, personal } from '../data/site';
 
-const paths = [
-  { ...commons, cta: 'See the research' },
-  { ...personal, cta: `Read the ${personal.name.toLowerCase()}` },
+// The two doors open toward each other, like a pair: the Commons door is
+// hinged on its right, the Notebook door on its left.
+const doors = [
+  { ...commons, cta: 'See the research', hinge: 'right' },
+  { ...personal, cta: `Read the ${personal.name.toLowerCase()}`, hinge: 'left' },
 ];
 ---
-<Base comments={false}>
+<Base comments={false} theme="auto">
   <main class="front ui">
     <section class="front-hero">
       <h1>{site.tagline}</h1>
       <p class="front-mission">{site.mission}</p>
     </section>
 
-    <section class="front-paths" aria-label="Where to start">
-      {paths.map((p) => (
-        <a class="front-path" href={p.link}>
-          <span class="front-knob" aria-hidden="true"></span>
-          <h2>{p.name}</h2>
-          <p>{p.blurb}</p>
-          <span class="front-cta">{p.cta} →</span>
+    <section class="front-doors" aria-label="Where to start">
+      {doors.map((d) => (
+        <a class="door" href={d.link} data-hinge={d.hinge}>
+          <span class="door-frame" aria-hidden="true">
+            <span class="door-opening">
+              <img class="door-view" src={d.image} alt="" width="900" height="720" decoding="async" />
+              <span class="door-light"></span>
+              <span class="door-leaf"><span class="door-knob"></span></span>
+            </span>
+          </span>
+          <span class="door-step" aria-hidden="true"></span>
+          <span class="door-body">
+            <span class="door-title">{d.name}</span>
+            <span class="door-blurb">{d.blurb}</span>
+            <span class="door-cta">{d.cta} <span class="door-arrow">→</span></span>
+          </span>
         </a>
       ))}
     </section>
 
     <p class="front-note">
-      Coming in January 2027: the first interview from the SpiritualTech road trip.
+      New conversations from the SpiritualTech road trip come out every month, starting in January 2027.{' '}
       <a href="/commons/research">About the series</a>
     </p>
   </main>
 </Base>
 
 <style>
-  .front { max-width: 960px; margin: 48px auto 0; padding-inline: 16px; }
-  @media (min-width: 900px) { .front { margin-top: 96px; } }
+  .front { max-width: 980px; margin: 40px auto 0; padding-inline: 16px; }
+  @media (min-width: 900px) { .front { margin-top: 80px; } }
 
   .front-hero { text-align: center; max-width: 720px; margin: 0 auto 56px; }
-  .front-hero h1 {
-    color: var(--primary); font-weight: 700; line-height: 1.15; margin-bottom: 20px;
-  }
-  .front-mission { font-size: 1.2rem; line-height: 1.6; color: var(--text); margin: 0; }
+  .front-hero h1 { color: var(--primary); font-weight: 700; line-height: 1.15; margin-bottom: 20px; }
+  .front-mission { font-size: 1.2rem; line-height: 1.6; color: var(--text); margin: 0; text-align: center; }
 
-  /* Each path is drawn as an arched doorway: warm wood tones, a small
-     brass knob, and a glow of light that spills out on hover, as if the
-     door were opening onto another world. */
-  .front-paths { display: grid; gap: 28px; grid-template-columns: 1fr; max-width: 760px; margin-inline: auto; }
-  @media (min-width: 700px) { .front-paths { grid-template-columns: 1fr 1fr; } }
-  .front-path {
-    position: relative; display: flex; flex-direction: column; justify-content: flex-end;
-    min-height: 320px; padding: 96px 32px 32px; overflow: hidden;
-    border: 2px solid var(--primary); border-radius: 999px 999px 14px 14px / 220px 220px 14px 14px;
-    background:
-      radial-gradient(ellipse at 50% 100%, rgba(255, 227, 150, 0) 0%, rgba(255, 227, 150, 0) 70%),
-      linear-gradient(180deg, #fbf7ef 0%, #f4ecdd 100%);
-    color: var(--text); text-decoration: none; text-align: center;
-    box-shadow: inset 0 0 0 8px #fff, inset 0 0 0 9px rgba(199, 169, 123, 0.35);
-    transition: transform 250ms, box-shadow 250ms, background 400ms;
+  .front-doors {
+    display: grid; gap: 48px 56px; grid-template-columns: 1fr;
+    max-width: 380px; margin-inline: auto;
   }
-  .front-path:hover, .front-path:focus-visible {
-    transform: translateY(-4px);
-    background:
-      radial-gradient(ellipse at 50% 100%, rgba(255, 227, 150, 0.75) 0%, rgba(255, 227, 150, 0) 70%),
-      linear-gradient(180deg, #fffaf0 0%, #fdf1d6 100%);
-    box-shadow: inset 0 0 0 8px #fff, inset 0 0 0 9px rgba(199, 169, 123, 0.6), 0 10px 28px rgba(199, 169, 123, 0.35);
-  }
-  .front-knob {
-    position: absolute; top: 55%; right: 30px; width: 12px; height: 12px; border-radius: 50%;
-    background: radial-gradient(circle at 35% 35%, #ffe7a8, var(--primary) 60%, #9c7f52);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-  }
-  .front-path h2 { font-size: 1.6rem; font-weight: 700; margin-bottom: 10px; color: #6f5631; }
-  .front-path p { color: var(--text-secondary); }
-  .front-cta { color: var(--primary); font-weight: 700; }
+  @media (min-width: 720px) { .front-doors { grid-template-columns: 1fr 1fr; max-width: 820px; } }
 
-  .front-note { text-align: center; margin-top: 40px; color: var(--text-secondary); }
-  .front-note a { color: var(--primary); font-weight: 600; margin-left: 4px; }
+  /* A doorway: a gold arched frame with one of nickumia's photos behind a
+     wooden door that stands ajar. On hover (or keyboard focus) the door
+     swings open, the view comes closer and the light behind it warms.
+     Drawn from storybook doors in general, not any one film's. */
+  .door {
+    --leaf-a: #6b4a2b; --leaf-b: #4e3520;
+    display: flex; flex-direction: column; align-items: center;
+    color: var(--text); text-decoration: none;
+  }
+  .door[data-hinge='right'] { --leaf-a: #2f4a52; --leaf-b: #203439; }
+
+  .door-frame {
+    display: block; width: 100%; aspect-ratio: 5 / 4; padding: 7px;
+    /* A round arch: the top corners' vertical radius is half the width,
+       which is 62.5% of the height at 5:4. */
+    border-radius: 50% 50% 6px 6px / 62.5% 62.5% 6px 6px;
+    background: linear-gradient(180deg, var(--primary-light), var(--gold));
+    box-shadow: 0 14px 30px -18px rgba(60, 40, 0, 0.55);
+  }
+  .door-opening {
+    position: relative; display: block; width: 100%; height: 100%; overflow: hidden;
+    border-radius: 50% 50% 2px 2px / 62.5% 62.5% 2px 2px;
+    background: #1a140c; perspective: 1100px;
+  }
+  .door-view {
+    position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover;
+    transform: scale(1.1); filter: saturate(0.9) brightness(0.92);
+    transition: transform 1200ms cubic-bezier(0.2, 0.7, 0.2, 1), filter 900ms ease;
+  }
+  .door-light {
+    position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 100%, rgba(255, 214, 120, 0.45), rgba(255, 214, 120, 0) 65%);
+    opacity: 0.4; transition: opacity 900ms ease;
+  }
+  .door-leaf {
+    position: absolute; inset: 0; border-radius: inherit;
+    transform-origin: left center;
+    transform: rotateY(32deg);
+    background:
+      repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 20%),
+      linear-gradient(180deg, var(--leaf-a), var(--leaf-b));
+    box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.18), inset -18px 0 30px rgba(0, 0, 0, 0.3);
+    transition: transform 1000ms cubic-bezier(0.25, 0.8, 0.25, 1);
+  }
+  .door[data-hinge='right'] .door-leaf {
+    transform-origin: right center; transform: rotateY(-32deg);
+    box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.18), inset 18px 0 30px rgba(0, 0, 0, 0.3);
+  }
+  .door-knob {
+    position: absolute; top: 58%; right: 11%; width: 14px; height: 14px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fff1c2, #d9a520 55%, #8a6500);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  }
+  .door[data-hinge='right'] .door-knob { right: auto; left: 11%; }
+
+  .door-step {
+    display: block; width: 108%; height: 6px; margin-top: -1px; border-radius: 3px;
+    background: linear-gradient(180deg, var(--gold), var(--primary-light));
+    opacity: 0.7;
+  }
+
+  .door-body { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 22px 8px 0; }
+  .door-title { font-size: 1.6rem; font-weight: 700; color: var(--primary); margin-bottom: 8px; }
+  .door-blurb { color: var(--text-secondary); line-height: 1.55; margin-bottom: 14px; max-width: 34ch; }
+  .door-cta { color: var(--primary); font-weight: 700; }
+  .door-arrow { display: inline-block; transition: transform 300ms ease; }
+
+  @media (hover: hover) {
+    .door:hover .door-leaf, .door:focus-visible .door-leaf { transform: rotateY(76deg); }
+    .door[data-hinge='right']:hover .door-leaf,
+    .door[data-hinge='right']:focus-visible .door-leaf { transform: rotateY(-76deg); }
+    .door:hover .door-view, .door:focus-visible .door-view { transform: scale(1); filter: none; }
+    .door:hover .door-light, .door:focus-visible .door-light { opacity: 1; }
+    .door:hover .door-arrow, .door:focus-visible .door-arrow { transform: translateX(4px); }
+  }
+  .door:focus-visible { outline: none; }
+  .door:focus-visible .door-frame { outline: 3px solid var(--primary); outline-offset: 4px; }
+
+  /* Touch screens can't hover, so the doors start most of the way open
+     to show the view. */
+  @media (hover: none) {
+    .door-leaf { transform: rotateY(62deg); }
+    .door[data-hinge='right'] .door-leaf { transform: rotateY(-62deg); }
+    .door-view { transform: scale(1.02); filter: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .door-leaf, .door-view, .door-light, .door-arrow { transition: none; }
+  }
+
+  .front-note { text-align: center; margin-top: 56px; color: var(--text-secondary); }
+  .front-note a { color: var(--primary); font-weight: 600; }
 </style>

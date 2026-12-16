@@ -1,22 +1,24 @@
 ---
-// Setsuna Commons research: the SpiritualTech study and its interview series.
-// Add each interview to `episodes` as it comes out (newest last).
+// Setsuna Commons research: the SpiritualTech study and its conversations.
+// Add each monthly release to `episodes` as it comes out (newest last).
 import Commons from '../../layouts/Commons.astro';
 
+const playlist = 'https://www.youtube.com/playlist?list=PLOxF6dnRsrVdTPYzkdycpI54zevecF5EW';
+const earlier = 'https://www.youtube.com/watch?v=YuLU58BjId8';
 const episodes: { title: string; date: string; link: string }[] = [];
 ---
 <Commons title="Research">
   <h1>Research</h1>
   <p class="lead">
-    The first study comes from SpiritualTech, a road trip across the United States from
-    August 2024 to July 2025.
+    The first study comes from SpiritualTech: a 330-day road trip across 49 states, from
+    August 2024 to July 2025, and a two-week trip to Hawaii in August 2026 that made it all 50.
   </p>
 
   <h2>The SpiritualTech study</h2>
   <p>
-    Over 330 days on the road, nickumia recorded conversations with people about technology,
-    meaning and how they connect with each other, and kept notes every day. Those
-    conversations and notes are the starting material for the Commons.
+    On the road, nickumia recorded conversations with people about technology, meaning and how
+    they connect with each other, and kept notes every day. Those conversations and notes are the
+    starting material for the Commons.
   </p>
   <p>The study asks:</p>
   <ul>
@@ -25,19 +27,19 @@ const episodes: { title: string; date: string; link: string }[] = [];
     <li>What would help people catch those moments as they happen?</li>
   </ul>
 
-  <h2>Interview series</h2>
+  <h2>Conversations</h2>
   <p>
-    One interview from the trip comes out each month, starting in January 2027, on
-    <a href="https://www.youtube.com/@nickumia">YouTube</a>. Each one is listed here as it’s released.
+    Three conversations are already out on YouTube: two in the{' '}
+    <a href={playlist}>SpiritualTech | Conversations with People</a> playlist, and{' '}
+    <a href={earlier}>one recorded before the road trip</a>. More come out one a month, starting in
+    January 2027, and each is listed here as it’s released.
   </p>
-  {episodes.length > 0 ? (
+  {episodes.length > 0 && (
     <ol>
       {episodes.map((e) => (
         <li><a href={e.link}>{e.title}</a> <span class="quiet">· {e.date}</span></li>
       ))}
     </ol>
-  ) : (
-    <p class="quiet">The first interview comes out in January 2027.</p>
   )}
 
   <h2>How findings are shared</h2>

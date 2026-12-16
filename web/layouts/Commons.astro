@@ -1,7 +1,8 @@
 ---
 // Shared frame for the Setsuna Commons pages (/commons, /commons/research,
-// /commons/about): a small section header with its own sub-navigation, so
-// the Commons reads as one place, apart from the personal notebook.
+// /commons/about): a small section header with its own sub-navigation
+// (pages listed in data/site.ts), so the Commons reads as one place, apart
+// from the personal Notebook. Follows the visitor's light or dark setting.
 import Base from './Base.astro';
 import { commons } from '../data/site';
 
@@ -11,14 +12,10 @@ interface Props {
 }
 const { title } = Astro.props;
 
-const pages = [
-  { name: 'Overview', link: commons.link },
-  { name: 'Research', link: `${commons.link}/research` },
-  { name: 'About', link: `${commons.link}/about` },
-];
+const pages = commons.pages;
 const here = Astro.url.pathname.replace(/\.html$/, '').replace(/\/$/, '');
 ---
-<Base title={title ? `${title} · ${commons.name}` : commons.name} comments={false}>
+<Base title={title ? `${title} · ${commons.name}` : commons.name} comments={false} theme="auto">
   <div class="commons ui">
     <div class="commons-bar">
       <a class="commons-name" href={commons.link}>{commons.name}</a>
@@ -44,7 +41,7 @@ const here = Astro.url.pathname.replace(/\.html$/, '').replace(/\/$/, '');
   .commons-nav { display: flex; gap: 4px; }
   .commons-nav a { padding: 4px 10px; color: var(--text-secondary); text-decoration: none; font-weight: 600; }
   .commons-nav a:hover { color: var(--primary); }
-  .commons-nav a[aria-current='page'] { color: var(--primary); box-shadow: inset 0 -2px 0 var(--primary); }
+  .commons-nav a[aria-current='page'] { color: var(--primary); box-shadow: inset 0 -2px 0 var(--gold); }
 
   .commons-main { line-height: 1.65; font-size: 1.05rem; }
   .commons-main h1 { color: var(--primary); font-weight: 700; margin-bottom: 16px; }
@@ -57,12 +54,12 @@ const here = Astro.url.pathname.replace(/\.html$/, '').replace(/\/$/, '');
   .commons-main li { margin-bottom: 8px; }
   .commons-cards { display: grid; gap: 16px; grid-template-columns: 1fr; margin-top: 16px; }
   @media (min-width: 640px) { .commons-cards { grid-template-columns: repeat(3, 1fr); } }
-  .commons-card { padding: 20px; border: 1px solid var(--divider); border-radius: 10px; background: #fff; }
+  .commons-card { padding: 20px; border: 1px solid var(--divider); border-radius: 10px; background: var(--card-bg); }
   .commons-card h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
   .commons-card p { margin: 0; color: var(--text-secondary); font-size: 0.98rem; }
   .commons-callout {
-    margin-top: 40px; padding: 20px 24px; border-left: 4px solid var(--primary);
-    background: #faf8f4; border-radius: 0 10px 10px 0;
+    margin-top: 40px; padding: 20px 24px; border-left: 4px solid var(--gold);
+    background: var(--shade); border-radius: 0 10px 10px 0;
   }
   .commons-callout p:last-child { margin-bottom: 0; }
 </style>

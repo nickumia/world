@@ -1,23 +1,25 @@
 ---
 // The personal side of the site (was the home page; port of
-// jsx/home_main.js). Its name and URL come from `personal` in data/site.ts.
+// jsx/home_main.js), in three parts that the Notebook's row of pages links
+// to: Travel, Resources and Writing. Its name and URL come from `personal`
+// in data/site.ts; the tiles from data/featured.ts.
 import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
-import { featured, extraListed, quickLinks } from '../data/featured';
+import { travel, resources, quickLinks, about, extraListed } from '../data/featured';
 import { personal } from '../data/site';
 
 const posts = await getCollection('posts', ({ data }) => !data.draft);
-const featuredIds = new Set([...featured, ...quickLinks].map((f) => f.link));
+const shownAbove = new Set([...travel, ...resources, ...quickLinks, about].map((f) => f.link));
 
-// Same list static.sh built: every content page in order, minus featured
-// tiles and quick links.
-const explore = [
+// Same list static.sh built: every content page in order, minus the tiles,
+// quick links and the about page (all reached another way).
+const writing = [
   ...posts
     .filter((p) => !p.data.unlisted) // built, but not in the list (privacy is re-added via extraListed)
     .map((p) => ({ id: p.id, name: p.data.title, date: p.data.posted_time, order: p.data.order, pinned: p.data.pinned })),
   ...extraListed.map((p) => ({ ...p, date: '', pinned: false })),
 ]
-  .filter((p) => !featuredIds.has(p.id))
+  .filter((p) => !shownAbove.has(p.id))
   // Pinned first, then newest (highest order) first. See content.config.ts.
   .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.order - a.order);
 
@@ -32,33 +34,50 @@ const isExternal = (link: string) => link.startsWith('http');
       True victory is about defending what's most important to you.
     </h2>
 
-    <nav class="quick-links" aria-label="Quick links">
-      {quickLinks.map((q) => <a href={`/${q.link}`}>{q.title}</a>)}
-    </nav>
+    <section id="travel" class="home-section">
+      <h2 class="section-title">Travel</h2>
+      <div class="tiles">
+        {travel.map((tile) => (
+          <a
+            class="tile"
+            href={isExternal(tile.link) ? tile.link : `/${tile.link}`}
+            style={`--w: ${tile.width}`}
+            target={isExternal(tile.link) ? '_blank' : undefined}
+            rel={isExternal(tile.link) ? 'noopener noreferrer' : undefined}
+          >
+            <span class="tile-image" style={`background-image: url(${tile.url})`}></span>
+            <span class="tile-backdrop"></span>
+            <span class="tile-label">
+              <span class="tile-title">{tile.title}<span class="tile-mark"></span></span>
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
 
-    <div class="tiles">
-      {featured.map((tile) => (
-        <a
-          class="tile"
-          href={tile.link}
-          style={`--w: ${tile.width}`}
-          target={isExternal(tile.link) ? '_blank' : undefined}
-          rel={isExternal(tile.link) ? 'noopener noreferrer' : undefined}
-        >
-          <span class="tile-image" style={`background-image: url(${tile.url})`}></span>
-          <span class="tile-backdrop"></span>
-          <span class="tile-label">
-            <span class="tile-title">{tile.title}<span class="tile-mark"></span></span>
-          </span>
-        </a>
-      ))}
-    </div>
+    <section id="resources" class="home-section">
+      <h2 class="section-title">Resources</h2>
+      <div class="tiles">
+        {resources.map((tile) => (
+          <a class="tile" href={`/${tile.link}`} style={`--w: ${tile.width}`}>
+            <span class="tile-image" style={`background-image: url(${tile.url})`}></span>
+            <span class="tile-backdrop"></span>
+            <span class="tile-label">
+              <span class="tile-title">{tile.title}<span class="tile-mark"></span></span>
+            </span>
+          </a>
+        ))}
+      </div>
+      <nav class="quick-links" aria-label="More resources">
+        {quickLinks.map((q) => <a href={`/${q.link}`}>{q.title}</a>)}
+      </nav>
+    </section>
 
-    {explore.length > 0 && (
-      <section class="explore">
-        <h2 class="home-subtitle heading-accent">Explore More</h2>
+    {writing.length > 0 && (
+      <section id="writing" class="home-section">
+        <h2 class="section-title">Writing</h2>
         <nav class="explore-grid">
-          {explore.map((page) => (
+          {writing.map((page) => (
             <a class="explore-card" href={`/${page.id}`}>
               <h3>{page.name}</h3>
               {page.date && <span class="explore-date">{page.date}</span>}
@@ -89,7 +108,16 @@ const isExternal = (link: string) => link.startsWith('http');
     letter-spacing: 0.5px; color: rgba(0, 0, 0, 0.87); margin-bottom: 48px;
   }
 
-  .quick-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin: -16px 0 32px; }
+  /* Each part starts with a small heading the Notebook's row links to. */
+  .home-section { margin-top: 64px; scroll-margin-top: 24px; }
+  .home-subtitle + .home-section { margin-top: 0; }
+  .section-title {
+    font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.15em;
+    color: var(--text-secondary); margin-bottom: 16px; padding-bottom: 10px;
+    border-bottom: 1px solid var(--divider);
+  }
+
+  .quick-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin: 24px 0 0; }
   .quick-links a {
     padding: 6px 18px; border: 1px solid var(--primary-light); border-radius: 999px;
     color: var(--primary); font-weight: 600; text-decoration: none; transition: background 150ms, color 150ms;
@@ -128,8 +156,6 @@ const isExternal = (link: string) => link.startsWith('http');
   }
   .tile:hover .tile-mark { opacity: 0; }
 
-  .explore { margin-top: 80px; max-width: 1200px; margin-inline: auto; padding-inline: 16px; }
-  @media (min-width: 600px) { .explore { padding-inline: 24px; } }
   .explore-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
   @media (min-width: 600px) { .explore-grid { grid-template-columns: repeat(2, 1fr); } }
   @media (min-width: 900px) { .explore-grid { grid-template-columns: repeat(3, 1fr); } }

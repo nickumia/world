@@ -1,0 +1,20 @@
+---
+// The Notebook's row of pages, shown in the page on touch screens, where the
+// header's hover rows can't open. Hidden wherever hovering works.
+import { personal } from '../data/site';
+
+interface Props {
+  /** Name of the current Notebook page, to mark. */
+  current?: string;
+}
+const { current } = Astro.props;
+const pages = personal.pages.filter((p) => p.link !== personal.link);
+---
+<nav class="nav-row nav-row-touch" aria-label={`${personal.name} pages`}>
+  <div class="nav-row-inner">
+    <a class="nav-row-name" href={personal.link}>{personal.name}</a>
+    {pages.map((p) => (
+      <a href={p.link} aria-current={p.name === current ? 'page' : undefined}>{p.name}</a>
+    ))}
+  </div>
+</nav>
