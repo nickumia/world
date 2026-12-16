@@ -50,8 +50,8 @@ A stack's Terraform variables live in one repository secret,
 |---|---|
 | `TFVARS_LIFEGROWTH` | `google_client_id`, `allowed_emails` |
 | `TFVARS_EMAIL_QUERY` | `google_client_id`, `allowed_emails` |
-| `TFVARS_LOTTERY` | `recipients`, optional `reply_to`, `dmarc_rua` |
-| `TFVARS_MAIL` | `forward_to`, optional `aliases` |
+| `TFVARS_LOTTERY` | `recipients`, optional `reply_to` |
+| `TFVARS_MAIL` | `forward_to`, optional `aliases`, `dmarc_rua` |
 | `TFVARS_SITE` | none any more; keep it anyway: its zone and distribution IDs are masked in every stack's log (lottery looks the zone up) |
 
 Each stack with variables has a `terraform.tfvars.example` to fill in and paste as the secret. For example:

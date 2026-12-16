@@ -177,15 +177,12 @@ bucket (see `infra/README.md`). Setup:
    apply role, so there's nothing else to set up.
 2. Terraform variable `recipients` (**sensitive**), for example
    `["someone@example.com"]`. You can add your own address to get a copy.
-   The stack only looks the zone up and adds its own 3 DKIM records, so it
-   doesn't conflict with `infra/site`, which manages the zone itself (see the
-   domain migration guide). Mail goes out as `numbers@setsunaya.com`.
+   Mail goes out as `numbers@setsunaya.com`. Sending as the domain (the SES
+   domain identity, DKIM, MAIL FROM, DMARC) is set up in `infra/mail`, which
+   must be applied for these emails to send.
 3. Optional: Terraform variable `reply_to` (**sensitive**), the address a
    reply goes to; it only reaches the Lambda's environment. Add it to the
-   `LOG_MASKS` repository secret too. Optional: `dmarc_rua`, an address for
-   DMARC reports. It's published in DNS, so use one meant for reports.
-4. If `setsunaya.com` is already an SES identity in this account, import it
-   first: `terraform import aws_sesv2_email_identity.domain setsunaya.com`.
+   `LOG_MASKS` repository secret too.
 
 After the first apply:
 
@@ -225,19 +222,9 @@ After the first apply:
 
 - **Sender name**: "nickumia's Picks" (`sender_name`), the same words as the
   subject's tag (`SUBJECT_TAG` in `daily.py`).
-- **DKIM**: 3 CNAME records, so Gmail can check the mail really came from
-  setsunaya.com.
-- **Custom MAIL FROM** `mail.setsunaya.com` (an MX and an SPF TXT record):
-  SPF then matches the From domain, and Gmail stops showing "via
-  amazonses.com".
-- **DMARC** `_dmarc.setsunaya.com`, `p=quarantine`: tells mail providers to
-  send mail that claims to be from setsunaya.com but fails both checks to
-  spam, so others can't pass themselves off as the domain. Everything sent
-  through SES (these emails and the hello@ forwards) passes. Anything new that
-  sends as setsunaya.com has to go through SES too. It's in this stack because
-  this is the only thing sending as setsunaya.com; `infra/site` owns the
-  zone but has no `_dmarc` record. Move it to `infra/site` if anything else
-  starts sending mail from the domain.
+- **DKIM, custom MAIL FROM and DMARC** for `setsunaya.com`, set up in
+  `infra/mail` (see its README), so Gmail can check the mail really came from
+  setsunaya.com and doesn't show "via amazonses.com".
 - **Reply-To**: a reply reaches a real person, not a no-reply box.
 
 For the recipient, once: add `numbers@setsunaya.com` to contacts, and if the

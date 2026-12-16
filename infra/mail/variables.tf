@@ -16,9 +16,15 @@ variable "aliases" {
 }
 
 variable "domain" {
-  description = "Domain that receives the mail; its DNS must be a Route 53 zone in this account, verified in SES (infra/lottery does that)"
+  description = "Domain that receives the mail; its DNS must be a Route 53 zone in this account, verified in SES by this stack"
   type        = string
   default     = "setsunaya.com"
+}
+
+variable "dmarc_rua" {
+  description = "Address for DMARC aggregate reports (public in DNS: use one meant for reports). Empty: no reports."
+  type        = string
+  default     = ""
 }
 
 variable "aws_region" {
