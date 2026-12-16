@@ -56,11 +56,33 @@ order: 458              # home list position: 1 = oldest; use the newest post's 
 <p>Post body as plain HTML.</p>
 ```
 
-It shows up at `/<slug>` and in the home page "Explore More" list. The tab
+It shows up at `/<slug>` and in the Notebook page (`/notebook`) Writing list. The tab
 title is `My Post ✨ | Setsuna`. Its utterances comment thread is keyed on
 the URL path (`[/<slug>]`), so renaming or moving the file starts a new thread;
 set `comments_key:` to the old issue's title to keep one. Featured
-tiles on the home page live in `web/data/featured.ts`.
+tiles on the Notebook page live in `web/data/featured.ts`.
+
+### Site sections
+
+The home page (`/`) is Setsuna's front door: tagline, mission and two
+doorways, one into each side. Names, the mission, each side's pages and door
+picture, and the public contact email live in `web/data/site.ts`. Hovering
+over Commons or Notebook in the header opens a row with that side's pages;
+on touch screens the current side's row shows under the header instead.
+
+- **Setsuna Commons** (`/commons`, `/commons/research`, `/commons/about`):
+  the public-interest research, sharing `web/layouts/Commons.astro`. Add
+  each monthly release to `episodes` in `web/pages/commons/research.astro`.
+- **Notebook** (`/notebook`): the personal side (the old home page), in
+  Travel, Resources and Writing parts. Tiles live in `web/data/featured.ts`,
+  which also decides which part a page belongs to (`notebookSection`).
+  Rename the Notebook with `personal` in `web/data/site.ts` and the page file.
+
+The home page and Commons pages follow the visitor's light or dark setting
+(`<Base theme="auto">`); other pages stay light until they've been checked.
+
+Astro drops a line break between text and a tag, so `shared under\n<a ...>`
+renders as "shared under<a>". Write `{' '}` at the end of such a line.
 
 Bootstrap-style carousels (`class="carousel"` + `data-bs-slide`) work
 without Bootstrap via `web/scripts/carousel.ts`.
@@ -150,3 +172,4 @@ that is in git history before the `revamp/slim-down` branch.
 - **Code** (everything not listed below): [MIT](LICENSE), Copyright (c) 2026 nickumia.
 - **Writing and data** in `content/`, `docs/` and `mermaid/`: [CC BY 4.0](LICENSE-CONTENT). Credit it as "by nickumia, setsunaya.com".
 - **Photos, logos and other images** in `public/static/img/` are not covered by either license. Some are other people's logos or show other people, so they stay all rights reserved.
+- **Words on the site** (the text in `web/`, such as `web/data/site.ts` and the pages) are © nickumia, all rights reserved. MIT covers the code around them, not the text. That includes the Setsuna name, logo, story, mission and tagline, and the Notebook writing. The exception is the research Setsuna Commons publishes (`web/pages/commons/`), whose writing is [CC BY 4.0](LICENSE-CONTENT).

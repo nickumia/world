@@ -1,0 +1,23 @@
+---
+// The current side's row of pages (Setsuna Commons or the Notebook), shown
+// in the page under the header on touch screens, where the header's hover
+// rows can't open. Hidden wherever hovering works.
+import { commons, personal } from '../data/site';
+
+interface Props {
+  side: 'commons' | 'notebook';
+  /** Name of the current page on that side, to mark. */
+  current?: string;
+}
+const { side, current } = Astro.props;
+const group = side === 'commons' ? commons : personal;
+const pages = group.pages.filter((p) => p.link !== group.link);
+---
+<nav class="nav-row nav-row-touch" aria-label={`${group.name} pages`}>
+  <div class="nav-row-inner">
+    <a class="nav-row-name" href={group.link}>{group.name}</a>
+    {pages.map((p) => (
+      <a href={p.link} aria-current={p.name === current ? 'page' : undefined}>{p.name}</a>
+    ))}
+  </div>
+</nav>

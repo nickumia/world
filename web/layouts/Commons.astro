@@ -1,0 +1,48 @@
+---
+// Shared frame for the Setsuna Commons pages (/commons, /commons/research,
+// /commons/about): width, type and the pieces the pages share. Moving
+// between them is the header's Commons row (components/Navbar.astro).
+// Follows the visitor's light or dark setting, under a sunrise or a night
+// sky (components/Sky.astro).
+import Base from './Base.astro';
+import Sky from '../components/Sky.astro';
+import { commons } from '../data/site';
+
+interface Props {
+  /** Tab title, e.g. "Research" -> "Research · Setsuna Commons | Setsuna". */
+  title?: string;
+}
+const { title } = Astro.props;
+---
+<Base title={title ? `${title} · ${commons.name}` : commons.name} comments={false} theme="auto">
+  <Sky />
+  <div class="commons ui">
+    <main class="commons-main">
+      <slot />
+    </main>
+  </div>
+</Base>
+
+<style is:global>
+  .commons { max-width: 820px; margin: 40px auto 0; padding-inline: 16px; }
+
+  .commons-main { line-height: 1.65; font-size: 1.05rem; }
+  .commons-main h1 { color: var(--primary); font-weight: 700; margin-bottom: 16px; }
+  .commons-main h2 { font-size: 1.45rem; font-weight: 700; margin: 40px 0 12px; }
+  .commons-main .lead { font-size: 1.25rem; line-height: 1.6; color: var(--text); }
+  .commons-main .quiet { color: var(--text-secondary); }
+  .commons-main a { color: var(--primary); font-weight: 600; text-decoration: none; }
+  .commons-main a:hover { text-decoration: underline; }
+  .commons-main ul { padding-left: 1.25rem; }
+  .commons-main li { margin-bottom: 8px; }
+  .commons-cards { display: grid; gap: 16px; grid-template-columns: 1fr; margin-top: 16px; }
+  @media (min-width: 640px) { .commons-cards { grid-template-columns: repeat(3, 1fr); } }
+  .commons-card { padding: 20px; border: 1px solid var(--divider); border-radius: 10px; background: var(--card-bg); }
+  .commons-card h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 8px; }
+  .commons-card p { margin: 0; color: var(--text-secondary); font-size: 0.98rem; }
+  .commons-callout {
+    margin-top: 40px; padding: 20px 24px; border-left: 4px solid var(--gold);
+    background: var(--shade); border-radius: 0 10px 10px 0;
+  }
+  .commons-callout p:last-child { margin-bottom: 0; }
+</style>

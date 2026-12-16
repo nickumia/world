@@ -1,0 +1,53 @@
+---
+// Setsuna Commons: who runs it, how it's funded and kept separate, licenses
+// and contact. When fiscal sponsorship is approved, name the sponsor in the
+// Funding section.
+import Commons from '../../layouts/Commons.astro';
+import { site, commons } from '../../data/site';
+---
+<Commons title="About">
+  <h1>About the Commons</h1>
+  <p class="lead">
+    {commons.name} is a public-interest research project. Its work is free, open and
+    shared with everyone.
+  </p>
+
+  <h2>Who runs it</h2>
+  <p>
+    The Commons is led by nickumia, who drove the SpiritualTech road trip and recorded its
+    conversations. <a href="/kumia">Background and publications →</a>
+  </p>
+
+  <h2>Funding</h2>
+  <p>
+    The Commons is applying for fiscal sponsorship with a 501(c)(3) nonprofit, so it can accept
+    grants and tax-deductible donations. Once that’s approved, this page will name the sponsor
+    and explain how to support the work.
+  </p>
+
+  <h2>Kept separate</h2>
+  <p>
+    Money raised for the Commons goes only to its research and public work. Any paid work under
+    the Setsuna name is kept separate from the Commons.
+  </p>
+
+  <h2>Open licenses</h2>
+  <p>
+    The research the Commons publishes is shared openly: writing under{' '}
+    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> and code under the{' '}
+    <a href="https://github.com/nickumia/world/blob/main/LICENSE">MIT license</a>.{' '}
+    You’re welcome to use and build on it with credit.
+  </p>
+  <p>
+    The licenses don’t cover the Setsuna name, logo, story, mission or tagline, or nickumia’s own
+    writing in the Notebook. Those stay © nickumia, all rights reserved, and the Commons uses them
+    with permission.
+  </p>
+
+  {site.contactEmail && (
+    <>
+      <h2>Contact</h2>
+      <p><a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a></p>
+    </>
+  )}
+</Commons>

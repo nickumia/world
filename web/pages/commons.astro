@@ -1,0 +1,61 @@
+---
+// Setsuna Commons overview: Setsuna's public-interest research, kept apart
+// from the personal Notebook and any paid work.
+import Commons from '../layouts/Commons.astro';
+import { site, commons } from '../data/site';
+---
+<Commons>
+  <h1>{commons.name}</h1>
+  <p class="lead">
+    Setsuna Commons is Setsuna’s public-interest research. It studies the overlooked moments
+    that shape people’s lives, and shares what it learns freely with everyone.
+  </p>
+  <p class="quiet">{site.mission}</p>
+
+  <h2>What the Commons does</h2>
+  <div class="commons-cards">
+    <div class="commons-card">
+      <h3>Listen</h3>
+      <p>Records conversations with people about technology, meaning and how they connect with each other.</p>
+    </div>
+    <div class="commons-card">
+      <h3>Share</h3>
+      <p>Releases the interviews, notes and findings openly, for anyone to watch, read and build on.</p>
+    </div>
+    <div class="commons-card">
+      <h3>Build</h3>
+      <p>Makes simple, free tools that help people notice their moments and keep them.</p>
+    </div>
+  </div>
+
+  <h2>What’s out, and what’s coming</h2>
+  <ul>
+    <li>Three conversations are already out on YouTube.</li>
+    <li>More conversations from the SpiritualTech road trip, one each month, starting in January 2027.</li>
+    <li>A research brief on the first findings.</li>
+  </ul>
+  <p>
+    Work in progress is tracked in the{' '}
+    <a href="https://github.com/users/nickumia/projects/1">Setsuna project on GitHub</a>.
+  </p>
+  <p><a href={`${commons.link}/research`}>More about the research →</a></p>
+
+  <h2>Open by default</h2>
+  <p>
+    The research the Commons publishes is free to use. Its writing is shared under{' '}
+    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> and its code under the{' '}
+    <a href="https://github.com/nickumia/world/blob/main/LICENSE">MIT license</a>, with the source{' '}
+    <a href="https://github.com/nickumia/world">on GitHub</a>. The Setsuna name, story and mission
+    belong to nickumia, and the Commons uses them with permission.
+  </p>
+
+  <div class="commons-callout">
+    <p>
+      Setsuna Commons is applying for fiscal sponsorship so it can accept grants and donations.{' '}
+      <a href={`${commons.link}/about`}>How the Commons is run →</a>
+    </p>
+    {site.contactEmail && (
+      <p>Get in touch: <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a></p>
+    )}
+  </div>
+</Commons>
