@@ -1,0 +1,221 @@
+# Mail for the domain: hello@setsunaya.com (and any other alias) is received
+# by SES, saved to a private bucket for 30 days, and forwarded by a small
+# Lambda to a private inbox. See README.md.
+#
+# Sending as the domain (DKIM, MAIL FROM, DMARC) is already set up in
+# infra/lottery; this stack only adds receiving.
+
+data "aws_caller_identity" "current" {}
+
+data "aws_route53_zone" "site" {
+  name = var.domain
+}
+
+locals {
+  account    = data.aws_caller_identity.current.account_id
+  recipients = [for a in var.aliases : "${a}@${var.domain}"]
+  sender     = local.recipients[0]
+  prefix     = "inbound/"
+  rule_set   = "setsunaya-inbound"
+  rule       = "forward"
+  rule_arn   = "arn:aws:ses:${var.aws_region}:${local.account}:receipt-rule-set/${local.rule_set}:receipt-rule/${local.rule}"
+}
+
+# ------------------------------------------------------------------ DNS
+# Mail for the bare domain goes to SES. No other MX exists for the apex
+# (mail.<domain> has its own, for bounces, in infra/lottery).
+resource "aws_route53_record" "mx" {
+  zone_id = data.aws_route53_zone.site.zone_id
+  name    = var.domain
+  type    = "MX"
+  ttl     = 1800
+  records = ["10 inbound-smtp.${var.aws_region}.amazonaws.com"]
+}
+
+# ------------------------------------------------------------------ storage
+
+resource "aws_s3_bucket" "inbound" {
+  bucket = "setsunaya-inbound-mail"
+}
+
+resource "aws_s3_bucket_public_access_block" "inbound" {
+  bucket                  = aws_s3_bucket.inbound.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+# Each message is kept only long enough to forward it and to look into a
+# problem; the copy that matters is the one in the inbox.
+resource "aws_s3_bucket_lifecycle_configuration" "inbound" {
+  bucket = aws_s3_bucket.inbound.id
+
+  rule {
+    id     = "expire-inbound"
+    status = "Enabled"
+    filter {
+      prefix = local.prefix
+    }
+    expiration {
+      days = 30
+    }
+  }
+}
+
+resource "aws_s3_bucket_policy" "inbound" {
+  bucket = aws_s3_bucket.inbound.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "SESWritesInbound"
+      Effect    = "Allow"
+      Principal = { Service = "ses.amazonaws.com" }
+      Action    = "s3:PutObject"
+      Resource  = "${aws_s3_bucket.inbound.arn}/${local.prefix}*"
+      Condition = {
+        StringEquals = { "AWS:SourceAccount" = local.account }
+        ArnLike      = { "AWS:SourceArn" = local.rule_arn }
+      }
+    }]
+  })
+}
+
+# ------------------------------------------------------------------ lambda
+
+resource "aws_iam_role" "forward" {
+  name = "mail_forward_lambda_role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Action    = "sts:AssumeRole"
+      Effect    = "Allow"
+      Principal = { Service = "lambda.amazonaws.com" }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "forward" {
+  name = "mail_forward_lambda_policy"
+  role = aws_iam_role.forward.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "${aws_cloudwatch_log_group.forward.arn}:*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = "s3:GetObject"
+        Resource = "${aws_s3_bucket.inbound.arn}/${local.prefix}*"
+      },
+      {
+        # Raw sends: the forward keeps the original body and attachments.
+        Effect   = "Allow"
+        Action   = ["ses:SendEmail", "ses:SendRawEmail"]
+        Resource = "arn:aws:ses:${var.aws_region}:${local.account}:identity/*"
+        Condition = {
+          StringEquals = { "ses:FromAddress" = local.sender }
+        }
+      },
+    ]
+  })
+}
+
+# Created here (not by the lambda) so logs expire. Addresses are never
+# logged, only SES's message ID.
+resource "aws_cloudwatch_log_group" "forward" {
+  name              = "/aws/lambda/mail_forward"
+  retention_in_days = 14
+}
+
+data "archive_file" "forward" {
+  type        = "zip"
+  output_path = "${path.module}/mail_forward.zip"
+
+  source {
+    content  = file("${path.module}/forward.py")
+    filename = "forward.py"
+  }
+}
+
+# A few hundred milliseconds per message; well inside the free tier.
+resource "aws_lambda_function" "forward" {
+  function_name    = "mail_forward"
+  role             = aws_iam_role.forward.arn
+  handler          = "forward.lambda_handler"
+  runtime          = "python3.12"
+  architectures    = ["arm64"]
+  timeout          = 30
+  memory_size      = 256
+  filename         = data.archive_file.forward.output_path
+  source_code_hash = data.archive_file.forward.output_base64sha256
+
+  environment {
+    variables = {
+      BUCKET     = aws_s3_bucket.inbound.bucket
+      PREFIX     = local.prefix
+      SENDER     = local.sender
+      FORWARD_TO = var.forward_to
+    }
+  }
+
+  depends_on = [aws_cloudwatch_log_group.forward]
+}
+
+resource "aws_lambda_permission" "ses" {
+  statement_id   = "AllowSESInvoke"
+  action         = "lambda:InvokeFunction"
+  function_name  = aws_lambda_function.forward.function_name
+  principal      = "ses.amazonaws.com"
+  source_account = local.account
+  source_arn     = local.rule_arn
+}
+
+# ------------------------------------------------------------------ receiving
+# A region has one active receipt rule set per account. Nothing else in this
+# account receives mail through SES, so this one is made active.
+
+resource "aws_ses_receipt_rule_set" "inbound" {
+  rule_set_name = local.rule_set
+}
+
+resource "aws_ses_active_receipt_rule_set" "inbound" {
+  rule_set_name = aws_ses_receipt_rule_set.inbound.rule_set_name
+}
+
+resource "aws_ses_receipt_rule" "forward" {
+  name          = local.rule
+  rule_set_name = aws_ses_receipt_rule_set.inbound.rule_set_name
+  recipients    = local.recipients
+  enabled       = true
+  scan_enabled  = true
+  tls_policy    = "Optional"
+
+  s3_action {
+    position          = 1
+    bucket_name       = aws_s3_bucket.inbound.bucket
+    object_key_prefix = local.prefix
+  }
+
+  lambda_action {
+    position        = 2
+    function_arn    = aws_lambda_function.forward.arn
+    invocation_type = "Event"
+  }
+
+  depends_on = [aws_s3_bucket_policy.inbound, aws_lambda_permission.ses]
+}
+
+output "addresses" {
+  value = local.recipients
+}
+
+output "bucket" {
+  value = aws_s3_bucket.inbound.bucket
+}
