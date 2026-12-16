@@ -131,8 +131,8 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
 .nav-row a:hover { color: var(--primary); }
 .nav-row a[aria-current='page'] { color: var(--primary); box-shadow: inset 0 -2px 0 var(--gold); }
 
-/* Touch screens can't hover: no rows in the header, and the Notebook's row
-   sits in the page under it instead (components/SectionNav.astro). */
+/* Touch screens can't hover: no rows in the header, and the current side's
+   row sits in the page under it instead (components/SectionNav.astro). */
 .nav-row-touch { display: none; }
 .nav-row a.nav-row-name { margin-right: auto; padding-left: 0; text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.75rem; }
 @media (hover: none) {

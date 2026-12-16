@@ -88,7 +88,7 @@ const year = new Date().getFullYear();
   </head>
   <body>
     <Navbar side={side} current={current} />
-    {side === 'notebook' && <SectionNav current={current} />}
+    {side && <SectionNav side={side} current={current} />}
     <div class="page">
       <slot />
     </div>

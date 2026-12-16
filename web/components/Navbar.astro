@@ -2,8 +2,8 @@
 // Site header: the Setsuna name on the left, the two sides of the site on
 // the right. Hovering over (or tabbing to) Commons or Notebook opens a thin
 // row under the header with a few more pages on that side. Touch screens
-// can't hover, so Base.astro shows the Notebook's row in the page instead
-// (the Commons pages have their own sub-navigation).
+// can't hover, so Base.astro shows the current side's row in the page
+// instead (components/SectionNav.astro).
 import { site, commons, personal } from '../data/site';
 
 interface Props {

@@ -1,18 +1,21 @@
 ---
-// The Notebook's row of pages, shown in the page on touch screens, where the
-// header's hover rows can't open. Hidden wherever hovering works.
-import { personal } from '../data/site';
+// The current side's row of pages (Setsuna Commons or the Notebook), shown
+// in the page under the header on touch screens, where the header's hover
+// rows can't open. Hidden wherever hovering works.
+import { commons, personal } from '../data/site';
 
 interface Props {
-  /** Name of the current Notebook page, to mark. */
+  side: 'commons' | 'notebook';
+  /** Name of the current page on that side, to mark. */
   current?: string;
 }
-const { current } = Astro.props;
-const pages = personal.pages.filter((p) => p.link !== personal.link);
+const { side, current } = Astro.props;
+const group = side === 'commons' ? commons : personal;
+const pages = group.pages.filter((p) => p.link !== group.link);
 ---
-<nav class="nav-row nav-row-touch" aria-label={`${personal.name} pages`}>
+<nav class="nav-row nav-row-touch" aria-label={`${group.name} pages`}>
   <div class="nav-row-inner">
-    <a class="nav-row-name" href={personal.link}>{personal.name}</a>
+    <a class="nav-row-name" href={group.link}>{group.name}</a>
     {pages.map((p) => (
       <a href={p.link} aria-current={p.name === current ? 'page' : undefined}>{p.name}</a>
     ))}

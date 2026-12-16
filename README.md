@@ -68,10 +68,10 @@ The home page (`/`) is Setsuna's front door: tagline, mission and two
 doorways, one into each side. Names, the mission, each side's pages and door
 picture, and the public contact email live in `web/data/site.ts`. Hovering
 over Commons or Notebook in the header opens a row with that side's pages;
-on touch screens the Notebook's row shows under the header instead.
+on touch screens the current side's row shows under the header instead.
 
 - **Setsuna Commons** (`/commons`, `/commons/research`, `/commons/about`):
-  the public-interest research, framed by `web/layouts/Commons.astro`. Add
+  the public-interest research, sharing `web/layouts/Commons.astro`. Add
   each monthly release to `episodes` in `web/pages/commons/research.astro`.
 - **Notebook** (`/notebook`): the personal side (the old home page), in
   Travel, Resources and Writing parts. Tiles live in `web/data/featured.ts`,
