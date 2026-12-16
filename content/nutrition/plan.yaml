@@ -2,6 +2,10 @@
 # Edit here; on deploy CI validates this file (scripts/build-nutrition.mjs) and
 # uploads it to the private bucket, where the page and lambda read it.
 # Personal daily logs and body weight never live in the repo.
+# These are the shared foods. Each person picks which foods show on Today
+# (favorites) and can add their own or copy one from the USDA catalog
+# (public/data/usda-foods-v1.json, made by scripts/build-food-catalog.py);
+# those live in their own data. Ids starting my- or fdc- are reserved for them.
 #
 # items:   id (stable, lowercase-dashes: history refers to it, so don't rename;
 #          set archived: true to retire one), name, kind (food | habit), unit,
