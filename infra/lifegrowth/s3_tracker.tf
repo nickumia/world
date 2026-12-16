@@ -155,6 +155,24 @@ resource "aws_lambda_function" "life_tracker_lambda" {
   }
 }
 
+# The lambda's logs: error types only, never request bodies or personal data,
+# kept 30 days as the privacy page (/privacy#tools) says (#195). Lambda made
+# this group on its first run with no expiry, hence the import.
+import {
+  to = aws_cloudwatch_log_group.life_tracker_lambda
+  id = "/aws/lambda/life_tracker_api"
+}
+
+resource "aws_cloudwatch_log_group" "life_tracker_lambda" {
+  name              = "/aws/lambda/${aws_lambda_function.life_tracker_lambda.function_name}"
+  retention_in_days = 30
+
+  tags = {
+    Environment = var.environment
+    Project     = "Life Tracker MVP"
+  }
+}
+
 # Create zip file for Lambda
 data "archive_file" "lambda_zip" {
   type        = "zip"

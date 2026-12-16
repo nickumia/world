@@ -221,13 +221,13 @@
                 </div>
             </div>
             <h2 class="text-lg font-semibold text-gray-900 mb-1">Daily targets</h2>
-            <p class="text-xs text-gray-500 mb-2">Switch off what you don't want to follow: it leaves HP, the details and the charts. Edit sets your own number on top of the preset. Past days keep the amounts they were logged with.</p>
+            <p class="text-xs text-gray-500 mb-2">General guidance from public guidelines, not medical advice: if you have a condition or a doctor's plan, theirs comes first. Switch off what you don't want to follow: it leaves HP, the details and the charts. Edit sets your own number on top of the preset. Past days keep the amounts they were logged with.</p>
             <div id="targets-list" class="bg-white rounded-lg shadow-sm divide-y mb-6 text-sm"></div>
             <h2 class="text-lg font-semibold text-gray-900 mb-2">Foods</h2>
             <div id="plan-list" class="space-y-2 mb-6"></div>
             <h2 class="text-lg font-semibold text-gray-900 mb-2">Your data</h2>
             <div class="bg-white rounded-lg shadow-sm p-4 mb-6 text-sm">
-                <p class="text-xs text-gray-500 mb-3">Everything you've logged, your settings and profile, as one JSON file: yours to keep or use elsewhere. Only you can see it.</p>
+                <p class="text-xs text-gray-500 mb-3">Only you can see what you log here. <i>Download</i> gives you everything (days, settings, profile) as one JSON file to keep or use elsewhere; <i>Delete</i> erases it, and earlier saved versions are gone within 90 days. What's stored, where, and for how long: <a href="/privacy#tools" class="text-blue-600 hover:underline">privacy policy</a>.</p>
                 <div class="flex flex-wrap gap-2">
                     <button id="export-data" class="px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700">Download my data</button>
                     <button id="delete-data" class="px-3 py-1.5 border border-red-300 text-red-700 rounded-md hover:bg-red-50">Delete all my data…</button>
@@ -1002,6 +1002,7 @@
                     ${tips.length ? `<div class="text-blue-700">${tips.map(esc).join(' · ')}</div>` : ''}
                     ${conds.map((c) => `<div><b style="color:#4b5563">${c.code}</b> ${esc(c.why)}: ${esc(c.tip)}</div>`).join('')}
                     <div>HP averages every target except fluids (${isToday ? 'over the last 24 h' : 'for that day'}): a minimum counts up to 100% once reached, a cap drains once you're over it, and the top of a range costs nothing. The blue bar is fluids against your daily target.</div>
+                    <div>A rough guide from general guidelines, not medical advice.</div>
                 </div>`;
             $('totals').classList.toggle('hidden', !hpOpen); $('totals').classList.toggle('grid', hpOpen);
             // Anywhere on the box toggles the details (the button inside is the
