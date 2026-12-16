@@ -25,8 +25,8 @@ forwards and `infra/lottery`):
   to go through SES too. Optional variable `dmarc_rua`: an address for DMARC
   reports, published in DNS, so use one meant for reports.
 
-These moved here from `infra/lottery` in December 2026 (`imports.tf` here,
-`removed` blocks there); nothing was recreated. `test_forward.py` checks the header rewrite
+These moved here from `infra/lottery` in December 2026 by import, with
+`removed` blocks there; nothing was recreated. `test_forward.py` checks the header rewrite
 and runs in CI before each plan.
 
 ## Setting it up

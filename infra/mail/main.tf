@@ -35,7 +35,7 @@ resource "aws_route53_record" "mx" {
 # ------------------------------------------------------------------ sending
 # The domain is verified with DKIM records in its Route 53 zone, so SES can
 # send as any address @setsunaya.com (moved here from infra/lottery in
-# December 2026; imports.tf takes the existing ones over).
+# December 2026; they were imported, not recreated).
 
 resource "aws_sesv2_email_identity" "domain" {
   email_identity = var.domain
