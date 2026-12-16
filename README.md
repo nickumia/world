@@ -172,3 +172,4 @@ that is in git history before the `revamp/slim-down` branch.
 - **Code** (everything not listed below): [MIT](LICENSE), Copyright (c) 2026 nickumia.
 - **Writing and data** in `content/`, `docs/` and `mermaid/`: [CC BY 4.0](LICENSE-CONTENT). Credit it as "by nickumia, setsunaya.com".
 - **Photos, logos and other images** in `public/static/img/` are not covered by either license. Some are other people's logos or show other people, so they stay all rights reserved.
+- **Words on the site** (the text in `web/`, such as `web/data/site.ts` and the pages) are © nickumia, all rights reserved. MIT covers the code around them, not the text. That includes the Setsuna name, logo, story, mission and tagline, and the Notebook writing. The exception is the research Setsuna Commons publishes (`web/pages/commons/`), whose writing is [CC BY 4.0](LICENSE-CONTENT).
