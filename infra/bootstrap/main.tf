@@ -1,7 +1,7 @@
 # Terraform state bucket, GitHub Actions OIDC, and the three roles CI assumes
 # instead of static keys (#179):
 #   setsuna-terraform-plan   pull requests: read-only plans
-#   setsuna-terraform-apply  main only: applies
+#   setsuna-terraform-apply  main only, after approval: applies
 #   setsuna-site-deploy      main only: upload the built site
 # GitHub tokens last an hour and nothing has to be stored or rotated.
 
@@ -12,6 +12,11 @@ locals {
   state_arn = aws_s3_bucket.state.arn
   sub_main  = "repo:${var.github_repo}:ref:refs/heads/main"
   sub_pr    = "repo:${var.github_repo}:pull_request"
+  # A job that names a GitHub environment gets this subject instead of the
+  # branch one. The environment holds the approval rule and is limited to
+  # main (both set in GitHub, see README.md), so the apply role needs a
+  # person's approval on top of a push to main.
+  sub_apply = "repo:${var.github_repo}:environment:${var.apply_environment}"
 }
 
 # ------------------------------------------------------------------ state
@@ -105,7 +110,7 @@ resource "aws_iam_openid_connect_provider" "github" {
 data "aws_iam_policy_document" "trust" {
   for_each = {
     plan   = local.sub_pr
-    apply  = local.sub_main
+    apply  = local.sub_apply
     deploy = local.sub_main
   }
 
@@ -176,8 +181,9 @@ resource "aws_iam_role_policy" "plan_no_data" {
 }
 
 # ------------------------------------------------------------------ apply role
-# Pushes to main (and manual runs on main). The stacks create IAM roles,
-# Lambdas, API Gateway, DNS, CloudFront, SES..., so this is admin, minus
+# Pushes to main (and manual runs on main), once someone approves the run in
+# the apply environment (infra.yml's apply jobs name it). The stacks create
+# IAM roles, Lambdas, API Gateway, DNS, CloudFront, SES..., so this is admin, minus
 # a guard so an apply can't loosen this bootstrap (its roles, the OIDC
 # provider, the state bucket's settings and old versions) or mint static keys.
 
