@@ -4,6 +4,7 @@
 // (the research) and the personal Notebook. Wording and pictures live in
 // data/site.ts.
 import Base from '../layouts/Base.astro';
+import Sky from '../components/Sky.astro';
 import { site, commons, personal } from '../data/site';
 
 // The two doors open toward each other, like a pair: the Commons door is
@@ -12,30 +13,9 @@ const doors = [
   { ...commons, cta: 'See the research', hinge: 'right' },
   { ...personal, cta: `Read the ${personal.name.toLowerCase()}`, hinge: 'left' },
 ];
-
-// In dark mode the page sits under a night sky rather than flat black: a few
-// hundred faint stars, drawn as box-shadows on three 1px dots (small, bright,
-// and a handful of warm gold ones). A fixed seed keeps the sky the same on
-// every build.
-let seed = 20261216;
-const rand = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
-const stars = (count: number, color: string, alpha: [number, number]) =>
-  Array.from({ length: count }, () => {
-    const a = (alpha[0] + rand() * (alpha[1] - alpha[0])).toFixed(2);
-    return `${(rand() * 100).toFixed(2)}vw ${(rand() * 100).toFixed(2)}vh 0 0 rgba(${color}, ${a})`;
-  }).join(', ');
-const sky = {
-  small: stars(220, '236, 230, 218', [0.25, 0.6]),
-  bright: stars(45, '255, 250, 235', [0.6, 0.95]),
-  gold: stars(14, '240, 200, 110', [0.6, 0.9]),
-};
 ---
 <Base comments={false} theme="auto">
-  <div class="night-sky" aria-hidden="true">
-    <span class="stars stars-small" style={`box-shadow: ${sky.small}`}></span>
-    <span class="stars stars-bright" style={`box-shadow: ${sky.bright}`}></span>
-    <span class="stars stars-gold" style={`box-shadow: ${sky.gold}`}></span>
-  </div>
+  <Sky />
   <main class="front ui">
     <section class="front-hero">
       <h1>{site.tagline}</h1>
@@ -70,32 +50,6 @@ const sky = {
 </Base>
 
 <style>
-  /* Night sky, dark mode only. Light mode keeps the plain page. */
-  .night-sky { display: none; }
-  @media (prefers-color-scheme: dark) {
-    :global(html[data-theme='auto']) .night-sky {
-      display: block; position: fixed; inset: 0; z-index: -1; overflow: hidden;
-      pointer-events: none;
-      background:
-        radial-gradient(ellipse 70% 45% at 50% 100%, rgba(224, 184, 79, 0.14), rgba(224, 184, 79, 0) 70%),
-        radial-gradient(ellipse 60% 40% at 15% 10%, rgba(90, 110, 190, 0.18), rgba(90, 110, 190, 0) 70%),
-        linear-gradient(180deg, #070b1f 0%, #0e1430 45%, #1a1a33 80%, #221d2a 100%);
-    }
-    .stars { position: absolute; top: 0; left: 0; width: 1px; height: 1px; border-radius: 50%; }
-    .stars-bright { width: 2px; height: 2px; animation: twinkle 7s ease-in-out infinite alternate; }
-    .stars-gold { width: 2px; height: 2px; animation: twinkle 11s ease-in-out infinite alternate-reverse; }
-    @keyframes twinkle { from { opacity: 1; } to { opacity: 0.45; } }
-    @media (prefers-reduced-motion: reduce) { .stars { animation: none; } }
-
-    /* Let the sky show through the header and footer on this page. */
-    :global(html[data-theme='auto']:has(.night-sky) .site-header),
-    :global(html[data-theme='auto']:has(.night-sky) .site-footer) {
-      background: rgba(7, 11, 31, 0.55);
-      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-      border-color: rgba(224, 184, 79, 0.16);
-    }
-  }
-
   .front { max-width: 980px; margin: 40px auto 0; padding-inline: 16px; }
   @media (min-width: 900px) { .front { margin-top: 80px; } }
 

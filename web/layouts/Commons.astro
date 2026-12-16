@@ -2,8 +2,10 @@
 // Shared frame for the Setsuna Commons pages (/commons, /commons/research,
 // /commons/about): width, type and the pieces the pages share. Moving
 // between them is the header's Commons row (components/Navbar.astro).
-// Follows the visitor's light or dark setting.
+// Follows the visitor's light or dark setting, under a sunrise or a night
+// sky (components/Sky.astro).
 import Base from './Base.astro';
+import Sky from '../components/Sky.astro';
 import { commons } from '../data/site';
 
 interface Props {
@@ -13,6 +15,7 @@ interface Props {
 const { title } = Astro.props;
 ---
 <Base title={title ? `${title} · ${commons.name}` : commons.name} comments={false} theme="auto">
+  <Sky />
   <div class="commons ui">
     <main class="commons-main">
       <slot />
