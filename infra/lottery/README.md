@@ -230,8 +230,11 @@ After the first apply:
 - **Custom MAIL FROM** `mail.setsunaya.com` (an MX and an SPF TXT record):
   SPF then matches the From domain, and Gmail stops showing "via
   amazonses.com".
-- **DMARC** `_dmarc.setsunaya.com`, `p=none`: tells mail providers both
-  checks should pass, and never blocks anything. It's in this stack because
+- **DMARC** `_dmarc.setsunaya.com`, `p=quarantine`: tells mail providers to
+  send mail that claims to be from setsunaya.com but fails both checks to
+  spam, so others can't pass themselves off as the domain. Everything sent
+  through SES (these emails and the hello@ forwards) passes. Anything new that
+  sends as setsunaya.com has to go through SES too. It's in this stack because
   this is the only thing sending as setsunaya.com; `infra/site` owns the
   zone but has no `_dmarc` record. Move it to `infra/site` if anything else
   starts sending mail from the domain.

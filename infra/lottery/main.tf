@@ -91,15 +91,20 @@ resource "aws_route53_record" "mail_from_spf" {
 # DMARC for the whole domain. It lives here, not in infra/site (which owns
 # the zone), because this stack is the only thing that sends mail from the
 # domain; infra/site has no _dmarc record, so the two don't overlap. Move it
-# there if anything else starts sending as setsunaya.com. p=none only
-# reports, it never blocks. A DNS record is public, so dmarc_rua should be
-# an address meant for reports, never a personal one.
+# there if anything else starts sending as setsunaya.com.
+# p=quarantine: mail that claims to be from setsunaya.com but fails both
+# DKIM and SPF (someone else's server pretending to be us) goes to spam.
+# Everything we send is signed by SES's DKIM for this domain, including the
+# hello@ forwards (infra/mail rewrites From to hello@setsunaya.com), so our
+# own mail still passes. Anything new that sends as the domain must go
+# through SES too, or it lands in spam. A DNS record is public, so dmarc_rua
+# should be an address meant for reports, never a personal one.
 resource "aws_route53_record" "dmarc" {
   zone_id = data.aws_route53_zone.site.zone_id
   name    = "_dmarc.${var.domain}"
   type    = "TXT"
   ttl     = 1800
-  records = [var.dmarc_rua == "" ? "v=DMARC1; p=none" : "v=DMARC1; p=none; rua=mailto:${var.dmarc_rua}"]
+  records = [var.dmarc_rua == "" ? "v=DMARC1; p=quarantine" : "v=DMARC1; p=quarantine; rua=mailto:${var.dmarc_rua}"]
 }
 
 # Recipients are never Terraform resources. An SES email identity's ID is the
