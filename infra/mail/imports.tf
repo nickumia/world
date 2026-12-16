@@ -17,9 +17,18 @@ import {
 }
 
 import {
-  for_each = { for i in range(3) : tostring(i) => local.dkim_tokens[i] }
-  to       = aws_route53_record.dkim[tonumber(each.key)]
-  id       = "${local.zone}_${each.value}._domainkey.${var.domain}_CNAME"
+  to = aws_route53_record.dkim[0]
+  id = "${local.zone}_${local.dkim_tokens[0]}._domainkey.${var.domain}_CNAME"
+}
+
+import {
+  to = aws_route53_record.dkim[1]
+  id = "${local.zone}_${local.dkim_tokens[1]}._domainkey.${var.domain}_CNAME"
+}
+
+import {
+  to = aws_route53_record.dkim[2]
+  id = "${local.zone}_${local.dkim_tokens[2]}._domainkey.${var.domain}_CNAME"
 }
 
 import {
