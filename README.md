@@ -56,11 +56,11 @@ order: 458              # home list position: 1 = oldest; use the newest post's 
 <p>Post body as plain HTML.</p>
 ```
 
-It shows up at `/<slug>` and in the Journal page (`/journal`) "Explore More" list. The tab
+It shows up at `/<slug>` and in the Notebook page (`/notebook`) "Explore More" list. The tab
 title is `My Post ✨ | Setsuna`. Its utterances comment thread is keyed on
 the URL path (`[/<slug>]`), so renaming or moving the file starts a new thread;
 set `comments_key:` to the old issue's title to keep one. Featured
-tiles on the Journal page live in `web/data/featured.ts`.
+tiles on the Notebook page live in `web/data/featured.ts`.
 
 ### Site sections
 
@@ -71,7 +71,7 @@ email live in `web/data/site.ts`.
 - **Setsuna Commons** (`/commons`, `/commons/research`, `/commons/about`):
   the open research side, framed by `web/layouts/Commons.astro`. Add each
   released interview to `episodes` in `web/pages/commons/research.astro`.
-- **Journal** (`/journal`): the personal side, posts and travel (the old home
+- **Notebook** (`/notebook`): the personal side, posts and travel (the old home
   page). Rename it with `personal` in `web/data/site.ts` and the page file.
 
 Bootstrap-style carousels (`class="carousel"` + `data-bs-slide`) work

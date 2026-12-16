@@ -1,7 +1,7 @@
 ---
 // Home page: Setsuna's front door. Served as both / and /index.
 // Points people to the two sides of the site: Setsuna Commons (the open
-// research) and the personal journal. Wording lives in data/site.ts.
+// research) and the personal notebook. Wording lives in data/site.ts.
 import Base from '../layouts/Base.astro';
 import { site, commons, personal } from '../data/site';
 
@@ -20,6 +20,7 @@ const paths = [
     <section class="front-paths" aria-label="Where to start">
       {paths.map((p) => (
         <a class="front-path" href={p.link}>
+          <span class="front-knob" aria-hidden="true"></span>
           <h2>{p.name}</h2>
           <p>{p.blurb}</p>
           <span class="front-cta">{p.cta} →</span>
@@ -44,21 +45,37 @@ const paths = [
   }
   .front-mission { font-size: 1.2rem; line-height: 1.6; color: var(--text); margin: 0; }
 
-  .front-paths { display: grid; gap: 20px; grid-template-columns: 1fr; }
+  /* Each path is drawn as an arched doorway: warm wood tones, a small
+     brass knob, and a glow of light that spills out on hover, as if the
+     door were opening onto another world. */
+  .front-paths { display: grid; gap: 28px; grid-template-columns: 1fr; max-width: 760px; margin-inline: auto; }
   @media (min-width: 700px) { .front-paths { grid-template-columns: 1fr 1fr; } }
   .front-path {
-    display: flex; flex-direction: column; padding: 28px;
-    border: 1px solid var(--divider); border-radius: 12px; background: #fff;
-    color: var(--text); text-decoration: none;
-    transition: border-color 200ms, box-shadow 200ms, transform 200ms;
+    position: relative; display: flex; flex-direction: column; justify-content: flex-end;
+    min-height: 320px; padding: 96px 32px 32px; overflow: hidden;
+    border: 2px solid var(--primary); border-radius: 999px 999px 14px 14px / 220px 220px 14px 14px;
+    background:
+      radial-gradient(ellipse at 50% 100%, rgba(255, 227, 150, 0) 0%, rgba(255, 227, 150, 0) 70%),
+      linear-gradient(180deg, #fbf7ef 0%, #f4ecdd 100%);
+    color: var(--text); text-decoration: none; text-align: center;
+    box-shadow: inset 0 0 0 8px #fff, inset 0 0 0 9px rgba(199, 169, 123, 0.35);
+    transition: transform 250ms, box-shadow 250ms, background 400ms;
   }
-  .front-path:hover {
-    border-color: var(--primary-light); transform: translateY(-3px);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+  .front-path:hover, .front-path:focus-visible {
+    transform: translateY(-4px);
+    background:
+      radial-gradient(ellipse at 50% 100%, rgba(255, 227, 150, 0.75) 0%, rgba(255, 227, 150, 0) 70%),
+      linear-gradient(180deg, #fffaf0 0%, #fdf1d6 100%);
+    box-shadow: inset 0 0 0 8px #fff, inset 0 0 0 9px rgba(199, 169, 123, 0.6), 0 10px 28px rgba(199, 169, 123, 0.35);
   }
-  .front-path h2 { font-size: 1.5rem; font-weight: 700; margin-bottom: 10px; }
-  .front-path p { color: var(--text-secondary); flex-grow: 1; }
-  .front-cta { color: var(--primary); font-weight: 600; }
+  .front-knob {
+    position: absolute; top: 55%; right: 30px; width: 12px; height: 12px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #ffe7a8, var(--primary) 60%, #9c7f52);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+  .front-path h2 { font-size: 1.6rem; font-weight: 700; margin-bottom: 10px; color: #6f5631; }
+  .front-path p { color: var(--text-secondary); }
+  .front-cta { color: var(--primary); font-weight: 700; }
 
   .front-note { text-align: center; margin-top: 40px; color: var(--text-secondary); }
   .front-note a { color: var(--primary); font-weight: 600; margin-left: 4px; }

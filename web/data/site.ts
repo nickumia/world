@@ -13,10 +13,10 @@ export const site = {
 
 // The personal side of the site: the old home page (travel tiles, posts).
 // Change `name` and `link` here to rename it; `link` is also its page file
-// (web/pages/journal.astro -> /journal).
+// (web/pages/notebook.astro -> /notebook).
 export const personal = {
-  name: 'Journal',
-  link: '/journal',
+  name: 'Notebook',
+  link: '/notebook',
   blurb: 'Writing, travel and notes from nickumia: the road trip, trips abroad, ideas and resources.',
 };
 
