@@ -54,6 +54,7 @@ const items = (plan.items || []).map((raw, n) => {
     notes: (raw.notes ?? '').trim(), archived: !!raw.archived,
   };
   if (typeof it.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(it.id)) fail(where, 'id must be lowercase letters, digits and dashes');
+  else if (/^(my|fdc)-/.test(it.id)) fail(where, 'ids starting my- or fdc- are for people\'s own and USDA foods');
   else if (ids.has(it.id)) fail(where, 'duplicate id');
   ids.add(it.id);
   if (typeof it.name !== 'string' || !it.name.trim() || it.name.length > 80) fail(where, 'name is required (max 80 chars)');

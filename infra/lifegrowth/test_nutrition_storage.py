@@ -186,7 +186,7 @@ class StorageTest(Base):
         self.log(SAM)
         code, data = self.get(SAM, export=True)
         self.assertEqual(code, 200)
-        self.assertEqual(set(data), {'version', 'days', 'profile', 'settings', 'metadata'})
+        self.assertEqual(set(data), {'version', 'days', 'profile', 'settings', 'foods', 'metadata'})
         self.assertNotIn('items', data)
 
     def test_delete_needs_confirmation_and_resets(self):
@@ -449,6 +449,168 @@ class MigrationTest(Base):
         self.assertEqual(v['targets']['oxalate_mg']['max'], 50)
         _, v = self.get(SAM)
         self.assertNotIn('oxalate_mg', v['targets'])
+
+
+class FoodsTest(Base):
+    """Favorites and each person's own foods (#191)."""
+    APPLE = {'name': 'Apples, raw, with skin', 'unit': 'medium', 'default_servings': 1, 'section': 'Fruits',
+             'serving': '1 medium = 182 g', 'nutrients': {'calcium_mg': 11, 'fiber_g': 4.4}, 'unknown': ['oxalate_mg']}
+
+    def setUp(self):
+        super().setUp()
+        k = dict(KNOWLEDGE, items=KNOWLEDGE['items'] + [{'id': 'old', 'name': 'Old', 'unit': 'x', 'nutrients': {}, 'archived': True}])
+        self.s3.objects[lf.KNOWLEDGE_FILE] = json.dumps(k).encode()
+
+    def put(self, user, doc):
+        self.s3.objects[lf.user_doc_key(user)] = json.dumps(doc).encode()
+
+    def ok(self, user, body):
+        r = self.post(user, body)
+        self.assertEqual(r['statusCode'], 200, r['body'])
+        return json.loads(r['body'])
+
+    def bad(self, user, body):
+        puts = len(self.s3.puts)
+        r = self.post(user, body)
+        self.assertEqual(r['statusCode'], 400, r['body'])
+        self.assertEqual(len(self.s3.puts), puts)   # nothing saved
+        return json.loads(r['body'])['error']
+
+    def saved_foods(self, user):
+        return self.s3.doc(lf.user_doc_key(user))['foods']
+
+    # -- favorites
+    def test_file_from_before_favorites_lists_every_shared_food(self):
+        self.put(OWNER, {'version': 4, 'days': {}, 'profile': {}, 'settings': {}})
+        _, v = self.get(OWNER)
+        self.assertEqual(v['favorites'], ['tofu', 'milk'])     # archived ones aren't listed
+        self.assertNotIn('own', v['items'][0])
+
+    def test_new_person_starts_with_no_favorites(self):
+        _, v = self.get(SAM)
+        self.assertEqual(v['favorites'], [])
+        self.assertEqual([i['id'] for i in v['items']], ['tofu', 'milk', 'old'])   # still searchable
+
+    def test_first_change_saves_the_whole_list(self):
+        self.put(OWNER, {'version': 4, 'days': {}, 'profile': {}, 'settings': {}})
+        v = self.ok(OWNER, {'action': 'favorite', 'item_id': 'tofu', 'on': False})
+        self.assertEqual(v['favorites'], ['milk'])
+        self.assertEqual(self.saved_foods(OWNER)['favorites'], ['milk'])
+        v = self.ok(OWNER, {'action': 'favorite', 'item_id': 'tofu', 'on': True})
+        self.assertEqual(v['favorites'], ['milk', 'tofu'])    # added at the end
+        v = self.ok(OWNER, {'action': 'favorite', 'item_id': 'tofu', 'on': True})
+        self.assertEqual(v['favorites'], ['milk', 'tofu'])    # no duplicates
+
+    def test_favorite_needs_a_real_food(self):
+        self.bad(SAM, {'action': 'favorite', 'item_id': 'nope', 'on': True})
+        self.bad(SAM, {'action': 'favorite', 'item_id': 'tofu', 'on': 'yes'})
+        self.bad(SAM, {'action': 'favorite', 'item_id': 'fdc-171688', 'on': True})          # catalog food without its record
+        self.bad(SAM, {'action': 'favorite', 'item_id': 'fdc-1x', 'on': True, 'food': self.APPLE})
+
+    def test_catalog_food_is_copied_in_when_favorited(self):
+        v = self.ok(SAM, {'action': 'favorite', 'item_id': 'fdc-171688', 'on': True, 'food': dict(self.APPLE, source='fdc:999')})
+        self.assertEqual(v['favorites'], ['fdc-171688'])
+        apple = next(i for i in v['items'] if i['id'] == 'fdc-171688')
+        self.assertTrue(apple['own'])
+        self.assertEqual(apple['source'], 'fdc:171688')        # from the id, not from the page
+        self.assertEqual(apple['unknown'], ['oxalate_mg'])
+        self.assertEqual(apple['nutrients'], {'calcium_mg': 11, 'fiber_g': 4.4})
+        v = self.ok(SAM, {'action': 'favorite', 'item_id': 'fdc-171688', 'on': False})
+        self.assertEqual(v['favorites'], [])
+        self.assertIn('fdc-171688', self.saved_foods(SAM)['custom'])   # still yours (its edits stay)
+
+    # -- logging
+    def test_logging_a_catalog_food_copies_it_without_favoriting(self):
+        v = self.ok(SAM, {'action': 'log', 'date': '2026-12-10', 'item_id': 'fdc-171688', 'servings': 1, 'food': self.APPLE})
+        e = v['days']['2026-12-10']['entries']['fdc-171688']
+        self.assertEqual((e['name'], e['unit'], e['per']), ('Apples, raw, with skin', 'medium', {'calcium_mg': 11, 'fiber_g': 4.4}))
+        self.assertEqual(v['favorites'], [])
+        v = self.ok(SAM, {'action': 'log', 'date': '2026-12-10', 'item_id': 'fdc-171688', 'servings': 2})   # now it's known
+        self.assertEqual(v['days']['2026-12-10']['entries']['fdc-171688']['servings'], 2)
+
+    def test_past_meal_with_own_and_catalog_foods(self):
+        mine = self.ok(SAM, {'action': 'save_food', 'food': {'name': 'Dhal puri', 'unit': 'piece', 'nutrients': {'protein_g': 8}}})
+        my_id = mine['favorites'][0]
+        v = self.ok(SAM, {'action': 'log_meal', 'date': '2026-12-10', 'at': '2026-12-10T13:00:00Z',
+                          'items': [{'item_id': my_id, 'servings': 2}, {'item_id': 'fdc-171688', 'servings': 1, 'food': self.APPLE}]})
+        e = v['days']['2026-12-10']['entries']
+        self.assertEqual(e[my_id]['per'], {'protein_g': 8})
+        self.assertEqual(e['fdc-171688']['events'], [{'at': '2026-12-10T13:00:00Z', 'servings': 1}])
+
+    def test_someone_elses_food_is_unknown(self):
+        mine = self.ok(SAM, {'action': 'save_food', 'food': {'name': 'Secret snack', 'unit': 'bar'}})
+        my_id = mine['favorites'][0]
+        self.bad(OWNER, {'action': 'log', 'date': '2026-12-10', 'item_id': my_id, 'servings': 1})
+        self.bad(OWNER, {'action': 'delete_food', 'item_id': my_id})
+        self.assertNotIn(my_id, [i['id'] for i in self.get(OWNER)[1]['items']])
+
+    # -- own foods
+    def test_new_food_goes_on_today_and_edits_keep_history(self):
+        v = self.ok(SAM, {'action': 'save_food', 'food': {'name': 'Yellow-pea pasta!', 'unit': 'cup', 'default_servings': 1.5,
+                                                          'section': 'Carbs', 'nutrients': {'protein_g': 12, 'fiber_g': 5}}})
+        food_id = v['favorites'][0]
+        self.assertRegex(food_id, r'^my-yellow-pea-pasta-[0-9a-f]{6}$')
+        item = next(i for i in v['items'] if i['id'] == food_id)
+        self.assertEqual((item['unit'], item['default_servings'], item['section'], item['kind']), ('cup', 1.5, 'Carbs', 'food'))
+        self.ok(SAM, {'action': 'log', 'date': '2026-12-10', 'item_id': food_id, 'servings': 1.5})
+        v = self.ok(SAM, {'action': 'save_food', 'food': {'id': food_id, 'name': 'Pea pasta', 'unit': 'cup', 'nutrients': {'protein_g': 14}}})
+        item = next(i for i in v['items'] if i['id'] == food_id)
+        self.assertEqual((item['name'], item['nutrients']), ('Pea pasta', {'protein_g': 14}))
+        logged = v['days']['2026-12-10']['entries'][food_id]
+        self.assertEqual((logged['name'], logged['per']), ('Yellow-pea pasta!', {'protein_g': 12, 'fiber_g': 5}))   # as logged
+        self.assertEqual(v['favorites'], [food_id])           # an edit doesn't add it twice
+
+    def test_delete_food_keeps_logged_days(self):
+        v = self.ok(SAM, {'action': 'save_food', 'food': {'name': 'Popcorn', 'unit': 'cup', 'nutrients': {'fiber_g': 1}}})
+        food_id = v['favorites'][0]
+        self.ok(SAM, {'action': 'log', 'date': '2026-12-10', 'item_id': food_id, 'servings': 2})
+        v = self.ok(SAM, {'action': 'delete_food', 'item_id': food_id})
+        self.assertEqual(v['favorites'], [])
+        self.assertNotIn(food_id, [i['id'] for i in v['items']])
+        self.assertEqual(v['days']['2026-12-10']['entries'][food_id]['servings'], 2)
+        self.bad(SAM, {'action': 'delete_food', 'item_id': food_id})
+
+    def test_shared_foods_cant_be_edited_or_deleted(self):
+        self.bad(SAM, {'action': 'save_food', 'food': {'id': 'tofu', 'name': 'Tofu'}})
+        self.bad(SAM, {'action': 'save_food', 'food': {'id': 'my-not-there-000000', 'name': 'X'}})
+        self.bad(SAM, {'action': 'delete_food', 'item_id': 'tofu'})
+
+    def test_bad_foods_are_refused(self):
+        for food in (None, 'Tofu', {}, {'name': ' '}, {'name': 'x' * 81}, {'name': 'X', 'unit': 'u' * 31},
+                     {'name': 'X', 'default_servings': 0}, {'name': 'X', 'default_servings': 51},
+                     {'name': 'X', 'nutrients': {'vitamin_z': 1}}, {'name': 'X', 'nutrients': {'protein_g': -1}},
+                     {'name': 'X', 'nutrients': {'protein_g': '5'}}, {'name': 'X', 'nutrients': []},
+                     {'name': 'X', 'nutrients': {'sugar_g': 1, 'added_sugar_g': 2}},
+                     {'name': 'X', 'nutrients': {'oxalate_mg': 10, 'oxalate_max_mg': 5}},
+                     {'name': 'X', 'unknown': ['nope']}, {'name': 'X', 'color': 'red'}):
+            self.bad(SAM, {'action': 'save_food', 'food': food})
+
+    def test_a_value_makes_an_unknown_nutrient_known(self):
+        self.ok(SAM, {'action': 'favorite', 'item_id': 'fdc-171688', 'on': True, 'food': self.APPLE})
+        v = self.ok(SAM, {'action': 'save_food', 'food': dict(self.APPLE, id='fdc-171688', nutrients={'oxalate_mg': 1})})
+        apple = next(i for i in v['items'] if i['id'] == 'fdc-171688')
+        self.assertNotIn('unknown', apple)
+        self.assertEqual(apple['source'], 'fdc:171688')        # kept through edits
+
+    def test_caps(self):
+        with mock.patch.object(lf, 'MAX_OWN_FOODS', 2), mock.patch.object(lf, 'MAX_FAVORITES', 3):
+            self.ok(SAM, {'action': 'save_food', 'food': {'name': 'A'}})
+            self.ok(SAM, {'action': 'save_food', 'food': {'name': 'B'}})
+            self.assertIn('At most 2', self.bad(SAM, {'action': 'save_food', 'food': {'name': 'C'}}))
+            self.ok(SAM, {'action': 'favorite', 'item_id': 'tofu', 'on': True})
+            self.assertIn('At most 3', self.bad(SAM, {'action': 'favorite', 'item_id': 'milk', 'on': True}))
+
+    def test_malformed_foods_in_a_file_are_dropped(self):
+        self.put(SAM, {'version': 5, 'days': {}, 'profile': {}, 'settings': {},
+                       'foods': {'favorites': ['tofu', 7, 'tofu', 'gone'], 'custom': {'my-ok-1': {'name': 'Ok'}, 'bad id': {'name': 'X'}, 'my-x-2': 'nope'}}})
+        _, v = self.get(SAM)
+        self.assertEqual(v['favorites'], ['tofu'])
+        self.assertEqual([i['id'] for i in v['items'] if i.get('own')], ['my-ok-1'])
+
+    def test_delete_all_data_clears_foods(self):
+        self.ok(SAM, {'action': 'save_food', 'food': {'name': 'A'}})
+        self.ok(SAM, {'action': 'delete_all_data', 'confirm': 'delete'})
+        self.assertEqual(self.saved_foods(SAM), {'favorites': [], 'custom': {}})
 
 
 if __name__ == '__main__':

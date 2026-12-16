@@ -2,6 +2,7 @@ import hashlib
 import json
 import boto3
 import os
+import secrets
 import time
 import urllib.error
 import urllib.parse
@@ -399,7 +400,7 @@ def get_knowledge():
 
 
 # Each person's log is its own object, keyed by their Google account ID:
-#   users/<sub>/nutrition.json   {version, days, profile, settings, metadata}
+#   users/<sub>/nutrition.json   {version, days, profile, settings, foods, metadata}
 # Nothing from the request picks the key, so nobody can name someone else's
 # file. The pre-#186 single file (NUTRITION_FILE) is copied to the owner's
 # object the first time an owner opens /nutrition, and left as it was.
@@ -420,7 +421,7 @@ USER_KEY_RE = re.compile(r'^[A-Za-z0-9_-]{1,128}$')
 SAVE_ATTEMPTS = 3   # the first try + 2 retries
 TARGET_BOUNDS = ('min', 'max', 'min_per_lb', 'max_per_lb')
 ABS_BOUNDS, PER_LB_BOUNDS = ('min', 'max'), ('min_per_lb', 'max_per_lb')
-DOC_VERSION = 4
+DOC_VERSION = 5
 
 
 class SaveConflict(Exception):
@@ -435,8 +436,9 @@ def user_doc_key(user):
 
 
 def _blank_doc(user):
+    # New people start with no favorites: they search and star what they eat.
     return {'version': DOC_VERSION, 'days': {}, 'profile': {}, 'settings': {'targets': {}, 'modules': {}, 'tracking': {}, 'ui': {}},
-            'metadata': {'created_at': utcnow().isoformat()}}
+            'foods': {'favorites': [], 'custom': {}}, 'metadata': {'created_at': utcnow().isoformat()}}
 
 
 def _dict(v):
@@ -464,6 +466,7 @@ def _normalize(doc, user):
             'tracking': {k: v for k, v in _dict(settings.get('tracking')).items() if isinstance(v, bool)},
             'ui': _clean_ui(settings.get('ui')),
         },
+        'foods': _read_foods(doc.get('foods')),
         'metadata': _dict(doc.get('metadata')),
     }
     preset = settings.get('preset')
@@ -471,6 +474,145 @@ def _normalize(doc, user):
         out['settings']['preset'] = {'base': preset.get('base') if isinstance(preset.get('base'), str) else None,
                                      'goals': [g for g in preset.get('goals') or [] if isinstance(g, str)]}
     return out
+
+
+# ---- Foods (#191): each person's favorites and own foods
+# foods: {favorites: [item ids] | None, custom: {id: food}}
+#   favorites  what Today lists to tap; search finds everything else. None =
+#              never changed: every shared (plan.yaml) food that isn't
+#              archived, which is what Today listed before favorites, so files
+#              from before #191 look the same. The first change saves the list.
+#   custom     the person's own foods: made on My Plan (my-...), or copied
+#              from the USDA catalog the first time one is favorited or
+#              logged (fdc-<FDC id>; the page sends the record, the lambda
+#              never reads the catalog). Editing or deleting one leaves logged
+#              days as they were: entries keep the values they were logged with.
+CUSTOM_ID_RE = re.compile(r'^my-[a-z0-9-]{1,60}$')
+CATALOG_ID_RE = re.compile(r'^fdc-(\d{1,10})$')
+MAX_OWN_FOODS = 500
+MAX_FAVORITES = 500
+FOOD_KEYS = ('id', 'name', 'unit', 'default_servings', 'section', 'serving', 'tip', 'notes', 'nutrients', 'unknown', 'source')
+# Refinements a food can carry besides the trackable nutrients (see plan.yaml).
+FOOD_EXTRA_NUTRIENTS = ('oxalate_max_mg', 'added_sugar_g')
+OWN_ORDER = 100000   # own foods list after the shared ones within a section
+
+
+def _own_id(food_id):
+    return isinstance(food_id, str) and bool(CUSTOM_ID_RE.match(food_id) or CATALOG_ID_RE.match(food_id))
+
+
+def _read_foods(foods):
+    """The foods part of a saved file; malformed pieces are dropped."""
+    foods = _dict(foods)
+    fav = foods.get('favorites')
+    favorites = list(dict.fromkeys(f for f in fav if isinstance(f, str)))[:MAX_FAVORITES] if isinstance(fav, list) else None
+    custom = {k: v for k, v in _dict(foods.get('custom')).items() if _own_id(k) and isinstance(v, dict) and isinstance(v.get('name'), str)}
+    return {'favorites': favorites, 'custom': custom}
+
+
+def _clean_food(knowledge, raw, food_id):
+    """A person's own food, checked like plan.yaml's items. Raises ValueError."""
+    if not isinstance(raw, dict):
+        raise ValueError('food must be an object')
+    for k in raw:
+        if k not in FOOD_KEYS:
+            raise ValueError(f'Unknown food field: {k}')
+    name = _text(raw.get('name'), 'name', 80)
+    if not name:
+        raise ValueError('A food needs a name')
+    out = {'name': name, 'unit': _text(raw.get('unit'), 'unit', 30),
+           'default_servings': _num(raw.get('default_servings', 1), 'default_servings', 0.01, 50),
+           'section': _text(raw.get('section'), 'section', 30), 'serving': _text(raw.get('serving'), 'serving', 80),
+           'tip': _text(raw.get('tip'), 'tip', 120), 'notes': _text(raw.get('notes'), 'notes', 4000)}
+    allowed = list(knowledge['trackable']) + list(FOOD_EXTRA_NUTRIENTS)
+    nutrients = raw.get('nutrients')
+    nutrients = {} if nutrients is None else nutrients
+    if not isinstance(nutrients, dict):
+        raise ValueError('nutrients must be an object')
+    out['nutrients'] = {}
+    for k, v in nutrients.items():
+        if k not in allowed:
+            raise ValueError(f'Unknown nutrient: {k}')
+        if v is not None:
+            out['nutrients'][k] = _num(v, k, 0, 100000)
+    n = out['nutrients']
+    if n.get('added_sugar_g', 0) > n.get('sugar_g', 0):
+        raise ValueError('added sugar can\'t be more than sugar')
+    if 'oxalate_max_mg' in n and n['oxalate_max_mg'] < n.get('oxalate_mg', 0):
+        raise ValueError('worst-case oxalate can\'t be below oxalate')
+    # Nutrients the source has no number for (USDA has no oxalate): shown as
+    # unknown, not as 0. A value given for one makes it known.
+    unknown = raw.get('unknown')
+    unknown = [] if unknown is None else unknown
+    if not isinstance(unknown, list) or any(k not in allowed for k in unknown):
+        raise ValueError('unknown must list nutrients')
+    unknown = [k for k in dict.fromkeys(unknown) if k not in n]
+    if unknown:
+        out['unknown'] = unknown
+    m = CATALOG_ID_RE.match(food_id or '')
+    if m:
+        out['source'] = f'fdc:{m.group(1)}'
+    return out
+
+
+def _own_item(food_id, food):
+    """An own food in the shape of a plan.yaml item (what the page and logging use)."""
+    return {'id': food_id, 'name': food['name'], 'kind': 'food', 'unit': food.get('unit', ''),
+            'default_servings': food.get('default_servings', 1), 'section': food.get('section', ''), 'order': OWN_ORDER,
+            'nutrients': dict(_dict(food.get('nutrients'))), 'serving': food.get('serving', ''), 'tip': food.get('tip', ''),
+            'notes': food.get('notes', ''), 'archived': False, 'own': True,
+            **({'unknown': food['unknown']} if food.get('unknown') else {}), **({'source': food['source']} if food.get('source') else {})}
+
+
+def _add_own(doc, food_id, food):
+    custom = doc['foods']['custom']
+    if food_id not in custom and len(custom) >= MAX_OWN_FOODS:
+        raise ValueError(f'At most {MAX_OWN_FOODS} foods of your own; delete some on My Plan first')
+    custom[food_id] = food
+
+
+def _food_item(knowledge, doc, item_id, food=None):
+    """A shared (plan.yaml) item or one of the person's own. A USDA catalog food
+    that isn't theirs yet is copied in from `food` (the record the page sent)."""
+    if not isinstance(item_id, str):
+        raise ValueError('Unknown item')
+    item = next((i for i in knowledge['items'] if i['id'] == item_id), None)
+    if item:
+        return item
+    own = doc['foods']['custom'].get(item_id)
+    if own:
+        return _own_item(item_id, own)
+    if CATALOG_ID_RE.match(item_id) and food is not None:
+        clean = _clean_food(knowledge, food, item_id)
+        _add_own(doc, item_id, clean)
+        return _own_item(item_id, clean)
+    raise ValueError('Unknown item')
+
+
+def _favorites(knowledge, doc):
+    """The person's favorites that still exist, in their order."""
+    shared = [i['id'] for i in knowledge['items'] if not i.get('archived')]
+    fav = doc['foods']['favorites']
+    if fav is None:
+        return shared
+    known = set(shared) | set(doc['foods']['custom'])
+    return [f for f in fav if f in known]
+
+
+def _set_favorite(knowledge, doc, item_id, on):
+    fav = _favorites(knowledge, doc)
+    if on and item_id not in fav:
+        if len(fav) >= MAX_FAVORITES:
+            raise ValueError(f'At most {MAX_FAVORITES} favorites')
+        fav.append(item_id)
+    elif not on:
+        fav = [f for f in fav if f != item_id]
+    doc['foods']['favorites'] = fav
+
+
+def _new_food_id(name):
+    slug = re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')[:40].strip('-') or 'food'
+    return f'my-{slug}-{secrets.token_hex(3)}'
 
 
 NUTRIENT_KEY_RE = re.compile(r'^[a-z0-9_]{1,40}$')
@@ -708,13 +850,6 @@ def _eaten_at(value, date):
 MAX_MEAL_ITEMS = 30
 
 
-def _knowledge_item(knowledge, item_id):
-    item = next((i for i in knowledge['items'] if i['id'] == item_id), None)
-    if not item:
-        raise ValueError('Unknown item')
-    return item
-
-
 def _set_servings(doc, date, item, servings, at):
     """Set a day's servings of one item; the change is recorded as an event at `at`."""
     day = doc['days'].setdefault(date, {'entries': {}, 'note': ''})
@@ -790,8 +925,8 @@ def apply_nutrition_action(doc, knowledge, body):
 
     if action == 'log':
         date = _date(body.get('date'))
-        item = _knowledge_item(knowledge, body.get('item_id'))
         servings = _num(body.get('servings'), 'servings', 0, 50)
+        item = _food_item(knowledge, doc, body.get('item_id'), body.get('food'))
         _set_servings(doc, date, item, servings, _eaten_at(body.get('at'), date))
 
     elif action == 'log_meal':
@@ -808,7 +943,7 @@ def apply_nutrition_action(doc, knowledge, body):
         for it in items:
             if not isinstance(it, dict):
                 raise ValueError('each item must be an object')
-            item = _knowledge_item(knowledge, it.get('item_id'))
+            item = _food_item(knowledge, doc, it.get('item_id'), it.get('food'))
             adds[item['id']] = (item, adds.get(item['id'], (item, 0))[1] + _num(it.get('servings'), 'servings', 0.01, 50))
         entries = doc['days'].get(date, {}).get('entries', {})
         totals = [(item, round((entries.get(item['id'], {}).get('servings') or 0) + add, 4)) for item, add in adds.values()]
@@ -825,6 +960,39 @@ def apply_nutrition_action(doc, knowledge, body):
         day['note'] = note
         if not day['entries'] and not note:
             del doc['days'][date]
+
+    elif action == 'favorite':
+        # on: true lists it on Today; a catalog food is copied in first (food).
+        on, item_id = body.get('on'), body.get('item_id')
+        if not isinstance(on, bool):
+            raise ValueError('on must be true or false')
+        if on:
+            item_id = _food_item(knowledge, doc, item_id, body.get('food'))['id']
+        _set_favorite(knowledge, doc, item_id, on)
+
+    elif action == 'save_food':
+        # A new food (no id) of the person's own, which goes on Today, or an
+        # edit of one they have. Shared (plan.yaml) foods can't be edited.
+        food = body.get('food')
+        food_id = food.get('id') if isinstance(food, dict) else None
+        if food_id in (None, ''):
+            clean = _clean_food(knowledge, food, None)
+            food_id = _new_food_id(clean['name'])
+            _add_own(doc, food_id, clean)
+            _set_favorite(knowledge, doc, food_id, True)
+        elif food_id in doc['foods']['custom']:
+            doc['foods']['custom'][food_id] = _clean_food(knowledge, food, food_id)
+        else:
+            raise ValueError('Only your own foods can be edited')
+
+    elif action == 'delete_food':
+        # Logged days keep it (entries carry its name and values).
+        food_id = body.get('item_id')
+        if food_id not in doc['foods']['custom']:
+            raise ValueError('Only your own foods can be deleted')
+        del doc['foods']['custom'][food_id]
+        if doc['foods']['favorites'] is not None:
+            doc['foods']['favorites'] = [f for f in doc['foods']['favorites'] if f != food_id]
 
     elif action == 'save_profile':
         # Only the fields sent are changed.
@@ -895,19 +1063,19 @@ def nutrition_notes(doc, knowledge, user):
     return out
 
 
-def _items_for(knowledge, user):
-    # Each food's long notes are the owner's own (who it's for, what was
-    # tried); everyone else gets the short serving and tip lines.
-    if user['role'] == 'owner':
-        return knowledge['items']
-    return [{k: v for k, v in item.items() if k != 'notes'} for item in knowledge['items']]
+def _items_for(knowledge, doc, user):
+    # Each shared food's long notes are the owner's own (who it's for, what
+    # was tried); everyone else gets the short serving and tip lines. Then the
+    # person's own foods (own: true).
+    shared = knowledge['items'] if user['role'] == 'owner' else [{k: v for k, v in item.items() if k != 'notes'} for item in knowledge['items']]
+    return shared + [_own_item(k, v) for k, v in doc['foods']['custom'].items()]
 
 
 def nutrition_response(doc, knowledge, user):
     # Notes are their own request (/nutrition-notes, ?notes=1).
     eff = effective_settings(knowledge, doc)
     s = doc['settings']
-    return {'items': _items_for(knowledge, user), 'targets': eff['targets'], 'preset_targets': eff['preset_targets'],
+    return {'items': _items_for(knowledge, doc, user), 'favorites': _favorites(knowledge, doc), 'targets': eff['targets'], 'preset_targets': eff['preset_targets'],
             'tracked': eff['tracked'], 'trackable': knowledge['trackable'], 'untracked': knowledge['untracked'], 'modules': eff['modules'],
             'preset': s.get('preset'), 'own': {'targets': s['targets'], 'modules': s['modules'], 'tracking': s['tracking']},
             # what can be picked on My Plan
@@ -952,11 +1120,7 @@ def handle_nutrition(event, headers, user):
             fresh['metadata']['reset_at'] = utcnow().isoformat()
             doc = update_user_doc(user, lambda d: (d.clear(), d.update(fresh)))
             return reply(200, nutrition_response(doc, knowledge, user))
-        try:
-            apply_nutrition_action(_normalize({}, user), knowledge, body)   # validate before any write
-        except ValueError as e:
-            return reply(400, {'error': str(e)})
-        try:   # some checks need the saved data (a day's running total)
+        try:   # a bad action raises before anything is written (checks can need the saved data: own foods, a day's total)
             doc = update_user_doc(user, lambda d: apply_nutrition_action(d, knowledge, body))
         except ValueError as e:
             return reply(400, {'error': str(e)})
