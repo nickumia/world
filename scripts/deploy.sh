@@ -28,10 +28,21 @@ aws s3 sync $DRY --size-only "$DIST/static/" "s3://$BUCKET/static/"
 # 2. Other assets (css/js/svg/pdf/...): normal sync.
 aws s3 sync $DRY "$DIST/" "s3://$BUCKET/" --exclude "*.html" --exclude "static/*" --exclude "data/*"
 
-# 2b. Data files (the /nutrition USDA food catalog, ~1.2 MB, ~270 KB
-#     compressed by CloudFront): browsers keep them a day. Their names carry a
-#     version (usda-foods-v1.json), bumped when the format changes.
-aws s3 sync $DRY "$DIST/data/" "s3://$BUCKET/data/" --cache-control "max-age=86400"
+# 2b. Data files (JSON: the /nutrition USDA food catalog). Stored gzipped
+#     (1.2 MB -> ~270 KB): CloudFront doesn't compress while caching is off
+#     (Managed-CachingDisabled), and browsers unpack Content-Encoding: gzip
+#     themselves. Browsers keep them a day; names carry a version
+#     (usda-foods-v1.json), bumped when the format changes.
+if [ -d "$DIST/data" ]; then
+  find "$DIST/data" -type f -name '*.json' -print0 | while IFS= read -r -d '' file; do
+    key="${file#"$DIST"/}"
+    gzip -9 -n -c "$file" > "$file.gz"
+    aws s3 cp $DRY "$file.gz" "s3://$BUCKET/$key" --content-encoding gzip \
+      --content-type "application/json" --cache-control "max-age=86400" --only-show-errors
+    rm -f "$file.gz"
+    echo "data: /$key (gzip)"
+  done
+fi
 
 # 3. Pages: extensionless keys served as HTML.
 find "$DIST" -name '*.html' -print0 | while IFS= read -r -d '' file; do
