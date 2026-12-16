@@ -45,10 +45,12 @@ const sky = {
   }
 
   /* The site's older link hover is a green pill (styles/content.css). On these
-     pages the doors need no box, since they open on hover, and other links
-     get a soft gold instead. */
-  :global(html:has(.sky) a:hover) { background: rgba(212, 167, 44, 0.16); }
-  :global(html:has(.sky) a.door:hover) { background: none; }
+     pages links get a soft tint of the Commons door's indigo instead; the
+     doors set their own (pages/index.astro). */
+  :global(html:has(.sky) a:hover) { background: rgba(58, 63, 120, 0.12); }
+  @media (prefers-color-scheme: dark) {
+    :global(html[data-theme='auto']:has(.sky) a:hover) { background: rgba(120, 128, 210, 0.18); }
+  }
 
   /* Dark mode: the night before it. */
   @media (prefers-color-scheme: dark) {
