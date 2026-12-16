@@ -146,7 +146,7 @@ def plural(n, word):
 
 
 def pm(q):
-    """A QB guess with its range folded in: '250 ±40'."""
+    """A QB guess with its range folded in: '250 ±25'."""
     half = round((q["high"] - q["low"]) / 2 / 5) * 5
     return f"{q['guess']} ±{half}"
 
@@ -281,7 +281,7 @@ def nfl_tiles(t):
     tiles = []
     if t.get("qb_n"):
         tiles.append((f"{t['qb_in_range']} of {t['qb_n']}", "QB yards in our range",
-                      f"{round(100 * t['qb_in_range'] / t['qb_n'])}%. Goal: about half."))
+                      f"{round(100 * t['qb_in_range'] / t['qb_n'])}%. ±25 yards catches about 1 in 4."))
     if t.get("td_picks"):
         tiles.append((f"{t['td_hits']} of {t['td_picks']}", "touchdown picks scored",
                       f"Our percentages said about {t['td_expected']:.0f}."))
@@ -567,8 +567,8 @@ FOOTER = [
     "coincidences from past draws. Every pick is checked against the real draw.",
     "How the NFL predictions work: simple math from this season's game-by-game stats and the "
     "Vegas line, made two days early, so they don't know about late injuries or weather. "
-    "Quarterbacks: whoever started last game; the real yards should land inside the ± range "
-    "about half the time, and touchdown passes come with the chance of 2 or more. Touchdown "
+    "Quarterbacks: whoever started last game; the real yards land within ±25 of our number "
+    "about 1 time in 4 (a tight range: the typical miss is about 50 yards), and touchdown passes come with the chance of 2 or more. Touchdown "
     "scorers: each player's chance to score at least once (50% is a coin flip). Game totals: "
     "points scored and allowed by each team; we lean over or under only when we're 1.5+ points "
     "from Vegas. In testing on this season's games, those leans were right 49% of the time, a "

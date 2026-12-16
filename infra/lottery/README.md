@@ -97,8 +97,12 @@ clips anything over about 102 KB, so each send logs its size.
 - **Starting QB**: whoever started his team's last game.
 - **Passing yards**: 60% season average and 40% last 3 games, pulled toward
   the league average by 3 games' worth, times how the opponent's pass
-  defense compares with the league. The range is ±0.67 of his usual
-  game-to-game swing, about half of outcomes.
+  defense compares with the league. The range is a fixed ±25 yards
+  (`QB_RANGE`), asked for by the reader. Replayed on 2026 weeks 5-14 (253
+  starts) it caught 27%, about 1 in 4; the median miss was 49 yards, and
+  ±50 would catch about half. Before Dec 15 the range was ±0.67 of the
+  QB's usual swing (about ±40-60), which caught 49%, so the season record
+  mixes the two.
 - **QB touchdown passes**: the same blend and pull toward the league as the
   yards, times how many touchdown passes the opponent allows, then the
   chance of 2 or more (Poisson).
@@ -114,7 +118,7 @@ clips anything over about 102 KB, so each send logs its size.
   points Vegas expects his team to score, then turned into a chance of at
   least one touchdown.
 - Replayed over 2026 weeks 5-13 (each week guessed only from the weeks
-  before it, no Vegas lines): 46% of QBs landed inside the range, with an
+  before it, no Vegas lines): 46% of QBs landed inside the old range, with an
   average miss of 58 yards. Touchdown chances ran about 12% high, so they are
   scaled by `TD_CALIBRATION = 0.85`. After that, the picks were expected to
   produce 165.6 scorers and 163 scored. That was tuned on the same weeks, so

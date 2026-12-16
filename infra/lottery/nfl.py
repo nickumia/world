@@ -14,8 +14,7 @@ import statistics
 QB_PRIOR_GAMES = 3
 DEFENSE_PRIOR_GAMES = 4
 PLAYER_PRIOR_GAMES = 4
-QB_SPREAD_PRIOR = 75.0   # typical game-to-game swing in a QB's passing yards
-HALF_BAND = 0.67         # +/- this many swings covers about half of outcomes
+QB_RANGE = 25            # yards either side of the guess; catches about 1 in 4 (2026 wks 5-14: 27%)
 MIN_QB_ATTEMPTS = 10
 # Replaying weeks 5-13 of 2026 (each week guessed from the weeks before it),
 # the raw touchdown chances ran about 12% high; this pulls them back in line.
@@ -105,9 +104,7 @@ class Season:
         allowed = self.allowed.get(opp, [])
         factor = statistics.mean(allowed) / self.league_pass if allowed else 1.0
         factor = (len(allowed) * factor + DEFENSE_PRIOR_GAMES) / (len(allowed) + DEFENSE_PRIOR_GAMES)
-        swing = statistics.stdev(ys) if n >= 3 else QB_SPREAD_PRIOR
-        swing = (n * swing + 4 * QB_SPREAD_PRIOR) / (n + 4)
-        guess = base * factor
+        guess = round(base * factor / 5) * 5
         # Passing touchdowns: same blend and pull, times how many the opponent allows.
         tds = [_num(r, "passing_tds") for r in mine]
         td_base = 0.6 * statistics.mean(tds) + 0.4 * statistics.mean(tds[-3:])
@@ -119,9 +116,9 @@ class Season:
         td_rate = td_base * td_factor
         return {
             "kind": "qb", "team": team, "player": starter["player_display_name"],
-            "guess": round(guess / 5) * 5,
-            "low": round((guess - HALF_BAND * swing) / 5) * 5,
-            "high": round((guess + HALF_BAND * swing) / 5) * 5,
+            "guess": guess,
+            "low": guess - QB_RANGE,
+            "high": guess + QB_RANGE,
             "tds": round(td_rate, 1),
             # chance of 2+ touchdown passes (Poisson with that average)
             "two_plus": round(1 - math.exp(-td_rate) * (1 + td_rate), 2),
