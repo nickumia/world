@@ -41,70 +41,54 @@ resource "aws_s3_bucket_lifecycle_configuration" "data" {
 }
 
 # ------------------------------------------------------------------ email (SES)
-# The domain is verified with DKIM records in its Route 53 zone. While the
-# account is in the SES sandbox, every recipient must also be verified (AWS
-# emails each one a link to click once). That happens outside Terraform; see
-# the removed block below and README.md.
+# Sending as the domain (the SES domain identity, DKIM, MAIL FROM, DMARC) is
+# set up in infra/mail, which owns the domain's email. This stack only sends
+# from numbers@. While the account is in the SES sandbox, every recipient
+# must also be verified (AWS emails each one a link to click once). That
+# happens outside Terraform; see the removed block below and README.md.
 
-data "aws_route53_zone" "site" {
-  name = var.domain
+# These moved to infra/mail (December 2026). `removed` with destroy = false
+# lets go of them without deleting anything; infra/mail imports them.
+removed {
+  from = aws_sesv2_email_identity.domain
+  lifecycle {
+    destroy = false
+  }
 }
 
-resource "aws_sesv2_email_identity" "domain" {
-  email_identity = var.domain
+removed {
+  from = aws_route53_record.dkim
+  lifecycle {
+    destroy = false
+  }
 }
 
-resource "aws_route53_record" "dkim" {
-  count   = 3
-  zone_id = data.aws_route53_zone.site.zone_id
-  name    = "${aws_sesv2_email_identity.domain.dkim_signing_attributes[0].tokens[count.index]}._domainkey.${var.domain}"
-  type    = "CNAME"
-  ttl     = 1800
-  records = ["${aws_sesv2_email_identity.domain.dkim_signing_attributes[0].tokens[count.index]}.dkim.amazonses.com"]
+removed {
+  from = aws_sesv2_email_identity_mail_from_attributes.domain
+  lifecycle {
+    destroy = false
+  }
 }
 
-# Custom MAIL FROM: the bounce address becomes mail.<domain> instead of
-# amazonses.com, so SPF lines up with the From domain and Gmail shows the
-# mail as from setsunaya.com, not "via amazonses.com".
-resource "aws_sesv2_email_identity_mail_from_attributes" "domain" {
-  email_identity         = aws_sesv2_email_identity.domain.email_identity
-  mail_from_domain       = "mail.${var.domain}"
-  behavior_on_mx_failure = "USE_DEFAULT_VALUE"
+removed {
+  from = aws_route53_record.mail_from_mx
+  lifecycle {
+    destroy = false
+  }
 }
 
-resource "aws_route53_record" "mail_from_mx" {
-  zone_id = data.aws_route53_zone.site.zone_id
-  name    = "mail.${var.domain}"
-  type    = "MX"
-  ttl     = 1800
-  records = ["10 feedback-smtp.${var.aws_region}.amazonses.com"]
+removed {
+  from = aws_route53_record.mail_from_spf
+  lifecycle {
+    destroy = false
+  }
 }
 
-resource "aws_route53_record" "mail_from_spf" {
-  zone_id = data.aws_route53_zone.site.zone_id
-  name    = "mail.${var.domain}"
-  type    = "TXT"
-  ttl     = 1800
-  records = ["v=spf1 include:amazonses.com ~all"]
-}
-
-# DMARC for the whole domain. It lives here, not in infra/site (which owns
-# the zone), because this stack is the only thing that sends mail from the
-# domain; infra/site has no _dmarc record, so the two don't overlap. Move it
-# there if anything else starts sending as setsunaya.com.
-# p=quarantine: mail that claims to be from setsunaya.com but fails both
-# DKIM and SPF (someone else's server pretending to be us) goes to spam.
-# Everything we send is signed by SES's DKIM for this domain, including the
-# hello@ forwards (infra/mail rewrites From to hello@setsunaya.com), so our
-# own mail still passes. Anything new that sends as the domain must go
-# through SES too, or it lands in spam. A DNS record is public, so dmarc_rua
-# should be an address meant for reports, never a personal one.
-resource "aws_route53_record" "dmarc" {
-  zone_id = data.aws_route53_zone.site.zone_id
-  name    = "_dmarc.${var.domain}"
-  type    = "TXT"
-  ttl     = 1800
-  records = [var.dmarc_rua == "" ? "v=DMARC1; p=quarantine" : "v=DMARC1; p=quarantine; rua=mailto:${var.dmarc_rua}"]
+removed {
+  from = aws_route53_record.dmarc
+  lifecycle {
+    destroy = false
+  }
 }
 
 # Recipients are never Terraform resources. An SES email identity's ID is the

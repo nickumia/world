@@ -2,8 +2,8 @@
 # by SES, saved to a private bucket for 30 days, and forwarded by a small
 # Lambda to a private inbox. See README.md.
 #
-# Sending as the domain (DKIM, MAIL FROM, DMARC) is already set up in
-# infra/lottery; this stack only adds receiving.
+# It also owns sending as the domain (the SES domain identity, DKIM, MAIL
+# FROM, DMARC), which every sender uses: these forwards and infra/lottery.
 
 data "aws_caller_identity" "current" {}
 
@@ -23,13 +23,71 @@ locals {
 
 # ------------------------------------------------------------------ DNS
 # Mail for the bare domain goes to SES. No other MX exists for the apex
-# (mail.<domain> has its own, for bounces, in infra/lottery).
+# (mail.<domain> has its own, for bounces, below).
 resource "aws_route53_record" "mx" {
   zone_id = data.aws_route53_zone.site.zone_id
   name    = var.domain
   type    = "MX"
   ttl     = 1800
   records = ["10 inbound-smtp.${var.aws_region}.amazonaws.com"]
+}
+
+# ------------------------------------------------------------------ sending
+# The domain is verified with DKIM records in its Route 53 zone, so SES can
+# send as any address @setsunaya.com (moved here from infra/lottery in
+# December 2026; imports.tf takes the existing ones over).
+
+resource "aws_sesv2_email_identity" "domain" {
+  email_identity = var.domain
+}
+
+resource "aws_route53_record" "dkim" {
+  count   = 3
+  zone_id = data.aws_route53_zone.site.zone_id
+  name    = "${aws_sesv2_email_identity.domain.dkim_signing_attributes[0].tokens[count.index]}._domainkey.${var.domain}"
+  type    = "CNAME"
+  ttl     = 1800
+  records = ["${aws_sesv2_email_identity.domain.dkim_signing_attributes[0].tokens[count.index]}.dkim.amazonses.com"]
+}
+
+# Custom MAIL FROM: the bounce address becomes mail.<domain> instead of
+# amazonses.com, so SPF lines up with the From domain and Gmail shows the
+# mail as from setsunaya.com, not "via amazonses.com".
+resource "aws_sesv2_email_identity_mail_from_attributes" "domain" {
+  email_identity         = aws_sesv2_email_identity.domain.email_identity
+  mail_from_domain       = "mail.${var.domain}"
+  behavior_on_mx_failure = "USE_DEFAULT_VALUE"
+}
+
+resource "aws_route53_record" "mail_from_mx" {
+  zone_id = data.aws_route53_zone.site.zone_id
+  name    = "mail.${var.domain}"
+  type    = "MX"
+  ttl     = 1800
+  records = ["10 feedback-smtp.${var.aws_region}.amazonses.com"]
+}
+
+resource "aws_route53_record" "mail_from_spf" {
+  zone_id = data.aws_route53_zone.site.zone_id
+  name    = "mail.${var.domain}"
+  type    = "TXT"
+  ttl     = 1800
+  records = ["v=spf1 include:amazonses.com ~all"]
+}
+
+# DMARC for the whole domain. p=quarantine: mail that claims to be from
+# setsunaya.com but fails both DKIM and SPF (someone else's server pretending
+# to be us) goes to spam. Everything we send goes through SES with this
+# domain's DKIM, including the hello@ forwards (From is rewritten to
+# hello@setsunaya.com), so our own mail passes. Anything new that sends as
+# the domain must go through SES too, or it lands in spam. A DNS record is
+# public, so dmarc_rua should be an address meant for reports.
+resource "aws_route53_record" "dmarc" {
+  zone_id = data.aws_route53_zone.site.zone_id
+  name    = "_dmarc.${var.domain}"
+  type    = "TXT"
+  ttl     = 1800
+  records = [var.dmarc_rua == "" ? "v=DMARC1; p=quarantine" : "v=DMARC1; p=quarantine; rua=mailto:${var.dmarc_rua}"]
 }
 
 # ------------------------------------------------------------------ storage

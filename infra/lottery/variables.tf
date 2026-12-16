@@ -28,12 +28,6 @@ variable "reply_to" {
   sensitive   = true
 }
 
-variable "dmarc_rua" {
-  description = "Address for DMARC aggregate reports (public in DNS: use one meant for reports). Empty: no reports."
-  type        = string
-  default     = ""
-}
-
 variable "schedule" {
   description = "When the email goes out (EventBridge Scheduler cron, Eastern time)"
   type        = string

@@ -11,8 +11,22 @@ arrives in a private inbox, at no real cost:
    **"&lt;original sender&gt; via Setsuna" &lt;hello@setsunaya.com&gt;**, with
    Reply-To set to the original sender, so Reply goes to the person who wrote.
 
-Sending as the domain (DKIM, MAIL FROM, DMARC) is set up in `infra/lottery`;
-this stack only adds receiving. `test_forward.py` checks the header rewrite
+This stack also owns sending as the domain, which every sender uses (these
+forwards and `infra/lottery`):
+
+- **SES domain identity and DKIM**: 3 CNAME records, so Gmail can check the
+  mail really came from setsunaya.com.
+- **Custom MAIL FROM** `mail.setsunaya.com` (an MX and an SPF TXT record):
+  SPF then matches the From domain, and Gmail stops showing "via
+  amazonses.com".
+- **DMARC** `_dmarc.setsunaya.com`, `p=quarantine`: mail that claims to be
+  from setsunaya.com but fails both checks goes to spam, so others can't pass
+  themselves off as the domain. Anything new that sends as setsunaya.com has
+  to go through SES too. Optional variable `dmarc_rua`: an address for DMARC
+  reports, published in DNS, so use one meant for reports.
+
+These moved here from `infra/lottery` in December 2026 (`imports.tf` here,
+`removed` blocks there); nothing was recreated. `test_forward.py` checks the header rewrite
 and runs in CI before each plan.
 
 ## Setting it up
