@@ -7,8 +7,9 @@ export const site = {
     'The moments that define us are often overlooked. Setsuna helps people catch them as they happen, ' +
     'in themselves and with each other, and use their sparks as reference points for what comes next.',
   // Public contact for Setsuna Commons (shown on /commons and in the footer).
-  // Left empty, the contact lines are simply not rendered.
-  contactEmail: '',
+  // Left empty, the contact lines are simply not rendered. The address is
+  // received and forwarded by infra/mail.
+  contactEmail: 'hello@setsunaya.com',
 };
 
 // The personal side of the site: the old home page (travel tiles, posts).
