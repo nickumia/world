@@ -46,7 +46,7 @@ jobs:
       stacks: ${{ steps.find.outputs.stacks }}
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -94,7 +94,7 @@ jobs:
         working-directory: infra/${{ matrix.stack }}
     steps:
       - name: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # These logs are public, and plans print ARNs that contain the account
       # ID (imports print every attribute). Mask it before anything runs.
@@ -124,7 +124,7 @@ jobs:
       # failure stops the plan/apply (e.g. lifegrowth's access rules).
       - name: setup python
         if: hashFiles(format('infra/{0}/test_*.py', matrix.stack)) != ''
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.15'   # same as the lambdas' runtime
 
@@ -176,14 +176,14 @@ jobs:
           printf '%s\n' "$value" > ci.auto.tfvars
 
       - name: aws credentials
-        uses: aws-actions/configure-aws-credentials@v5
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && 'setsuna-terraform-apply' || 'setsuna-terraform-plan' }}
           role-session-name: tf-${{ matrix.stack }}-${{ github.run_id }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: setup terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4
         with:
           # Same version as each stack's required_version.
           terraform_version: 1.17.3
