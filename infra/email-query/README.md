@@ -47,6 +47,13 @@ the S3 state bucket (see `infra/README.md`). Setup:
    **variable** `EMAIL_QUERY_ENDPOINT`, then rerun the site deploy so
    `/talk` and `/talks` point at it.
 
+Sign-in on `/talks` is checked inside the lambda with PyJWT against Google's
+published keys (as in `infra/lifegrowth`, #189). PyJWT + cryptography come
+from the `setsuna-talks-deps` layer, pinned in `requirements.txt`; CI runs
+`build_layer.sh` before each plan, and a local `terraform plan` needs it run
+first. Tests: `pip install boto3 -r requirements.txt`, then
+`python3 -m unittest discover -p 'test_*.py'` here.
+
 ## Local
 
 `npm run dev:local` serves `/signup` and `/talks` from this lambda on :5000,

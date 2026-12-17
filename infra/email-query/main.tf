@@ -118,6 +118,24 @@ data "archive_file" "email_query" {
   output_path = "${path.module}/email_query.zip"
 }
 
+# PyJWT + cryptography for checking Google sign-in on /talks (#189), from
+# requirements.txt. build_layer.sh fills build/layer first (CI runs it before
+# every plan); without it the plan fails here. Same pinned versions = same
+# zip, so a new layer version is published only when requirements.txt changes.
+data "archive_file" "deps" {
+  type        = "zip"
+  source_dir  = "${path.module}/build/layer"
+  output_path = "${path.module}/email_query_deps.zip"
+}
+
+resource "aws_lambda_layer_version" "deps" {
+  layer_name          = "setsuna-talks-deps"
+  description         = "PyJWT + cryptography for the talks lambda (infra/email-query/requirements.txt)"
+  filename            = data.archive_file.deps.output_path
+  source_code_hash    = data.archive_file.deps.output_base64sha256
+  compatible_runtimes = ["python3.12"]
+}
+
 resource "aws_lambda_function" "email_query" {
   function_name    = "email_query_api"
   role             = aws_iam_role.email_query.arn
@@ -127,6 +145,7 @@ resource "aws_lambda_function" "email_query" {
   memory_size      = 256
   filename         = data.archive_file.email_query.output_path
   source_code_hash = data.archive_file.email_query.output_base64sha256
+  layers           = [aws_lambda_layer_version.deps.arn]
 
   environment {
     variables = {

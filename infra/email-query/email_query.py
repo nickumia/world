@@ -36,9 +36,11 @@ import os
 import re
 import secrets
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
+
+try:
+    import jwt   # PyJWT + cryptography, from the deps layer (requirements.txt, build_layer.sh)
+except ImportError:   # layer missing, or local dev without it: /talks answers 503, /signup unaffected
+    jwt = None
 
 TALKS_TABLE = os.environ.get('TALKS_TABLE', '')
 SIGNUPS_TABLE = os.environ.get('SIGNUPS_TABLE', '')
@@ -195,26 +197,38 @@ def get_store():
 
 GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '').strip()
 ALLOWED_EMAILS = {e.strip().lower() for e in os.environ.get('ALLOWED_EMAILS', '').split(',') if e.strip()}
-TOKENINFO_URL = 'https://oauth2.googleapis.com/tokeninfo'
-GOOGLE_ISSUERS = ('accounts.google.com', 'https://accounts.google.com')
+GOOGLE_CERTS_URL = 'https://www.googleapis.com/oauth2/v3/certs'   # Google's signing keys (JWKS)
+GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com']
+CLOCK_SKEW_S = 60
+_google_keys = None    # jwt.PyJWKClient, made on first use
 _verified_tokens = {}  # token -> (email, exp), for the life of the warm container
 
 
+def google_keys():
+    global _google_keys
+    if _google_keys is None:
+        if jwt is None:
+            raise RuntimeError('PyJWT missing')
+        _google_keys = jwt.PyJWKClient(GOOGLE_CERTS_URL, cache_jwk_set=True, lifespan=3600, timeout=5)
+    return _google_keys
+
+
 def verify_google_token(token):
-    url = TOKENINFO_URL + '?' + urllib.parse.urlencode({'id_token': token})
+    """(email, exp) for a valid Google ID token, else None. Checked locally
+    against Google's published keys, as in infra/lifegrowth (#189); raises
+    (-> 503) only if the keys or PyJWT aren't available."""
+    keys = google_keys()
     try:
-        with urllib.request.urlopen(url, timeout=5) as resp:
-            info = json.loads(resp.read().decode('utf-8'))
-    except urllib.error.HTTPError:
+        key = keys.get_signing_key_from_jwt(token)
+        claims = jwt.decode(token, key.key, algorithms=['RS256'], audience=GOOGLE_CLIENT_ID, issuer=GOOGLE_ISSUERS,
+                            leeway=CLOCK_SKEW_S, options={'require': ['exp', 'iat', 'iss', 'aud', 'sub']})
+    except jwt.PyJWKClientConnectionError:
+        raise
+    except jwt.PyJWTError:
         return None
-    if info.get('aud') != GOOGLE_CLIENT_ID or info.get('iss') not in GOOGLE_ISSUERS:
+    if claims.get('email_verified') not in (True, 'true') or not isinstance(claims.get('email'), str):
         return None
-    if str(info.get('email_verified')).lower() != 'true':
-        return None
-    exp = int(info.get('exp', 0))
-    if exp <= time.time():
-        return None
-    return info.get('email', '').lower(), exp
+    return claims['email'].lower(), int(claims['exp'])
 
 
 def authenticate(event):

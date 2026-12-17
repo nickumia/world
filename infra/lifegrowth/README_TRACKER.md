@@ -45,7 +45,7 @@ is refused.
 
 **Packages:** PyJWT + cryptography come from a Lambda layer
 (`setsuna-tools-deps`), pinned in `requirements.txt`. CI runs
-`build_layer.sh` before each plan (Linux x86_64 wheels for python3.15 into
+`build_layer.sh` before each plan (it calls `infra/build_layer.sh`: Linux x86_64 wheels for python3.15 into
 `build/layer/`, gitignored), and Terraform zips that into the layer. The zip
 is the same bytes for the same versions, so a new layer version is published
 only when `requirements.txt` changes. For a local `terraform plan`, run

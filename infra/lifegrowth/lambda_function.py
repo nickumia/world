@@ -9,7 +9,11 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from botocore.exceptions import ClientError
 
-import jwt   # PyJWT + cryptography, from the deps layer (requirements.txt, build_layer.sh)
+try:
+    import jwt   # PyJWT + cryptography, from the deps layer (requirements.txt, build_layer.sh)
+except ImportError:   # layer missing, or local dev without it: sign-in answers 503, nothing else breaks
+    jwt = None
+    print('PyJWT not found: sign-in checks will fail until the deps layer is attached')
 
 def utcnow():
     """Naive UTC now (same ISO format as before; datetime.utcnow() is deprecated)."""
@@ -49,9 +53,7 @@ MULTI_USER_TOOLS = frozenset({'nutrition', 'checklist'})   # each person's data 
 GOOGLE_CERTS_URL = 'https://www.googleapis.com/oauth2/v3/certs'   # Google's signing keys (JWKS)
 GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com']
 CLOCK_SKEW_S = 60   # leeway for Google's clock vs ours (exp and iat)
-# Keeps Google's keys for an hour; a token signed with a key it hasn't seen
-# (Google rotates them) makes it fetch them again.
-_google_keys = jwt.PyJWKClient(GOOGLE_CERTS_URL, cache_jwk_set=True, lifespan=3600, timeout=5)
+_google_keys = None   # jwt.PyJWKClient, made on first use (see google_keys)
 _verified_tokens = {}  # token -> identity dict (with exp); lives as long as the warm container
 _members = {}          # email -> (item or None, fetched_at); short cache to spare the table
 MEMBER_CACHE_S = 60
@@ -65,6 +67,17 @@ def users_table():
     return _users_table
 
 
+def google_keys():
+    """Google's keys, kept an hour; a token signed with a key it hasn't seen
+    (Google rotates them) makes it fetch them again."""
+    global _google_keys
+    if _google_keys is None:
+        if jwt is None:
+            raise RuntimeError('PyJWT missing')
+        _google_keys = jwt.PyJWKClient(GOOGLE_CERTS_URL, cache_jwk_set=True, lifespan=3600, timeout=5)
+    return _google_keys
+
+
 def verify_google_token(token):
     """Return {email, sub, name, exp, iat} for a valid Google ID token, or None.
 
@@ -72,8 +85,9 @@ def verify_google_token(token):
     (#189): RS256 signature, audience, issuer, expiry, then a verified email.
     Raises only if Google's keys can't be fetched (the caller answers 503).
     """
+    keys = google_keys()   # raises (-> 503) if PyJWT is missing
     try:
-        key = _google_keys.get_signing_key_from_jwt(token)
+        key = keys.get_signing_key_from_jwt(token)
         claims = jwt.decode(token, key.key, algorithms=['RS256'], audience=GOOGLE_CLIENT_ID, issuer=GOOGLE_ISSUERS,
                             leeway=CLOCK_SKEW_S, options={'require': ['exp', 'iat', 'iss', 'aud', 'sub']})
     except jwt.PyJWKClientConnectionError:

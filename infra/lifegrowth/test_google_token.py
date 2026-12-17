@@ -97,6 +97,12 @@ class GoogleTokenTest(unittest.TestCase):
         self.assertIsNotNone(lf.verify_google_token(token(key=OTHER_KEY, kid='k2')))
         self.assertEqual(self.fetch.call_count, 2)
 
+    def test_without_pyjwt_sign_in_is_503(self):
+        with mock.patch.object(lf, 'jwt', None), mock.patch.object(lf, '_google_keys', None):
+            lf._verified_tokens.clear()
+            _, denied = lf.authenticate({'headers': {'Authorization': 'Bearer ' + token()}})
+        self.assertEqual(denied[0], 503)
+
     def test_keys_unreachable_is_503_not_401(self):
         self.fetch.side_effect = jwt.PyJWKClientConnectionError('down')
         lf._verified_tokens.clear()
