@@ -68,9 +68,11 @@ They can share their own items with you the same way.
 | `manage_users.py add EMAIL --tools ...` | Invite, or change their name or tools |
 | `manage_users.py disable EMAIL` | Block sign-in; keeps the invite and their data |
 | `manage_users.py enable EMAIL` | Undo `disable` |
+| `manage_users.py signout EMAIL` | End every open session; they can sign in again |
 | `manage_users.py remove EMAIL` | Delete the invite; their data stays in the bucket |
+| `manage_users.py purge EMAIL` | Remove them completely: invite, files, inbox, what they shared (restorable 90 days) |
 | `manage_users.py files` | List everyone's nutrition files |
-| `manage_users.py versions` / `restore` | Recover an earlier version of someone's nutrition file (see README_TRACKER.md) |
+| `manage_users.py versions` / `restore` | Recover an earlier version of someone's nutrition file, or checklist with `--file checklist` (see README_TRACKER.md) |
 
 ## Trying it locally first
 

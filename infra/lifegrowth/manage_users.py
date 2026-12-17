@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Invite, list, disable or remove members of the tools, and recover a
-person's nutrition data from an earlier version (not deployed).
+"""Invite, list, disable, sign out or remove members of the tools, and
+recover a person's data from an earlier version (not deployed).
 
 Owners come from Terraform's allowed_emails and need no entry here.
 
@@ -8,7 +8,18 @@ Owners come from Terraform's allowed_emails and need no entry here.
   AWS_PROFILE=... python3 infra/lifegrowth/manage_users.py list
   AWS_PROFILE=... python3 infra/lifegrowth/manage_users.py disable someone@gmail.com
   AWS_PROFILE=... python3 infra/lifegrowth/manage_users.py enable someone@gmail.com
+  AWS_PROFILE=... python3 infra/lifegrowth/manage_users.py signout someone@gmail.com
   AWS_PROFILE=... python3 infra/lifegrowth/manage_users.py remove someone@gmail.com
+  AWS_PROFILE=... python3 infra/lifegrowth/manage_users.py purge someone@gmail.com
+
+`signout` ends every session they have open: tokens issued before now are
+refused, so each page has to sign in again (a lost phone: also have them
+sign out of Google on it, or it can sign straight back in). `remove` drops
+only the invite and leaves their data; `purge` removes the person in one
+step: invite, files, checklist inbox and what they shared into others'
+inboxes (#189). Its backup is the bucket's history, as the privacy page
+says: earlier versions are kept 90 days, then gone, so nothing is copied
+off AWS; it prints what `restore` needs within that window.
 
 Recovery (the bucket keeps every earlier version for 90 days after it's
 replaced, e.g. after "Delete all my data"). WHO = a member's email, or the
@@ -17,6 +28,7 @@ with no email):
   AWS_PROFILE=... python3 infra/lifegrowth/manage_users.py files
   AWS_PROFILE=... python3 infra/lifegrowth/manage_users.py versions WHO
   AWS_PROFILE=... python3 infra/lifegrowth/manage_users.py restore WHO VERSION_ID
+Both take --file checklist for the checklist instead of nutrition.
 `restore` copies that version back as the current file; the version it
 replaces stays in the history, so a restore can be undone the same way.
 
@@ -28,7 +40,9 @@ to override); a profile's own default region is ignored.
 import argparse
 import json
 import os
+import hashlib
 import sys
+import time
 from datetime import datetime, timezone
 
 import boto3
@@ -36,7 +50,9 @@ from botocore.exceptions import ClientError
 
 TABLE = 'life-tracker-users'
 BUCKET = 'kamutiv-life-tracker-data'
-FILE = 'users/{}/nutrition.json'
+FILES = {'nutrition': 'users/{}/nutrition.json', 'checklist': 'users/{}/checklist.json'}
+INBOX = 'shared/{}/checklist.json'   # what others share with an email (the lambda's inbox_key)
+LAMBDA_MEMBER_CACHE_S = 60          # a warm lambda may act on an old invite this long
 TOOLS = ('nutrition', 'checklist', 'energy', 'tracker')
 REGION = os.environ.get('AWS_REGION') or 'us-east-1'   # where the lambda, table and bucket live
 
@@ -49,8 +65,11 @@ def main():
     a.add_argument('--name', default='')
     a.add_argument('--tools', default='nutrition', help=f"comma separated: {', '.join(TOOLS)}")
     sub.add_parser('list')
-    for c in ('disable', 'enable', 'remove'):
+    for c in ('disable', 'enable', 'signout', 'remove'):
         sub.add_parser(c).add_argument('email')
+    pg = sub.add_parser('purge', help='remove someone and all their data in one step')
+    pg.add_argument('email')
+    pg.add_argument('--yes', action='store_true', help="don't ask to confirm")
     sub.add_parser('files', help="list everyone's nutrition files")
     v = sub.add_parser('versions', help="list earlier versions of someone's nutrition file")
     v.add_argument('who')
@@ -58,6 +77,8 @@ def main():
     rs = sub.add_parser('restore', help='make an earlier version the current one')
     rs.add_argument('who')
     rs.add_argument('version_id')
+    for c in (v, rs):
+        c.add_argument('--file', choices=sorted(FILES), default='nutrition')
     args = ap.parse_args()
     table = boto3.resource('dynamodb', region_name=REGION).Table(TABLE)
 
@@ -71,6 +92,8 @@ def main():
         return
 
     email = args.email.strip().lower()
+    if args.cmd == 'purge':
+        return purge(email, table, boto3.client('s3', region_name=REGION), args.yes)
     if args.cmd == 'add':
         tools = [t.strip() for t in args.tools.split(',') if t.strip()]
         bad = [t for t in tools if t not in TOOLS]
@@ -93,9 +116,112 @@ def main():
                 sys.exit(f"{email} is not invited")
             raise
         print(f"{args.cmd}d {email}")
+    elif args.cmd == 'signout':
+        if not set_member(table, email, tokens_after=int(time.time())):
+            sys.exit(f"{email} is not invited (owners can't be signed out this way)")
+        print(f"signed out {email} everywhere (within ~{LAMBDA_MEMBER_CACHE_S} s); they can sign in again")
     elif args.cmd == 'remove':
         table.delete_item(Key={'email': email})
-        print(f"removed {email} (their data, if any, is untouched)")
+        print(f"removed {email} (their data, if any, is untouched; `purge` removes both)")
+
+
+def set_member(table, email, **values):
+    """Set attributes on an existing invite. False if there's no invite."""
+    names = {f'#a{i}': k for i, k in enumerate(values)}
+    try:
+        table.update_item(Key={'email': email}, ConditionExpression='attribute_exists(email)',
+                          UpdateExpression='SET ' + ', '.join(f'{n} = :v{i}' for i, n in enumerate(names)),
+                          ExpressionAttributeNames=names,
+                          ExpressionAttributeValues={f':v{i}': v for i, v in enumerate(values.values())})
+    except ClientError as e:
+        if e.response['Error']['Code'] == 'ConditionalCheckFailedException':
+            return False
+        raise
+    return True
+
+
+def inbox_key(email):
+    return INBOX.format(hashlib.sha256(email.strip().lower().encode()).hexdigest()[:32])
+
+
+def _current_versions(s3, prefix):
+    """{key: version_id} of the current objects under a prefix."""
+    out = {}
+    for page in s3.get_paginator('list_object_versions').paginate(Bucket=BUCKET, Prefix=prefix):
+        out.update({v['Key']: v['VersionId'] for v in page.get('Versions', []) if v['IsLatest']})
+    return out
+
+
+def _inboxes_with(s3, sub):
+    """Other people's inboxes holding items this account shared, as keys."""
+    found = []
+    for page in s3.get_paginator('list_objects_v2').paginate(Bucket=BUCKET, Prefix='shared/'):
+        for obj in page.get('Contents', []):
+            doc = json.loads(s3.get_object(Bucket=BUCKET, Key=obj['Key'])['Body'].read())
+            if sub in (doc.get('from') or {}):
+                found.append(obj['Key'])
+    return found
+
+
+def _drop_from_inbox(s3, key, sub):
+    """Remove one sender from an inbox without losing a save the lambda makes meanwhile."""
+    for _ in range(5):
+        resp = s3.get_object(Bucket=BUCKET, Key=key)
+        doc = json.loads(resp['Body'].read())
+        if sub not in (doc.get('from') or {}):
+            return
+        del doc['from'][sub]
+        try:
+            s3.put_object(Bucket=BUCKET, Key=key, Body=json.dumps(doc, indent=2), ContentType='application/json', IfMatch=resp['ETag'])
+            return
+        except ClientError as e:
+            if e.response.get('ResponseMetadata', {}).get('HTTPStatusCode') not in (409, 412):
+                raise
+    sys.exit(f"{key} kept changing; run purge again")
+
+
+def purge(email, table, s3, yes=False, wait=time.sleep):
+    """Invite + data in one step. Safe to run again if it stops partway:
+    the invite goes last, so the next run still knows their account ID."""
+    item = table.get_item(Key={'email': email}, ConsistentRead=True).get('Item')
+    if not item:
+        sys.exit(f"{email} is not invited (owners are removed in Terraform; their data stays)")
+    sub = item.get('sub')
+    files = _current_versions(s3, f'users/{sub}/') if sub else {}
+    files.update(_current_versions(s3, inbox_key(email)))
+    others = [k for k in _inboxes_with(s3, sub) if k != inbox_key(email)] if sub else []
+
+    print(f"purge {email} (account {sub or 'never signed in'}):")
+    for key in files:
+        print(f"  delete {key}")
+    print(f"  remove what they shared from {len(others)} other inbox(es)")
+    print("  delete the invite")
+    if not yes and input(f"Type {email} to go ahead: ").strip().lower() != email:
+        sys.exit("stopped, nothing changed")
+
+    # 1. Lock them out first, so nothing they do lands after the deletes.
+    set_member(table, email, disabled=True, tokens_after=int(time.time()))
+    if not item.get('disabled'):
+        print(f"disabled; waiting {LAMBDA_MEMBER_CACHE_S + 5} s for warm lambdas to see it...")
+        wait(LAMBDA_MEMBER_CACHE_S + 5)
+    # 2. Their items in others' inboxes, then their own files and inbox.
+    for key in others:
+        _drop_from_inbox(s3, key, sub)
+    for key in files:
+        s3.delete_object(Bucket=BUCKET, Key=key)
+    # 3. The invite.
+    table.delete_item(Key={'email': email})
+
+    print(f"purged {email}.")
+    if files:
+        print("Earlier versions stay in the bucket for 90 days, then are gone. To undo within that time:")
+        for key, version in files.items():
+            name = key.rsplit('/', 1)[-1].split('.')[0]
+            if key.startswith('users/'):
+                print(f"  manage_users.py restore {sub} {version} --file {name}")
+            else:
+                print(f"  (their inbox {key}, version {version}: rebuilt as others save)")
+        print("and invite them again with `add` (they keep the same account folder).")
 
 
 def account_id(who, table):
@@ -117,7 +243,7 @@ def data_command(args, table):
                 print(f"{sub:24} {by_sub.get(sub, '(owner / no invite)'):32} {obj['LastModified']:%Y-%m-%d %H:%M} {obj['Size']:>8} B")
         return
 
-    key = FILE.format(account_id(args.who, table))
+    key = FILES[getattr(args, 'file', 'nutrition')].format(account_id(args.who, table))
     if args.cmd == 'versions':
         versions = []
         for page in s3.get_paginator('list_object_versions').paginate(Bucket=BUCKET, Prefix=key):
@@ -126,10 +252,13 @@ def data_command(args, table):
         print(f"{key}: {len(versions)} versions kept (newest first)")
         for v in versions[:args.limit]:
             doc = json.loads(s3.get_object(Bucket=BUCKET, Key=key, VersionId=v['VersionId'])['Body'].read())
-            days = doc.get('days', {})
-            span = f"{min(days)}..{max(days)}" if days else '-'
+            if 'days' in doc:
+                days = doc['days']
+                summary = f"{len(days):>4} days {f'{min(days)}..{max(days)}' if days else '-'}"
+            else:
+                summary = f"{len(doc.get('items') or []):>4} items"
             flag = ' RESET (delete all)' if doc.get('metadata', {}).get('reset_at') else ''
-            print(f"{v['VersionId']}  {v['LastModified']:%Y-%m-%d %H:%M}  {'current' if v['IsLatest'] else '       '}  {len(days):>4} days {span}{flag}")
+            print(f"{v['VersionId']}  {v['LastModified']:%Y-%m-%d %H:%M}  {'current' if v['IsLatest'] else '       '}  {summary}{flag}")
         return
 
     # restore: copy the chosen version on top; the replaced one stays in the history

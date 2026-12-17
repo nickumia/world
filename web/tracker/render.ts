@@ -98,6 +98,17 @@ function authScript(clientId: string) {
     try { Object.keys(localStorage).filter((k) => k.startsWith('tool_cache:')).forEach((k) => localStorage.removeItem(k)); } catch {}
   }
 
+  // Ends this tab's sign-in: token, on-device copies, and Google's silent
+  // re-sign-in (so the next sign-in is a click). Used by Sign out, and when
+  // the API says the account itself was refused (disabled, removed, signed
+  // out by the admin), so a removed person's page stops showing their data.
+  function endSession(message) {
+    save(null);
+    clearCaches();
+    if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
+    render(message);
+  }
+
   function onCredential(resp) {
     save(resp.credential);
     render();
@@ -117,18 +128,17 @@ function authScript(clientId: string) {
   window.authFetch = async (url, opts = {}) => {
     const t = await token();
     const res = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + t } });
-    if (res.status === 401) { save(null); render('Your sign-in expired. Sign in again, then retry.'); }
-    if (res.status === 403) render('That Google account is not allowed to use the tracker.');
+    if (res.status === 401 || res.status === 403) {
+      const body = await res.clone().json().catch(() => ({}));
+      if (body.signed_out) endSession(body.error || 'You were signed out.');
+      else if (res.status === 401) { save(null); render('Your sign-in expired. Sign in again, then retry.'); }
+      else render('That Google account is not allowed to use this tool.');
+    }
     return res;
   };
 
   window.addEventListener('load', () => {
-    $('auth-signout').addEventListener('click', () => {
-      save(null);
-      clearCaches();
-      if (window.google) google.accounts.id.disableAutoSelect();
-      render();
-    });
+    $('auth-signout').addEventListener('click', () => endSession());
     if (!CLIENT_ID) { render('Sign-in is not configured (GOOGLE_CLIENT_ID missing at build time).'); return; }
     if (!window.google) { render('Could not load Google sign-in. Check your connection or blockers.'); return; }
     google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onCredential, auto_select: true, use_fedcm_for_prompt: true });

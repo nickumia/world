@@ -52,7 +52,7 @@ class AccessTest(unittest.TestCase):
             {'email': 'pat@example.com', 'name': 'Pat', 'role': 'member', 'tools': ['nutrition'], 'disabled': True},
         ])
         patches = [
-            mock.patch.object(lf, 'verify_google_token', side_effect=lambda t: dict(TOKENS[t], exp=4102444800) if t in TOKENS else None),
+            mock.patch.object(lf, 'verify_google_token', side_effect=lambda t: dict(TOKENS[t], exp=4102444800, iat=1000) if t in TOKENS else None),
             mock.patch.object(lf, 'users_table', return_value=self.table),
             # Any S3 access means a request got past the access check.
             mock.patch.object(lf, 's3', mock.Mock(**{'get_object.side_effect': AssertionError('S3 read'), 'put_object.side_effect': AssertionError('S3 write')})),
@@ -137,6 +137,29 @@ class AccessTest(unittest.TestCase):
         lf._members.clear()
         _, denied = lf.authenticate({'headers': {'Authorization': 'Bearer sam-other-account'}})
         self.assertEqual(denied[0], 403)
+
+    # -- ending sessions (#189)
+    def body(self, *a, **k):
+        return json.loads(self.call(*a, **k)['body'])
+
+    def test_refused_account_tells_the_page_to_sign_out(self):
+        self.assertTrue(self.body('pat').get('signed_out'))        # disabled
+        self.assertTrue(self.body('stranger').get('signed_out'))   # not invited / removed
+
+    def test_tool_refusal_and_expiry_keep_the_session(self):
+        self.assertNotIn('signed_out', self.body('sam', '/energy'))   # just not this tool
+        self.assertNotIn('signed_out', self.body('forged'))           # expired/invalid token
+
+    def test_signout_refuses_older_tokens(self):
+        self.table.items['sam@example.com']['tokens_after'] = 2000   # TOKENS issued at iat=1000
+        res = self.call('sam')
+        self.assertEqual(res['statusCode'], 401)
+        self.assertTrue(json.loads(res['body'])['signed_out'])
+
+    def test_signout_lets_newer_tokens_in(self):
+        self.table.items['sam@example.com']['tokens_after'] = 500
+        user, denied = lf.authenticate({'headers': {'Authorization': 'Bearer sam'}})
+        self.assertIsNone(denied)
 
     def test_member_tool_list_ignores_unknown_tools(self):
         self.table.items['sam@example.com']['tools'] = ['nutrition', 'admin']

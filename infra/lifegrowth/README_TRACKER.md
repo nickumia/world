@@ -112,6 +112,53 @@ The access check adds almost nothing, and it never becomes the expensive part:
 - **Per-user files:** one S3 read and one conditional write per save, the same
   as the single file before; a clash adds one extra read and write.
 
+### Sessions and removing someone (#189)
+
+- **What a session is:** the page holds a Google ID token in that tab's
+  `sessionStorage` (gone with the tab, valid up to ~1 hour) and, for speed,
+  a copy of the person's own data in `localStorage` (`tool_cache:*`).
+- **Disabled, removed or purged while a page is open:** the next request
+  gets 403 with `signed_out: true` (within ~60 s, the member cache). The
+  page then drops the token, wipes its on-device copies, turns off Google's
+  silent re-sign-in and shows the sign-in screen. A page left idle makes no
+  requests, so it keeps showing what it already had until its next request
+  or reload; nothing new reaches it.
+- **Sign out everywhere:** `manage_users.py signout EMAIL` sets
+  `tokens_after` on the invite; tokens issued before it get 401 with
+  `signed_out: true`, so every open page signs out as above. They can sign
+  in again with a click. Google's own session on a device is out of our
+  reach: for a lost phone, have them also sign out of Google on it
+  (Google Account → Security → Your devices), or it can sign straight back in.
+  - *Not built, on purpose:* a self-service "sign out everywhere" button.
+    Because of that Google session it would look stronger than it is; the
+    admin command plus Google's device sign-out covers the real case.
+  - *Owners* can't be signed out this way (they have no invite to hold the
+    cutoff, so a table problem can't lock them out). Their tokens expire
+    within an hour; sign out of Google on the device.
+- **Removing someone in one step:** `manage_users.py purge EMAIL` (asks for
+  the email to confirm, `--yes` skips). In order: disable them and sign them
+  out, wait ~65 s for warm lambdas, remove what they shared from other
+  people's checklist inboxes, delete their files (`users/<id>/*`) and their
+  inbox, then the invite. If it stops partway, run it again. The backup is
+  the bucket's history: deleted files stay restorable for 90 days, as the
+  privacy page promises, then are gone. Nothing is copied off AWS, since a
+  local copy would outlive that promise. It prints the
+  `restore ... --file ...` commands for that window.
+  - Items *other* people shared with them stay in those people's lists
+    (their data, not the removed person's). A later save by a sharer can
+    write a new inbox for the removed email; nobody can read it unless that
+    email is invited again.
+
+### Other sign-in methods (#189): not needed for now
+
+Google only. Everyone invited so far has a Google account, and the invite
+list (not the sign-in) is what controls access. Adding Apple or email links
+would mean a second identity per person, account linking and a sign-in
+service to run. Revisit if someone without a Google account needs in. Then
+compare Cognito (managed, does Apple/Google/email codes, ID tokens the
+lambda would check with this same JWKS code) against adding Apple's JWKS
+next to Google's. Cognito is the likely pick at that point.
+
 ### Adding a person
 
 See [PEOPLE.md](PEOPLE.md): inviting someone, Google sign-in, sharing
@@ -143,7 +190,7 @@ numbers come from here, so change both together:
 | Logs keep error types only, 30 days | the lambda's `print`s and `aws_cloudwatch_log_group.life_tracker_lambda` |
 | Talk lists: backups 35 days, logs 30 days | `infra/email-query` (PITR, its log group) |
 | Encrypted at rest, US, never public | bucket SSE + public access block, `us-east-1` |
-| Signing out wipes the copy kept in the browser | `clearCaches()` in `web/tracker/render.ts` |
+| Signing out wipes the copy kept in the browser | `endSession()` / `clearCaches()` in `web/tracker/render.ts` |
 
 ## Nutrition checklist (`/nutrition`)
 

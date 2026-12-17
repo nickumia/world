@@ -86,5 +86,113 @@ class RecoveryTest(unittest.TestCase):
         self.assertIn('sam@example.com', self.run_cmd(cmd='files'))
 
 
+class FakeBucket:
+    """Versioned bucket: key -> list of (version_id, body or None for a delete marker)."""
+    def __init__(self, objects):
+        self.objects = {k: [('v0', json.dumps(v))] for k, v in objects.items()}
+
+    def live(self):
+        return {k: json.loads(h[-1][1]) for k, h in self.objects.items() if h[-1][1] is not None}
+
+    def get_paginator(self, name):
+        def paginate(Prefix, **_):
+            if name == 'list_object_versions':
+                yield {'Versions': [{'Key': k, 'VersionId': h[-1][0], 'IsLatest': True}
+                                    for k, h in self.objects.items() if k.startswith(Prefix) and h[-1][1] is not None]}
+            else:
+                yield {'Contents': [{'Key': k} for k in self.live() if k.startswith(Prefix)]}
+        return SimpleNamespace(paginate=paginate)
+
+    def get_object(self, Bucket, Key):
+        return {'Body': io.BytesIO(self.objects[Key][-1][1].encode()), 'ETag': self.objects[Key][-1][0]}
+
+    def put_object(self, Bucket, Key, Body, IfMatch, **_):
+        assert IfMatch == self.objects[Key][-1][0]
+        self.objects[Key].append((f"v{len(self.objects[Key])}", Body))
+
+    def delete_object(self, Bucket, Key):
+        self.objects[Key].append(('marker', None))
+
+
+class FakeTable:
+    def __init__(self, items):
+        self.items = {i['email']: dict(i) for i in items}
+
+    def get_item(self, Key, **_):
+        return {'Item': dict(self.items[Key['email']])} if Key['email'] in self.items else {}
+
+    def update_item(self, Key, ExpressionAttributeNames, ExpressionAttributeValues, **_):
+        if Key['email'] not in self.items:
+            raise mu.ClientError({'Error': {'Code': 'ConditionalCheckFailedException'}}, 'UpdateItem')
+        for i, name in enumerate(ExpressionAttributeNames.values()):
+            self.items[Key['email']][name] = ExpressionAttributeValues[f':v{i}']
+
+    def delete_item(self, Key):
+        self.items.pop(Key['email'], None)
+
+
+class PurgeTest(unittest.TestCase):
+    def setUp(self):
+        sam_inbox, pat_inbox = mu.inbox_key('sam@example.com'), mu.inbox_key('pat@example.com')
+        self.bucket = FakeBucket({
+            'users/222/nutrition.json': {'days': {}},
+            'users/222/checklist.json': {'items': []},
+            'users/333/nutrition.json': {'days': {}},                      # Pat's, untouched
+            sam_inbox: {'from': {'333': {'items': []}}},                   # what Pat shares with Sam
+            pat_inbox: {'from': {'222': {'items': [1]}, '444': {'items': [2]}}},   # Sam's (and someone else's) items for Pat
+        })
+        self.sam_inbox, self.pat_inbox = sam_inbox, pat_inbox
+        self.table = FakeTable([{'email': 'sam@example.com', 'sub': '222'}, {'email': 'pat@example.com', 'sub': '333'}])
+        self.waited = []
+
+    def purge(self, email='sam@example.com', **kw):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            mu.purge(email, self.table, self.bucket, wait=self.waited.append, **kw)
+        return out.getvalue()
+
+    def test_removes_invite_files_inbox_and_shared_copies(self):
+        out = self.purge(yes=True)
+        live = self.bucket.live()
+        self.assertNotIn('sam@example.com', self.table.items)
+        self.assertEqual(sorted(live), sorted(['users/333/nutrition.json', self.pat_inbox]))
+        self.assertEqual(live[self.pat_inbox]['from'], {'444': {'items': [2]}})   # only Sam's entry went
+        self.assertIn('pat@example.com', self.table.items)
+        self.assertEqual(self.waited, [mu.LAMBDA_MEMBER_CACHE_S + 5])            # waited out warm lambdas
+        self.assertIn('restore 222 v0 --file checklist', out)
+        self.assertIn('restore 222 v0 --file nutrition', out)
+
+    def test_history_is_kept_for_restore(self):
+        self.purge(yes=True)
+        self.assertEqual(self.bucket.objects['users/222/nutrition.json'][0], ('v0', json.dumps({'days': {}})))
+
+    def test_wrong_confirmation_changes_nothing(self):
+        with mock.patch('builtins.input', return_value='pat@example.com'), self.assertRaises(SystemExit):
+            self.purge()
+        self.assertIn('sam@example.com', self.table.items)
+        self.assertEqual(len(self.bucket.live()), 5)
+        self.assertFalse(self.table.items['sam@example.com'].get('disabled'))
+
+    def test_already_disabled_needs_no_wait(self):
+        self.table.items['sam@example.com']['disabled'] = True
+        self.purge(yes=True)
+        self.assertEqual(self.waited, [])
+
+    def test_never_signed_in_removes_invite_and_inbox(self):
+        del self.table.items['sam@example.com']['sub']
+        self.purge(yes=True)
+        self.assertNotIn(self.sam_inbox, self.bucket.live())
+        self.assertIn('users/222/nutrition.json', self.bucket.live())   # no account ID: not theirs to touch
+
+    def test_not_invited_is_refused(self):
+        with self.assertRaises(SystemExit):
+            self.purge('owner@example.com', yes=True)
+
+    def test_signout_sets_the_cutoff(self):
+        self.assertTrue(mu.set_member(self.table, 'sam@example.com', tokens_after=123))
+        self.assertEqual(self.table.items['sam@example.com']['tokens_after'], 123)
+        self.assertFalse(mu.set_member(self.table, 'nobody@example.com', tokens_after=1))
+
+
 if __name__ == '__main__':
     unittest.main()

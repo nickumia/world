@@ -123,31 +123,38 @@ def bind_member(email, sub):
 
 
 def resolve_user(identity):
-    """Turn a verified identity into a user dict, or (status, message) if refused."""
+    """Turn a verified identity into a user dict, or (status, message, end_session)
+    if refused. end_session: the account itself is refused (not invited,
+    disabled, removed, signed out), so the page drops its sign-in and its
+    on-device copy of the data rather than just showing an error."""
     email, sub = identity['email'], identity['sub']
     if email in OWNER_EMAILS:
         return {'email': email, 'sub': sub, 'name': identity.get('name', ''), 'role': 'owner', 'tools': list(TOOLS)}
     item = get_member(email)
     if not item or item.get('disabled'):
-        return 403, 'This account is not allowed'
+        return 403, 'This account is not allowed', True
     if item.get('sub') != sub:
         if item.get('sub') or not bind_member(email, sub):
             print('Sign-in refused: account ID does not match the invited one')
-            return 403, 'This account is not allowed'
+            return 403, 'This account is not allowed', True
+    # `manage_users.py signout` sets tokens_after: tokens issued before it
+    # are refused, so every open page has to sign in again (#189).
+    if identity.get('iat', 0) < int(item.get('tokens_after') or 0):
+        return 401, 'You were signed out. Sign in again.', True
     tools = [t for t in (item.get('tools') or []) if t in TOOLS]
     return {'email': email, 'sub': sub, 'name': item.get('name') or identity.get('name', ''), 'role': 'member', 'tools': tools}
 
 
 def authenticate(event):
-    """Return (user, None) if signed in and known, else (None, (status_code, message))."""
+    """Return (user, None) if signed in and known, else (None, (status_code, message, end_session))."""
     if not GOOGLE_CLIENT_ID or not OWNER_EMAILS:
         print('Auth not configured: set GOOGLE_CLIENT_ID and OWNER_EMAILS')
-        return None, (500, 'Sign-in is not configured')
+        return None, (500, 'Sign-in is not configured', False)
 
     headers = {k.lower(): v for k, v in (event.get('headers') or {}).items()}
     auth = headers.get('authorization', '')
     if not auth.lower().startswith('bearer '):
-        return None, (401, 'Sign in required')
+        return None, (401, 'Sign in required', False)
     token = auth[7:].strip()
 
     now = time.time()
@@ -157,9 +164,9 @@ def authenticate(event):
             identity = verify_google_token(token)
         except Exception as e:
             print(f"Token verification failed: {type(e).__name__}")
-            return None, (503, 'Could not verify sign-in, try again')
+            return None, (503, 'Could not verify sign-in, try again', False)
         if not identity:
-            return None, (401, 'Sign-in expired or invalid')
+            return None, (401, 'Sign-in expired or invalid', False)
         for t, ident in list(_verified_tokens.items()):
             if ident['exp'] <= now:
                 del _verified_tokens[t]
@@ -169,7 +176,7 @@ def authenticate(event):
         user = resolve_user(identity)
     except Exception as e:
         print(f"User lookup failed: {type(e).__name__}")
-        return None, (503, 'Could not check access, try again')
+        return None, (503, 'Could not check access, try again', False)
     if isinstance(user, tuple):
         return None, user
     return user, None
@@ -241,8 +248,9 @@ def lambda_handler(event, context):
 
         user, denied = authenticate(event)
         if denied:
-            status, message = denied
-            return {'statusCode': status, 'headers': headers, 'body': json.dumps({'error': message})}
+            status, message, end_session = denied
+            body = {'error': message, 'signed_out': True} if end_session else {'error': message}
+            return {'statusCode': status, 'headers': headers, 'body': json.dumps(body)}
 
         # /nutrition, /checklist and /energy are separate tools sharing this lambda
         # and its sign-in; /tracker is everything else. Each is checked against
