@@ -117,6 +117,7 @@
                     <li><b>−</b> and <b>+</b> change the amount by half a serving; tap the amount for more choices.</li>
                     <li>Not listed? <b>Search foods</b> finds your foods and about 7,400 from USDA. ☆ keeps one on this list.</li>
                     <li>The bar at the top fills as you get closer to your daily targets. Tap it for the numbers.</li>
+                    <li>The blue H₂O strip counts drinks: water, milk, juice, coffee, tea. Water in food and alcohol don't count.</li>
                 </ol>
                 <p id="gs-install" class="hidden mt-3 text-gray-700"></p>
             </div>
@@ -199,7 +200,7 @@
                     <label class="block text-gray-700">Serving <span class="text-gray-500">(optional)</span> <input name="serving" maxlength="80" autocomplete="off" placeholder="1 piece = 135 g" class="w-full border rounded-md p-2 text-base sm:text-sm"></label>
                     <div>
                         <div class="font-medium text-gray-700">Per 1 <span id="food-per-unit">serving</span></div>
-                        <p class="text-xs text-gray-500">From the label or USDA. Leave a box empty if it has none.</p>
+                        <p class="text-xs text-gray-500">From the label or USDA. Leave a box empty if it has none. For a drink, fill Fluids so it counts toward your fluids (not for alcohol).</p>
                         <div id="food-nutrients" class="grid grid-cols-2 gap-2 mt-2"></div>
                     </div>
                     <label class="block text-gray-700">Notes <span class="text-gray-500">(optional)</span> <textarea name="notes" rows="2" maxlength="4000" class="w-full border rounded-md p-2 text-base sm:text-sm"></textarea></label>
@@ -1218,6 +1219,14 @@
         // used, searched here in the browser. A USDA food becomes your own copy
         // when you star or log it (the record goes with that save).
         const CATALOG_URL = '/data/usda-foods-v1.json';
+        // USDA lists many drinks per fl oz: one tap should be a drink, not a
+        // sip (a cup; an espresso or a shot of spirits less).
+        function tapAmount(r) {
+            if (r[3] !== 'fl oz' || r[4] !== 1) return r[4];
+            const n = r[1].toLowerCase();
+            if (n.startsWith('alcoholic beverage')) return /beer|cider/.test(n) ? 12 : /wine/.test(n) ? 5 : /distilled|liqueur|creme|whiskey|vodka|rum|gin|proof/.test(n) ? 1.5 : 8;
+            return /espresso/.test(n) ? 2 : 8;
+        }
         const OWN_ORDER = 100000;
         let catalog = null, catalogState = 'idle';   // idle | loading | ready | failed
         function loadCatalog() {
@@ -1228,7 +1237,9 @@
                 const foods = d.foods.map((r) => {
                     const nutrients = {};
                     d.keys.forEach((k, j) => { if (r[at + j]) nutrients[k] = r[at + j]; });
-                    return { id: 'fdc-' + r[0], name: r[1], section: r[2], unit: r[3], default_servings: r[4], serving: r[5], nutrients,
+                    // Alcohol doesn't count toward fluids (as with the shared drinks)
+                    if (/^alcoholic beverage/i.test(r[1])) delete nutrients.fluid_oz;
+                    return { id: 'fdc-' + r[0], name: r[1], section: r[2], unit: r[3], default_servings: tapAmount(r), serving: r[5], nutrients,
                         unknown: ['oxalate_mg'], kind: 'food', order: OWN_ORDER, catalog: true, source: 'fdc:' + r[0], hay: r[1].toLowerCase() };
                 });
                 catalog = { foods, byId: new Map(foods.map((f) => [f.id, f])) };
@@ -1540,6 +1551,45 @@
             return 'no target';
         }
         let editingTarget = null;
+        // One target's edit form: My Plan's Daily targets, and the setup's
+        // "Your targets" step. Per-weight targets edit in g per lb / kg.
+        function targetForm(k) {
+            const t = doc.targets[k], pre = doc.preset_targets?.[k], mine = k in (doc.own?.targets || {});
+            const pw = perWeight(t ?? pre), u = pw ? `${unitOf(k)}/${wUnit()}` : unitOf(k);
+            const val = (b) => { const v = t?.[pw ? b + '_per_lb' : b]; return v == null ? '' : pw ? perW(v) : Math.round(toShown(k, v) * 100) / 100; };
+            return `<form class="target-form mt-2 ml-8 flex flex-wrap items-end gap-2 text-xs" data-k="${k}" data-pw="${pw ? 1 : ''}" aria-label="${esc(meta[k].label)} target">
+                <label>At least<input name="min" type="number" min="0" step="any" value="${val('min')}" class="block w-24 border rounded-md p-1.5 text-sm"></label>
+                <label>At most<input name="max" type="number" min="0" step="any" value="${val('max')}" class="block w-24 border rounded-md p-1.5 text-sm"></label>
+                <span class="pb-2 text-gray-500">${esc(u)}</span>
+                <button class="px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700">Save</button>
+                <button type="button" data-cancel class="px-2 py-1.5 text-gray-600 hover:underline">Cancel</button>
+                ${mine ? `<button type="button" data-preset="${k}" class="px-2 py-1.5 text-blue-600 hover:underline">Back to preset (${esc(rangeOf(k, pre))})</button>` : ''}
+                <div class="basis-full text-gray-500">Leave a box empty for no limit on that side.</div></form>`;
+        }
+        // Edit / Cancel / Back to preset, then the form's Save; redraw() is
+        // whichever list the form sits in.
+        function targetClick(e, redraw) {
+            const ed = e.target.closest('[data-edit]');
+            const box = e.target.closest('#targets-list, #su-targets')?.id;
+            if (ed) { editingTarget = editingTarget === ed.dataset.edit ? null : ed.dataset.edit; redraw(); $(box)?.querySelector(`.target-form[data-k="${editingTarget}"] input`)?.focus(); return; }
+            if (e.target.closest('[data-cancel]')) { editingTarget = null; redraw(); return; }
+            const back = e.target.closest('[data-preset]');
+            if (back) { editingTarget = null; saveSettings({ targets: { [back.dataset.preset]: null } }, 'Back to the preset').then(redraw); }
+        }
+        function targetSubmit(e, redraw) {
+            e.preventDefault();
+            const f = e.target, k = f.dataset.k, pw = !!f.dataset.pw;
+            const read = (name) => { const v = f.elements[name].value.trim(); return v === '' ? null : +v; };
+            const lo = read('min'), hi = read('max');
+            if ([lo, hi].some((v) => v != null && !(v >= 0))) { status('Targets are numbers of 0 or more'); return; }
+            if (lo != null && hi != null && lo > hi) { status('"At least" is above "at most"'); return; }
+            const conv = (v) => (v == null ? null : pw ? perWBack(v) : Math.round(fromShown(k, v) * 1000) / 1000);
+            const bounds = pw ? { min_per_lb: conv(lo), max_per_lb: conv(hi) } : { min: conv(lo), max: conv(hi) };
+            editingTarget = null;
+            const box = f.closest('#targets-list, #su-targets')?.id;
+            saveSettings({ targets: { [k]: Object.fromEntries(Object.entries(bounds).filter(([, v]) => v != null)) } }, `${meta[k].label} target saved`)
+                .then(() => { redraw(); $(box)?.querySelector(`[data-edit="${k}"]`)?.focus(); });
+        }
         function renderPlan() {
             const w = doc.profile && doc.profile.weight_lb;
             if (document.activeElement !== $('weight')) $('weight').value = w ? Math.round((metricWeight() ? w / LB_PER_KG : w) * 10) / 10 : '';
@@ -1585,19 +1635,7 @@
                     ${on ? `<span class="text-right">${r ? esc(r) + (r.startsWith('set') ? '' : ' ' + unitOf(k)) : '<span class="text-gray-500">no target</span>'}${perLbNote}</span>
                         <button type="button" class="text-blue-600 hover:underline shrink-0" data-edit="${k}" aria-expanded="${editingTarget === k}">Edit</button>` : '<span class="text-xs text-gray-500">not tracked</span>'}</div>`;
                 if (!on) return `<div class="p-3">${head}</div>`;
-                let edit = '';
-                if (editingTarget === k) {
-                    const pw = perWeight(t ?? pre), u = pw ? `${unitOf(k)}/${wUnit()}` : unitOf(k);
-                    const val = (b) => { const v = t?.[pw ? b + '_per_lb' : b]; return v == null ? '' : pw ? perW(v) : Math.round(toShown(k, v) * 100) / 100; };
-                    edit = `<form class="target-form mt-2 ml-8 flex flex-wrap items-end gap-2 text-xs" data-k="${k}" data-pw="${pw ? 1 : ''}">
-                        <label>At least<input name="min" type="number" min="0" step="any" value="${val('min')}" class="block w-24 border rounded-md p-1.5 text-sm"></label>
-                        <label>At most<input name="max" type="number" min="0" step="any" value="${val('max')}" class="block w-24 border rounded-md p-1.5 text-sm"></label>
-                        <span class="pb-2 text-gray-500">${esc(u)}</span>
-                        <button class="px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700">Save</button>
-                        <button type="button" data-cancel class="px-2 py-1.5 text-gray-600 hover:underline">Cancel</button>
-                        ${mine ? `<button type="button" data-preset="${k}" class="px-2 py-1.5 text-blue-600 hover:underline">Back to preset (${esc(rangeOf(k, pre))})</button>` : ''}
-                        <div class="basis-full text-gray-500">Leave a box empty for no limit on that side.</div></form>`;
-                }
+                const edit = editingTarget === k ? targetForm(k) : '';
                 return `<div class="p-3">${head}${edit}${t?.notes ? `<div class="text-xs text-gray-500 mt-1 ml-8">${esc(t.notes)}</div>` : ''}</div>`;
             });
             if (stones() && doc.targets.ca_ox_ratio) rows.push(`<div class="p-3"><div class="flex justify-between gap-3 ml-8"><span class="font-medium">Ca : Ox ratio</span><span class="text-gray-500">shown, no target</span></div>
@@ -1663,25 +1701,8 @@
             if (!on && editingTarget === k) editingTarget = null;
             saveSettings({ tracking: { [k]: on === dflt ? null : on } }, `${meta[k].label} ${on ? 'tracked' : 'not tracked'}`);
         });
-        $('targets-list').addEventListener('click', (e) => {
-            const ed = e.target.closest('[data-edit]');
-            if (ed) { editingTarget = editingTarget === ed.dataset.edit ? null : ed.dataset.edit; renderPlan(); return; }
-            if (e.target.closest('[data-cancel]')) { editingTarget = null; renderPlan(); return; }
-            const back = e.target.closest('[data-preset]');
-            if (back) { editingTarget = null; saveSettings({ targets: { [back.dataset.preset]: null } }, 'Back to the preset'); }
-        });
-        $('targets-list').addEventListener('submit', (e) => {
-            e.preventDefault();
-            const f = e.target, k = f.dataset.k, pw = !!f.dataset.pw;
-            const read = (name) => { const v = f.elements[name].value.trim(); return v === '' ? null : +v; };
-            const lo = read('min'), hi = read('max');
-            if ([lo, hi].some((v) => v != null && !(v >= 0))) { status('Targets are numbers of 0 or more'); return; }
-            if (lo != null && hi != null && lo > hi) { status('"At least" is above "at most"'); return; }
-            const conv = (v) => (v == null ? null : pw ? perWBack(v) : Math.round(fromShown(k, v) * 1000) / 1000);
-            const bounds = pw ? { min_per_lb: conv(lo), max_per_lb: conv(hi) } : { min: conv(lo), max: conv(hi) };
-            editingTarget = null;
-            saveSettings({ targets: { [k]: Object.fromEntries(Object.entries(bounds).filter(([, v]) => v != null)) } }, `${meta[k].label} target saved`);
-        });
+        $('targets-list').addEventListener('click', (e) => targetClick(e, renderPlan));
+        $('targets-list').addEventListener('submit', (e) => targetSubmit(e, renderPlan));
         $('save-weight').addEventListener('click', () => {
             const v = $('weight').value;
             const lb = v === '' ? null : Math.round((metricWeight() ? +v * LB_PER_KG : +v) * 10) / 10;
@@ -1841,7 +1862,6 @@
         // nothing saved yet (no days, no starting point, no favorites);
         // finishing or skipping saves ui.onboarded so it isn't offered again.
         const STARTERS = ['water', 'milk', 'orange-juice', 'apple', 'orange', 'blueberries', 'strawberries', 'white-rice', 'bread-roll', 'tofu', 'white-cheddar'];
-        const SETUP_STEPS = 4;
         let setupStep = 0;   // 0 = not in setup
         let draft = null;    // this step's picks, until Next saves them
         const needsSetup = () => doc.ui?.onboarded !== true && !Object.keys(doc.days || {}).length && !doc.preset && !(doc.favorites || []).length;
@@ -1852,7 +1872,7 @@
         const SETUP = [
             {   // 1. units (and weight, for per-weight targets)
                 title: 'Units',
-                lead: 'Welcome! Four quick steps, about a minute. Everything here can be changed later on My Plan.',
+                lead: 'Welcome! Five quick steps, about a minute. Everything here can be changed later on My Plan.',
                 init: () => {
                     const imp = imperialHere(), wu = doc.ui?.weight_unit || (imp ? 'lb' : 'kg'), w = doc.profile?.weight_lb;
                     return { weight_unit: wu, fluid_unit: doc.ui?.fluid_unit || (imp ? 'oz' : 'ml'), weight: w ? String(Math.round((wu === 'kg' ? w / LB_PER_KG : w) * 10) / 10) : '' };
@@ -1878,11 +1898,11 @@
             },
             {   // 2. starting point: base + goals
                 title: 'Starting point',
-                lead: 'Your daily targets start from general public guidelines. These pick the right numbers for you.',
+                lead: 'Your daily targets start from general public guidelines. These pick the numbers that fit you; the next steps let you fine-tune them.',
                 init: () => ({ base: doc.preset?.base ?? '', goals: [...(doc.preset?.goals || [])] }),
                 body: (d) => {
                     const ch = doc.choices || { bases: {}, goals: {} };
-                    const needWeight = d.goals.some((g) => g === 'muscle') && !doc.profile?.weight_lb;
+                    const needWeight = d.goals.some((g) => g === 'muscle' || g === 'lose_fat') && !doc.profile?.weight_lb;
                     return `<div class="space-y-5">
                     <fieldset><legend class="font-medium text-gray-900">Body</legend>
                         <p class="text-xs text-gray-600 mb-2">A few amounts differ for men and women (fiber, potassium, magnesium, vitamin C, fluids). General uses in-between numbers.</p>
@@ -1890,7 +1910,7 @@
                     <fieldset><legend class="font-medium text-gray-900">Goals</legend>
                         <p class="text-xs text-gray-600 mb-2">Pick any that fit. None is fine: that's general health.</p>
                         <div class="space-y-2">${Object.entries(ch.goals).map(([k, g]) => opt('checkbox', 'goal', k, d.goals.includes(k), g.label, g.about)).join('')}</div>
-                        ${needWeight ? '<p class="text-xs text-amber-700 mt-2">Build muscle sets protein from your weight. Add it with Back, or later on My Plan.</p>' : ''}</fieldset></div>`;
+                        ${needWeight ? '<p class="text-xs text-amber-700 mt-2">Protein for this goal comes from your weight. Add it with Back, or later on My Plan.</p>' : ''}</fieldset></div>`;
                 },
                 save: async (d) => {
                     const same = (doc.preset?.base ?? '') === d.base && JSON.stringify([...(doc.preset?.goals || [])].sort()) === JSON.stringify([...d.goals].sort());
@@ -1919,7 +1939,26 @@
                     if (Object.keys(tracking).length) await post({ action: 'save_settings', tracking });
                 },
             },
-            {   // 4. first foods: star what you eat, so Today lists it
+            {   // 4. your targets: any one can be changed to a number of your own
+                title: 'Your targets',
+                lead: 'Your daily targets, from general guidelines. Have a number in mind, from your doctor, a dietitian or a goal of your own? Change any one with Edit; the rest keep following your starting point.',
+                init: () => ({}),
+                body: () => {
+                    const rows = trackedNutrients().map(([k, label]) => {
+                        const r = rangeText(k), mine = k in (doc.own?.targets || {});
+                        const txt = !r ? '<span class="text-gray-500">no target</span>' : r.startsWith('set') ? '<span class="text-amber-700">needs your weight</span>' : esc(r) + ' ' + unitOf(k);
+                        return `<div class="p-3"><div class="flex items-center gap-3">
+                            <span class="flex-1 min-w-0 font-medium text-gray-900">${esc(label)}${mine ? ' <span class="text-xs font-normal text-blue-700">yours</span>' : ''}</span>
+                            <span class="text-right text-gray-700">${txt}</span>
+                            <button type="button" class="text-blue-600 hover:underline shrink-0" data-edit="${k}" aria-expanded="${editingTarget === k}" aria-label="Edit ${esc(label)} target">Edit</button></div>
+                            ${editingTarget === k ? targetForm(k) : ''}</div>`;
+                    }).join('');
+                    return `<div id="su-targets" class="divide-y border rounded-lg">${rows}</div>
+                        <p class="text-xs text-gray-600 mt-3">General guidance, not medical advice: if you have a condition or a doctor's plan, use their numbers. You can change targets any time on My Plan → Daily targets, and "Back to preset" undoes a change. Why each number: <a href="/nutrition-notes" target="_blank" rel="noopener" class="text-blue-700 underline">Notes</a>.</p>`;
+                },
+                save: async () => { editingTarget = null; },
+            },
+            {   // 5. first foods: star what you eat, so Today lists it
                 title: 'Your foods',
                 lead: 'Star (☆) what you eat or drink often: it goes on your Today list, ready to tap. Search finds anything else.',
                 init: () => ({}),
@@ -1931,6 +1970,7 @@
                 save: async () => { await post({ action: 'save_settings', ui: { onboarded: true } }); },
             },
         ];
+        const SETUP_STEPS = SETUP.length;
         function renderSetup({ focus = false } = {}) {
             const st = SETUP[setupStep - 1];
             if (!draft) draft = st.init();
@@ -2001,6 +2041,8 @@
             if (e.target.id === 'su-search') renderSetupFoods();
         });
         $('setup-body').addEventListener('focusin', (e) => { if (e.target.id === 'su-search') loadCatalog(); });
+        $('setup-body').addEventListener('click', (e) => { if (e.target.closest('#su-targets')) targetClick(e, renderSetup); });
+        $('setup-body').addEventListener('submit', (e) => { if (e.target.closest('#su-targets')) targetSubmit(e, renderSetup); });
         $('setup-body').addEventListener('click', (e) => {
             const b = e.target.closest('.fav'); if (!b) return;
             toggleFavorite(b.closest('[data-id]').dataset.id);
@@ -2067,7 +2109,7 @@
         // lists, which would drop focus to the page. Before a render, note
         // what had focus (by its food, chip or setting, not its position:
         // a ticked food moves into "Today"); after, focus its new copy.
-        const FOCUS_BOXES = ['checklist', 'meals', 'hp', 'tl-chips', 'chart-chips', 'set-base', 'set-goals', 'set-modules', 'set-chart', 'targets-list', 'plan-list', 'meal-items', 'history-body', 'su-foods'];
+        const FOCUS_BOXES = ['su-targets', 'checklist', 'meals', 'hp', 'tl-chips', 'chart-chips', 'set-base', 'set-goals', 'set-modules', 'set-chart', 'targets-list', 'plan-list', 'meal-items', 'history-body', 'su-foods'];
         const FOCUS_CLASSES = ['check', 'dec', 'inc', 'qty', 'qty-custom', 'fav', 'info-btn', 'chip'];
         const FOCUS_ATTRS = ['data-m', 'data-k', 'data-base', 'data-goal', 'data-module', 'data-track', 'data-edit', 'data-preset', 'data-day', 'data-edit-food'];
         function focusKey(el) {
