@@ -190,6 +190,7 @@ numbers come from here, so change both together:
 | Logs keep error types only, 30 days | the lambda's `print`s and `aws_cloudwatch_log_group.life_tracker_lambda` |
 | Talk lists: backups 35 days, logs 30 days | `infra/email-query` (PITR, its log group) |
 | Encrypted at rest, US, never public | bucket SSE + public access block, `us-east-1` |
+| Talk sign-ups and tools get the same protections (`#protection`) | this stack and `infra/email-query` (DynamoDB, encrypted and private by default, `us-east-1`); keep both true |
 | Signing out wipes the copy kept in the browser | `endSession()` / `clearCaches()` in `web/tracker/render.ts` |
 
 ## Nutrition checklist (`/nutrition`)

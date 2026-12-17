@@ -21,9 +21,20 @@ Last updated: December 2026.</p>
 <h2 id="site">Reading the site</h2>
 <p><b>Google Analytics</b> counts visits so I can see what people are interested in. Google gets the usual things a visit sends (pages viewed, rough location, device and browser).
 I don't use it for money or ads, and I've turned off all ad personalization features I know about.
-See the <a href="https://policies.google.com/privacy">Google Privacy Policy</a> and <a href="https://support.google.com/analytics/answer/12002752">[GA4] Collect granular location and device data</a>.</p>
+See the <a href="https://policies.google.com/privacy">Google Privacy Policy</a> and <a href="https://support.google.com/analytics/answer/12002752">[GA4] Collect granular location and device data</a>.
+This page is the disclosure Google Analytics asks site owners to make:</p>
+<img src="/static/img/privacy.png" style="width:100%" alt="Google Analytics' User Data Collection Acknowledgement: I acknowledge that I have the necessary privacy disclosures and rights from my end users for the collection and processing of their data." />
 <p><b>Fonts and scripts</b> load from Google Fonts and a few public code libraries (CDNs). Like any website, they see your IP address when your browser fetches them.</p>
 <p><b>Comments</b> under posts use utterances, which stores each comment as a public GitHub issue under your GitHub account. Anything you write there is public, and GitHub's privacy policy applies.</p>
+
+<h2 id="protection">How your data is protected</h2>
+<p>Talk sign-ups and the private tools (nutrition, checklist and the rest) are stored the same way and get the same protections:</p>
+<ul>
+<li>Everything is on Amazon Web Services (AWS) in the US, in private storage that's encrypted at rest and never public. Apart from me as the person running it (see <a href="#tools">who can see it</a>), it's reached only through the site's own server code.</li>
+<li>Anything private (your tool data, a talk's sign-up list) needs a Google sign-in, which the server checks on every request before reading anything, and each request can reach only what that person is allowed to see.</li>
+<li>The server's logs record only what kind of error happened, never emails or what you entered, and are kept for <b>30 days</b>.</li>
+<li>There are backups so mistakes can be undone, and each kind of data has a set time after which deleted things are fully gone (below).</li>
+</ul>
 
 <h2 id="talks">Talk sign-ups</h2>
 <p>If you scan a talk's QR code and leave your email (and, if you like, your name), it goes on that talk's list so the person who gave the talk can send you the slides and materials themselves. Most talks here are mine; a few people I've invited can host their own talks on the site too.</p>
@@ -31,7 +42,6 @@ See the <a href="https://policies.google.com/privacy">Google Privacy Policy</a> 
 <li>Only the person who gave the talk can see its list on the site: not other speakers, and not me for talks I didn't give. (I run the servers, so I could technically reach any list; I only do that to delete one.) The site doesn't use the list for anything else, and nothing is sent automatically.</li>
 <li>A guest speaker who downloads or copies their list is responsible for what they do with it from then on.</li>
 <li>Sign-ups close after the talk (usually within a week), and the speaker deletes the list once the materials have gone out (I do for mine). If a speaker's access is removed, their talks and lists are deleted with it. Backups of the lists go back 35 days, so a deleted list is fully gone 35 days later.</li>
-<li>Emails are never written to the server's logs, and the logs are kept for 30 days.</li>
 </ul>
 
 <h2 id="tools">The private tools</h2>
@@ -48,7 +58,7 @@ See the <a href="https://policies.google.com/privacy">Google Privacy Policy</a> 
 <ul>
 <li><b>Nutrition:</b> the foods you log and when, notes on each day, your reference body weight, your settings (preset, targets, units, waking hours), the foods you keep on Today, and any foods you add or pick from the USDA list. Searching the USDA list happens in your browser: what you type isn't sent anywhere.</li>
 <li><b>Checklist:</b> your lists and items (with their notes, links and check-off history), and who you've shared items with.</li>
-<li>It lives in private storage on Amazon Web Services (AWS) in the US. It's encrypted at rest, never public, and each person's data is in their own file, reachable only through their own sign-in.</li>
+<li>It's protected as described <a href="#protection">above</a>, and each person's data is in their own file, reachable only through their own sign-in.</li>
 <li>To make pages open faster, a copy of your own data is kept in the browser you use. Signing out wipes it, so sign out on a shared computer.</li>
 </ul>
 
@@ -65,20 +75,18 @@ See the <a href="https://policies.google.com/privacy">Google Privacy Policy</a> 
 <li>Your data stays until you delete it or ask me to. I don't delete it for not being used, and if a tool ever shuts down, I'll tell the people using it first so they can download their data.</li>
 <li>Every save keeps the earlier version for <b>90 days</b>, so a bad save can be undone. After you delete something, those earlier versions are gone within 90 days.</li>
 <li>The invite list has backups going back <b>35 days</b>.</li>
-<li>The server's logs record only what kind of error happened, never what you entered, and are kept for <b>30 days</b>.</li>
 </ul>
 
 <h3>Your copy, and deleting it</h3>
 <ul>
 <li><b>Nutrition</b> (My Plan, "Your data"): <i>Download my data</i> gives you everything as one file; <i>Delete all my data</i> erases it.</li>
-<li>For anything else, or to have your invite removed as well, ask me and I'll do it.</li>
+<li>For anything else, or to have your invite removed as well, email <a href="mailto:hello@setsunaya.com">hello@setsunaya.com</a> and I'll do it.</li>
 </ul>
 
 <h3>Not medical advice</h3>
 <p>The nutrition targets, statuses and notes are general information from public guidelines, not medical advice. They don't know your health history. If you have a condition, are pregnant, or take medication, check with a doctor or dietitian, and follow their advice over this tool's.</p>
 
 <h2>Questions, or changes to this page</h2>
-<p>If you have any concerns, reach out to me with any of the contact info on <a href="/kumia">my personal page</a>.
+<p>For questions, requests (a copy of your data, deleting it, removing a talk sign-up) or concerns, email <a href="mailto:hello@setsunaya.com">hello@setsunaya.com</a>.
 If this page changes in a way that matters for the tools, I'll tell the people using them.</p>
 
-<img src="/static/img/privacy.png" style="width:100%" />
