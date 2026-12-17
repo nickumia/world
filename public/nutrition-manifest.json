@@ -1,0 +1,17 @@
+{
+  "name": "Nutrition",
+  "short_name": "Nutrition",
+  "description": "Log what you eat and drink, against daily targets.",
+  "id": "/nutrition",
+  "start_url": "/nutrition",
+  "scope": "/nutrition",
+  "display": "standalone",
+  "background_color": "#f9fafb",
+  "theme_color": "#c7a97b",
+  "icons": [
+    { "src": "/icons/nutrition-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/nutrition-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/nutrition-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/nutrition.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

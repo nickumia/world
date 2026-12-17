@@ -33,7 +33,7 @@ function navbar() {
   );
 }
 
-const authBar = (title: string) =>
+const authBar = (title: string, blurb = '') =>
   `<div id="auth-bar" class="flex flex-wrap items-center justify-end gap-3 px-6 py-2 text-sm text-gray-700 bg-white border-b">` +
   `<span id="auth-status">Sign in with Google to use the tracker.</span>` +
   `<div id="auth-button"></div>` +
@@ -42,6 +42,7 @@ const authBar = (title: string) =>
   // Shown instead of the page content until signed in (see html.signed-out).
   `<div id="auth-gate" class="flex flex-col items-center gap-4 px-6 py-24 text-center text-gray-700">` +
   `<h1 class="text-2xl font-semibold text-gray-900">${title}</h1>` +
+  (blurb ? `<p class="max-w-md text-gray-800">${blurb}</p>` : '') +
   `<p id="auth-gate-msg">This is a private tool. Sign in with Google to continue.</p>` +
   `<div id="auth-gate-button"></div>` +
   `<p class="text-xs text-gray-500">What's stored, who can see it and how long it's kept: <a href="/privacy#tools" class="underline">privacy policy</a>.</p>` +
@@ -175,12 +176,13 @@ const devBar =
   `Local preview: sign-in skipped, data in .dev-data/</div>`;
 const devScript = `<script>window.authFetch = (url, opts) => fetch(url, opts);</script>`;
 
-export function renderTool(raw: string, title: string): Response {
+// blurb: optional one-line description on the sign-in screen (plain text).
+export function renderTool(raw: string, title: string, blurb = ''): Response {
   const endpoint = process.env.API_ENDPOINT || 'http://localhost:5000/tracker';
   const clientId = process.env.GOOGLE_CLIENT_ID || '';
   const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
   const html = raw
-    .replace('<!--NAVBAR-->', navbar() + (dev ? devBar : authBar(title)))
+    .replace('<!--NAVBAR-->', navbar() + (dev ? devBar : authBar(title, blurb)))
     .replace('</head>', (dev ? devScript : authScript(clientId)) + '\n</head>')
     .replace('</body>', toolFooter + '\n</body>')
     .replaceAll('{{API_ENDPOINT}}', endpoint);
