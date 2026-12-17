@@ -1,0 +1,5 @@
+# The tools lambda's own packages, shipped as a Lambda layer (build_layer.sh;
+# boto3 comes with the runtime). Pinned: the layer is rebuilt in CI on every
+# plan, and only a version change here publishes a new one.
+pyjwt[crypto]==2.15.1
+cryptography==51.0.1

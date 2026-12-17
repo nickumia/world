@@ -132,7 +132,14 @@ jobs:
         if: hashFiles(format('infra/{0}/test_*.py', matrix.stack)) != ''
         run: |
           pip install --quiet boto3
+          if [ -f requirements.txt ]; then pip install --quiet -r requirements.txt; fi
           python -m unittest discover -p 'test_*.py' -v
+
+      # A stack whose lambda needs packages builds its layer before the plan
+      # zips it (e.g. lifegrowth: PyJWT + cryptography, #189).
+      - name: build lambda layer
+        if: hashFiles(format('infra/{0}/build_layer.sh', matrix.stack)) != ''
+        run: ./build_layer.sh
 
       # The stack's variables, from its TFVARS_<STACK> secret (infra/README.md).
       # Every quoted value is masked too: GitHub doesn't reliably mask a

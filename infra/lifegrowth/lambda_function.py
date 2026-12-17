@@ -4,12 +4,12 @@ import boto3
 import os
 import secrets
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from botocore.exceptions import ClientError
+
+import jwt   # PyJWT + cryptography, from the deps layer (requirements.txt, build_layer.sh)
 
 def utcnow():
     """Naive UTC now (same ISO format as before; datetime.utcnow() is deprecated)."""
@@ -46,8 +46,12 @@ OWNER_EMAILS = {e.strip().lower() for e in (os.environ.get('OWNER_EMAILS') or os
 USERS_TABLE = os.environ.get('USERS_TABLE', '').strip()
 TOOLS = ('nutrition', 'checklist', 'energy', 'tracker')
 MULTI_USER_TOOLS = frozenset({'nutrition', 'checklist'})   # each person's data in its own file (#186)
-TOKENINFO_URL = 'https://oauth2.googleapis.com/tokeninfo'
-GOOGLE_ISSUERS = ('accounts.google.com', 'https://accounts.google.com')
+GOOGLE_CERTS_URL = 'https://www.googleapis.com/oauth2/v3/certs'   # Google's signing keys (JWKS)
+GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com']
+CLOCK_SKEW_S = 60   # leeway for Google's clock vs ours (exp and iat)
+# Keeps Google's keys for an hour; a token signed with a key it hasn't seen
+# (Google rotates them) makes it fetch them again.
+_google_keys = jwt.PyJWKClient(GOOGLE_CERTS_URL, cache_jwk_set=True, lifespan=3600, timeout=5)
 _verified_tokens = {}  # token -> identity dict (with exp); lives as long as the warm container
 _members = {}          # email -> (item or None, fetched_at); short cache to spare the table
 MEMBER_CACHE_S = 60
@@ -62,25 +66,27 @@ def users_table():
 
 
 def verify_google_token(token):
-    """Return {email, sub, name, exp} for a valid Google ID token, or None.
+    """Return {email, sub, name, exp, iat} for a valid Google ID token, or None.
 
-    Google's tokeninfo endpoint checks the signature and expiry; we check
-    the audience, issuer and verified email.
+    Checked here with Google's published keys, no call to Google per token
+    (#189): RS256 signature, audience, issuer, expiry, then a verified email.
+    Raises only if Google's keys can't be fetched (the caller answers 503).
     """
-    url = TOKENINFO_URL + '?' + urllib.parse.urlencode({'id_token': token})
     try:
-        with urllib.request.urlopen(url, timeout=5) as resp:
-            info = json.loads(resp.read().decode('utf-8'))
-    except urllib.error.HTTPError:
-        return None  # 400 = invalid or expired token
-    if info.get('aud') != GOOGLE_CLIENT_ID or info.get('iss') not in GOOGLE_ISSUERS:
+        key = _google_keys.get_signing_key_from_jwt(token)
+        claims = jwt.decode(token, key.key, algorithms=['RS256'], audience=GOOGLE_CLIENT_ID, issuer=GOOGLE_ISSUERS,
+                            leeway=CLOCK_SKEW_S, options={'require': ['exp', 'iat', 'iss', 'aud', 'sub']})
+    except jwt.PyJWKClientConnectionError:
+        raise
+    except jwt.PyJWTError:   # malformed, unknown key, bad signature, wrong audience/issuer, expired
         return None
-    if str(info.get('email_verified')).lower() != 'true':
+    if claims.get('email_verified') not in (True, 'true'):
         return None
-    exp = int(info.get('exp', 0))
-    if exp <= time.time() or not info.get('sub') or not info.get('email'):
+    sub, email = claims.get('sub'), claims.get('email')
+    if not isinstance(sub, str) or not isinstance(email, str) or not sub or not email:
         return None
-    return {'email': info['email'].lower(), 'sub': str(info['sub']), 'name': info.get('name', ''), 'exp': exp}
+    return {'email': email.lower(), 'sub': sub, 'name': str(claims.get('name') or ''),
+            'exp': int(claims['exp']), 'iat': int(claims['iat'])}
 
 
 def get_member(email):

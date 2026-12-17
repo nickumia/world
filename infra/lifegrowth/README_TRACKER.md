@@ -32,11 +32,25 @@ lambda keeps running either way because `/nutrition`, `/checklist` and
 
 Only allow-listed Google accounts can use the API. The pages (`/tracker`,
 `/analytics`) show a "Sign in with Google" bar and send the Google ID token as
-`Authorization: Bearer <token>`. The lambda checks it with Google's
-`tokeninfo` endpoint: the audience must be `google_client_id` and the email
-must be verified. Then it decides who the person is and what they may use
-(see *Who can use what* below). If the client ID or the owner list is unset,
-every request is refused.
+`Authorization: Bearer <token>`. The lambda checks it itself with PyJWT
+against Google's published signing keys (fetched from
+`https://www.googleapis.com/oauth2/v3/certs`, kept an hour, refetched when
+Google rotates to a key it hasn't seen): RS256 signature, audience =
+`google_client_id`, Google as issuer, not expired, email verified. No call to
+Google per token, so many users or a Google rate limit don't matter (#189).
+If Google's keys can't be fetched the answer is 503 ("try again"), never a
+pass. Then it decides who the person is and what they may use (see *Who can
+use what* below). If the client ID or the owner list is unset, every request
+is refused.
+
+**Packages:** PyJWT + cryptography come from a Lambda layer
+(`setsuna-tools-deps`), pinned in `requirements.txt`. CI runs
+`build_layer.sh` before each plan (Linux x86_64 wheels for python3.15 into
+`build/layer/`, gitignored), and Terraform zips that into the layer. The zip
+is the same bytes for the same versions, so a new layer version is published
+only when `requirements.txt` changes. For a local `terraform plan`, run
+`./build_layer.sh` first (the plan fails without it); for the tests,
+`pip install boto3 -r requirements.txt`.
 
 One-time setup:
 
@@ -76,16 +90,16 @@ what restrict access.
   changes reach a warm lambda within ~60 s.
 - `test_access.py` pins these rules down; CI runs it before every plan or
   apply of this stack (`python3 -m unittest discover -p 'test_*.py'` here,
-  with boto3 installed).
+  with boto3 and `requirements.txt` installed).
 
 ### What it costs
 
 The access check adds almost nothing, and it never becomes the expensive part:
 
 - **Owners:** an in-memory lookup of the owner emails. No AWS call.
-- **Google token check** (everyone, already there before the users table):
-  cached per warm lambda, so Google is called about once per sign-in token
-  (they last ~1 hour) per container.
+- **Google token check** (everyone): checked locally against Google's keys,
+  which are fetched about once an hour per warm lambda; each verified token
+  is also cached until it expires. Nothing per request goes to Google.
 - **Members:** one DynamoDB read of a tiny item (~5-10 ms), cached 60 s per
   warm lambda, so a burst of taps costs one read. Their first sign-in adds
   one write.

@@ -147,6 +147,7 @@ resource "aws_lambda_function" "life_tracker_lambda" {
 
   filename         = "lambda_function.zip"
   source_code_hash = data.archive_file.lambda_zip.output_base64sha256
+  layers           = [aws_lambda_layer_version.deps.arn]
 
   tags = {
     Name        = "Life Tracker API Lambda"
@@ -178,6 +179,25 @@ data "archive_file" "lambda_zip" {
   type        = "zip"
   source_file = "${path.module}/lambda_function.py"
   output_path = "${path.module}/lambda_function.zip"
+}
+
+# Its packages (requirements.txt: PyJWT + cryptography, for checking Google
+# sign-in tokens locally, #189). build_layer.sh fills build/layer first; if
+# it hasn't run, the plan fails here instead of shipping without them. The
+# zip is byte-identical for the same pinned versions, so a new layer version
+# is published only when requirements.txt changes.
+data "archive_file" "deps_zip" {
+  type        = "zip"
+  source_dir  = "${path.module}/build/layer"
+  output_path = "${path.module}/lambda_deps.zip"
+}
+
+resource "aws_lambda_layer_version" "deps" {
+  layer_name          = "setsuna-tools-deps"
+  description         = "PyJWT + cryptography for the tools lambda (infra/lifegrowth/requirements.txt)"
+  filename            = data.archive_file.deps_zip.output_path
+  source_code_hash    = data.archive_file.deps_zip.output_base64sha256
+  compatible_runtimes = ["python3.15"]
 }
 
 # API Gateway
