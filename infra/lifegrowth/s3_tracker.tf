@@ -140,6 +140,9 @@ resource "aws_lambda_function" "life_tracker_lambda" {
       OWNER_EMAILS     = join(",", var.allowed_emails)
       USERS_TABLE      = aws_dynamodb_table.users.name
       DEBUG            = "false"
+      # Each person's own share of the shared limit below (#196).
+      PERSON_RATE  = tostring(var.person_rate)
+      PERSON_BURST = tostring(var.person_burst)
       # Archived life tracker: reads stay on, writes only when re-enabled.
       TRACKER_ACCEPTS_ENTRIES = var.tracker_accepts_entries ? "true" : "false"
     }
@@ -506,7 +509,9 @@ resource "aws_api_gateway_stage" "life_tracker_stage" {
 # Rate limit for every method on the stage. Without this the API sits on
 # the account default (10,000 req/s), and each request runs the lambda even
 # when sign-in then refuses it. One person's tools need a handful of
-# requests at a time (analytics sends 3 at once).
+# requests at a time (analytics sends 3 at once). This limit is shared by
+# everyone; the lambda also gives each person their own smaller budget
+# (person_rate, person_burst) and the pages back off when told to (#196).
 resource "aws_api_gateway_method_settings" "life_tracker_throttle" {
   rest_api_id = aws_api_gateway_rest_api.life_tracker_api.id
   stage_name  = aws_api_gateway_stage.life_tracker_stage.stage_name

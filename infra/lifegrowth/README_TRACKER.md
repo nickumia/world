@@ -112,6 +112,28 @@ The access check adds almost nothing, and it never becomes the expensive part:
 - **Per-user files:** one S3 read and one conditional write per save, the same
   as the single file before; a clash adds one extra read and write.
 
+### Request limits (#196)
+
+- **Shared:** API Gateway's stage throttle, `throttle_rate` 2/s steady and
+  `throttle_burst` 30, for everyone together. It runs before the lambda, so
+  it also caps the bill if someone floods the API: at 2/s that's at most
+  ~5M requests, about $18 a month. Raise it only if many people use the
+  tools at the same moment.
+- **Per person:** the lambda gives each signed-in person `person_burst` 10
+  requests at once, refilled at `person_rate` 1/s. Over that, it answers 429
+  with `retry_after` before reading anything. Someone who isn't signed in
+  is refused earlier and spends no one's budget.
+- **The pages back off:** on any 429, `authFetch` pauses the whole tab for
+  `retry_after` (or 1, 2, 4 s for API Gateway's own 429) and sends again, up
+  to 3 times. A runaway tab slows itself down instead of using up the
+  shared limit, and a burst of taps just arrives a moment later.
+- **Limits of this:** the budget is counted per warm lambda, so a person
+  running requests in parallel across N lambdas gets up to N budgets (the
+  shared limit keeps N small). A deliberate flood from outside can still use
+  up the shared limit; only AWS WAF (per-IP rules, ~$6+ a month) stops
+  that before API Gateway. If an invited person misbehaves, disable them
+  with `manage_users.py`.
+
 ### Sessions and removing someone (#189)
 
 - **What a session is:** the page holds a Google ID token in that tab's

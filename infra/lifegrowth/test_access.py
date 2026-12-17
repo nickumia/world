@@ -43,10 +43,13 @@ class FakeTable:
         item['sub'] = sub
 
 
-class AccessTest(unittest.TestCase):
+class SignedInCase(unittest.TestCase):
+    """Fakes Google, the users table and S3 (any S3 access raises)."""
+
     def setUp(self):
         lf._verified_tokens.clear()
         lf._members.clear()
+        lf._buckets.clear()
         self.table = FakeTable([
             {'email': 'sam@example.com', 'name': 'Sam', 'role': 'member', 'tools': ['nutrition']},
             {'email': 'pat@example.com', 'name': 'Pat', 'role': 'member', 'tools': ['nutrition'], 'disabled': True},
@@ -68,6 +71,8 @@ class AccessTest(unittest.TestCase):
     def status(self, *a, **k):
         return self.call(*a, **k)['statusCode']
 
+
+class AccessTest(SignedInCase):
     # -- who gets in
     def test_no_token_is_401(self):
         self.assertEqual(self.status(None), 401)
@@ -165,6 +170,46 @@ class AccessTest(unittest.TestCase):
         self.table.items['sam@example.com']['tools'] = ['nutrition', 'admin']
         user, _ = lf.authenticate({'headers': {'Authorization': 'Bearer sam'}})
         self.assertEqual(user['tools'], ['nutrition'])
+
+
+
+class PersonLimitTest(SignedInCase):
+    """Each person has their own request budget (#196)."""
+
+    def test_budget_refills_over_time(self):
+        burst = int(lf.PERSON_BURST)
+        for _ in range(burst):
+            self.assertEqual(lf.take_request('a@example.com', now=100), 0)
+        wait = lf.take_request('a@example.com', now=100)
+        self.assertAlmostEqual(wait, 1 / lf.PERSON_RATE)
+        self.assertEqual(lf.take_request('a@example.com', now=100 + 1 / lf.PERSON_RATE), 0)
+
+    def test_budget_never_exceeds_burst(self):
+        lf.take_request('a@example.com', now=0)
+        for _ in range(int(lf.PERSON_BURST)):
+            self.assertEqual(lf.take_request('a@example.com', now=1e6), 0)
+        self.assertGreater(lf.take_request('a@example.com', now=1e6), 0)
+
+    def test_over_budget_is_429_and_others_still_get_in(self):
+        for _ in range(int(lf.PERSON_BURST)):
+            self.call('sam')
+        res = self.call('sam')
+        self.assertEqual(res['statusCode'], 429)
+        body = json.loads(res['body'])
+        self.assertGreaterEqual(body['retry_after'], 1)
+        self.assertEqual(res['headers']['Retry-After'], str(body['retry_after']))
+        # The refused request never reached the tool.
+        lf.s3.get_object.reset_mock()
+        self.call('sam')
+        lf.s3.get_object.assert_not_called()
+        # Someone else's budget is untouched.
+        self.call('owner', '/energy')
+        lf.s3.get_object.assert_called()
+
+    def test_refused_sign_in_does_not_spend_budget(self):
+        for _ in range(int(lf.PERSON_BURST) + 5):
+            self.assertEqual(self.status('stranger'), 403)
+        self.assertNotIn('who@example.com', lf._buckets)
 
 
 if __name__ == '__main__':

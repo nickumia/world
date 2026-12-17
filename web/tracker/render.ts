@@ -124,10 +124,26 @@ function authScript(clientId: string) {
     return new Promise((resolve) => waiting.push(resolve));
   }
 
+  // Too many requests (429): from the per-person limit (body has retry_after)
+  // or API Gateway's shared one (no hint, so back off 1, 2, 4 s). The whole
+  // tab pauses, not just that request, so a runaway page slows itself down
+  // instead of crowding out everyone else (#196). The request never ran, so
+  // sending it again is safe.
+  let pausedUntil = 0;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
   // fetch() that waits for sign-in and attaches the ID token.
   window.authFetch = async (url, opts = {}) => {
-    const t = await token();
-    const res = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + t } });
+    let res;
+    for (let attempt = 0; ; attempt++) {
+      if (pausedUntil > Date.now()) await sleep(pausedUntil - Date.now());
+      const t = await token();
+      res = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + t } });
+      if (res.status !== 429 || attempt >= 3) break;
+      const body = await res.clone().json().catch(() => ({}));
+      const secs = Number(body.retry_after) || 2 ** attempt;
+      pausedUntil = Math.max(pausedUntil, Date.now() + secs * 1000 + Math.random() * 300);
+    }
     if (res.status === 401 || res.status === 403) {
       const body = await res.clone().json().catch(() => ({}));
       if (body.signed_out) endSession(body.error || 'You were signed out.');

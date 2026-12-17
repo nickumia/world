@@ -11,4 +11,6 @@ allowed_emails = ["you@example.com"]
 # Optional, defaults shown:
 # tracker_accepts_entries = false
 # throttle_rate           = 2
-# throttle_burst          = 10
+# throttle_burst          = 30
+# person_rate             = 1
+# person_burst            = 10

@@ -59,6 +59,30 @@ _members = {}          # email -> (item or None, fetched_at); short cache to spa
 MEMBER_CACHE_S = 60
 _users_table = None
 
+# Per-person limit (#196). API Gateway's stage throttle is one limit shared
+# by everyone; this gives each signed-in person their own budget inside it:
+# PERSON_BURST requests at once, refilled at PERSON_RATE per second. Over
+# budget answers 429 with retry_after, and the pages wait that long before
+# sending again (authFetch in web/tracker/render.ts), so a runaway tab slows
+# itself down instead of using up the shared limit. Counted per warm lambda,
+# so with N lambdas running at once a person gets at most N budgets; the
+# stage limit keeps N small.
+PERSON_RATE = float(os.environ.get('PERSON_RATE') or 1)
+PERSON_BURST = float(os.environ.get('PERSON_BURST') or 10)
+_buckets = {}   # email -> (requests left, time.monotonic() of last update)
+
+
+def take_request(email, now=None):
+    """Spend one of this person's requests: 0 if allowed, else seconds to wait."""
+    now = time.monotonic() if now is None else now
+    left, at = _buckets.get(email, (PERSON_BURST, now))
+    left = min(PERSON_BURST, left + (now - at) * PERSON_RATE)
+    if left >= 1:
+        _buckets[email] = (left - 1, now)
+        return 0
+    _buckets[email] = (left, now)
+    return (1 - left) / PERSON_RATE
+
 
 def users_table():
     global _users_table
@@ -265,6 +289,13 @@ def lambda_handler(event, context):
             status, message, end_session = denied
             body = {'error': message, 'signed_out': True} if end_session else {'error': message}
             return {'statusCode': status, 'headers': headers, 'body': json.dumps(body)}
+
+        wait = take_request(user['email'])
+        if wait:
+            print('Per-person limit reached')   # no email: logs hold no personal data
+            retry = max(1, int(wait + 0.999))
+            return {'statusCode': 429, 'headers': {**headers, 'Retry-After': str(retry)},
+                    'body': json.dumps({'error': 'Too many requests. Wait a moment and try again.', 'retry_after': retry})}
 
         # /nutrition, /checklist and /energy are separate tools sharing this lambda
         # and its sign-in; /tracker is everything else. Each is checked against

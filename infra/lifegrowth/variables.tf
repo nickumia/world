@@ -28,15 +28,37 @@ variable "tracker_accepts_entries" {
 }
 
 variable "throttle_rate" {
-  description = "Steady requests per second across the whole tools API"
+  description = "Steady requests per second across the whole tools API, everyone together. This sets the worst-case API Gateway bill if someone floods it: 2/s is about 5M requests, ~$18, a month."
   type        = number
   default     = 2
 }
 
 variable "throttle_burst" {
-  description = "Requests allowed in a burst above the steady rate"
+  description = "Requests the whole tools API accepts at once above the steady rate. Several times person_burst, so one person's burst leaves room for others."
+  type        = number
+  default     = 30
+}
+
+variable "person_rate" {
+  description = "Steady requests per second for one signed-in person, checked in the lambda (#196). Below throttle_rate, so one person can't take the whole shared limit."
+  type        = number
+  default     = 1
+
+  validation {
+    condition     = var.person_rate > 0
+    error_message = "person_rate must be above 0."
+  }
+}
+
+variable "person_burst" {
+  description = "Requests one person can send at once before person_rate applies. A page load sends a handful (analytics sends 3)."
   type        = number
   default     = 10
+
+  validation {
+    condition     = var.person_burst >= 1
+    error_message = "person_burst must be at least 1."
+  }
 }
 
 variable "environment" {
