@@ -249,8 +249,15 @@ class MealSettingsNotesTest(Base):
         self.post(SAM, {'action': 'save_settings', 'ui': {'past_meals': False}})   # only what's sent changes
         self.assertEqual(self.get(SAM)[1]['ui'], {'chart': ['protein_g', 'fiber_g'], 'past_meals': False})
 
+    def test_first_run_setup_is_remembered(self):
+        # #194: a new person has no "onboarded" yet; finishing or skipping saves it
+        self.assertNotIn('onboarded', self.get(SAM)[1]['ui'])
+        self.assertEqual(self.post(SAM, {'action': 'save_settings', 'ui': {'onboarded': True}})['statusCode'], 200)
+        self.assertIs(self.get(SAM)[1]['ui']['onboarded'], True)
+        self.assertEqual(self.post(SAM, {'action': 'save_settings', 'ui': {'onboarded': 1}})['statusCode'], 400)
+
     def test_bad_settings_are_refused(self):
-        for ui in ({'chart': []}, {'chart': ['x'] * 9}, {'chart': ['Bad Key']}, {'past_meals': 'yes'}, {}):
+        for ui in ({'chart': []}, {'chart': ['x'] * 9}, {'chart': ['Bad Key']}, {'past_meals': 'yes'}, {'onboarded': 'yes'}, {}):
             self.assertEqual(self.post(SAM, {'action': 'save_settings', 'ui': ui})['statusCode'], 400, ui)
 
     def test_reference_notes_are_the_owners_only(self):

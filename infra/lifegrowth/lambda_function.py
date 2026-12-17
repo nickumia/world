@@ -469,8 +469,8 @@ def get_knowledge():
 #              own targets, on top of everything else ({} = no target)
 #            modules: {name: bool}   switched on/off by hand (else: the goals')
 #            tracking: {key: bool}   nutrients switched on/off by hand
-#            ui: {chart, past_meals, weight_unit, fluid_unit, wake, sleep,
-#                 sitting_min}  page settings (see _clean_ui)}
+#            ui: {chart, past_meals, onboarded, weight_unit, fluid_unit, wake,
+#                 sleep, sitting_min}  page settings (see _clean_ui)}
 # What a person sees is worked out in layers (effective_settings):
 #   general targets -> base -> modules that are on -> goals -> own targets.
 # "Reset to preset" clears targets, modules and tracking.
@@ -678,6 +678,9 @@ NUTRIENT_KEY_RE = re.compile(r'^[a-z0-9_]{1,40}$')
 MAX_CHART = 8   # one color each from the chart palette
 CLOCK_RE = re.compile(r'^([01]\d|2[0-3]):[0-5]\d$')
 UI_CHOICES = {'weight_unit': ('lb', 'kg'), 'fluid_unit': ('oz', 'ml')}
+# past_meals: show "+ Past meal"; onboarded: the first-run setup is done or
+# skipped (#194), so the page stops offering it.
+UI_FLAGS = ('past_meals', 'onboarded')
 SITTING_MIN = (15, 120)   # minutes: taps this close together are one meal
 
 
@@ -692,11 +695,12 @@ def _clean_ui(ui, strict=False):
             out['chart'] = list(dict.fromkeys(chart))
         elif strict:
             raise ValueError(f'chart must list 1 to {MAX_CHART} nutrients')
-    if 'past_meals' in ui:
-        if isinstance(ui['past_meals'], bool):
-            out['past_meals'] = ui['past_meals']
-        elif strict:
-            raise ValueError('past_meals must be true or false')
+    for key in UI_FLAGS:
+        if key in ui:
+            if isinstance(ui[key], bool):
+                out[key] = ui[key]
+            elif strict:
+                raise ValueError(f'{key} must be true or false')
     for key, choices in UI_CHOICES.items():
         if key in ui:
             if ui[key] in choices:
