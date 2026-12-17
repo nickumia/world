@@ -655,7 +655,7 @@ items:
 #   targets (general, for any adult)
 #   -> their preset's base (Adult man / Adult woman)
 #   -> the targets of each module they have on (stones adds oxalate, Ca:Ox)
-#   -> each goal they picked (Build muscle, Lower sodium, Kidney stones)
+#   -> each goal they picked (see presets.goals below)
 #   -> their own overrides (set on My Plan)
 # A layer only changes what it names. Giving min/max swaps out min_per_lb /
 # max_per_lb and the other way around; null removes a bound. Notes replace
@@ -749,6 +749,9 @@ presets:
         fiber_g: { min: 25 }
         fluid_oz: { min: 72 }
   # "General health" is no goal at all: the base as it is.
+  # Goals apply in this order and a later one wins where two set the same
+  # bound: Lose fat's protein over Build muscle's, Lower sodium's 1,500 over
+  # Heart-healthy's 2,300, Heart-healthy's calcium over Age 51+'s.
   goals:
     muscle:
       label: Build muscle
@@ -759,6 +762,44 @@ presets:
           min_per_lb: 0.65
           max_per_lb: 0.85
           notes: Body weight × 0.65-0.85 g/lb (≈ 1.4-1.9 g/kg); studies see gains level off around 0.73 g/lb, so the low end has some slack. Above ~1.0 g/lb there's no extra muscle. Spread it over 2-4 meals.
+    lose_fat:
+      label: Lose fat
+      about: More protein, to keep muscle while eating less. No calorie target; watch the trend.
+      modules: [muscle]
+      targets:
+        protein_g:
+          min_per_lb: 0.7
+          max_per_lb: 1.0
+          notes: Body weight × 0.7-1.0 g/lb (≈ 1.6-2.2 g/kg). Eating less makes the body break down muscle too; more protein (and some strength training) keeps it, and protein is the most filling of the three. Spread it over 3-4 meals.
+        calories_kcal:
+          notes: No target on purpose (needs vary too much to guess well). A small deficit, about 300-500 kcal/day under what keeps your weight steady, loses ~0.5-1 lb a week. Watch the trend over weeks, not single days.
+    over_50:
+      label: Age 51 or older
+      about: More calcium, and B12 from fortified foods or a supplement.
+      targets:
+        calcium_mg:
+          min: 1200
+          notes: RDA is 1,200 mg for women from 51 and men from 71 (1,000 for men 51-70); to keep bones as they thin with age. Food first; split supplements into ≤ 500 mg doses.
+        b12_mcg:
+          notes: Still ~2.4 mcg a day, but after 50 the stomach absorbs less of the B12 in food, so the Institute of Medicine advises getting most of it from fortified foods or a supplement.
+        protein_g:
+          notes: Body weight × 0.55-0.70 g/lb (≈ 1.2-1.5 g/kg). Older adults need more than the basic RDA (expert groups advise ≥ 1.0-1.2 g/kg) to keep muscle; this range covers that. Spread it over meals.
+    heart:
+      label: Heart-healthy (DASH)
+      about: "The DASH eating plan for blood pressure: more potassium, magnesium and calcium. Pick Lower sodium too for its 1,500 mg."
+      targets:
+        sodium_mg:
+          max: 2300
+          notes: DASH's standard cap is 2,300 mg; its lower-sodium version (1,500, the Lower sodium goal) lowers blood pressure more.
+        potassium_mg:
+          min: 4700
+          notes: DASH's 4,700 mg (NHLBI, at 2,000 kcal) comes from fruit, vegetables, beans and dairy, and offsets sodium. If you have kidney disease or take a potassium-sparing drug, ask your doctor first and lower this.
+        magnesium_mg:
+          min: 500
+          notes: DASH's 500 mg at 2,000 kcal; nuts, seeds, beans, whole grains and leafy greens.
+        calcium_mg:
+          min: 1250
+          notes: DASH's 1,250 mg at 2,000 kcal, mostly from low-fat dairy (or fortified plant milks).
     low_sodium:
       label: Lower sodium
       about: Sodium capped at 1,500 mg, the lower limit for blood pressure.
@@ -766,6 +807,13 @@ presets:
         sodium_mg:
           max: 1500
           notes: 1,500 mg is the lower goal for blood pressure (American Heart Association). Cooking at home and checking labels on bread, cheese, sauces and plant-based meats does most of it.
+    less_sugar:
+      label: Less added sugar
+      about: Added sugar capped at 25 g, the American Heart Association's limit.
+      targets:
+        sugar_g:
+          max: 25
+          notes: Shows total sugar, green, since sugar in fruit and milk comes with potassium, fiber or calcium. Turns red when added sugar passes 25 g (about 6 teaspoons), the American Heart Association's limit for women and children; theirs for men is 36 g. A can of soda is ~35-40 g.
     stones:
       label: Kidney stones
       about: For calcium oxalate stones; turns on the oxalate checks, more fluids, and a vitamin C ceiling.

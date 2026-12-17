@@ -15,7 +15,7 @@ General background for the tracker, for anyone using it. Informational, not medi
 - **Fluids:** everything runs on water; pale urine is the easy check. Alcohol doesn't count (it makes the kidneys pass more water).
 
 # Starting point and your own targets
-- **My Plan → Starting point** picks the targets: a body (Adult man / Adult woman; General is in between) and any goals (Build muscle, Lower sodium, Kidney stones).
+- **My Plan → Starting point** picks the targets: a body (Adult man / Adult woman; General is in between) and any goals (Build muscle, Lose fat, Age 51 or older, Heart-healthy (DASH), Lower sodium, Less added sugar, Kidney stones). Any single target can then be changed under **Daily targets → Edit**, for a number from your doctor or a goal of your own.
 - Goals can turn on **extra checks** (Kidney stones: oxalate; Muscle: protein per meal). You can switch those yourself too.
 - **Edit** on a target sets your own number on top of the preset; **Reset to preset** drops all of your own changes.
 - Switch off a nutrient you don't want to follow: it leaves HP, the details, the charts and History.
