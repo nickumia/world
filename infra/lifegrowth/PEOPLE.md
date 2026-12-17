@@ -27,6 +27,8 @@ can write the `life-tracker-users` table) and `boto3` installed
    ```
 
    Running `add` again for the same email updates their name or tools.
+   Add `talks` to let them host their own talks at `/talks` (they see only
+   their own sign-up lists; see `infra/email-query/README.md`).
 
 2. **That's it on Google's side.** The OAuth consent screen is published
    (not in *Testing* mode), so any Google account can get through Google's
@@ -70,7 +72,7 @@ They can share their own items with you the same way.
 | `manage_users.py enable EMAIL` | Undo `disable` |
 | `manage_users.py signout EMAIL` | End every open session; they can sign in again |
 | `manage_users.py remove EMAIL` | Delete the invite; their data stays in the bucket |
-| `manage_users.py purge EMAIL` | Remove them completely: invite, files, inbox, what they shared (restorable 90 days) |
+| `manage_users.py purge EMAIL` | Remove them completely: invite, files, inbox, what they shared (restorable 90 days), and talks they host with their sign-ups |
 | `manage_users.py files` | List everyone's nutrition files |
 | `manage_users.py versions` / `restore` | Recover an earlier version of someone's nutrition file, or checklist with `--file checklist` (see README_TRACKER.md) |
 

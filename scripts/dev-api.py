@@ -227,7 +227,12 @@ def main():
             import email_query
             eq = importlib.reload(email_query) if talk_loaded['module'] else email_query
             eq.store = talk_store
-            eq.authenticate = lambda event: None
+            # The same person as the tools; a member needs "talks" in their tools (#229).
+            talk_user = {'email': dev_user['email'], 'sub': dev_user['sub'], 'role': dev_user['role']}
+            if dev_user['role'] == 'owner' or 'talks' in dev_user['tools']:
+                eq.authenticate = lambda event: (dict(talk_user), None)
+            else:
+                eq.authenticate = lambda event: (None, (403, 'This account cannot use talks', False))
             talk_loaded.update(mtime=mtime, module=eq)
         return talk_loaded['module']
 

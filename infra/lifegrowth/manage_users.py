@@ -16,8 +16,8 @@ Owners come from Terraform's allowed_emails and need no entry here.
 refused, so each page has to sign in again (a lost phone: also have them
 sign out of Google on it, or it can sign straight back in). `remove` drops
 only the invite and leaves their data; `purge` removes the person in one
-step: invite, files, checklist inbox and what they shared into others'
-inboxes (#189). Its backup is the bucket's history, as the privacy page
+step: invite, files, checklist inbox, what they shared into others'
+inboxes (#189), and the talks they host with their sign-up lists (#229). Its backup is the bucket's history, as the privacy page
 says: earlier versions are kept 90 days, then gone, so nothing is copied
 off AWS; it prints what `restore` needs within that window.
 
@@ -53,7 +53,8 @@ BUCKET = 'kamutiv-life-tracker-data'
 FILES = {'nutrition': 'users/{}/nutrition.json', 'checklist': 'users/{}/checklist.json'}
 INBOX = 'shared/{}/checklist.json'   # what others share with an email (the lambda's inbox_key)
 LAMBDA_MEMBER_CACHE_S = 60          # a warm lambda may act on an old invite this long
-TOOLS = ('nutrition', 'checklist', 'energy', 'tracker')
+TOOLS = ('nutrition', 'checklist', 'energy', 'tracker', 'talks')   # talks: hosting talks (infra/email-query, #229)
+TALKS_TABLE, SIGNUPS_TABLE = 'email-query-talks', 'email-query-signups'
 REGION = os.environ.get('AWS_REGION') or 'us-east-1'   # where the lambda, table and bucket live
 
 
@@ -93,7 +94,8 @@ def main():
 
     email = args.email.strip().lower()
     if args.cmd == 'purge':
-        return purge(email, table, boto3.client('s3', region_name=REGION), args.yes)
+        return purge(email, table, boto3.client('s3', region_name=REGION), args.yes,
+                     talks=boto3.client('dynamodb', region_name=REGION))
     if args.cmd == 'add':
         tools = [t.strip() for t in args.tools.split(',') if t.strip()]
         bad = [t for t in tools if t not in TOOLS]
@@ -180,7 +182,47 @@ def _drop_from_inbox(s3, key, sub):
     sys.exit(f"{key} kept changing; run purge again")
 
 
-def purge(email, table, s3, yes=False, wait=time.sleep):
+def hosted_talks(db, sub):
+    """Slugs of the talks this account hosts."""
+    slugs, kwargs = [], {'TableName': TALKS_TABLE, 'FilterExpression': 'host = :h',
+                         'ExpressionAttributeValues': {':h': {'S': sub}}}
+    while True:
+        res = db.scan(**kwargs)
+        slugs += [i['slug']['S'] for i in res.get('Items', [])]
+        if 'LastEvaluatedKey' not in res:
+            return slugs
+        kwargs['ExclusiveStartKey'] = res['LastEvaluatedKey']
+
+
+def delete_talk(db, slug):
+    """Close a talk, delete its sign-ups, then the talk (as the talks lambda does)."""
+    try:
+        db.update_item(TableName=TALKS_TABLE, Key={'slug': {'S': slug}}, UpdateExpression='SET #o = :f',
+                       ConditionExpression='attribute_exists(slug)', ExpressionAttributeNames={'#o': 'open'},
+                       ExpressionAttributeValues={':f': {'BOOL': False}})
+    except ClientError as e:
+        if e.response['Error']['Code'] != 'ConditionalCheckFailedException':
+            raise
+        return
+    kwargs = {'TableName': SIGNUPS_TABLE, 'KeyConditionExpression': 'talk = :t',
+              'ExpressionAttributeValues': {':t': {'S': slug}}, 'ProjectionExpression': 'talk, email'}
+    while True:
+        res = db.query(**kwargs)
+        keys = [{'talk': i['talk'], 'email': i['email']} for i in res.get('Items', [])]
+        for n in range(0, len(keys), 25):
+            requests = [{'DeleteRequest': {'Key': k}} for k in keys[n:n + 25]]
+            while requests:
+                left = db.batch_write_item(RequestItems={SIGNUPS_TABLE: requests})
+                requests = left.get('UnprocessedItems', {}).get(SIGNUPS_TABLE, [])
+                if requests:
+                    time.sleep(0.5)
+        if 'LastEvaluatedKey' not in res:
+            break
+        kwargs['ExclusiveStartKey'] = res['LastEvaluatedKey']
+    db.delete_item(TableName=TALKS_TABLE, Key={'slug': {'S': slug}})
+
+
+def purge(email, table, s3, yes=False, wait=time.sleep, talks=None):
     """Invite + data in one step. Safe to run again if it stops partway:
     the invite goes last, so the next run still knows their account ID."""
     item = table.get_item(Key={'email': email}, ConsistentRead=True).get('Item')
@@ -190,11 +232,14 @@ def purge(email, table, s3, yes=False, wait=time.sleep):
     files = _current_versions(s3, f'users/{sub}/') if sub else {}
     files.update(_current_versions(s3, inbox_key(email)))
     others = [k for k in _inboxes_with(s3, sub) if k != inbox_key(email)] if sub else []
+    their_talks = hosted_talks(talks, sub) if sub and talks is not None else []
 
     print(f"purge {email} (account {sub or 'never signed in'}):")
     for key in files:
         print(f"  delete {key}")
     print(f"  remove what they shared from {len(others)} other inbox(es)")
+    for slug in their_talks:
+        print(f"  delete talk {slug} and its sign-up list (no undo past the tables' 35-day backups)")
     print("  delete the invite")
     if not yes and input(f"Type {email} to go ahead: ").strip().lower() != email:
         sys.exit("stopped, nothing changed")
@@ -209,6 +254,8 @@ def purge(email, table, s3, yes=False, wait=time.sleep):
         _drop_from_inbox(s3, key, sub)
     for key in files:
         s3.delete_object(Bucket=BUCKET, Key=key)
+    for slug in their_talks:
+        delete_talk(talks, slug)
     # 3. The invite.
     table.delete_item(Key={'email': email})
 

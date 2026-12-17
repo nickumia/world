@@ -1,6 +1,12 @@
 # Email sign-ups for talks (setsunaya.com/talk?t=<slug>), managed from the
 # private /talks tool. See README.md. Nothing here can reach the lifegrowth
-# data bucket: separate role, separate state.
+# data bucket: separate role, separate state. It does read the tools' invite
+# list (life-tracker-users), to let invited members host talks (#229).
+
+# The tools' invite table, owned by the lifegrowth stack; looked up by name.
+data "aws_dynamodb_table" "users" {
+  name = var.users_table_name
+}
 
 # ------------------------------------------------------------------ storage
 # On-demand billing: no charge while idle. Encryption at rest uses DynamoDB's
@@ -102,6 +108,13 @@ resource "aws_iam_role_policy" "email_query" {
         ]
         Resource = [aws_dynamodb_table.talks.arn, aws_dynamodb_table.signups.arn]
       },
+      {
+        # Who may host: read an invite, and bind the Google account ID on a
+        # member's first sign-in (a conditional write, as the tools do).
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
+        Resource = data.aws_dynamodb_table.users.arn
+      },
     ]
   })
 }
@@ -154,6 +167,7 @@ resource "aws_lambda_function" "email_query" {
       TICKET_SECRET    = random_password.ticket_secret.result
       GOOGLE_CLIENT_ID = var.google_client_id
       ALLOWED_EMAILS   = join(",", var.allowed_emails)
+      USERS_TABLE      = data.aws_dynamodb_table.users.name
     }
   }
 

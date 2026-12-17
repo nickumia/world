@@ -29,7 +29,8 @@ def token(key=KEY, **over):
 
 
 def auth(tok):
-    return eq.authenticate({'headers': {'authorization': 'Bearer ' + tok}})
+    """None if let in, else the refusal (status, message, end_session)."""
+    return eq.authenticate({'headers': {'authorization': 'Bearer ' + tok}})[1]
 
 
 class TalksSignInTest(unittest.TestCase):
@@ -45,7 +46,8 @@ class TalksSignInTest(unittest.TestCase):
         self.assertIsNone(auth(token()))
 
     def test_refusals(self):
-        self.assertEqual(auth(token(email='who@example.com'))[0], 403)
+        with mock.patch.object(eq, 'USERS_TABLE', ''):   # no table: only owners
+            self.assertEqual(auth(token(email='who@example.com'))[0], 403)
         for bad in (token(aud='other'), token(key=OTHER), token(email_verified=False),
                     token(iat=0, exp=int(time.time()) - 600), 'garbage'):
             eq._verified_tokens.clear()
@@ -56,6 +58,154 @@ class TalksSignInTest(unittest.TestCase):
         self.assertEqual(auth(token())[0], 503)
         with mock.patch.object(eq, 'jwt', None), mock.patch.object(eq, '_google_keys', None):
             self.assertEqual(auth(token())[0], 503)
+
+
+
+# ---------------------------------------------------------------- hosts (#229)
+
+class FakeDb:
+    """Just enough of the DynamoDB client for the users table and talks."""
+    class exceptions:
+        class ConditionalCheckFailedException(Exception):
+            pass
+
+    def __init__(self):
+        self.users, self.talks, self.signups = {}, {}, {}
+
+    def get_item(self, TableName, Key, **_):
+        if TableName == 'users':
+            u = self.users.get(Key['email']['S'])
+            if not u:
+                return {}
+            item = {'email': {'S': Key['email']['S']}, 'tools': {'L': [{'S': t} for t in u.get('tools', [])]}}
+            if u.get('sub'):
+                item['sub'] = {'S': u['sub']}
+            if u.get('disabled'):
+                item['disabled'] = {'BOOL': True}
+            if u.get('tokens_after'):
+                item['tokens_after'] = {'N': str(u['tokens_after'])}
+            return {'Item': item}
+        t = self.talks.get(Key['slug']['S'])
+        return {'Item': t} if t else {}
+
+    def update_item(self, TableName, Key, ExpressionAttributeValues, **_):
+        if TableName == 'users':
+            u = self.users.get(Key['email']['S'])
+            sub = ExpressionAttributeValues[':s']['S']
+            if u is None or (u.get('sub') and u['sub'] != sub):
+                raise self.exceptions.ConditionalCheckFailedException()
+            u['sub'] = sub
+            return {}
+        t = self.talks.get(Key['slug']['S'])
+        if not t:
+            raise self.exceptions.ConditionalCheckFailedException()
+        for k, v in ExpressionAttributeValues.items():
+            t[k[1:]] = v
+        return {}
+
+    def put_item(self, TableName, Item, **_):
+        self.talks[Item['slug']['S']] = Item
+
+    def scan(self, TableName, **_):
+        return {'Items': list(self.talks.values())}
+
+    def query(self, TableName, ExpressionAttributeValues, **_):
+        slug = ExpressionAttributeValues[':t']['S']
+        return {'Items': [{'email': {'S': e}, 'created_at': {'N': '1'}} for e in self.signups.get(slug, [])]}
+
+    def batch_write_item(self, RequestItems):
+        for r in next(iter(RequestItems.values())):
+            k = r['DeleteRequest']['Key']
+            self.signups[k['talk']['S']].remove(k['email']['S'])
+        return {}
+
+    def delete_item(self, TableName, Key):
+        self.talks.pop(Key['slug']['S'], None)
+
+
+def talk_item(slug, host=None):
+    item = {'slug': {'S': slug}, 'title': {'S': slug}, 'created_at': {'N': '1'}, 'closes_at': {'N': '9999999999'},
+            'open': {'BOOL': True}, 'count': {'N': '0'}, 'cap': {'N': '10'}}
+    if host:
+        item['host'] = {'S': host}
+    return item
+
+
+class HostsTest(unittest.TestCase):
+    def setUp(self):
+        eq._verified_tokens.clear()
+        eq._members.clear()
+        self.db = FakeDb()
+        self.db.users = {'sam@example.com': {'tools': ['nutrition', 'talks']},
+                         'pat@example.com': {'tools': ['nutrition']},
+                         'off@example.com': {'tools': ['talks'], 'disabled': True}}
+        self.db.talks = {'old-talk': talk_item('old-talk'), 'sams-talk': talk_item('sams-talk', 's-1'),
+                         'owners-new': talk_item('owners-new', 'o-1')}
+        self.db.signups = {'sams-talk': ['a@x.com'], 'old-talk': ['b@x.com']}
+        ids = {'owner@example.com': 'o-1', 'sam@example.com': 's-1', 'pat@example.com': 'p-1',
+               'off@example.com': 'f-1', 'who@example.com': 'w-1', 'sam-other': 's-2'}
+
+        def verify(tok):
+            email = 'sam@example.com' if tok == 'sam-other' else tok
+            return {'email': email, 'sub': ids[tok], 'exp': 4102444800, 'iat': 1000}
+        mock.patch.object(eq, 'verify_google_token', side_effect=verify).start()
+        real = eq.DynamoStore.__new__(eq.DynamoStore)
+        real.db = self.db
+        mock.patch.object(eq, 'store', real).start()
+        mock.patch.object(eq, 'USERS_TABLE', 'users').start()
+        mock.patch.object(eq, 'TALKS_TABLE', 'talks').start()
+        mock.patch.object(eq, 'SIGNUPS_TABLE', 'signups').start()
+        self.addCleanup(mock.patch.stopall)
+
+    def call(self, who, method='GET', params=None, body=None):
+        event = {'rawPath': '/talks', 'requestContext': {'http': {'method': method}},
+                 'headers': {'authorization': 'Bearer ' + who}, 'queryStringParameters': params,
+                 'body': json.dumps(body) if body is not None else None}
+        res = eq.lambda_handler(event, None)
+        return res['statusCode'], json.loads(res['body'])
+
+    def slugs(self, who):
+        return sorted(t['slug'] for t in self.call(who)[1]['talks'])
+
+    def test_each_host_lists_only_their_own(self):
+        self.assertEqual(self.slugs('owner@example.com'), ['old-talk', 'owners-new'])   # + talks from before hosts
+        self.assertEqual(self.slugs('sam@example.com'), ['sams-talk'])
+
+    def test_someone_elses_talk_is_not_found(self):
+        for who, slug in (('sam@example.com', 'old-talk'), ('sam@example.com', 'owners-new'),
+                          ('owner@example.com', 'sams-talk')):
+            self.assertEqual(self.call(who, params={'t': slug})[0], 404)
+            self.assertEqual(self.call(who, 'POST', body={'action': 'update', 't': slug, 'open': False})[0], 404)
+            self.assertEqual(self.call(who, 'POST', body={'action': 'delete', 't': slug})[0], 404)
+        self.assertIn('sams-talk', self.db.talks)
+        self.assertEqual(self.db.signups['sams-talk'], ['a@x.com'])
+
+    def test_host_sees_their_signups(self):
+        status, body = self.call('sam@example.com', params={'t': 'sams-talk'})
+        self.assertEqual((status, [r['email'] for r in body['signups']]), (200, ['a@x.com']))
+
+    def test_new_talk_belongs_to_its_creator(self):
+        status, body = self.call('sam@example.com', 'POST', body={'action': 'create', 'title': 'Hello'})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.db.talks[body['talk']['slug']]['host'], {'S': 's-1'})
+        self.assertNotIn(body['talk']['slug'], self.slugs('owner@example.com'))
+
+    def test_who_may_host(self):
+        self.assertEqual(self.call('pat@example.com')[0], 403)                 # invited, but not to talks
+        self.assertNotIn('signed_out', self.call('pat@example.com')[1])        # their tools session is fine
+        for who in ('who@example.com', 'off@example.com'):                    # not invited / disabled
+            status, body = self.call(who)
+            self.assertEqual((status, body.get('signed_out')), (403, True))
+
+    def test_account_binding_and_signout(self):
+        self.call('sam@example.com')
+        self.assertEqual(self.db.users['sam@example.com']['sub'], 's-1')
+        eq._members.clear()
+        self.assertEqual(self.call('sam-other')[0], 403)                       # same email, other Google account
+        self.db.users['sam@example.com']['tokens_after'] = 2000                # manage_users.py signout
+        eq._members.clear()
+        status, body = self.call('sam@example.com')
+        self.assertEqual((status, body.get('signed_out')), (401, True))
 
 
 if __name__ == '__main__':

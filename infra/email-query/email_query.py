@@ -7,7 +7,9 @@ Two routes (HTTP API, payload format 2.0):
     GET  ?t=<slug>          -> {title, open, ticket}
     POST {t, email, name?, ticket, website}  -> {ok: true}
 
-  /talks    Google sign-in (same as the other tools), owner only
+  /talks    Google sign-in (same as the other tools): owners, and members
+            whose invite lists the "talks" tool (#229). Each person sees
+            and changes only the talks they host.
     GET                     -> {talks: [...]}
     GET  ?t=<slug>          -> {talk, signups: [...]}
     POST {action: "create", title, days?, cap?}
@@ -74,6 +76,7 @@ class DynamoStore:
             'open': item['open']['BOOL'],
             'count': int(item['count']['N']),
             'cap': int(item['cap']['N']),
+            'host': item.get('host', {}).get('S'),   # Google account ID; None = from before hosts (owners')
         }
 
     def get_talk(self, slug):
@@ -98,6 +101,7 @@ class DynamoStore:
                     'slug': {'S': talk['slug']}, 'title': {'S': talk['title']},
                     'created_at': {'N': str(talk['created_at'])}, 'closes_at': {'N': str(talk['closes_at'])},
                     'open': {'BOOL': talk['open']}, 'count': {'N': '0'}, 'cap': {'N': str(talk['cap'])},
+                    'host': {'S': talk['host']},
                 },
                 ConditionExpression='attribute_not_exists(slug)',
             )
@@ -193,15 +197,24 @@ def get_store():
 
 # ---------------------------------------------------------------- sign-in
 # Same Google sign-in as infra/lifegrowth: Authorization: Bearer <ID token>
-# for one of ALLOWED_EMAILS, issued to GOOGLE_CLIENT_ID. Fails closed.
+# issued to GOOGLE_CLIENT_ID. Who may host talks:
+#   - owners: ALLOWED_EMAILS (Terraform), no table needed
+#   - members: an invite in USERS_TABLE (the tools' life-tracker-users,
+#     managed with infra/lifegrowth/manage_users.py) whose tools include
+#     "talks". Same rules as the tools: the Google account ID is bound on
+#     first sign-in, disabled/removed/signed-out accounts are refused with
+#     signed_out so the page ends its session (#189). Fails closed.
 
 GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '').strip()
 ALLOWED_EMAILS = {e.strip().lower() for e in os.environ.get('ALLOWED_EMAILS', '').split(',') if e.strip()}
+USERS_TABLE = os.environ.get('USERS_TABLE', '').strip()
+MEMBER_CACHE_S = 60
+_members = {}   # email -> (item or None, fetched_at)
 GOOGLE_CERTS_URL = 'https://www.googleapis.com/oauth2/v3/certs'   # Google's signing keys (JWKS)
 GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com']
 CLOCK_SKEW_S = 60
 _google_keys = None    # jwt.PyJWKClient, made on first use
-_verified_tokens = {}  # token -> (email, exp), for the life of the warm container
+_verified_tokens = {}  # token -> identity {email, sub, exp, iat}, for the life of the warm container
 
 
 def google_keys():
@@ -214,7 +227,7 @@ def google_keys():
 
 
 def verify_google_token(token):
-    """(email, exp) for a valid Google ID token, else None. Checked locally
+    """{email, sub, exp, iat} for a valid Google ID token, else None. Checked locally
     against Google's published keys, as in infra/lifegrowth (#189); raises
     (-> 503) only if the keys or PyJWT aren't available."""
     keys = google_keys()
@@ -228,38 +241,100 @@ def verify_google_token(token):
         return None
     if claims.get('email_verified') not in (True, 'true') or not isinstance(claims.get('email'), str):
         return None
-    return claims['email'].lower(), int(claims['exp'])
+    if not isinstance(claims.get('sub'), str) or not claims['sub']:
+        return None
+    return {'email': claims['email'].lower(), 'sub': claims['sub'], 'exp': int(claims['exp']), 'iat': int(claims['iat'])}
+
+
+def get_member(email):
+    """The invite for an email (None if not invited), cached a minute. Raises on table errors."""
+    now = time.time()
+    hit = _members.get(email)
+    if hit and now - hit[1] < MEMBER_CACHE_S:
+        return hit[0]
+    item = None
+    if USERS_TABLE:
+        res = get_store().db.get_item(TableName=USERS_TABLE, Key={'email': {'S': email}}, ConsistentRead=True)
+        if 'Item' in res:
+            raw = res['Item']
+            item = {'sub': raw.get('sub', {}).get('S'), 'disabled': raw.get('disabled', {}).get('BOOL', False),
+                    'tools': [t.get('S') for t in raw.get('tools', {}).get('L', [])],
+                    'tokens_after': int(raw.get('tokens_after', {}).get('N', '0'))}
+    _members[email] = (item, now)
+    return item
+
+
+def bind_member(email, sub):
+    """Record the Google account ID on first sign-in (as the tools do). True if it's theirs."""
+    try:
+        get_store().db.update_item(
+            TableName=USERS_TABLE, Key={'email': {'S': email}},
+            UpdateExpression='SET #s = :s, bound_at = :t',
+            ConditionExpression='attribute_exists(email) AND (attribute_not_exists(#s) OR #s = :s)',
+            ExpressionAttributeNames={'#s': 'sub'},
+            ExpressionAttributeValues={':s': {'S': sub}, ':t': {'S': time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime())}},
+        )
+    except get_store().db.exceptions.ConditionalCheckFailedException:
+        return False
+    _members.pop(email, None)
+    return True
+
+
+def resolve_user(identity):
+    """{email, sub, role} if they may host talks, else (status, message, end_session)."""
+    email, sub = identity['email'], identity['sub']
+    if email in ALLOWED_EMAILS:
+        return {'email': email, 'sub': sub, 'role': 'owner'}
+    item = get_member(email)
+    if not item or item['disabled']:
+        return 403, 'This account is not allowed', True
+    if item['sub'] != sub:
+        if item['sub'] or not bind_member(email, sub):
+            print('Sign-in refused: account ID does not match the invited one')
+            return 403, 'This account is not allowed', True
+    if identity.get('iat', 0) < item['tokens_after']:
+        return 401, 'You were signed out. Sign in again.', True
+    if 'talks' not in item['tools']:
+        return 403, 'This account cannot use talks', False
+    return {'email': email, 'sub': sub, 'role': 'member'}
 
 
 def authenticate(event):
-    """None if allowed, else (status, message)."""
+    """(user, None) if they may host talks, else (None, (status, message, end_session))."""
     if not GOOGLE_CLIENT_ID or not ALLOWED_EMAILS:
         print('Auth not configured: set GOOGLE_CLIENT_ID and ALLOWED_EMAILS')
-        return 500, 'Sign-in is not configured'
+        return None, (500, 'Sign-in is not configured', False)
     auth = (event.get('headers') or {}).get('authorization', '')
     if not auth.lower().startswith('bearer '):
-        return 401, 'Sign in required'
+        return None, (401, 'Sign in required', False)
     token = auth[7:].strip()
     now = time.time()
-    cached = _verified_tokens.get(token)
-    if cached and cached[1] > now:
-        email = cached[0]
-    else:
+    identity = _verified_tokens.get(token)
+    if not identity or identity['exp'] <= now:
         try:
-            result = verify_google_token(token)
+            identity = verify_google_token(token)
         except Exception as e:
             print(f'Token verification failed: {type(e).__name__}')
-            return 503, 'Could not verify sign-in, try again'
-        if not result:
-            return 401, 'Sign-in expired or invalid'
-        email = result[0]
-        for t, (_, exp) in list(_verified_tokens.items()):
-            if exp <= now:
+            return None, (503, 'Could not verify sign-in, try again', False)
+        if not identity:
+            return None, (401, 'Sign-in expired or invalid', False)
+        for t, ident in list(_verified_tokens.items()):
+            if ident['exp'] <= now:
                 del _verified_tokens[t]
-        _verified_tokens[token] = result
-    if email not in ALLOWED_EMAILS:
-        return 403, 'This account is not allowed'
-    return None
+        _verified_tokens[token] = identity
+    try:
+        user = resolve_user(identity)
+    except Exception as e:
+        print(f'User lookup failed: {type(e).__name__}')
+        return None, (503, 'Could not check access, try again', False)
+    if isinstance(user, tuple):
+        return None, user
+    return user, None
+
+
+def hosts(user, talk):
+    """Whether this person hosts the talk. Talks from before hosts belong to the owners."""
+    return talk['host'] == user['sub'] if talk.get('host') else user['role'] == 'owner'
 
 # ---------------------------------------------------------------- helpers
 
@@ -376,21 +451,27 @@ def handle_signup(event, method, params):
 
 
 def handle_talks(event, method, params):
-    denied = authenticate(event)
+    user, denied = authenticate(event)
     if denied:
-        return reply(denied[0], {'error': denied[1]})
+        status, message, end_session = denied
+        return reply(status, {'error': message, 'signed_out': True} if end_session else {'error': message})
     now = int(time.time())
     db = get_store()
+
+    def own_talk(slug):
+        """The talk if this person hosts it; someone else's answers the same as none."""
+        talk = db.get_talk(slug) if SLUG_RE.match(slug) else None
+        return talk if talk and hosts(user, talk) else None
 
     if method == 'GET':
         slug = params.get('t')
         if slug:
-            talk = db.get_talk(slug) if SLUG_RE.match(slug) else None
+            talk = own_talk(slug)
             if not talk:
                 return reply(404, {'error': 'No such talk'})
             signups = sorted(db.list_signups(slug), key=lambda r: r['created_at'])
             return reply(200, {'talk': talk, 'signups': signups, 'now': now})
-        talks = sorted(db.list_talks(), key=lambda t: t['created_at'], reverse=True)
+        talks = sorted((t for t in db.list_talks() if hosts(user, t)), key=lambda t: t['created_at'], reverse=True)
         return reply(200, {'talks': talks, 'now': now})
 
     if method != 'POST':
@@ -410,7 +491,7 @@ def handle_talks(event, method, params):
             return reply(400, {'error': f'Days must be 1-{MAX_DAYS}, cap 1-{MAX_CAP}'})
         for _ in range(5):
             talk = {'slug': new_slug(title), 'title': title, 'created_at': now,
-                    'closes_at': now + days * 86400, 'open': True, 'cap': cap, 'count': 0}
+                    'closes_at': now + days * 86400, 'open': True, 'cap': cap, 'count': 0, 'host': user['sub']}
             if db.create_talk(talk):
                 return reply(200, {'talk': talk})
         return reply(500, {'error': 'Could not pick a free link, try again'})
@@ -418,6 +499,8 @@ def handle_talks(event, method, params):
     slug = data.get('t') if isinstance(data.get('t'), str) else ''
     if not SLUG_RE.match(slug):
         return reply(400, {'error': 'Missing talk'})
+    if not own_talk(slug):
+        return reply(404, {'error': 'No such talk'})
 
     if action == 'update':
         fields = {}
@@ -442,8 +525,6 @@ def handle_talks(event, method, params):
         return reply(200, {'talk': db.get_talk(slug)})
 
     if action == 'delete':
-        if not db.get_talk(slug):
-            return reply(404, {'error': 'No such talk'})
         db.delete_talk(slug)
         return reply(200, {'ok': True})
 

@@ -4,7 +4,7 @@ variable "google_client_id" {
 }
 
 variable "allowed_emails" {
-  description = "Google accounts allowed to manage talks and read the lists. Set in the TFVARS_EMAIL_QUERY secret, not in the repo."
+  description = "Owners: Google accounts that may always host talks (members need the talks tool on their invite). Set in the TFVARS_EMAIL_QUERY secret, not in the repo."
   type        = list(string)
   sensitive   = true
 
@@ -12,6 +12,12 @@ variable "allowed_emails" {
     condition     = length(var.allowed_emails) > 0
     error_message = "Set at least one allowed email, or nobody can read the lists."
   }
+}
+
+variable "users_table_name" {
+  description = "The tools' invite table (lifegrowth stack); members whose tools include \"talks\" may host talks"
+  type        = string
+  default     = "life-tracker-users"
 }
 
 variable "cors_origins" {

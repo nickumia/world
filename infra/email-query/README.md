@@ -47,6 +47,19 @@ the S3 state bucket (see `infra/README.md`). Setup:
    **variable** `EMAIL_QUERY_ENDPOINT`, then rerun the site deploy so
    `/talk` and `/talks` point at it.
 
+**Who hosts talks (#229):** owners (`allowed_emails`), plus members whose
+invite in the tools' table (`life-tracker-users`) lists the `talks` tool:
+`manage_users.py add EMAIL --tools nutrition,talks`. Each talk records its
+host's Google account ID. Everyone sees, changes and deletes only their own
+talks; someone else's answers 404. Talks from before hosts count as the
+owners'. Members get the same account binding, `disable`/`signout` and
+`signed_out` behaviour as in the tools, and `manage_users.py purge` deletes
+the talks they host along with their sign-up lists. The lambda reads that
+table (GetItem) and binds an account ID on first sign-in (UpdateItem), and
+nothing else of the lifegrowth stack. Listing scans the talks table and
+filters by host, which is fine into the thousands of talks; add an index on
+`host` past that.
+
 Sign-in on `/talks` is checked inside the lambda with PyJWT against Google's
 published keys (as in `infra/lifegrowth`, #189). PyJWT + cryptography come
 from the `setsuna-talks-deps` layer, pinned in `requirements.txt`; CI runs

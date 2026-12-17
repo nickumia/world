@@ -188,6 +188,17 @@ class PurgeTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.purge('owner@example.com', yes=True)
 
+    def test_deletes_the_talks_they_host(self):
+        db = mock.Mock()
+        db.scan.return_value = {'Items': [{'slug': {'S': 'sams-talk'}}]}
+        db.query.return_value = {'Items': [{'talk': {'S': 'sams-talk'}, 'email': {'S': 'a@x.com'}}]}
+        db.batch_write_item.return_value = {}
+        self.purge(yes=True, talks=db)
+        self.assertEqual(db.scan.call_args.kwargs['ExpressionAttributeValues'], {':h': {'S': '222'}})
+        deleted = db.batch_write_item.call_args.kwargs['RequestItems'][mu.SIGNUPS_TABLE]
+        self.assertEqual(deleted, [{'DeleteRequest': {'Key': {'talk': {'S': 'sams-talk'}, 'email': {'S': 'a@x.com'}}}}])
+        db.delete_item.assert_called_once_with(TableName=mu.TALKS_TABLE, Key={'slug': {'S': 'sams-talk'}})
+
     def test_signout_sets_the_cutoff(self):
         self.assertTrue(mu.set_member(self.table, 'sam@example.com', tokens_after=123))
         self.assertEqual(self.table.items['sam@example.com']['tokens_after'], 123)
