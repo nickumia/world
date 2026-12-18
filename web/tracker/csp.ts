@@ -15,8 +15,9 @@ import { createHash } from 'node:crypto';
 
 const GSI = 'https://accounts.google.com/gsi/';
 
-// The browser ends a script at the first </script, so a lazy match is exact.
-const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+// The browser ends a script at the first </script followed by whitespace, /
+// or >, and an end tag may carry junk up to its >, so a lazy match is exact.
+const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script(?:[\s/][^>]*)?>/gi;
 const SRC = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
 
 function webOrigin(url: string): string | null {
