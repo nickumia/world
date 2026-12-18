@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Life Growth Tracker</title>
-    <script src="https://cdn.tailwindcss.com"></script>
     <style>
         .form-section { display: none; }
         .form-section.active { display: block; }
@@ -40,13 +39,13 @@
 
         <!-- Navigation Tabs -->
         <div class="flex space-x-1 mb-8 bg-gray-200 rounded-lg p-1">
-            <button onclick="switchTab('interactions')" id="interactions-tab" class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors bg-white text-gray-900 shadow-sm">
+            <button type="button" data-tab="interactions" id="interactions-tab" class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors bg-white text-gray-900 shadow-sm">
                 Interactions
             </button>
-            <button onclick="switchTab('values')" id="values-tab" class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors text-gray-600 hover:text-gray-900">
+            <button type="button" data-tab="values" id="values-tab" class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors text-gray-600 hover:text-gray-900">
                 Value Statements
             </button>
-            <button onclick="switchTab('decisions')" id="decisions-tab" class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors text-gray-600 hover:text-gray-900">
+            <button type="button" data-tab="decisions" id="decisions-tab" class="flex-1 py-2 px-4 rounded-md text-sm font-medium transition-colors text-gray-600 hover:text-gray-900">
                 Decisions
             </button>
         </div>
@@ -66,21 +65,21 @@
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">Energy Delta (-3 to +3)</label>
                             <input type="range" id="energy-delta" min="-3" max="3" value="0" 
-                                   class="w-full" oninput="updateEnergyLabel(this.value)">
+                                   class="w-full">
                             <span id="energy-label" class="text-sm text-gray-600">0</span>
                         </div>
                         
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">Alignment Score (0-10)</label>
                             <input type="range" id="alignment-score" min="0" max="10" value="5" 
-                                   class="w-full" oninput="updateAlignmentLabel(this.value)">
+                                   class="w-full">
                             <span id="alignment-label" class="text-sm text-gray-600">5</span>
                         </div>
                         
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">Interference Score (0-10)</label>
                             <input type="range" id="interference-score" min="0" max="10" value="5" 
-                                   class="w-full" oninput="updateInterferenceLabel(this.value)">
+                                   class="w-full">
                             <span id="interference-label" class="text-sm text-gray-600">5</span>
                         </div>
                     </div>
@@ -89,9 +88,8 @@
                         <label class="block text-sm font-medium text-gray-700 mb-1">Context Tags</label>
                         <div class="flex flex-wrap items-center">
                             <input type="text" id="tag-input" placeholder="Add tags..." 
-                                   class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 mr-2"
-                                   onkeypress="if(event.key === 'Enter') { event.preventDefault(); addTag(); }">
-                            <button type="button" onclick="addTag()" 
+                                   class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 mr-2">
+                            <button type="button" id="add-tag-btn" 
                                     class="px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600">
                                 Add Tag
                             </button>
@@ -130,9 +128,8 @@
                             <label class="block text-sm font-medium text-gray-700 mb-1">Category</label>
                             <div class="flex flex-wrap items-center">
                                 <input type="text" id="category-input" placeholder="Add category..." 
-                                       class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 mr-2"
-                                       onkeypress="if(event.key === 'Enter') { event.preventDefault(); addCategory(); }">
-                                <button type="button" onclick="addCategory()" 
+                                       class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 mr-2">
+                                <button type="button" id="add-category-btn" 
                                         class="px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600">
                                     Add Category
                                 </button>
@@ -234,15 +231,6 @@
 
     <script>window.API_CONFIG = { ENDPOINT: '{{API_ENDPOINT}}', VERSION: '1.0.0' };</script>
 
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-M355ZJEPH8"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-
-      gtag('config', 'G-M355ZJEPH8');
-    </script>
     <script>
         // Global variables
         let contextTags = [];
@@ -305,6 +293,23 @@
             activeTab.classList.remove('text-gray-600');
         }
 
+        // Controls are wired here rather than with inline on* attributes,
+        // which the page's content security policy does not allow.
+        document.querySelectorAll('[data-tab]').forEach(btn =>
+            btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+        [['energy-delta', updateEnergyLabel], ['alignment-score', updateAlignmentLabel],
+         ['interference-score', updateInterferenceLabel]].forEach(([id, update]) =>
+            document.getElementById(id).addEventListener('input', e => update(e.target.value)));
+        function onEnter(id, action) {
+            document.getElementById(id).addEventListener('keypress', e => {
+                if (e.key === 'Enter') { e.preventDefault(); action(); }
+            });
+        }
+        onEnter('tag-input', () => addTag());
+        onEnter('category-input', () => addCategory());
+        document.getElementById('add-tag-btn').addEventListener('click', () => addTag());
+        document.getElementById('add-category-btn').addEventListener('click', () => addCategory());
+
         // Range input label updates
         function updateEnergyLabel(value) {
             document.getElementById('energy-label').textContent = value;
@@ -335,11 +340,24 @@
             renderTags();
         }
 
+        // Chips are built as elements (not HTML strings) so a tag's text is
+        // never parsed as markup and no inline handler is needed.
+        function renderChips(containerId, items, onRemove) {
+            document.getElementById(containerId).replaceChildren(...items.map(item => {
+                const chip = document.createElement('span');
+                chip.className = 'tag-input';
+                chip.textContent = item;
+                const remove = document.createElement('span');
+                remove.className = 'tag-remove';
+                remove.textContent = '×';
+                remove.addEventListener('click', () => onRemove(item));
+                chip.appendChild(remove);
+                return chip;
+            }));
+        }
+
         function renderTags() {
-            const container = document.getElementById('tags-container');
-            container.innerHTML = contextTags.map(tag => 
-                `<span class="tag-input">${tag}<span class="tag-remove" onclick="removeTag('${tag}')">×</span></span>`
-            ).join('');
+            renderChips('tags-container', contextTags, removeTag);
         }
 
         // Category management
@@ -360,10 +378,7 @@
         }
 
         function renderCategories() {
-            const container = document.getElementById('category-container');
-            container.innerHTML = valueCategories.map(category => 
-                `<span class="tag-input">${category}<span class="tag-remove" onclick="removeCategory('${category}')">×</span></span>`
-            ).join('');
+            renderChips('category-container', valueCategories, removeCategory);
         }
 
         // Form submissions

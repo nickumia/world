@@ -64,6 +64,22 @@ allowed_emails   = ["you@example.com"]
 CI writes it to `ci.auto.tfvars` and masks every quoted value in the logs.
 Values that could show up any other way still go in `LOG_MASKS`.
 
+## Alerts
+
+`lifegrowth/alerts.tf` emails `alert_email` (default hello@setsunaya.com):
+
+- **Errors:** the tools and talks lambdas crashing or timing out (1 in 5
+  minutes), or their APIs answering 5xx (3 in 5 minutes). Sent through the
+  `setsuna-alerts` topic, again when things are back to normal. After the
+  first apply, AWS emails a confirmation link for the topic: click it once.
+- **Cost (#242):** the `setsuna-monthly` budget, `monthly_budget_usd`
+  (default $20, room for the yearly domain renewal) for the whole account.
+  An email when the month is forecast to pass it, when it has, and a "look
+  now" one at three times it. It replaces the budget that was set up by hand
+  in the console; delete that one once this is applied.
+
+Change either in `TFVARS_LIFEGROWTH` (both are optional).
+
 ## Old states (backups)
 
 The bucket is versioned: every apply keeps the state before it for a year.

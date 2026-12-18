@@ -3,6 +3,13 @@
 resource "aws_s3_bucket" "life_tracker_data" {
   bucket = var.data_bucket_name
 
+  # Everyone's tool data: Terraform refuses to plan deleting or replacing it
+  # (a renamed resource or bucket name would otherwise do that). Remove this
+  # in a PR of its own if the bucket ever really has to go.
+  lifecycle {
+    prevent_destroy = true
+  }
+
   tags = {
     Name        = "Life Tracker Data"
     Environment = var.environment
