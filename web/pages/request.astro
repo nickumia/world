@@ -1,9 +1,9 @@
 ---
 // Public form to ask for access to a tool: setsunaya.com/request. Access is
 // invite only (#232): a request waits for the owner's approval on /requests,
-// approval emails a payment link, and paying opens the tool. Stripe sends
-// people back here with ?state=paid|cancelled, and a stale payment link lands
-// here with ?state=expired|invalid. The API is infra/billing.
+// approval emails a link to /join to pick and pay, and paying opens the
+// tool. The portal link lands here with ?state=invalid when it's stale, and
+// older links may still carry ?state=paid|cancelled|expired. API: infra/billing.
 import Base from '../layouts/Base.astro';
 
 const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
@@ -17,7 +17,7 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
     <p id="req-state" class="req-state" hidden></p>
 
     <form id="req-form" hidden novalidate>
-      <p class="req-sub">The tools are small and private, so I add people one at a time. Tell me a little about yourself and I'll email you. If I say yes, the email has a link to pay ($1 a month or $10 a year per tool), and the tool opens as soon as you've paid.</p>
+      <p class="req-sub">The tools are small and private, so I add people one at a time. Tell me a little about yourself and I'll email you. If I say yes, the email has a link to pick and pay ($1 a month or $10 a year per tool, less when you take more than one), and the tools open as soon as you've paid.</p>
 
       <label for="req-name">Name</label>
       <input id="req-name" name="name" type="text" autocomplete="name" maxlength="100" required />

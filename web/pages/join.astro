@@ -1,0 +1,247 @@
+---
+// Pick and pay for approved tools: setsunaya.com/join?r=<request>&k=<signature>.
+// The approval email links here (#232). It shows a grid of the tools this
+// request was approved for, monthly or yearly, with the tier price when more
+// than one is ticked ("any two", "all three"). "Continue to payment" asks the
+// API for one Stripe Checkout page for exactly those picks, or, when they
+// already pay on that plan, offers to add the picks to it at the tier price
+// for the new total (the rest of the period is charged now, on the card on
+// file). Stripe sends people back here with &state=paid. API: infra/billing.
+import Base from '../layouts/Base.astro';
+
+const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
+---
+<Base title="Pick your tools" comments={false}>
+  <meta slot="head" name="robots" content="noindex" />
+  <main class="container join ui">
+    <p class="join-kicker">Setsuna tools</p>
+    <h1 id="join-title">Pick your tools</h1>
+
+    <p id="join-state" class="join-state" hidden></p>
+
+    <section id="join-offer" hidden>
+      <div class="join-plan" role="radiogroup" aria-label="How often to pay">
+        <button type="button" role="radio" data-plan="month" aria-checked="true">Monthly</button>
+        <button type="button" role="radio" data-plan="year" aria-checked="false">Yearly <span class="join-save">2 months free</span></button>
+      </div>
+
+      <h2 class="join-h">Prices</h2>
+      <div id="join-tiers" class="join-grid join-tiers"></div>
+
+      <h2 class="join-h">Your tools</h2>
+      <div id="join-tools" class="join-grid"></div>
+
+      <div class="join-total">
+        <p id="join-sum" aria-live="polite"></p>
+        <button id="join-go" type="button" disabled>Continue to payment</button>
+        <div id="join-add" class="join-add" hidden>
+          <p id="join-add-text"></p>
+          <button id="join-add-yes" type="button">Add to my plan</button>
+          <button id="join-add-no" type="button" class="join-quiet">Pay for them separately</button>
+        </div>
+      </div>
+      <p class="join-fine">Payment is on Stripe's page; I never see your card. You can cancel any time from the link in your welcome email, and you keep the tools until the end of what you paid for. <span id="join-expires"></span></p>
+    </section>
+
+    <p id="join-msg" class="join-msg" role="status" aria-live="polite"></p>
+  </main>
+</Base>
+
+<script is:inline define:vars={{ endpoint }}>
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    const q = new URLSearchParams(location.search);
+    const r = q.get('r') || '', k = q.get('k') || '';
+    const msg = $('join-msg'), go = $('join-go');
+    const picked = new Set();
+    let plan = 'month', offer = null;
+
+    const say = (text, kind) => { msg.textContent = text; msg.dataset.kind = kind || ''; };
+    const showState = (text, kind) => { const b = $('join-state'); b.textContent = text; b.dataset.kind = kind || ''; b.hidden = false; };
+    const money = (c) => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
+    const per = () => (plan === 'month' ? 'a month' : 'a year');
+
+    // What N tools cost on this plan: the tier price for N if there is one,
+    // otherwise N single prices (the server works it out the same way).
+    function cost(ids) {
+      const tier = ids.length > 1 && offer.tiers.find((t) => t.count === ids.length);
+      if (tier) return tier.price[plan];
+      return ids.reduce((sum, id) => sum + find(id).price[plan], 0);
+    }
+    const single = (ids) => ids.reduce((sum, id) => sum + find(id).price[plan], 0);
+    const find = (id) => offer.tools.find((t) => t.id === id) || (offer.current[plan]?.tools || []).find((t) => t.id === id);
+    const mine = () => (offer.current[plan]?.tools || []).map((t) => t.id);
+    const names = (ids) => ids.map((id) => find(id).name).join(' and ');
+
+    function card(el, { title, price, note, pressed, disabled, badge }) {
+      el.replaceChildren();
+      const h = document.createElement('span'); h.className = 'join-card-title'; h.textContent = title;
+      const p = document.createElement('span'); p.className = 'join-card-price'; p.textContent = price;
+      el.append(h, p);
+      if (note) { const n = document.createElement('span'); n.className = 'join-card-note'; n.textContent = note; el.append(n); }
+      if (badge) { const b = document.createElement('span'); b.className = 'join-badge'; b.textContent = badge; el.append(b); }
+      if (pressed !== undefined) el.setAttribute('aria-pressed', String(pressed));
+      el.disabled = !!disabled;
+    }
+
+    function render() {
+      const open = offer.tools.filter((t) => !t.paid);
+      // Tier cards: one tool, then each tier up to what this request can buy.
+      const tiers = $('join-tiers'); tiers.replaceChildren();
+      const counts = [1, ...offer.tiers.map((t) => t.count).filter((n) => n <= open.length + mine().length)];
+      for (const n of counts) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'join-card join-tier';
+        const ids = open.slice(0, n).map((t) => t.id);
+        const all = n === offer.tools.length && n > 1;
+        const price = n === 1 ? (open[0] || offer.tools[0]).price[plan] : cost(ids);
+        const full = n === 1 ? 0 : single(ids);
+        card(b, {
+          title: n === 1 ? 'One tool' : all ? `All ${n}` : `Any ${n}`,
+          price: `${money(price)} ${per()}`,
+          note: full > price ? `instead of ${money(full)}` : '',
+          pressed: mine().length + picked.size === n,
+        });
+        b.title = all ? 'Pick all of them' : `Pick any ${n} below`;
+        if (all) b.addEventListener('click', () => { open.forEach((t) => picked.add(t.id)); render(); });
+        else b.addEventListener('click', () => $('join-tools').querySelector('button:not([disabled])')?.focus());
+        tiers.append(b);
+      }
+      $('join-tiers').hidden = counts.length < 2;
+      document.querySelectorAll('.join-h')[0].hidden = counts.length < 2;
+
+      // Tool cards: tap to pick; already paid ones are marked and locked.
+      const grid = $('join-tools'); grid.replaceChildren();
+      for (const t of offer.tools) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'join-card join-tool';
+        card(b, {
+          title: t.name,
+          price: t.paid ? 'Yours' : `${money(t.price[plan])} ${per()} alone`,
+          pressed: t.paid || picked.has(t.id),
+          disabled: t.paid,
+          badge: t.paid ? 'Paid' : picked.has(t.id) ? 'Picked' : '',
+        });
+        if (!t.paid) b.addEventListener('click', () => { picked.has(t.id) ? picked.delete(t.id) : picked.add(t.id); render(); });
+        grid.append(b);
+      }
+
+      const ids = [...picked], have = mine();
+      $('join-add').hidden = true; go.hidden = false;
+      if (!ids.length) {
+        $('join-sum').textContent = 'Tap the tools you want.';
+      } else if (have.length) {
+        // They already pay on this plan: the picks join it at the new tier price.
+        const before = cost(have), after = cost([...have, ...ids]);
+        $('join-sum').textContent = `Adds ${names(ids)} to your ${plan === 'month' ? 'monthly' : 'yearly'} plan: ${money(before)} becomes ${money(after)} ${per()}.`;
+      } else {
+        const total = cost(ids), full = single(ids);
+        $('join-sum').textContent = `${names(ids)}: ${money(total)} ${per()}` + (full > total ? `, you save ${money(full - total)}` : '');
+      }
+      go.disabled = !ids.length;
+    }
+
+    document.querySelectorAll('.join-plan button').forEach((b) => b.addEventListener('click', () => {
+      plan = b.dataset.plan;
+      document.querySelectorAll('.join-plan button').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+      if (offer) render();
+    }));
+
+    async function pay(extra, btn) {
+      btn.disabled = true; say('One moment…');
+      try {
+        const res = await fetch(endpoint + '/checkout', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ r, k, plan, picks: [...picked], ...extra }),
+        });
+        const data = await res.json();
+        if (res.ok && data.url) { say('Opening the payment page…'); location.href = data.url; return; }
+        if (res.ok && data.added) {
+          $('join-offer').hidden = true; say('');
+          showState("Done! They're added to your plan and open now. Your receipt comes by email from Stripe.", 'ok');
+          return;
+        }
+        if (res.ok && data.upgrade) {
+          const u = data.upgrade;
+          $('join-add-text').textContent = `You'll pay ${money(u.now_cents)} today for the rest of this ${u.plan === 'month' ? 'month' : 'year'}, then ${money(u.then_cents)} ${per()} for ${u.tools.join(', ')}. It uses the card you already pay with.`;
+          $('join-add').hidden = false; go.hidden = true; say('');
+          btn.disabled = false;
+          return;
+        }
+        say(data.error || 'Something went wrong.', 'error');
+      } catch {
+        say('Could not reach the server. Wait a moment and press the button again.', 'error');
+      }
+      btn.disabled = false;
+    }
+    go.addEventListener('click', () => pay({}, go));
+    $('join-add-yes').addEventListener('click', (e) => pay({ confirm: true }, e.currentTarget));
+    $('join-add-no').addEventListener('click', (e) => pay({ separate: true }, e.currentTarget));
+
+    async function load() {
+      if (q.get('state') === 'paid') {
+        showState("Thank you! Your payment went through. Your tools open in a minute or two, and I'll email you when they're ready.", 'ok');
+      }
+      try {
+        const res = await fetch(`${endpoint}/offer?r=${encodeURIComponent(r)}&k=${encodeURIComponent(k)}`);
+        const data = await res.json();
+        if (!res.ok || data.state === 'invalid') {
+          showState('That link doesn\u2019t work. Check you used the whole link from the email.', 'error');
+          return;
+        }
+        offer = data; offer.current = offer.current || {};
+        if (data.name) $('join-title').textContent = `Pick your tools, ${data.name}`;
+        if (data.state === 'expired') {
+          showState('This invite has expired. You\u2019re welcome to send a new request.', 'error');
+          const a = document.createElement('a'); a.href = '/request'; a.textContent = 'Ask again';
+          $('join-state').append(' ', a);
+          return;
+        }
+        if (data.state === 'paid' && q.get('state') !== 'paid') showState('You have all the tools from this invite.', 'ok');
+        if (data.state !== 'open') return;
+        if (data.expires_at) {
+          $('join-expires').textContent = 'This link works until ' + new Date(data.expires_at * 1000).toLocaleDateString(undefined, { month: 'long', day: 'numeric' }) + '.';
+        }
+        const open = data.tools.filter((t) => !t.paid);
+        if (open.length === 1) picked.add(open[0].id);
+        $('join-offer').hidden = false;
+        render();
+      } catch {
+        say('Could not reach the server. Check your connection and reload.', 'error');
+      }
+    }
+
+    load();
+  })();
+</script>
+
+<style>
+  .join { max-width: 40rem; padding: 2.5rem 1rem 3rem; }
+  .join-kicker { color: var(--text-secondary); text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; margin: 0; }
+  .join h1 { margin: .25rem 0 1rem; }
+  .join-h { font-size: 1rem; margin: 1.5rem 0 .6rem; }
+  .join-plan { display: inline-flex; border: 1px solid var(--divider); border-radius: .6rem; padding: .2rem; gap: .2rem; }
+  .join-plan button { font: inherit; font-weight: 600; padding: .5rem 1rem; border: 0; border-radius: .45rem; background: transparent; cursor: pointer; }
+  .join-plan button[aria-checked="true"] { background: var(--primary); color: #fff; }
+  .join-save { font-size: .75rem; font-weight: 400; opacity: .85; }
+  .join-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .75rem; }
+  .join-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; text-align: left; font: inherit; padding: 1rem; border: 1px solid var(--divider); border-radius: .75rem; background: #fff; cursor: pointer; }
+  .join-card:hover:not(:disabled) { border-color: var(--primary); }
+  .join-card[aria-pressed="true"] { border: 2px solid var(--primary); padding: calc(1rem - 1px); background: #fbf7f0; }
+  .join-card:disabled { cursor: default; opacity: .75; }
+  .join-card-title { font-weight: 700; font-size: 1.05rem; }
+  .join-card-price { color: var(--text-secondary); }
+  .join-card-note { font-size: .8rem; color: #2f7a3e; }
+  .join-badge { position: absolute; top: .6rem; right: .6rem; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--primary); }
+  .join-tier { cursor: pointer; }
+  .join-total { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--divider); }
+  .join-total p { font-weight: 600; margin: 0 0 .75rem; }
+  .join-total button { width: 100%; padding: .8rem; font-size: 1.05rem; font-weight: 600; color: #fff; background: var(--primary); border: 0; border-radius: .5rem; cursor: pointer; }
+  .join-total button:hover:not(:disabled) { background: #b8986a; }
+  .join-total button:disabled { opacity: .5; cursor: default; }
+  .join-add p { font-weight: 400; }
+  .join-total .join-quiet { margin-top: .5rem; color: var(--text-primary, inherit); background: transparent; border: 1px solid var(--divider); }
+  .join-total .join-quiet:hover:not(:disabled) { background: transparent; border-color: var(--primary); }
+  .join-fine { margin-top: 1rem; font-size: .85rem; color: var(--text-secondary); }
+  .join-msg, .join-state { margin-top: 1rem; font-weight: 600; }
+  .join-msg[data-kind="ok"], .join-state[data-kind="ok"] { color: #2f7a3e; }
+  .join-msg[data-kind="error"], .join-state[data-kind="error"] { color: #a33a2a; }
+</style>

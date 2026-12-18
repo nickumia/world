@@ -3,6 +3,8 @@
 
 Runs the real lambdas on http://localhost:5000:
   /signup, /talks           infra/email-query/email_query.py (talk sign-ups)
+  /billing/...              infra/billing/billing.py (tool requests and paying),
+                            only with STRIPE_SANDBOX_KEY set: see scripts/dev_billing.py
   everything else           infra/lifegrowth/lambda_function.py
 with two swaps:
   - S3 is a local folder (.dev-data/ by default): each key is a file.
@@ -236,6 +238,9 @@ def main():
             talk_loaded.update(mtime=mtime, module=eq)
         return talk_loaded['module']
 
+    import dev_billing
+    billing_handler = dev_billing.start(Path(args.data), args.port)
+
     # API Gateway adds these live (cors_configuration); locally we do.
     talk_cors = {
         'Access-Control-Allow-Origin': '*',
@@ -247,6 +252,20 @@ def main():
         def _run(self):
             url = urlparse(self.path)
             length = int(self.headers.get('Content-Length') or 0)
+            if url.path == dev_billing.PREFIX or url.path.startswith(dev_billing.PREFIX + '/'):
+                if not billing_handler:
+                    return self._send({'statusCode': 503, 'headers': {**talk_cors, 'Content-Type': 'application/json'},
+                                       'body': json.dumps({'error': 'Billing is off: set STRIPE_SANDBOX_KEY and restart (infra/billing/README.md)'})})
+                event = {
+                    'rawPath': url.path[len(dev_billing.PREFIX):] or '/',
+                    'requestContext': {'http': {'method': self.command}},
+                    'headers': {k.lower(): v for k, v in self.headers.items()},
+                    'queryStringParameters': {k: v[-1] for k, v in parse_qs(url.query).items()} or None,
+                    'body': self.rfile.read(length).decode() if length else None,
+                }
+                res = billing_handler(event, None)
+                res['headers'] = {**(res.get('headers') or {}), **talk_cors}
+                return self._send(res)
             if url.path.rstrip('/') in ('/signup', '/talks'):
                 event = {
                     'rawPath': url.path,
