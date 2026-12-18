@@ -124,7 +124,9 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
   })();
 </script>
 
-<style>
+<!-- Global (every selector starts with .req): the tool checkboxes are made
+     by the script, and scoped styles don't reach those. -->
+<style is:global>
   .req { max-width: 32rem; padding: 2.5rem 1rem 3rem; }
   .req-kicker { color: var(--text-secondary); text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; margin: 0; }
   .req h1 { margin: .25rem 0 1rem; }

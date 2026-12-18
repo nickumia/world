@@ -115,7 +115,7 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
         const b = document.createElement('button'); b.type = 'button'; b.className = 'join-card join-tool';
         card(b, {
           title: t.name,
-          price: t.paid ? 'Yours' : `${money(t.price[plan])} ${per()} alone`,
+          price: t.paid ? 'Yours' : `${money(t.price[plan])} ${per()}`,
           pressed: t.paid || picked.has(t.id),
           disabled: t.paid,
           badge: t.paid ? 'Paid' : picked.has(t.id) ? 'Picked' : '',
@@ -213,7 +213,11 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
   })();
 </script>
 
-<style>
+<!-- Global, not scoped: the cards are made by the script above, and
+     Astro's scoped styles only reach elements written in the markup. Every
+     selector starts with .join so nothing leaks. -->
+<style is:global>
+  .join [hidden] { display: none !important; }
   .join { max-width: 40rem; padding: 2.5rem 1rem 3rem; }
   .join-kicker { color: var(--text-secondary); text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; margin: 0; }
   .join h1 { margin: .25rem 0 1rem; }
