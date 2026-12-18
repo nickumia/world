@@ -496,6 +496,30 @@ class BillingTest(unittest.TestCase):
         self.assertEqual(self.sc.objects[sub]['metadata']['tools'], f'checklist@{rid}')
         self.assertEqual(self.db.users['sam@example.com']['tools'], ['checklist'])
 
+    def test_paying_separately_gives_a_second_subscription(self):
+        rid, sub, _ = self.paid()
+        rid2 = self.second_request()
+        res = b.lambda_handler(http('POST', '/checkout', {'r': rid2, 'k': b.sign('offer', rid2), 'plan': 'month',
+                                                          'picks': ['nutrition'], 'separate': True}), None)
+        self.assertIn('url', json.loads(res['body']))
+        self.assertNotIn('update', [c[0] for c in self.sc.calls])   # the first plan is left alone
+        page = self.sc.objects[self.session(rid2)]
+        self.assertEqual(page['customer'], self.db.reqs[rid]['customer'])
+        self.assertEqual([li['price'] for li in page['line_items']], ['price_nm'])   # one tool, its own price
+        sub2 = self.sc.pay(self.session(rid2))
+        b.lambda_handler(signed('checkout.session.completed', {'id': self.session(rid2), 'object': 'checkout.session'}), None)
+        self.assertNotEqual(sub2, sub)
+        self.assertEqual(self.db.users['sam@example.com']['tools'], ['checklist', 'nutrition'])
+        self.assertEqual(self.sc.objects[sub]['metadata']['tools'], f'checklist@{rid}')
+        # Cancelling one plan leaves the other tool open.
+        self.sc.objects[sub]['status'] = 'canceled'
+        b.lambda_handler(signed('customer.subscription.deleted', {'id': sub}), None)
+        self.assertEqual(self.db.users['sam@example.com']['tools'], ['nutrition'])
+        # Revoking the second request refunds only its own payment.
+        self.owner('revoke', [rid2])
+        self.assertEqual([p['amount'] for k, p, _ in self.sc.calls if k == 're'], [100])
+        self.assertEqual(self.db.users['sam@example.com']['tools'], [])
+
     def test_revoke_after_adding_refunds_both_payments(self):
         rid, sub, _ = self.paid()
         rid2 = self.second_request()
