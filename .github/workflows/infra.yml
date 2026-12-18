@@ -14,6 +14,9 @@ name: Infra (Terraform)
 # every stack. Pull requests also get each stack's plan as a comment.
 # AWS access is a one-hour OIDC role session (#179); no keys are stored.
 # Needs secrets: AWS_ACCOUNT_ID, and TFVARS_<STACK> for stacks with variables.
+# The billing stack also needs STRIPE_API_KEY: a read-only key as a repository
+# secret (plans), and a write key as a "production" environment secret of the
+# same name (applies); the environment's value wins there.
 
 on:
   workflow_dispatch:
@@ -92,6 +95,9 @@ jobs:
     defaults:
       run:
         working-directory: infra/${{ matrix.stack }}
+    # The Stripe provider reads its key from here; only billing gets it.
+    env:
+      STRIPE_API_KEY: ${{ matrix.stack == 'billing' && secrets.STRIPE_API_KEY || '' }}
     steps:
       - name: checkout
         uses: actions/checkout@v7
@@ -152,12 +158,13 @@ jobs:
           LOTTERY: ${{ secrets.TFVARS_LOTTERY }}
           SITE: ${{ secrets.TFVARS_SITE }}
           MAIL: ${{ secrets.TFVARS_MAIL }}
+          BILLING: ${{ secrets.TFVARS_BILLING }}
         run: |
           # Mask every stack's values, not only this one's: stacks look up
           # each other's resources (lottery reads the site's zone, for one).
           # The plan comment redacts the same list ($RUNNER_TEMP/masks.txt).
           umask 077
-          printf '%s\n' "$LIFEGROWTH" "$EMAIL_QUERY" "$LOTTERY" "$SITE" "$MAIL" \
+          printf '%s\n' "$LIFEGROWTH" "$EMAIL_QUERY" "$LOTTERY" "$SITE" "$MAIL" "$BILLING" \
             | { grep -oE '"[^"]+"' || true; } | tr -d '"' | sort -u > "$RUNNER_TEMP/masks.txt"
           while IFS= read -r v; do
             echo "::add-mask::$v"
