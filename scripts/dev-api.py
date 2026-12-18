@@ -238,8 +238,18 @@ def main():
             talk_loaded.update(mtime=mtime, module=eq)
         return talk_loaded['module']
 
+    # Billing never takes the rest of the preview down: if it can't start,
+    # the tools still run and /billing/... answers with the reason.
     import dev_billing
-    billing_handler = dev_billing.start(Path(args.data), args.port)
+    billing_off = 'Billing is off: set STRIPE_SANDBOX_KEY and restart (infra/billing/README.md)'
+    try:
+        billing_handler = dev_billing.start(Path(args.data), args.port)
+    except BaseException as e:
+        if isinstance(e, KeyboardInterrupt):
+            raise
+        reason = str(e) if isinstance(e, SystemExit) else f'{type(e).__name__}: {e}'
+        print(f'[billing] could not start, so it is off: {reason}', flush=True)
+        billing_handler, billing_off = None, f'Billing could not start: {reason}'
 
     # API Gateway adds these live (cors_configuration); locally we do.
     talk_cors = {
@@ -255,7 +265,7 @@ def main():
             if url.path == dev_billing.PREFIX or url.path.startswith(dev_billing.PREFIX + '/'):
                 if not billing_handler:
                     return self._send({'statusCode': 503, 'headers': {**talk_cors, 'Content-Type': 'application/json'},
-                                       'body': json.dumps({'error': 'Billing is off: set STRIPE_SANDBOX_KEY and restart (infra/billing/README.md)'})})
+                                       'body': json.dumps({'error': billing_off})})
                 event = {
                     'rawPath': url.path[len(dev_billing.PREFIX):] or '/',
                     'requestContext': {'http': {'method': self.command}},
@@ -263,7 +273,11 @@ def main():
                     'queryStringParameters': {k: v[-1] for k, v in parse_qs(url.query).items()} or None,
                     'body': self.rfile.read(length).decode() if length else None,
                 }
-                res = billing_handler(event, None)
+                try:
+                    res = billing_handler(event, None)
+                except Exception as e:
+                    print(f'[billing] {self.command} {url.path} failed: {type(e).__name__}: {e}', flush=True)
+                    res = {'statusCode': 500, 'headers': {'Content-Type': 'application/json'}, 'body': json.dumps({'error': f'Billing failed: {type(e).__name__}: {e}'})}
                 res['headers'] = {**(res.get('headers') or {}), **talk_cors}
                 return self._send(res)
             if url.path.rstrip('/') in ('/signup', '/talks'):
