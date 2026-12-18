@@ -1210,7 +1210,13 @@ def plan_view(email, now):
             'cancelling': bool(sub.get('cancel_at_period_end') or sub.get('cancel_at')),
         })
     plans.sort(key=lambda x: x['plan'])
-    return {'plans': plans, 'swaps': [{'id': t, 'name': tool_name(t)} for t in swap_options(email, now)]}
+    options = swap_options(email, now)
+    return {
+        'plans': plans,
+        'swaps': [{'id': t, 'name': tool_name(t)} for t in options],
+        # Adding goes through /join, which shows the new price and asks first.
+        'adds': [{'id': t, 'name': tool_name(t), 'url': join_link(rid)} for t, rid in options.items()],
+    }
 
 
 def change_plan(req, data, now):

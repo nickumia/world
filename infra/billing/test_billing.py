@@ -612,6 +612,7 @@ class BillingTest(unittest.TestCase):
         self.owner('approve', [rid2])
         status, view = self.manage(rid)
         self.assertEqual([t['id'] for t in view['swaps']], ['nutrition'])
+        self.assertEqual(view['adds'], [{'id': 'nutrition', 'name': b.tool_name('nutrition'), 'url': b.join_link(rid2)}])
         status, view = self.manage(rid, {'action': 'swap', 'plan': sub, 'tool': 'checklist', 'to': 'nutrition'})
         self.assertEqual(status, 200, view)
         self.assertEqual(([t['id'] for t in view['plans'][0]['tools']], view['swaps']), (['nutrition'], []))
