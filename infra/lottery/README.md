@@ -178,8 +178,8 @@ bucket (see `infra/README.md`). Setup:
 2. Terraform variable `recipients` (**sensitive**), for example
    `["someone@example.com"]`. You can add your own address to get a copy.
    Mail goes out as `numbers@setsunaya.com`. Sending as the domain (the SES
-   domain identity, DKIM, MAIL FROM, DMARC) is set up in `infra/mail`, which
-   must be applied for these emails to send.
+   domain identity, DKIM, MAIL FROM, DMARC) is set up in `infra/site`
+   (`mail.tf`), which must be applied for these emails to send.
 3. Optional: Terraform variable `reply_to` (**sensitive**), the address a
    reply goes to; it only reaches the Lambda's environment. Add it to the
    `LOG_MASKS` repository secret too.
@@ -223,7 +223,7 @@ After the first apply:
 - **Sender name**: "nickumia's Picks" (`sender_name`), the same words as the
   subject's tag (`SUBJECT_TAG` in `daily.py`).
 - **DKIM, custom MAIL FROM and DMARC** for `setsunaya.com`, set up in
-  `infra/mail` (see its README), so Gmail can check the mail really came from
+  `infra/site/mail.tf` (see `infra/site/MAIL.md`), so Gmail can check the mail really came from
   setsunaya.com and doesn't show "via amazonses.com".
 - **Reply-To**: a reply reaches a real person, not a no-reply box.
 

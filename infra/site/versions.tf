@@ -7,6 +7,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "~>6.28"
     }
+    archive = {
+      source  = "hashicorp/archive"
+      version = "~>2.7"
+    }
   }
   # Its own state file, so a plan here can never touch the other stacks.
   # State in S3 (#179); infra/bootstrap creates the bucket. Versioned, so
@@ -27,6 +31,19 @@ provider "aws" {
   default_tags {
     tags = {
       Project   = "Site"
+      ManagedBy = "Terraform"
+    }
+  }
+}
+
+# The mail resources (mail.tf) keep the tags they had as their own stack.
+provider "aws" {
+  alias  = "mail"
+  region = "us-east-1"
+
+  default_tags {
+    tags = {
+      Project   = "Setsuna Mail"
       ManagedBy = "Terraform"
     }
   }

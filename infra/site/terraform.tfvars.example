@@ -1,0 +1,14 @@
+# Template for the TFVARS_SITE repository secret (infra/README.md).
+# Fill in, paste the whole thing as the secret's value. Never commit the
+# filled-in copy (infra/**/*.tfvars is gitignored for a local one).
+#
+# The values that used to be in TFVARS_MAIL go here: copy them over as they
+# are. Keep any lines already in TFVARS_SITE too (the zone and distribution
+# IDs), so they stay masked in every stack's log; Terraform only warns that
+# they're unused.
+
+forward_to = "you@example.com"
+
+# Optional, defaults shown: hello@<domain>, no DMARC reports.
+# aliases   = ["hello"]
+# dmarc_rua = ""

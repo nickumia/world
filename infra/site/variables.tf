@@ -1,5 +1,8 @@
+# Only mail.tf uses variables. They come from the TFVARS_SITE secret
+# (infra/README.md); terraform.tfvars.example is its template.
+
 variable "forward_to" {
-  description = "Private inbox that mail to the aliases is forwarded to. Set in the TFVARS_MAIL secret, never in the repo."
+  description = "Private inbox that mail to the aliases is forwarded to. Set in the TFVARS_SITE secret, never in the repo."
   type        = string
   sensitive   = true
 }
@@ -15,20 +18,8 @@ variable "aliases" {
   }
 }
 
-variable "domain" {
-  description = "Domain that receives the mail; its DNS must be a Route 53 zone in this account, verified in SES by this stack"
-  type        = string
-  default     = "setsunaya.com"
-}
-
 variable "dmarc_rua" {
   description = "Address for DMARC aggregate reports (public in DNS: use one meant for reports). Empty: no reports."
   type        = string
   default     = ""
-}
-
-variable "aws_region" {
-  description = "AWS region (must be one where SES receives mail)"
-  type        = string
-  default     = "us-east-1"
 }
