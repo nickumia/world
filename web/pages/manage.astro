@@ -53,6 +53,8 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
   .manage-row button, .manage-row select { font: inherit; font-size: .9rem; padding: .35rem .75rem; border: 1px solid var(--divider); border-radius: .45rem; background: #fff; cursor: pointer; }
   .manage-row button:hover:not(:disabled) { border-color: var(--primary); }
   .manage-row button:disabled { opacity: .5; cursor: default; }
+  .manage-add { font-size: .9rem; padding: .35rem .75rem; border-radius: .45rem; background: var(--primary); color: #fff; text-decoration: none; }
+  .manage-add:hover { opacity: .9; }
 </style>
 
 <script is:inline define:vars={{ endpoint, clientId, dev }}>
@@ -118,6 +120,28 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
         }
         box.append(card);
       }
+      // Tools they were approved for but don't have yet: added through
+      // /join, which shows what the plan will cost and asks before charging.
+      const more = el('section', 'manage-plan');
+      more.append(el('h2', '', 'Add a tool'));
+      if (view.adds && view.adds.length) {
+        more.append(el('p', 'manage-sub', 'You’ll see the new price before anything is charged.'));
+        for (const t of view.adds) {
+          const row = el('div', 'manage-row');
+          row.append(el('span', 'manage-name', t.name));
+          const a = el('a', 'manage-add', 'Add to my plan');
+          a.href = t.url;
+          row.append(a);
+          more.append(row);
+        }
+      } else {
+        const a = el('a', '', 'ask for an invite');
+        a.href = '/request';
+        const p = el('p', 'manage-sub');
+        p.append('Want another tool? You can ', a, '.');
+        more.append(p);
+      }
+      box.append(more);
     }
 
     function button(label, onClick) {

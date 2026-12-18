@@ -1051,6 +1051,8 @@ def handle_offer(params):
         'tools': [dict(tool(t), paid=t in paid) for t in req['tools'] if t in TOOLS],
         'tiers': [{'count': int(n), 'price': price(v)} for n, v in sorted(TIERS.items(), key=lambda x: int(x[0]))],
         'current': current,
+        # Signed by the same secret as this link, so it's theirs alone.
+        'manage_url': manage_link(req['id']),
     })
 
 
@@ -1145,7 +1147,8 @@ def handle_checkout(event):
             'mode': 'subscription', 'customer': ensure_customer(req), 'client_reference_id': rid,
             'line_items': [{'price': price, 'quantity': 1} for price in price_items(tools, plan)],
             'metadata': md, 'subscription_data': {'metadata': md},
-            'success_url': f'{SITE_URL}/join?r={rid}&k={k}&state=paid',
+            # t= lists what was paid for, so /join can link to those tools.
+            'success_url': f'{SITE_URL}/join?r={rid}&k={k}&state=paid&t={",".join(sorted(tools))}',
             'cancel_url': f'{SITE_URL}/join?r={rid}&k={k}',
         },
         options={'idempotency_key': f'checkout-{rid}-{gen}'}))
@@ -1208,7 +1211,13 @@ def plan_view(email, now):
             'cancelling': bool(sub.get('cancel_at_period_end') or sub.get('cancel_at')),
         })
     plans.sort(key=lambda x: x['plan'])
-    return {'plans': plans, 'swaps': [{'id': t, 'name': tool_name(t)} for t in swap_options(email, now)]}
+    options = swap_options(email, now)
+    return {
+        'plans': plans,
+        'swaps': [{'id': t, 'name': tool_name(t)} for t in options],
+        # Adding goes through /join, which shows the new price and asks first.
+        'adds': [{'id': t, 'name': tool_name(t), 'url': join_link(rid)} for t, rid in options.items()],
+    }
 
 
 def change_plan(req, data, now):

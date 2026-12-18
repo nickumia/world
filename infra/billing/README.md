@@ -98,6 +98,19 @@ revoked or refunded. `add` keeps any paid tools on the invite.
 - `manage_users.py remove` or `disable` doesn't touch their subscription:
   revoke on `/requests` for anyone who pays.
 
+## What goes where
+
+Keys are secrets; anything the site's pages need to know, like an address,
+is a variable. Sandbox keys start `rk_test_`, live ones `rk_live_`.
+
+| Name | Where | Value |
+|---|---|---|
+| `/setsuna/billing/stripe-secret-key` | AWS Parameter Store, SecureString | Restricted key for the billing server. Write: Checkout Sessions, Customers, Subscriptions, Invoices, Refunds, Customer portal. Read: Prices, Products, Invoice Payments (if listed on its own) |
+| `STRIPE_API_KEY` | GitHub repository secret | Restricted key for plans. Read: Products, Prices, Webhook Endpoints, Customer portal |
+| `STRIPE_API_KEY` | GitHub `production` environment secret | Restricted key for applies. Write: Products, Prices, Webhook Endpoints, Customer portal |
+| `TFVARS_BILLING` | GitHub repository secret | `google_client_id`, `allowed_emails`, `tiers`, and `stripe_mode` (`"test"` or `"live"`) |
+| `BILLING_ENDPOINT` | GitHub repository **variable** | The billing deploy's `api_endpoint` output; the site needs a rebuild after it changes |
+
 ## Setting it up
 
 All in the Stripe sandbox first (`stripe_mode = "test"`, the default).

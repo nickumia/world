@@ -369,6 +369,7 @@ class BillingTest(unittest.TestCase):
         self.assertEqual([t['id'] for t in body['tools']], ['checklist'])
         self.assertEqual(body['tools'][0]['price'], {'month': 100, 'year': 1000})
         self.assertEqual(body['tiers'], [{'count': 2, 'price': {'month': 175, 'year': 1750}}])
+        self.assertEqual(body['manage_url'], b.manage_link(rid))   # "Manage my plan" after paying
         self.assertEqual(self.offer(rid, k='x' * 43)[0], 404)
 
     def test_checkout_makes_one_page_and_reuses_it(self):
@@ -611,6 +612,7 @@ class BillingTest(unittest.TestCase):
         self.owner('approve', [rid2])
         status, view = self.manage(rid)
         self.assertEqual([t['id'] for t in view['swaps']], ['nutrition'])
+        self.assertEqual(view['adds'], [{'id': 'nutrition', 'name': b.tool_name('nutrition'), 'url': b.join_link(rid2)}])
         status, view = self.manage(rid, {'action': 'swap', 'plan': sub, 'tool': 'checklist', 'to': 'nutrition'})
         self.assertEqual(status, 200, view)
         self.assertEqual(([t['id'] for t in view['plans'][0]['tools']], view['swaps']), (['nutrition'], []))
