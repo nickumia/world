@@ -336,6 +336,21 @@ class BillingTest(unittest.TestCase):
         self.assertEqual(len(self.db.reqs), 1)
         self.assertIn('About your request', self.mail.subjects())
 
+    def test_allow_again_lets_a_denied_person_ask_again_without_inviting_them(self):
+        self.ask()
+        rid = self.only_request()
+        self.assertEqual(self.owner('allow', [rid])['done'], [])          # only for denied or revoked
+        self.owner('deny', [rid])
+        sent = len(self.mail.sent)
+        self.assertEqual(self.owner('allow', [rid])['done'], [rid])
+        self.assertEqual(len(self.mail.sent), sent)                        # nothing emailed
+        self.assertEqual(self.db.reqs[rid]['status'], 'denied')            # history kept
+        self.assertEqual(b.public_request(self.db.reqs[rid])['allowed_again_at'], NOW)
+        self.at(NOW + 60)
+        self.assertEqual(self.ask()['statusCode'], 200)
+        new = [r for r in self.db.reqs.values() if r['id'] != rid]
+        self.assertEqual([r['status'] for r in new], ['pending'])           # waits for approval
+
     # ------------------------------------------------------------ approve and pay
 
     def test_approve_emails_one_link_to_the_join_page(self):

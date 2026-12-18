@@ -108,7 +108,12 @@ EMAIL_RE = re.compile(r'^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+
 ID_RE = re.compile(r'^[A-Za-z0-9_-]{16,32}$')
 
 OPEN = ('pending', 'approved')          # waiting on the owner or on payment
-BLOCKED = ('denied', 'revoked')         # can't ask again from the form
+BLOCKED = ('denied', 'revoked')         # can't ask again from the form...
+
+
+def blocks(r):
+    """...unless the owner pressed "Allow again" on that request."""
+    return r['status'] in BLOCKED and not r.get('allowed_again_at')
 LIVE_SUB = ('active', 'trialing', 'past_due')   # tool stays open (Stripe retries a failed card)
 DEAD_SUB = ('canceled', 'unpaid', 'incomplete_expired')
 
@@ -630,7 +635,7 @@ def held_tools(reqs):
 
 def public_request(r):
     keys = ('id', 'email', 'name', 'tools', 'reason', 'note', 'status', 'created_at', 'decided_at', 'expires_at',
-            'reminded_at', 'refunded')
+            'reminded_at', 'refunded', 'allowed_again_at')
     out = {k: r[k] for k in keys if k in r}
     out['subs'] = {t: {k: s[k] for k in ('plan', 'status', 'ends_at', 'since', 'until') if k in s}
                    for t, s in (r.get('subs') or {}).items()}
@@ -883,7 +888,7 @@ def handle_request_form(event, method):
 
     db = get_store()
     earlier = db.requests_for_email(email)
-    if any(r['status'] in BLOCKED for r in earlier):
+    if any(blocks(r) for r in earlier):
         return reply(200, {'ok': True})   # looks the same; they can email if they care (#232)
     wanted = [t for t in tools if t not in held_tools(earlier)]
     if not wanted:
@@ -971,7 +976,13 @@ def revoke(req, now):
     return True
 
 
-ACTIONS = {'approve': approve, 'deny': deny, 'revoke': revoke, 'resend': resend}
+def allow_again(req, now):
+    """Lift a deny or revoke so they can ask again from the form. It sends
+    nothing and opens nothing: a new request still waits for approval."""
+    return req['status'] in BLOCKED and get_store().set_once(req['id'], 'allowed_again_at', now)
+
+
+ACTIONS = {'approve': approve, 'deny': deny, 'revoke': revoke, 'resend': resend, 'allow': allow_again}
 
 
 def offer_ok(rid, k):

@@ -96,10 +96,13 @@
             pending: [['approve', 'Approve', 'btn-main'], ['deny', 'Deny', 'btn-danger']],
             approved: [['resend', 'Resend link', ''], ['deny', 'Withdraw', 'btn-danger']],
             active: [['revoke', 'Revoke and refund', 'btn-danger']],
+            denied: [['allow', 'Allow again', '']],
+            revoked: [['allow', 'Allow again', '']],
         };
         const CONFIRM = {
             deny: 'Send this person a decline? They won\u2019t be able to ask again.',
             revoke: 'End their access, cancel the subscription and refund the unused part? This can\u2019t be undone.',
+            allow: 'Let this person ask again from the request form? Nothing is sent to them, and a new request still waits for your approval.',
         };
 
         async function act(action, r, btn) {
@@ -162,9 +165,10 @@
             let when = 'Asked ' + date(r.created_at);
             if (r.status === 'approved' && r.expires_at) when += ' \u00b7 link open until ' + date(r.expires_at) + (r.reminded_at ? ' \u00b7 reminder sent' : '');
             if (r.decided_at && r.status !== 'approved') when += ' \u00b7 decided ' + date(r.decided_at);
+            if (r.allowed_again_at) when += ' \u00b7 allowed to ask again ' + date(r.allowed_again_at);
             if (r.refunded) when += ` \u00b7 refunded $${(r.refunded / 100).toFixed(2)}`;
             part.append(el('p', 'text-xs text-stone-400', when));
-            const acts = ACTIONS[r.status] || [];
+            const acts = (ACTIONS[r.status] || []).filter(([action]) => !(action === 'allow' && r.allowed_again_at));
             if (acts.length) {
                 const bar = el('div', 'flex flex-wrap gap-2 pt-1');
                 for (const [action, label, cls] of acts) {
