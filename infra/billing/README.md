@@ -23,6 +23,7 @@ and pay once for what they picked (with a tier price for two or more).
 | `POST /checkout` | the `/join` page | makes (or reuses) one Checkout Session for the picks and plan; one open page per invite, so nobody pays twice |
 | `GET /portal` | link in the welcome email | Stripe's customer portal: card, invoices, cancel at period end |
 | `GET/POST /plan` | the `/manage` page (signed link from the welcome email) | the person's plans; `drop`, `undo` or `swap` a tool |
+| `GET /my-plan` | the tools' top bar (Google sign-in) | the signed-in person's `/manage` link, or none if they pay for nothing |
 | `POST /stripe/webhook` | Stripe | checks the signature, then re-reads the session or subscription from Stripe before acting |
 | scheduled, daily | EventBridge | sends the one reminder, then lapses unpaid approvals, and closes dropped tools once their plan has renewed |
 

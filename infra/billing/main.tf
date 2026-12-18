@@ -232,7 +232,7 @@ resource "aws_apigatewayv2_integration" "billing" {
 }
 
 locals {
-  routes = ["GET /request", "POST /request", "GET /requests", "POST /requests", "GET /offer", "POST /checkout", "GET /portal", "GET /plan", "POST /plan", "POST /stripe/webhook"]
+  routes = ["GET /request", "POST /request", "GET /requests", "POST /requests", "GET /offer", "POST /checkout", "GET /portal", "GET /plan", "POST /plan", "GET /my-plan", "POST /stripe/webhook"]
 }
 
 resource "aws_apigatewayv2_route" "billing" {

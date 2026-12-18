@@ -629,6 +629,18 @@ class BillingTest(unittest.TestCase):
         got = b.public_request(self.db.reqs[rid])['subs']['checklist']
         self.assertEqual((got['status'], got['since'], got['until']), ('ended', NOW, NOW + 40 * DAY))
 
+    def test_my_plan_gives_a_payer_their_manage_link_and_others_none(self):
+        def ask(email, token):
+            with mock.patch.object(b, 'verify_google_token', return_value={'email': email, 'exp': NOW + 60}):
+                return b.lambda_handler(http('GET', '/my-plan', headers={'authorization': 'Bearer ' + token}), None)
+        res = ask('sam@example.com', 'a')
+        self.assertEqual((res['statusCode'], json.loads(res['body'])['url']), (200, None))   # asked, not paid
+        rid, _, _ = self.paid()
+        url = json.loads(ask('sam@example.com', 'b')['body'])['url']
+        self.assertEqual(url, b.manage_link(rid))
+        self.assertIsNone(json.loads(ask('someone@example.com', 'c')['body'])['url'])
+        self.assertEqual(b.lambda_handler(http('GET', '/my-plan'), None)['statusCode'], 401)
+
     def test_paying_separately_gives_a_second_subscription(self):
         rid, sub, _ = self.paid()
         rid2 = self.second_request()

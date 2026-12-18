@@ -521,14 +521,14 @@ def verify_google_token(token):
     return {'email': claims['email'].lower(), 'exp': int(claims['exp'])}
 
 
-def authenticate_owner(event):
-    """None if an owner is signed in, else (status, message)."""
-    if not GOOGLE_CLIENT_ID or not ALLOWED_EMAILS:
-        print('Auth not configured: set GOOGLE_CLIENT_ID and ALLOWED_EMAILS')
-        return 500, 'Sign-in is not configured'
+def signed_in_email(event):
+    """(email, None) for a valid Google sign-in, else (None, (status, message))."""
+    if not GOOGLE_CLIENT_ID:
+        print('Auth not configured: set GOOGLE_CLIENT_ID')
+        return None, (500, 'Sign-in is not configured')
     auth = (event.get('headers') or {}).get('authorization', '')
     if not auth.lower().startswith('bearer '):
-        return 401, 'Sign in required'
+        return None, (401, 'Sign in required')
     token = auth[7:].strip()
     now = time.time()
     identity = _verified_tokens.get(token)
@@ -537,14 +537,25 @@ def authenticate_owner(event):
             identity = verify_google_token(token)
         except Exception as e:
             print(f'Token verification failed: {type(e).__name__}')
-            return 503, 'Could not verify sign-in, try again'
+            return None, (503, 'Could not verify sign-in, try again')
         if not identity:
-            return 401, 'Sign-in expired or invalid'
+            return None, (401, 'Sign-in expired or invalid')
         for t, ident in list(_verified_tokens.items()):
             if ident['exp'] <= now:
                 del _verified_tokens[t]
         _verified_tokens[token] = identity
-    if identity['email'] not in ALLOWED_EMAILS:
+    return identity['email'], None
+
+
+def authenticate_owner(event):
+    """None if an owner is signed in, else (status, message)."""
+    if not ALLOWED_EMAILS:
+        print('Auth not configured: set ALLOWED_EMAILS')
+        return 500, 'Sign-in is not configured'
+    email, denied = signed_in_email(event)
+    if denied:
+        return denied
+    if email not in ALLOWED_EMAILS:
         return 403, 'This account is not allowed'
     return None
 
@@ -1268,6 +1279,20 @@ def handle_manage(event, method, params):
     return reply(200, view)
 
 
+def handle_my_plan(event):
+    """The signed-in person's link to /manage, for the tools' top bar.
+    url is None when they pay for nothing (free access, or no plan yet)."""
+    email, denied = signed_in_email(event)
+    if denied:
+        return reply(denied[0], {'error': denied[1]})
+    live = [r for r in get_store().requests_for_email(email)
+            if r.get('customer') and any(x.get('status') == 'active' for x in (r.get('subs') or {}).values())]
+    if not live:
+        return reply(200, {'url': None})
+    newest = max(live, key=lambda r: r['created_at'])
+    return reply(200, {'url': manage_link(newest['id'])})
+
+
 def handle_portal(params):
     rid, k = params.get('r', ''), params.get('k', '')
     if not (ID_RE.match(rid) and isinstance(k, str) and hmac.compare_digest(k, sign('portal', rid))):
@@ -1350,6 +1375,8 @@ def lambda_handler(event, context):
             return handle_checkout(event)
         if path.endswith('/portal') and method == 'GET':
             return handle_portal(params)
+        if path.endswith('/my-plan') and method == 'GET':
+            return handle_my_plan(event)
         if path.endswith('/plan') and method in ('GET', 'POST'):
             return handle_manage(event, method, params)
         return reply(404, {'error': 'Not found'})

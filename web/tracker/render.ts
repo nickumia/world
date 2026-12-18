@@ -42,11 +42,37 @@ function navbar() {
   );
 }
 
+// "Manage my plan": shown only to someone who pays for a plan, and opens
+// /manage for it (drop or swap a tool; Stripe's page for the rest). The
+// billing API's /my-plan finds it from their sign-in, so no email is needed.
+const planLink = `<a id="auth-plan" href="/manage" class="hidden underline text-gray-600 hover:text-gray-900">Manage my plan</a>`;
+const planScript = (billing: string) => `<script>
+(() => {
+  const BILLING = ${JSON.stringify(billing)};
+  let asked = false;
+  async function show() {
+    const link = document.getElementById('auth-plan');
+    if (!link || asked) return;
+    if (window.trackerEmail && !window.trackerEmail()) return;   // wait for sign-in
+    asked = true;
+    try {
+      const res = await window.authFetch(BILLING + '/my-plan');
+      const data = res.ok ? await res.json() : {};
+      if (data.url) { link.href = data.url; link.classList.remove('hidden'); }
+      else if (!res.ok) asked = false;   // try again on the next sign-in
+    } catch { asked = false; }
+  }
+  window.addEventListener('load', show);
+  window.addEventListener('tracker-signin', show);
+})();
+</script>`;
+
 const authBar = (title: string, blurb = '') =>
   `<div id="auth-bar" class="flex flex-wrap items-center justify-end gap-3 px-6 py-2 text-sm text-gray-700 bg-white border-b">` +
   `<span id="auth-status">Sign in with Google to use the tracker.</span>` +
   `<div id="auth-button"></div>` +
   `<a id="auth-request" href="/request" class="hidden underline text-gray-600 hover:text-gray-900">Request access</a>` +
+  planLink +
   `<button id="auth-signout" type="button" class="hidden underline text-gray-600 hover:text-gray-900">Sign out</button>` +
   `</div>` +
   // Shown instead of the page content until signed in (see html.signed-out).
@@ -290,8 +316,8 @@ function authScript(clientId: string) {
 // against scripts/dev-api.py. Needs both `astro dev` and DEV_NO_AUTH=1, so a
 // production build can never include it.
 const devBar =
-  `<div id="auth-bar" class="px-6 py-2 text-sm text-amber-900 bg-amber-50 border-b">` +
-  `Local preview: sign-in skipped, data in .dev-data/</div>`;
+  `<div id="auth-bar" class="flex flex-wrap items-center justify-between gap-3 px-6 py-2 text-sm text-amber-900 bg-amber-50 border-b">` +
+  `<span>Local preview: sign-in skipped, data in .dev-data/</span>` + planLink + `</div>`;
 const devScript = `<script>window.authFetch = async (url, opts) => { const res = await fetch(url, opts); await window.toolNoAccess(res); return res; };</script>`;
 
 // blurb: optional one-line description on the sign-in screen (plain text).
@@ -316,12 +342,14 @@ export function renderTool(raw: string, title: string, blurb = '', otherApis: st
   const endpoint = process.env.API_ENDPOINT || 'http://localhost:5000/tracker';
   const clientId = process.env.GOOGLE_CLIENT_ID || '';
   const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
+  const billing = process.env.BILLING_ENDPOINT || '';
   const html = raw
     .replace('<!--NAVBAR-->', navbar() + (dev ? devBar : authBar(title, blurb)) + noAccessPanel(title, ownerOnly))
-    .replace('</head>', noAccessScript + '\n' + (dev ? devScript : authScript(clientId)) + '\n' + toolsCss() + '\n</head>')
+    .replace('</head>', noAccessScript + '\n' + (dev ? devScript : authScript(clientId)) + '\n' + (billing ? planScript(billing) + '\n' : '') + toolsCss() + '\n</head>')
     .replace('</body>', toolFooter() + '\n</body>')
     .replaceAll('{{API_ENDPOINT}}', endpoint);
-  return new Response(withContentSecurityPolicy(html, [endpoint, ...otherApis]), {
+  const apis = [...new Set([endpoint, ...otherApis, ...(billing ? [billing] : [])])];
+  return new Response(withContentSecurityPolicy(html, apis), {
     headers: { 'Content-Type': 'text/html; charset=utf-8' },
   });
 }
