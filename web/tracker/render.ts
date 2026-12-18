@@ -110,7 +110,12 @@ const noAccessPanel = (title: string, ownerOnly: boolean) =>
     ? `<p class="max-w-md">This page is only for the site's owner.</p>` +
       `<a href="/tools" class="px-4 py-2 rounded-lg text-white font-medium" style="background:#8a6500">See the tools</a>`
     : `<p class="max-w-md">This account doesn't have access to ${title} yet.</p>` +
-      `<a href="/request" class="px-4 py-2 rounded-lg text-white font-medium" style="background:#8a6500">Request access</a>`) +
+      `<a href="/request" class="px-4 py-2 rounded-lg text-white font-medium" style="background:#8a6500">Request access</a>` +
+      // Shown only when the API says a download is possible (access ended,
+      // data kept): what they saved here stays theirs to take.
+      `<p id="no-access-export" hidden class="max-w-md text-sm text-gray-600">Used ${title} before? Your data is kept. ` +
+      `<button type="button" class="underline hover:text-gray-900" data-file="${title.toLowerCase()}">Download what you saved</button>` +
+      `<span class="block mt-1" role="status"></span></p>`) +
   `</div>`;
 // The tool stays hidden (tool-checking) until the API's first answer says
 // this account may use it, so someone without access never sees the forms.
@@ -130,9 +135,34 @@ const noAccessScript = `<style>
     if (res.status === 403) {
       const body = await res.clone().json().catch(() => ({}));
       if (body.no_access) root.classList.add('no-access');
+      if (body.can_export) offerExport(res.url);
     }
     done();
   };
+  function offerExport(apiUrl) {
+    const box = document.getElementById('no-access-export');
+    if (!box || !box.hidden) return;
+    const btn = box.querySelector('button'), say = box.querySelector('[role=status]');
+    const url = new URL(apiUrl);
+    url.search = '?export=1';
+    box.hidden = false;
+    btn.addEventListener('click', async () => {
+      say.textContent = 'One moment…';
+      try {
+        const res = await window.authFetch(url.toString());
+        const data = await res.json();
+        if (!res.ok) { say.textContent = data.error || 'Could not download it.'; return; }
+        const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+        const a = Object.assign(document.createElement('a'),
+          { href: URL.createObjectURL(blob), download: btn.dataset.file + '-' + new Date().toISOString().slice(0, 10) + '.json' });
+        a.click();
+        URL.revokeObjectURL(a.href);
+        say.textContent = '';
+      } catch {
+        say.textContent = 'Could not reach the server. Try again in a moment.';
+      }
+    });
+  }
 })();
 </script>`;
 

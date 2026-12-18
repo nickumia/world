@@ -229,6 +229,23 @@ def tool_for_path(path):
     return 'tracker'
 
 
+# Someone whose access ended (a plan dropped or cancelled) keeps their data
+# (privacy policy: it stays until they delete it), and can still download
+# their own file from these tools. Nothing else is open to them: no reads of
+# the page, no saves.
+EXPORT_AFTER_ACCESS = ('nutrition', 'checklist')
+
+
+def export_after_access(tool, user, headers):
+    key = user_doc_key(user) if tool == 'nutrition' else checklist_key(user)
+    raw, _ = _read(key)
+    if raw is None:
+        return {'statusCode': 404, 'headers': headers,
+                'body': json.dumps({'error': 'Nothing is saved here for this account', 'no_access': True})}
+    doc = _normalize(raw, user) if tool == 'nutrition' else _checklist_doc(raw)
+    return {'statusCode': 200, 'headers': headers, 'body': json.dumps(doc)}
+
+
 def can_use(user, tool):
     if user['role'] == 'owner':
         return True
@@ -302,9 +319,13 @@ def lambda_handler(event, context):
         # what this user may use before anything is read.
         tool = tool_for_path(event.get('resource') or event.get('path'))
         if not can_use(user, tool):
+            if (tool in EXPORT_AFTER_ACCESS and event.get('httpMethod') == 'GET'
+                    and (event.get('queryStringParameters') or {}).get('export')):
+                return export_after_access(tool, user, headers)
             # no_access tells the page to show "Request access" in place of the tool.
             return {'statusCode': 403, 'headers': headers,
-                    'body': json.dumps({'error': 'This account cannot use this tool', 'no_access': True})}
+                    'body': json.dumps({'error': 'This account cannot use this tool', 'no_access': True,
+                                        'can_export': tool in EXPORT_AFTER_ACCESS})}
         if tool == 'nutrition':
             return handle_nutrition(event, headers, user)
         if tool == 'checklist':
