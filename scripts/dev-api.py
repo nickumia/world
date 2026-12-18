@@ -196,6 +196,12 @@ def main():
                     'role': 'member', 'tools': found.get('tools') or []}
     else:
         dev_user = {'email': 'owner@local', 'sub': 'dev', 'name': 'Owner', 'role': 'owner', 'tools': None}
+
+    def current_tools():
+        """A member's tools as members.json has them now, like the real site reads
+        the members table on every request, so a payment or a revoke shows at once."""
+        found = members.get_item(Key={'email': dev_user['email']}).get('Item') or {}
+        return found.get('tools') or []
     sys.path.insert(0, str(ROOT / 'infra' / 'lifegrowth'))
     source = ROOT / 'infra' / 'lifegrowth' / 'lambda_function.py'
     storage = LocalS3(Path(args.data))
@@ -210,8 +216,11 @@ def main():
             lf = importlib.reload(lambda_function) if loaded['module'] else lambda_function
             lf.s3 = storage
             lf._users_table = members
-            user = {**dev_user, 'tools': dev_user['tools'] if dev_user['tools'] is not None else list(lf.TOOLS)}
-            lf.authenticate = lambda event: (dict(user), None)
+            if dev_user['role'] == 'owner':
+                lf.authenticate = lambda event, lf=lf: ({**dev_user, 'tools': list(lf.TOOLS)}, None)
+            else:
+                lf.authenticate = lambda event, lf=lf: (
+                    {**dev_user, 'tools': [t for t in current_tools() if t in lf.TOOLS]}, None)
             loaded.update(mtime=mtime, module=lf)
         return loaded['module']
 
@@ -231,10 +240,11 @@ def main():
             eq.store = talk_store
             # The same person as the tools; a member needs "talks" in their tools (#229).
             talk_user = {'email': dev_user['email'], 'sub': dev_user['sub'], 'role': dev_user['role']}
-            if dev_user['role'] == 'owner' or 'talks' in dev_user['tools']:
-                eq.authenticate = lambda event: (dict(talk_user), None)
-            else:
-                eq.authenticate = lambda event: (None, (403, 'This account cannot use talks', False))
+            def talk_auth(event):
+                if dev_user['role'] == 'owner' or 'talks' in current_tools():
+                    return dict(talk_user), None
+                return None, (403, 'This account cannot use talks', False)
+            eq.authenticate = talk_auth
             talk_loaded.update(mtime=mtime, module=eq)
         return talk_loaded['module']
 
