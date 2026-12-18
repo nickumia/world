@@ -1051,6 +1051,8 @@ def handle_offer(params):
         'tools': [dict(tool(t), paid=t in paid) for t in req['tools'] if t in TOOLS],
         'tiers': [{'count': int(n), 'price': price(v)} for n, v in sorted(TIERS.items(), key=lambda x: int(x[0]))],
         'current': current,
+        # Signed by the same secret as this link, so it's theirs alone.
+        'manage_url': manage_link(req['id']),
     })
 
 
