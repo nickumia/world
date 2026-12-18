@@ -61,6 +61,23 @@ variable "person_burst" {
   }
 }
 
+variable "alert_email" {
+  description = "Where error alarms and budget emails go (alerts.tf). Public already, and forwarded to the owner's inbox by infra/mail."
+  type        = string
+  default     = "hello@setsunaya.com"
+}
+
+variable "monthly_budget_usd" {
+  description = "Monthly AWS cost for the whole account that would be surprising (#242). alerts.tf emails when the month is forecast to pass it, when it has, and at three times it."
+  type        = number
+  default     = 10
+
+  validation {
+    condition     = var.monthly_budget_usd > 0
+    error_message = "monthly_budget_usd must be above 0."
+  }
+}
+
 variable "environment" {
   description = "Environment name"
   type        = string
