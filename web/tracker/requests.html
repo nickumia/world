@@ -72,7 +72,7 @@
         function drawTabs() {
             const box = $('tabs'); box.replaceChildren();
             for (const [id, name, states] of TABS) {
-                const n = rows.filter((r) => states.includes(r.status)).length;
+                const n = new Set(rows.filter((r) => states.includes(r.status)).map((r) => r.email)).size;
                 const b = el('button', 'tab', `${name} (${n})`);
                 b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(id === tab));
                 b.onclick = () => { tab = id; draw(); };
@@ -100,38 +100,72 @@
             } catch (e) { toast(e.message); btn.disabled = false; }
         }
 
+        function toolsLine(r) {
+            return r.tools.map((t) => {
+                const s = r.subs[t];
+                if (!s) return (r.status === 'approved' || r.status === 'active') ? `${t} (not paid)` : t;
+                const plan = s.plan === 'year' ? 'yearly' : 'monthly';
+                if (s.ends_at && s.status === 'active') return `${t} (${plan}, ends ${date(s.ends_at)})`;
+                return `${t} (${plan}, ${s.status})`;
+            }).join(', ');
+        }
+
+        // One request: its status, tools, why, dates and buttons.
+        function requestBlock(r, showName) {
+            const part = el('div', 'space-y-2');
+            const top = el('div', 'flex flex-wrap items-center gap-2');
+            if (showName) top.append(el('span', 'font-semibold', r.name), el('span', 'text-sm text-stone-500', r.email));
+            top.append(el('span', 'pill ' + r.status, LABEL[r.status] || r.status));
+            part.append(top);
+            part.append(el('p', 'text-sm', 'Tools: ' + toolsLine(r)));
+            part.append(el('p', 'text-sm text-stone-600', 'Why: ' + r.reason));
+            if (r.note) part.append(el('p', 'text-sm text-stone-600 italic', '\u201c' + r.note + '\u201d'));
+            let when = 'Asked ' + date(r.created_at);
+            if (r.status === 'approved' && r.expires_at) when += ' \u00b7 link open until ' + date(r.expires_at) + (r.reminded_at ? ' \u00b7 reminder sent' : '');
+            if (r.decided_at && r.status !== 'approved') when += ' \u00b7 decided ' + date(r.decided_at);
+            if (r.refunded) when += ` \u00b7 refunded $${(r.refunded / 100).toFixed(2)}`;
+            part.append(el('p', 'text-xs text-stone-400', when));
+            const acts = ACTIONS[r.status] || [];
+            if (acts.length) {
+                const bar = el('div', 'flex flex-wrap gap-2 pt-1');
+                for (const [action, label, cls] of acts) {
+                    const b = el('button', 'btn ' + cls, label);
+                    b.onclick = () => act(action, r, b);
+                    bar.append(b);
+                }
+                part.append(bar);
+            }
+            return part;
+        }
+
         function draw() {
             drawTabs();
             const states = TABS.find((t) => t[0] === tab)[2];
             const shown = rows.filter((r) => states.includes(r.status));
             const box = $('list'); box.replaceChildren();
             if (!shown.length) { box.append(el('p', 'p-4 text-sm text-stone-500', 'Nothing here.')); return; }
+            // One card per person: someone who asked more than once (say, for a
+            // second tool later) gets their requests together, newest first.
+            const people = new Map();
             for (const r of shown) {
-                const row = el('div', 'row p-4 space-y-2');
-                const top = el('div', 'flex flex-wrap items-center gap-2');
-                top.append(el('span', 'font-semibold', r.name), el('span', 'text-sm text-stone-500', r.email), el('span', 'pill ' + r.status, LABEL[r.status] || r.status));
-                row.append(top);
-                const tools = r.tools.map((t) => {
-                    const s = r.subs[t];
-                    return s ? `${t} (${s.plan === 'year' ? 'yearly' : 'monthly'}, ${s.status})` : t;
-                }).join(', ');
-                row.append(el('p', 'text-sm', 'Tools: ' + tools));
-                row.append(el('p', 'text-sm text-stone-600', 'Why: ' + r.reason));
-                if (r.note) row.append(el('p', 'text-sm text-stone-600 italic', '\u201c' + r.note + '\u201d'));
-                let when = 'Asked ' + date(r.created_at);
-                if (r.status === 'approved' && r.expires_at) when += ' \u00b7 link open until ' + date(r.expires_at) + (r.reminded_at ? ' \u00b7 reminder sent' : '');
-                if (r.decided_at && r.status !== 'approved') when += ' \u00b7 decided ' + date(r.decided_at);
-                if (r.refunded) when += ` \u00b7 refunded $${(r.refunded / 100).toFixed(2)}`;
-                row.append(el('p', 'text-xs text-stone-400', when));
-                const acts = ACTIONS[r.status] || [];
-                if (acts.length) {
-                    const bar = el('div', 'flex flex-wrap gap-2 pt-1');
-                    for (const [action, label, cls] of acts) {
-                        const b = el('button', 'btn ' + cls, label);
-                        b.onclick = () => act(action, r, b);
-                        bar.append(b);
+                if (!people.has(r.email)) people.set(r.email, []);
+                people.get(r.email).push(r);
+            }
+            for (const list of people.values()) {
+                list.sort((a, b) => b.created_at - a.created_at);
+                const row = el('div', 'row p-4 space-y-3');
+                if (list.length === 1) {
+                    row.append(requestBlock(list[0], true));
+                } else {
+                    const head = el('div', 'flex flex-wrap items-center gap-2');
+                    head.append(el('span', 'font-semibold', list[0].name), el('span', 'text-sm text-stone-500', list[0].email),
+                                el('span', 'text-xs text-stone-400', `${list.length} requests`));
+                    row.append(head);
+                    for (const r of list) {
+                        const part = requestBlock(r, false);
+                        part.className += ' pl-3 border-l-2 border-stone-200';
+                        row.append(part);
                     }
-                    row.append(bar);
                 }
                 box.append(row);
             }
