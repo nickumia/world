@@ -10,14 +10,16 @@ locals {
 
   billing_alarms = {
     "billing-lambda-errors" = {
-      description = "The billing lambda (requests, payments, Stripe webhook) crashed or timed out"
+      name        = "Setsuna payments: billing server crashed"
+      description = "The billing server (requests, payments, Stripe webhook) crashed or timed out. Check its logs in CloudWatch."
       namespace   = "AWS/Lambda"
       metric      = "Errors"
       dimensions  = { FunctionName = aws_lambda_function.billing.function_name }
       threshold   = 1
     }
     "billing-api-5xx" = {
-      description = "The billing API answered with server errors (5xx); a failed Stripe webhook shows up here"
+      name        = "Setsuna payments: billing server errors"
+      description = "The billing server answered with errors. Someone may have paid without their tool opening: check the webhook page in Stripe and the billing logs."
       namespace   = "AWS/ApiGateway"
       metric      = "5xx"
       dimensions  = { ApiId = aws_apigatewayv2_api.billing.id }
@@ -29,7 +31,8 @@ locals {
 resource "aws_cloudwatch_metric_alarm" "billing" {
   for_each = local.billing_alarms
 
-  alarm_name          = "setsuna-${each.key}"
+  # The name is the email's subject line, so it says what broke in words.
+  alarm_name          = each.value.name
   alarm_description   = each.value.description
   namespace           = each.value.namespace
   metric_name         = each.value.metric
