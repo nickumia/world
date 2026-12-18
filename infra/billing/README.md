@@ -22,12 +22,13 @@ and pay once for what they picked (with a tier price for two or more).
 | `GET /offer` | the `/join` page (signed link from the approval email) | the approved tools, single and tier prices, and what's already paid |
 | `POST /checkout` | the `/join` page | makes (or reuses) one Checkout Session for the picks and plan; one open page per invite, so nobody pays twice |
 | `GET /portal` | link in the welcome email | Stripe's customer portal: card, invoices, cancel at period end |
+| `GET/POST /plan` | the `/manage` page (signed link from the welcome email) | the person's plans; `drop`, `undo` or `swap` a tool |
 | `POST /stripe/webhook` | Stripe | checks the signature, then re-reads the session or subscription from Stripe before acting |
-| scheduled, daily | EventBridge | sends the one reminder, then lapses unpaid approvals |
+| scheduled, daily | EventBridge | sends the one reminder, then lapses unpaid approvals, and closes dropped tools once their plan has renewed |
 
 Emails go through SES from `invites@setsunaya.com`, with replies to
 `hello@setsunaya.com`: got your request, approved (link to `/join`), reminder,
-decline, welcome (portal link), revoked (refund amount). The owner gets a
+decline, welcome (manage and portal links), revoked (refund amount). The owner gets a
 short "new tool request" note.
 
 Refunds on revoke: a monthly subscription gets its current month back in
@@ -50,6 +51,23 @@ charge fails or the bank wants to check it, they get a normal Checkout page
 instead. Picking the other billing period makes a separate plan. Revoke
 cancels a whole plan, so it ends every tool on it, including ones added from
 a later request, and refunds what was paid for the current period.
+
+## Changing tools (/manage)
+
+The welcome email links `/manage`, which lists every plan the person pays
+for. On a plan with two or more tools they can:
+
+- **Drop a tool:** it stays open until the plan renews, which is then billed
+  at the price for what's left (the tier or single price). Nothing is
+  refunded, since Stripe keeps its fee on refunds. **Undo** puts it back
+  before then. The daily run, or Stripe's renewal webhook, closes it.
+- **Swap a tool** for one you approved that they haven't paid for: same
+  number of tools, so the same price, and nothing is charged. The old tool
+  closes and the new one opens at once.
+
+A plan with one tool is cancelled in Stripe's portal instead. Data is never
+deleted when a tool closes, and the tools let someone without access still
+download what they saved.
 
 ## Free access stays manual
 

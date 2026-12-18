@@ -75,6 +75,13 @@ class FakeStore:
         self.reqs[rid]['subs'][tool] = {'id': sub_id, 'plan': plan, 'status': state}
         return True
 
+    def set_sub_end(self, rid, tool, ends_at):
+        sub = self.reqs[rid]['subs'][tool]
+        if ends_at is None:
+            sub.pop('ends_at', None)
+        else:
+            sub['ends_at'] = ends_at
+
     def grant_tool(self, email, name, tool, now):
         u = self.users.setdefault(email, {'tools': [], 'billed': set(), 'name': name})
         if tool not in u['tools']:
@@ -147,17 +154,21 @@ class FakeStripe:
         if self.decline:
             raise RuntimeError('card_declined')
         sub = self.objects[i]
+        changes = params.get('items') or []
         keep = [it for it in sub['items']['data']
-                if not any(x.get('id') == it['id'] and x.get('deleted') for x in params['items'])]
-        interval = sub['items']['data'][0]['price']['recurring']['interval']
-        start = sub['items']['data'][0]['current_period_start']
-        for x in params['items']:
+                if not any(x.get('id') == it['id'] and x.get('deleted') for x in changes)]
+        first = sub['items']['data'][0]
+        interval = first['price']['recurring']['interval']
+        for x in changes:
             if 'price' in x:
                 self.n += 1
                 keep.append({'id': f'si_{self.n}', 'price': {'id': x['price'], 'recurring': {'interval': interval}},
-                             'current_period_start': start})
+                             'current_period_start': first['current_period_start'],
+                             'current_period_end': first['current_period_end']})
         sub['items']['data'] = keep
-        sub['metadata'].update(params['metadata'])
+        sub['metadata'].update(params.get('metadata') or {})
+        if not changes or params.get('proration_behavior') == 'none':
+            return Obj(sub)   # nothing charged now
         self.n += 1
         inv_id = f'in_{self.n}'
         self.objects[inv_id] = {'id': inv_id, 'object': 'invoice', 'subscription': i, 'created': time.time()}
@@ -179,7 +190,9 @@ class FakeStripe:
             'id': sub_id, 'object': 'subscription', 'status': 'active', 'customer': s['customer'],
             'metadata': dict(s['subscription_data']['metadata']), 'latest_invoice': inv_id,
             'items': {'data': [{'id': f'si_{self.n}_{k}', 'price': {'id': li['price'], 'recurring': {'interval': interval}},
-                                'current_period_start': start} for k, li in enumerate(s['line_items'])]}}
+                                'current_period_start': start,
+                                'current_period_end': start + (365 if interval == 'year' else 30) * DAY}
+                               for k, li in enumerate(s['line_items'])]}}
         self.objects[inv_id] = {'id': inv_id, 'object': 'invoice', 'subscription': sub_id, 'created': start}
         self.objects[f'inpay_{self.n}'] = {
             'id': f'inpay_{self.n}', 'object': 'invoice_payment', 'invoice': inv_id, 'amount_paid': amount,
@@ -495,6 +508,96 @@ class BillingTest(unittest.TestCase):
         self.assertIn('url', json.loads(res['body']))
         self.assertEqual(self.sc.objects[sub]['metadata']['tools'], f'checklist@{rid}')
         self.assertEqual(self.db.users['sam@example.com']['tools'], ['checklist'])
+
+    # ------------------------------------------------------------ managing a plan
+
+    def manage(self, rid, body=None):
+        k = b.sign('manage', rid)
+        if body is None:
+            res = b.lambda_handler(http('GET', '/plan', params={'r': rid, 'k': k}), None)
+        else:
+            res = b.lambda_handler(http('POST', '/plan', dict(body, r=rid, k=k)), None)
+        return res['statusCode'], json.loads(res['body'])
+
+    def test_welcome_email_links_the_manage_page(self):
+        rid, _, _ = self.paid()
+        self.assertIn(b.manage_link(rid), self.mail.sent[-1][2])
+        self.assertEqual(self.manage(rid + 'x')[0], 404)
+        res = b.lambda_handler(http('GET', '/plan', params={'r': rid, 'k': b.sign('offer', rid)}), None)
+        self.assertEqual(res['statusCode'], 404)
+
+    def test_drop_keeps_the_tool_until_renewal_then_bills_less(self):
+        rid, sub, _ = self.paid(picks=('checklist', 'nutrition'), tools=('checklist', 'nutrition'))
+        status, view = self.manage(rid)
+        self.assertEqual(status, 200)
+        (plan,) = view['plans']
+        self.assertEqual(([t['id'] for t in plan['tools']], plan['cents'], plan['renews_at']),
+                         (['checklist', 'nutrition'], 175, NOW + 30 * DAY))
+        status, view = self.manage(rid, {'action': 'drop', 'plan': sub, 'tool': 'nutrition'})
+        self.assertEqual(status, 200, view)
+        (plan,) = view['plans']
+        self.assertEqual(([t['id'] for t in plan['tools']], [t['id'] for t in plan['dropping']], plan['cents']),
+                         (['checklist'], ['nutrition'], 100))
+        update = [c for c in self.sc.calls if c[0] == 'update'][-1][2]
+        self.assertEqual(update['proration_behavior'], 'none')
+        self.assertEqual([it['price']['id'] for it in self.sc.objects[sub]['items']['data']], ['price_cm'])
+        self.assertEqual(self.db.users['sam@example.com']['tools'], ['checklist', 'nutrition'])   # still open
+        self.assertEqual(self.db.reqs[rid]['subs']['nutrition']['ends_at'], NOW + 30 * DAY)
+        b.sweep(NOW + DAY)                                                  # not yet
+        self.assertEqual(self.db.users['sam@example.com']['tools'], ['checklist', 'nutrition'])
+        self.assertEqual(self.manage(rid, {'action': 'drop', 'plan': sub, 'tool': 'checklist'})[0], 409)   # the only one left
+        b.sweep(NOW + 30 * DAY)                                             # renewed
+        self.assertEqual(self.db.users['sam@example.com']['tools'], ['checklist'])
+        self.assertEqual(self.db.reqs[rid]['subs']['nutrition']['status'], 'ended')
+        self.assertEqual(self.db.reqs[rid]['status'], 'active')
+        self.assertEqual(self.sc.objects[sub]['metadata']['dropping'], '')
+        self.assertFalse([c for c in self.sc.calls if c[0] == 're'])        # nothing refunded
+
+    def test_undo_puts_a_dropped_tool_back(self):
+        rid, sub, _ = self.paid(picks=('checklist', 'nutrition'), tools=('checklist', 'nutrition'))
+        self.manage(rid, {'action': 'drop', 'plan': sub, 'tool': 'nutrition'})
+        status, view = self.manage(rid, {'action': 'undo', 'plan': sub, 'tool': 'nutrition'})
+        self.assertEqual(status, 200, view)
+        self.assertEqual((sorted(t['id'] for t in view['plans'][0]['tools']), view['plans'][0]['dropping']),
+                         (['checklist', 'nutrition'], []))
+        self.assertEqual([it['price']['id'] for it in self.sc.objects[sub]['items']['data']], ['price_2m'])
+        self.assertNotIn('ends_at', self.db.reqs[rid]['subs']['nutrition'])
+        b.sweep(NOW + 31 * DAY)
+        self.assertEqual(self.db.users['sam@example.com']['tools'], ['checklist', 'nutrition'])
+
+    def test_revoking_while_a_tool_is_dropped_closes_both(self):
+        rid, sub, _ = self.paid(picks=('checklist', 'nutrition'), tools=('checklist', 'nutrition'))
+        self.manage(rid, {'action': 'drop', 'plan': sub, 'tool': 'nutrition'})
+        self.owner('revoke', [rid])
+        self.assertEqual(self.db.users['sam@example.com']['tools'], [])
+
+    def test_swap_changes_a_tool_for_an_approved_one_at_no_cost(self):
+        rid, sub, _ = self.paid()
+        self.at(NOW + DAY)
+        self.ask(tools=('nutrition',))
+        rid2 = next(r for r in self.db.reqs if r != rid)
+        self.owner('approve', [rid2])
+        status, view = self.manage(rid)
+        self.assertEqual([t['id'] for t in view['swaps']], ['nutrition'])
+        status, view = self.manage(rid, {'action': 'swap', 'plan': sub, 'tool': 'checklist', 'to': 'nutrition'})
+        self.assertEqual(status, 200, view)
+        self.assertEqual(([t['id'] for t in view['plans'][0]['tools']], view['swaps']), (['nutrition'], []))
+        self.assertEqual(self.db.users['sam@example.com']['tools'], ['nutrition'])
+        self.assertEqual((self.db.reqs[rid]['status'], self.db.reqs[rid2]['status']), ('ended', 'active'))
+        self.assertEqual([it['price']['id'] for it in self.sc.objects[sub]['items']['data']], ['price_nm'])
+        self.assertEqual(self.sc.objects[sub]['metadata']['tools'], f'nutrition@{rid2}')
+        self.assertIn('Nutrition is open', self.mail.subjects())
+        self.assertFalse([c for c in self.sc.calls if c[0] == 're'])
+        # The swap can't be repeated, and a tool nobody approved can't be swapped in.
+        self.assertEqual(self.manage(rid, {'action': 'swap', 'plan': sub, 'tool': 'nutrition', 'to': 'checklist'})[0], 409)
+
+    def test_someone_else_cant_change_a_plan(self):
+        rid, sub, _ = self.paid()
+        self.ask(email='alex@example.com', tools=('nutrition',))
+        rid2 = next(r for r in self.db.reqs if r != rid)
+        self.owner('approve', [rid2])
+        self.assertEqual(self.manage(rid2, {'action': 'drop', 'plan': sub, 'tool': 'checklist'})[0], 409)
+        self.assertEqual(self.manage(rid2)[1]['plans'], [])
 
     def test_paying_separately_gives_a_second_subscription(self):
         rid, sub, _ = self.paid()

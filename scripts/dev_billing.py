@@ -102,6 +102,16 @@ class Store:
             self._save(reqs)
             return True
 
+    def set_sub_end(self, rid, tool, ends_at):
+        with self.lock:
+            reqs = self._load()
+            sub = reqs[rid]['subs'][tool]
+            if ends_at is None:
+                sub.pop('ends_at', None)
+            else:
+                sub['ends_at'] = ends_at
+            self._save(reqs)
+
     # The invite table, as scripts/dev-api.py reads it: a list of items.
 
     def _people(self):

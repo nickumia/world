@@ -238,6 +238,17 @@ class DynamoStore:
         except self.Conflict:
             return False
 
+    def set_sub_end(self, rid, tool, ends_at):
+        """Mark a tool as dropped from its plan, open until ends_at (None: not dropped)."""
+        if ends_at is None:
+            expr, values = 'REMOVE subs.#t.ends_at', {}
+        else:
+            expr, values = 'SET subs.#t.ends_at = :e', {':e': _n(ends_at)}
+        self.db.update_item(
+            TableName=REQUESTS_TABLE, Key={'id': _s(rid)}, UpdateExpression=expr,
+            ConditionExpression='attribute_exists(subs.#t)', ExpressionAttributeNames={'#t': tool},
+            **({'ExpressionAttributeValues': values} if values else {}))
+
     # ---- the tools' invite table (owned by infra/lifegrowth)
 
     def grant_tool(self, email, name, tool, now):
@@ -362,6 +373,10 @@ def portal_link(rid):
     return f'{API_URL}/portal?r={rid}&k={sign("portal", rid)}'
 
 
+def manage_link(rid):
+    return f'{SITE_URL}/manage?r={rid}&k={sign("manage", rid)}'
+
+
 def tool_name(tool):
     return TOOLS.get(tool, {}).get('name', tool)
 
@@ -444,6 +459,7 @@ def email_welcome(req, tools):
          f"Hi {first_name(req)},\n\n"
          f"Thanks for subscribing. {names} {'is' if len(tools) == 1 else 'are'} open now: sign in at {SITE_URL} "
          f"with the Google account for {req['email']}.\n\n"
+         f"To drop a tool or swap one for another, use this link:\n{manage_link(req['id'])}\n\n"
          f"To see your receipts, change your card or cancel, use this link:\n{portal_link(req['id'])}\n\n"
          "Setsuna\n")
 
@@ -594,7 +610,7 @@ def public_request(r):
     keys = ('id', 'email', 'name', 'tools', 'reason', 'note', 'status', 'created_at', 'decided_at', 'expires_at',
             'reminded_at', 'refunded')
     out = {k: r[k] for k in keys if k in r}
-    out['subs'] = {t: {'plan': s.get('plan'), 'status': s.get('status')} for t, s in (r.get('subs') or {}).items()}
+    out['subs'] = {t: {k: s[k] for k in ('plan', 'status', 'ends_at') if k in s} for t, s in (r.get('subs') or {}).items()}
     return out
 
 # ---------------------------------------------------------------- Stripe flows
@@ -693,13 +709,14 @@ def has_tool_elsewhere(email, tool, sub_id):
     return False
 
 
-def sub_tools(sub):
+def sub_tools(sub, key='tools'):
     """The (tool, request id) pairs a subscription opens, from its metadata
     "tools" ("checklist@<request>,nutrition@<request>"). A tool added later
-    comes from a later request, so one subscription can span requests."""
+    comes from a later request, so one subscription can span requests.
+    key="dropping": tools taken off the plan that stay open until it renews."""
     md = sub.get('metadata') or {}
     out = []
-    for part in (md.get('tools') or '').split(','):
+    for part in (md.get(key) or '').split(','):
         tool, _, rid = part.partition('@')
         if tool:
             out.append((tool, rid or md.get('request_id', '')))
@@ -713,20 +730,20 @@ def pairs_text(pairs):
 def sync_subscription(sub_id, now):
     """Make access match the subscription as Stripe has it now."""
     sub = plain(stripe_client().v1.subscriptions.retrieve(sub_id))
-    pairs = sub_tools(sub)
+    pairs, drops = sub_tools(sub), sub_tools(sub, 'dropping')
     db = get_store()
     reqs = {}
-    for _, rid in pairs:
+    for _, rid in pairs + drops:
         if rid not in reqs:
             reqs[rid] = db.get_request(rid) if ID_RE.match(rid) else None
-    if (not pairs or any(not reqs[rid] or t not in reqs[rid]['tools'] for t, rid in pairs)
+    if (not pairs or any(not reqs[rid] or t not in reqs[rid]['tools'] for t, rid in pairs + drops)
             or any(r.get('customer') and r['customer'] != sub['customer'] for r in reqs.values())
             or len({r['email'] for r in reqs.values()}) != 1):
         print('Webhook: subscription is not one of ours, ignored')
         return
     first = reqs[pairs[0][1]]
     email = first['email']
-    current = {(t, rid): (reqs[rid].get('subs') or {}).get(t) or {} for t, rid in pairs}
+    current = {(t, rid): (reqs[rid].get('subs') or {}).get(t) or {} for t, rid in pairs + drops}
     status = sub['status']
 
     if status in LIVE_SUB:
@@ -746,10 +763,11 @@ def sync_subscription(sub_id, now):
                 opened.append(t)
             if email not in ALLOWED_EMAILS:
                 db.grant_tool(email, reqs[rid]['name'], t, now)
-        for rid in reqs:
+        for rid in dict.fromkeys(rid for _, rid in pairs):
             db.set_status(rid, 'active', ('pending', 'approved', 'expired', 'ended', 'active'), now)
         if opened:
             email_welcome(first, opened)
+        end_dropped(sub, drops, current, now)
         return
 
     if status in DEAD_SUB:
@@ -762,6 +780,35 @@ def sync_subscription(sub_id, now):
             left = (db.get_request(rid).get('subs') or {}).values()
             if not any(x.get('status') == 'active' for x in left):
                 db.set_status(rid, 'ended', ('active',), now)
+
+
+def end_dropped(sub, drops, current, now):
+    """Close the tools taken off a plan once it has renewed without them."""
+    renewed = sub['items']['data'][0].get('current_period_start', 0)
+    done = []
+    for t, rid in drops:
+        c = current[(t, rid)]
+        if c.get('id') != sub['id'] or c.get('status') != 'active':
+            done.append((t, rid))   # already closed (or never ours to close)
+        elif c.get('ends_at') and (now >= c['ends_at'] or renewed >= c['ends_at']):
+            close_tool(sub, t, rid, c.get('plan', plan_of(sub)), now)
+            done.append((t, rid))
+    if done:
+        left = [x for x in drops if x not in done]
+        stripe_client().v1.subscriptions.update(sub['id'], params={'metadata': {'dropping': pairs_text(left)}})
+
+
+def close_tool(sub, tool, rid, plan, now):
+    """One tool's part of a subscription is over: access goes (unless another
+    plan of theirs has it), and the request ends when nothing on it is left."""
+    db = get_store()
+    req = db.get_request(rid)
+    db.set_sub(rid, tool, sub['id'], plan, 'ended', now)
+    if not has_tool_elsewhere(req['email'], tool, sub['id']):
+        db.remove_tool(req['email'], tool)
+    left = (db.get_request(rid).get('subs') or {}).values()
+    if not any(x.get('status') == 'active' for x in left):
+        db.set_status(rid, 'ended', ('active',), now)
 
 
 def sync_checkout(session_id, now):
@@ -922,7 +969,7 @@ def plan_to_join(email, plan):
     subs = {}
     for r in get_store().requests_for_email(email):
         for t, x in (r.get('subs') or {}).items():
-            if x.get('status') == 'active' and x.get('plan') == plan:
+            if x.get('status') == 'active' and x.get('plan') == plan and not x.get('ends_at'):
                 subs.setdefault(x['id'], []).append(t)
     if not subs:
         return None
@@ -966,6 +1013,14 @@ def handle_offer(params):
     })
 
 
+def item_changes(sub, tools, plan):
+    """Subscription item changes that make it bill for exactly these tools."""
+    want = price_items(tools, plan)
+    have = {it['price']['id']: it['id'] for it in sub['items']['data']}
+    items = [{'id': iid, 'deleted': True} for pid, iid in have.items() if pid not in want]
+    return items + [{'price': pid, 'quantity': 1} for pid in want if pid not in have]
+
+
 def add_to_plan(req, base, tools, plan, confirm, now):
     """Add tools to a plan they already pay for, at the tier price for the new
     total. Stripe charges the difference for the rest of the period now, on
@@ -976,10 +1031,7 @@ def add_to_plan(req, base, tools, plan, confirm, now):
         return None
     pairs = sub_tools(sub)
     every = [t for t, _ in pairs] + tools
-    want = price_items(every, plan)
-    have = {it['price']['id']: it['id'] for it in sub['items']['data']}
-    items = [{'id': iid, 'deleted': True} for pid, iid in have.items() if pid not in want]
-    items += [{'price': pid, 'quantity': 1} for pid in want if pid not in have]
+    items = item_changes(sub, every, plan)
     if not confirm:
         preview = plain(sc.v1.invoices.create_preview(params={
             'customer': sub['customer'], 'subscription': sub['id'],
@@ -1060,6 +1112,143 @@ def handle_checkout(event):
     return reply(200, {'url': s['url']})
 
 
+# ---------------------------------------------------------------- managing a plan
+# /manage?r=<request>&k=<signature>, linked from the welcome email. It shows
+# every plan the person pays for (by the request's email) and lets them:
+#   drop   take a tool off a plan with two or more; it stays open until the
+#          plan renews, which is then billed at the price for what's left.
+#          Nothing is refunded (Stripe keeps its fee on refunds).
+#   undo   put a dropped tool back before then.
+#   swap   change one tool for another that the owner approved and that isn't
+#          paid yet; same number of tools, so the same price, nothing charged.
+# Cancelling a whole plan, receipts and the card stay in Stripe's portal.
+
+
+def manage_ok(rid, k):
+    return bool(ID_RE.match(rid or '')) and isinstance(k, str) and hmac.compare_digest(k, sign('manage', rid))
+
+
+def my_subs(email):
+    """{subscription id: [(tool, request id)]} for the person's live plans."""
+    out = {}
+    for r in get_store().requests_for_email(email):
+        for t, x in (r.get('subs') or {}).items():
+            if x.get('status') == 'active':
+                out.setdefault(x['id'], []).append((t, r['id']))
+    return out
+
+
+def swap_options(email, now):
+    """Tools the owner approved for this person that they don't have yet:
+    {tool: request id}."""
+    out = {}
+    held = {t for pairs in my_subs(email).values() for t, _ in pairs}
+    for r in get_store().requests_for_email(email):
+        if can_pay(r, now):
+            for t in r['tools']:
+                if t in TOOLS and t not in held and t not in paid_tools(r):
+                    out.setdefault(t, r['id'])
+    return out
+
+
+def plan_view(email, now):
+    plans = []
+    for sid in my_subs(email):
+        sub = plain(stripe_client().v1.subscriptions.retrieve(sid))
+        if sub['status'] not in LIVE_SUB:
+            continue
+        tools, drops, plan = [t for t, _ in sub_tools(sub)], [t for t, _ in sub_tools(sub, 'dropping')], plan_of(sub)
+        item = sub['items']['data'][0]
+        plans.append({
+            'id': sid, 'plan': plan,
+            'tools': [{'id': t, 'name': tool_name(t)} for t in tools],
+            'dropping': [{'id': t, 'name': tool_name(t)} for t in drops],
+            'cents': cents(tools, plan), 'renews_at': item.get('current_period_end'),
+            'cancelling': bool(sub.get('cancel_at_period_end') or sub.get('cancel_at')),
+        })
+    plans.sort(key=lambda x: x['plan'])
+    return {'plans': plans, 'swaps': [{'id': t, 'name': tool_name(t)} for t in swap_options(email, now)]}
+
+
+def change_plan(req, data, now):
+    """drop / undo / swap on one of the person's plans. Returns an error text or None."""
+    action, sid, tool = data.get('action'), data.get('plan'), data.get('tool')
+    email = req['email']
+    if sid not in my_subs(email) or not isinstance(tool, str):
+        return 'That plan isn\'t one of yours. Reload the page.'
+    sc = stripe_client()
+    sub = plain(sc.v1.subscriptions.retrieve(sid))
+    pairs, drops, plan = sub_tools(sub), sub_tools(sub, 'dropping'), plan_of(sub)
+    if sub['status'] not in LIVE_SUB or sub.get('cancel_at_period_end') or sub.get('cancel_at'):
+        return 'This plan is ending, so it can\'t be changed.'
+    owners = {rid for _, rid in pairs + drops}
+    if any((get_store().get_request(rid) or {}).get('email') != email for rid in owners):
+        return 'That plan isn\'t one of yours. Reload the page.'
+    pair = next((x for x in pairs if x[0] == tool), None)
+    end = sub['items']['data'][0].get('current_period_end')
+
+    if action == 'drop':
+        if not pair:
+            return 'That tool isn\'t on this plan. Reload the page.'
+        if len(pairs) < 2:
+            return 'This is the only tool on the plan: cancel the plan instead.'
+        keep = [x for x in pairs if x != pair]
+        update = {'tools': pairs_text(keep), 'dropping': pairs_text(drops + [pair])}
+        tools_after = [t for t, _ in keep]
+    elif action == 'undo':
+        back = next((x for x in drops if x[0] == tool), None)
+        if not back:
+            return 'That tool isn\'t being dropped. Reload the page.'
+        keep = pairs + [back]
+        update = {'tools': pairs_text(keep), 'dropping': pairs_text([x for x in drops if x != back])}
+        tools_after = [t for t, _ in keep]
+    elif action == 'swap':
+        new = data.get('to')
+        rid2 = swap_options(email, now).get(new) if isinstance(new, str) else None
+        if not pair or not rid2:
+            return 'That swap isn\'t possible. Reload the page.'
+        keep = [(new, rid2) if x == pair else x for x in pairs]
+        update = {'tools': pairs_text(keep)}
+        tools_after = [t for t, _ in keep]
+    else:
+        return 'Pick something to change.'
+
+    # proration "none": nothing is charged or credited now; the plan renews
+    # at the price for what's on it then.
+    sc.v1.subscriptions.update(sid, params={
+        'items': item_changes(sub, tools_after, plan), 'metadata': update, 'proration_behavior': 'none',
+    }, options={'idempotency_key': f'{action}-{sid}-{tool}-{data.get("to") or ""}-{now // 600}'})
+    db = get_store()
+    if action == 'drop':
+        db.set_sub_end(pair[1], tool, end or now)
+    elif action == 'undo':
+        db.set_sub_end(back[1], tool, None)
+    else:
+        db.set_once(rid2, 'customer', sub['customer'])
+        expire_open_sessions(db.get_request(rid2))   # nobody pays for it twice
+        close_tool(sub, tool, pair[1], plan, now)
+        sync_subscription(sid, now)                   # opens the new tool, with its welcome email
+    return None
+
+
+def handle_manage(event, method, params):
+    data = read_json(event) if method == 'POST' else params
+    if data is None:
+        return reply(400, {'error': 'Bad request'})
+    rid, k = data.get('r', ''), data.get('k', '')
+    req = get_store().get_request(rid) if manage_ok(rid, k) else None
+    if not req:
+        return reply(404, {'error': 'That link doesn\'t work. Use the whole link from your welcome email.'})
+    now = int(time.time())
+    if method == 'POST':
+        error = change_plan(req, data, now)
+        if error:
+            return reply(409, {'error': error})
+    view = plan_view(req['email'], now)
+    view['portal'] = portal_link(rid) if req.get('customer') else None
+    return reply(200, view)
+
+
 def handle_portal(params):
     rid, k = params.get('r', ''), params.get('k', '')
     if not (ID_RE.match(rid) and isinstance(k, str) and hmac.compare_digest(k, sign('portal', rid))):
@@ -1096,9 +1285,14 @@ def handle_webhook(event):
 
 
 def sweep(now):
-    """Daily: one reminder for an unpaid invite, then expiry (#232)."""
+    """Daily: one reminder for an unpaid invite, then expiry (#232), and
+    closing tools dropped from a plan once it has renewed."""
     db = get_store()
     reminded = expired = 0
+    due = {x['id'] for req in db.list_requests() for x in (req.get('subs') or {}).values()
+           if x.get('status') == 'active' and x.get('ends_at') and now >= x['ends_at']}
+    for sid in due:
+        sync_subscription(sid, now)
     for req in db.list_requests():
         if req['status'] != 'approved' or 'expires_at' not in req:
             continue
@@ -1137,6 +1331,8 @@ def lambda_handler(event, context):
             return handle_checkout(event)
         if path.endswith('/portal') and method == 'GET':
             return handle_portal(params)
+        if path.endswith('/plan') and method in ('GET', 'POST'):
+            return handle_manage(event, method, params)
         return reply(404, {'error': 'Not found'})
     except Exception as e:
         # Type only: requests hold names and email addresses. A 500 on the
