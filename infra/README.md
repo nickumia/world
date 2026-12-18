@@ -73,8 +73,10 @@ Values that could show up any other way still go in `LOG_MASKS`.
   `setsuna-alerts` topic, again when things are back to normal. After the
   first apply, AWS emails a confirmation link for the topic: click it once.
 - **Cost (#242):** the `setsuna-monthly` budget, `monthly_budget_usd`
-  (default $10) for the whole account. An email when the month is forecast
-  to pass it, when it has, and a "look now" one at three times it.
+  (default $20, room for the yearly domain renewal) for the whole account.
+  An email when the month is forecast to pass it, when it has, and a "look
+  now" one at three times it. It replaces the budget that was set up by hand
+  in the console; delete that one once this is applied.
 
 Change either in `TFVARS_LIFEGROWTH` (both are optional).
 

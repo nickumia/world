@@ -68,9 +68,9 @@ variable "alert_email" {
 }
 
 variable "monthly_budget_usd" {
-  description = "Monthly AWS cost for the whole account that would be surprising (#242). alerts.tf emails when the month is forecast to pass it, when it has, and at three times it."
+  description = "Monthly AWS cost for the whole account that would be surprising (#242). alerts.tf emails when the month is forecast to pass it, when it has, and at three times it. 20 leaves room for the yearly domain renewal (about $13)."
   type        = number
-  default     = 10
+  default     = 20
 
   validation {
     condition     = var.monthly_budget_usd > 0
