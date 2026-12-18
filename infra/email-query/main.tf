@@ -33,6 +33,15 @@ resource "aws_dynamodb_table" "talks" {
   point_in_time_recovery {
     enabled = true
   }
+
+  # Hosts' talks and sign-up lists: AWS refuses to delete the table while
+  # this is on, and Terraform refuses to plan a delete or a replacement.
+  # Closing a talk deletes its items, never the table.
+  deletion_protection_enabled = true
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_dynamodb_table" "signups" {
@@ -58,6 +67,15 @@ resource "aws_dynamodb_table" "signups" {
 
   point_in_time_recovery {
     enabled = true
+  }
+
+  # Hosts' talks and sign-up lists: AWS refuses to delete the table while
+  # this is on, and Terraform refuses to plan a delete or a replacement.
+  # Closing a talk deletes its items, never the table.
+  deletion_protection_enabled = true
+
+  lifecycle {
+    prevent_destroy = true
   }
 }
 

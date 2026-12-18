@@ -24,6 +24,15 @@ resource "aws_dynamodb_table" "users" {
     enabled = true
   }
 
+  # Everyone's invites live here: AWS refuses to delete the table while this
+  # is on, and Terraform refuses to plan a delete or a replacement. Turn both
+  # off in a PR of their own if the table ever really has to go.
+  deletion_protection_enabled = true
+
+  lifecycle {
+    prevent_destroy = true
+  }
+
   tags = {
     Environment = var.environment
     Project     = "Life Tracker MVP"
