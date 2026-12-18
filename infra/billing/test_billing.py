@@ -310,6 +310,18 @@ class BillingTest(unittest.TestCase):
         self.assertEqual(self.ask(website='spam')['statusCode'], 200)                    # honeypot
         self.assertEqual(self.db.reqs, {})
 
+    def test_a_closed_tool_is_greyed_out_and_refused_but_kept_by_its_people(self):
+        rid, sub, _ = self.paid(['nutrition'], 'month', tools=['nutrition'])   # has it before it closes
+        with mock.patch.object(b, 'CLOSED_TOOLS', {'nutrition'}):
+            data = json.loads(b.lambda_handler(http('GET', '/request'), None)['body'])
+            self.assertEqual({t['id']: t['closed'] for t in data['tools']}, {'checklist': False, 'nutrition': True})
+            res = self.ask(email='new@example.com', tools=['checklist', 'nutrition'])
+            self.assertEqual(res['statusCode'], 400)
+            self.assertIn("Nutrition isn't taking new people", json.loads(res['body'])['error'])
+            self.assertEqual(self.ask(email='new@example.com', tools=['checklist'])['statusCode'], 200)
+            self.assertEqual(self.db.reqs[rid]['subs']['nutrition']['status'], 'active')
+            self.assertIn('nutrition', self.db.users[self.db.reqs[rid]['email']]['tools'])
+
     def test_repeat_and_denied_requests_look_fine_but_change_nothing(self):
         self.ask()
         self.ask()   # still pending

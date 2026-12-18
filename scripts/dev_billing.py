@@ -33,6 +33,8 @@ DEFAULT_CONFIG = {
     'month_cents': 100,
     'year_cents': 1000,
     'tiers': {},
+    # Closed to new invites, as closed_tools in variables.tf.
+    'closed': ['nutrition'],
 }
 
 
@@ -233,6 +235,7 @@ def start(data, port, owner=True):
         'GOOGLE_CLIENT_ID': 'local', 'ALLOWED_EMAILS': 'owner@local', 'OWNER_NOTIFY': 'owner@local',
         'STRIPE_MODE': 'test', 'PORTAL_CONFIG': ensure_portal(sc, config, config_path),
         'TOOLS': json.dumps(tools), 'TIERS': json.dumps(tiers),
+        'CLOSED_TOOLS': json.dumps(config.get('closed', ['nutrition'])),
         'REASONS': json.dumps(['I want to try it for myself', 'Someone suggested it', 'Something else']),
     })
     sys.path.insert(0, str(ROOT / 'infra' / 'billing'))

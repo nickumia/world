@@ -41,6 +41,12 @@ variable "tools" {
   }
 }
 
+variable "closed_tools" {
+  description = "Tools closed to new invites: the request form shows them greyed out and refuses them. People who already have one keep it, and approved requests can still be paid for."
+  type        = list(string)
+  default     = ["nutrition"]
+}
+
 variable "tiers" {
   description = "Price for buying several tools in one checkout, keyed by how many (\"2\" = any two). Empty until set in TFVARS_BILLING; then each tool is priced alone."
   type = map(object({

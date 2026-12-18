@@ -201,6 +201,7 @@ resource "aws_lambda_function" "billing" {
       REMINDER_DAYS         = tostring(var.reminder_days)
       TOOLS                 = jsonencode(local.tools_config)
       TIERS                 = jsonencode(local.tiers_config)
+      CLOSED_TOOLS          = jsonencode(var.closed_tools)
       REASONS               = jsonencode(var.reasons)
     }
   }

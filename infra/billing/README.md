@@ -36,6 +36,15 @@ full; a yearly one gets back the months not yet started, counting the month
 in progress as unused. Someone who cancels in the portal keeps the tool to
 the end of the period they paid for, with no refund.
 
+## Closing a tool to new invites
+
+`closed_tools` in `TFVARS_BILLING` lists tools that aren't taking new people.
+The request form shows them greyed out with "Not taking new people right
+now" and refuses them. Nothing else changes: people who already have the
+tool keep it, renewals and plan changes work, and a request you approved
+before closing it can still be paid for. Nutrition starts closed. Locally,
+the same list is `"closed"` in `.dev-data/billing-config.json`.
+
 ## Tiers (any two, all three)
 
 `tiers` in `TFVARS_BILLING` (see `terraform.tfvars.example`) sets one price

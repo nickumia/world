@@ -89,6 +89,10 @@ REMINDER_DAYS = int(os.environ.get('REMINDER_DAYS', '4'))
 # {"checklist": {"name": "Checklist", "month": "price_...", "year": "price_...",
 #                "month_cents": 100, "year_cents": 1000}, ...}
 TOOLS = json.loads(os.environ.get('TOOLS') or '{}')
+# Tools closed to new invites: the form shows them greyed out and refuses
+# them, while people who already have one keep it, and approved requests can
+# still be paid for. A JSON list of tool ids.
+CLOSED_TOOLS = set(json.loads(os.environ.get('CLOSED_TOOLS') or '[]'))
 # Price for buying N tools in one checkout ("any two", "all three"):
 # {"2": {"month": "price_...", "year": "price_...", "month_cents": .., "year_cents": ..}}.
 # Empty until tiers are set in TFVARS_BILLING; then each tool is priced alone.
@@ -825,7 +829,7 @@ def handle_request_form(event, method):
         return reply(500, {'error': 'Requests are not configured'})
     now = int(time.time())
     if method == 'GET':
-        return reply(200, {'tools': [{'id': t, 'name': tool_name(t)} for t in TOOLS],
+        return reply(200, {'tools': [{'id': t, 'name': tool_name(t), 'closed': t in CLOSED_TOOLS} for t in TOOLS],
                            'reasons': REASONS, 'ticket': make_ticket(now)})
     if method != 'POST':
         return reply(405, {'error': 'Method not allowed'})
@@ -848,6 +852,10 @@ def handle_request_form(event, method):
         return reply(400, {'error': 'That email address doesn\'t look right.'})
     if not tools:
         return reply(400, {'error': 'Pick at least one tool.'})
+    closed = [t for t in tools if t in CLOSED_TOOLS]
+    if closed:
+        return reply(400, {'error': f"{tool_list(closed)} {'is' if len(closed) == 1 else 'are'}n't taking new people right now. "
+                                    f"Untick {'it' if len(closed) == 1 else 'them'} to ask for the rest."})
     if not reason:
         return reply(400, {'error': 'Pick the reason that fits best.'})
 

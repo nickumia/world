@@ -13,6 +13,11 @@ allowed_emails   = ["you@example.com"]
 #   "3" = { month_cents = 0, year_cents = 0 }
 # }
 
+# Optional. Tools closed to new invites (greyed out on the request form).
+# People who already have one keep it. Defaults to ["nutrition"]; set [] to
+# open them all.
+# closed_tools = ["nutrition"]
+
 # Optional. The 1:1 tech help session's price in US cents (invoiced from the
 # Dashboard); leave it out and no tech help product is made.
 # tech_help_price_cents = 0

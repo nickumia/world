@@ -82,7 +82,13 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
         for (const t of data.tools) {
           const label = document.createElement('label'); label.className = 'req-check';
           const input = document.createElement('input'); input.type = 'checkbox'; input.value = t.id; input.name = 'tools';
-          label.append(input, ' ' + t.name); box.append(label);
+          label.append(input, ' ' + t.name);
+          if (t.closed) {
+            input.disabled = true; label.classList.add('req-closed');
+            const note = document.createElement('span'); note.className = 'req-closed-note';
+            note.textContent = 'Not taking new people right now'; label.append(note);
+          }
+          box.append(label);
         }
         for (const r of data.reasons) {
           const o = document.createElement('option'); o.value = r; o.textContent = r; $('req-reason').append(o);
@@ -134,6 +140,8 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
   .req form label, .req legend { display: block; font-weight: 600; margin: .9rem 0 .3rem; }
   .req fieldset { border: 0; padding: 0; margin: 0; }
   .req form .req-check { font-weight: 400; margin: .35rem 0; }
+  .req form .req-closed { color: var(--text-secondary); }
+  .req-closed-note { margin-left: .5rem; font-size: .85rem; font-style: italic; }
   .req-optional { font-weight: 400; color: var(--text-secondary); }
   .req-hint { margin: .3rem 0 0; font-size: .85rem; color: var(--text-secondary); }
   .req form input[type=text], .req form input[type=email], .req form select, .req form textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 1.05rem; padding: .65rem .75rem; border: 1px solid var(--divider); border-radius: .5rem; background: #fff; }
