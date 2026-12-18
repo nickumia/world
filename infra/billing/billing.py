@@ -3,9 +3,11 @@ payment, and access that follows the subscription.
 
 The flow: someone asks for one or more tools on the public request form;
 the owner approves or denies on the private requests page; approval emails
-a payment link per tool ($1 a month or $10 a year, one subscription per
-tool); Stripe's webhook opens each paid tool in the tools' invite table
-(life-tracker-users) and closes it again when that subscription ends.
+one link to the site's /join page, a grid of the approved tools where they
+tick what they want, pick monthly or yearly and pay once in Stripe Checkout
+(two or more tools at once get the tier price for that many, if one is set); Stripe's webhook opens each paid tool in the tools' invite
+table (life-tracker-users) and closes it again when that subscription ends.
+One checkout is one subscription, which may hold several tools.
 
 Routes (HTTP API, payload format 2.0):
 
@@ -17,10 +19,13 @@ Routes (HTTP API, payload format 2.0):
     GET                                   -> {requests: [...], now}
     POST {action: approve|deny|revoke|resend, ids: [...]}
 
-  /pay              public, from the approval email
-    GET ?r=<request>&t=<tool>&p=month|year&k=<signature>
-        -> 303 to a fresh Stripe Checkout page. Checkout pages only live a
-           day, so the emailed link points here and a page is made on click.
+  /offer            public, for the /join page (link from the approval email)
+    GET ?r=<request>&k=<signature>        -> {name, state, tools, tiers, expires_at}
+  /checkout         public, from the /join page
+    POST {r, k, plan: month|year, picks: [tool ids]} -> {url}
+        a fresh Stripe Checkout page for exactly those picks. Checkout pages
+        only live a day, so the email links to /join and a page is made on
+        click; an open page for the same picks is reused, any other closed.
 
   /portal           public, from the welcome email
     GET ?r=<request>&k=<signature>        -> 303 to Stripe's customer portal
@@ -81,8 +86,13 @@ REPLY_TO = os.environ.get('REPLY_TO', 'hello@setsunaya.com')
 OWNER_NOTIFY = os.environ.get('OWNER_NOTIFY', '')   # gets a short note per new request; empty = none
 PAY_LINK_DAYS = int(os.environ.get('PAY_LINK_DAYS', '7'))
 REMINDER_DAYS = int(os.environ.get('REMINDER_DAYS', '4'))
-# {"checklist": {"name": "Checklist", "month": "price_...", "year": "price_..."}, ...}
+# {"checklist": {"name": "Checklist", "month": "price_...", "year": "price_...",
+#                "month_cents": 100, "year_cents": 1000}, ...}
 TOOLS = json.loads(os.environ.get('TOOLS') or '{}')
+# Price for buying N tools in one checkout ("any two", "all three"):
+# {"2": {"month": "price_...", "year": "price_...", "month_cents": .., "year_cents": ..}}.
+# Empty until tiers are set in TFVARS_BILLING; then each tool is priced alone.
+TIERS = json.loads(os.environ.get('TIERS') or '{}')
 REASONS = json.loads(os.environ.get('REASONS') or '[]')
 
 DAY = 86400
@@ -90,7 +100,6 @@ MIN_FILL_SECONDS = 3
 TICKET_MAX_AGE = 4 * 3600
 MAX_BODY_BYTES = 4096
 PLANS = ('month', 'year')
-PLAN_NAMES = {'month': '$1 a month', 'year': '$10 a year'}
 EMAIL_RE = re.compile(r'^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}$')
 ID_RE = re.compile(r'^[A-Za-z0-9_-]{16,32}$')
 
@@ -208,12 +217,12 @@ class DynamoStore:
         except self.Conflict:
             return False
 
-    def set_checkout(self, rid, key, session_id, gen):
+    def set_checkout(self, rid, key, session_id, gen, sel=''):
         self.db.update_item(
             TableName=REQUESTS_TABLE, Key={'id': _s(rid)},
             UpdateExpression='SET checkout.#k = :c',
             ExpressionAttributeNames={'#k': key},
-            ExpressionAttributeValues={':c': {'M': {'id': _s(session_id), 'gen': _n(gen)}}})
+            ExpressionAttributeValues={':c': {'M': {'id': _s(session_id), 'gen': _n(gen), 'sel': _s(sel)}}})
 
     def set_sub(self, rid, tool, sub_id, plan, state, now):
         """Record a tool's subscription state. True if anything changed."""
@@ -345,8 +354,8 @@ def sign(*parts):
     return hmac.new(LINK_SECRET, '|'.join(parts).encode(), hashlib.sha256).hexdigest()[:32]
 
 
-def pay_link(rid, tool, plan):
-    return f'{API_URL}/pay?r={rid}&t={tool}&p={plan}&k={sign("pay", rid, tool, plan)}'
+def join_link(rid):
+    return f'{SITE_URL}/join?r={rid}&k={sign("offer", rid)}'
 
 
 def portal_link(rid):
@@ -360,6 +369,19 @@ def tool_name(tool):
 def tool_list(tools):
     names = [tool_name(t) for t in tools]
     return names[0] if len(names) == 1 else ', '.join(names[:-1]) + ' and ' + names[-1]
+
+
+def money(cents):
+    return f'${cents // 100}' if cents % 100 == 0 else f'${cents / 100:.2f}'
+
+
+def price_line():
+    """'$1 a month or $10 a year' when every tool costs the same."""
+    prices = {(t.get('month_cents'), t.get('year_cents')) for t in TOOLS.values()}
+    if len(prices) != 1 or None in next(iter(prices)):
+        return ''
+    m, y = next(iter(prices))
+    return f'{money(m)} a month or {money(y)} a year'
 
 
 def first_name(req):
@@ -388,22 +410,13 @@ def deadline(req):
     return time.strftime('%B %-d', time.gmtime(req['expires_at']))
 
 
-def pay_lines(req, tools):
-    lines = []
-    for t in tools:
-        lines.append(f"{tool_name(t)}:\n"
-                     f"  {PLAN_NAMES['month']}: {pay_link(req['id'], t, 'month')}\n"
-                     f"  {PLAN_NAMES['year']}: {pay_link(req['id'], t, 'year')}\n")
-    return '\n'.join(lines)
-
-
 def email_approved(req):
+    each = f" Each tool is {price_line()}." if price_line() else ''
     return mail(req['email'], 'Your invite is ready',
                 f"Hi {first_name(req)},\n\n"
-                f"You're invited to {tool_list(req['tools'])}. Each tool is its own small subscription, so pick "
-                "monthly or yearly for each one you want:\n\n"
-                f"{pay_lines(req, req['tools'])}\n"
-                f"These links work until {deadline(req)}. Once you've paid, sign in at {SITE_URL} with the Google "
+                f"You're invited to {tool_list(req['tools'])}.{each} Pick what you'd like, monthly or yearly, "
+                f"and pay here:\n{join_link(req['id'])}\n\n"
+                f"The link works until {deadline(req)}. Once you've paid, sign in at {SITE_URL} with the Google "
                 f"account for {req['email']}.\n\n"
                 "Setsuna\n")
 
@@ -413,7 +426,7 @@ def email_reminder(req, unpaid):
          f"Hi {first_name(req)},\n\n"
          f"A gentle reminder that your invite to {tool_list(unpaid)} is still open until {deadline(req)}. "
          "After that it lapses, and you're welcome to request again later.\n\n"
-         f"{pay_lines(req, unpaid)}\n"
+         f"{join_link(req['id'])}\n\n"
          "Setsuna\n")
 
 
@@ -425,11 +438,12 @@ def email_declined(req):
          "Setsuna\n")
 
 
-def email_welcome(req, tool):
-    mail(req['email'], f"{tool_name(tool)} is open",
+def email_welcome(req, tools):
+    names = tool_list(tools)
+    mail(req['email'], f"{names} {'is' if len(tools) == 1 else 'are'} open",
          f"Hi {first_name(req)},\n\n"
-         f"Thanks for subscribing. {tool_name(tool)} is open now: sign in at {SITE_URL} with the Google account "
-         f"for {req['email']}.\n\n"
+         f"Thanks for subscribing. {names} {'is' if len(tools) == 1 else 'are'} open now: sign in at {SITE_URL} "
+         f"with the Google account for {req['email']}.\n\n"
          f"To see your receipts, change your card or cancel, use this link:\n{portal_link(req['id'])}\n\n"
          "Setsuna\n")
 
@@ -590,6 +604,11 @@ def ensure_customer(req):
     """The request's Stripe customer, made on first payment click (idempotent)."""
     if req.get('customer'):
         return req['customer']
+    # One customer per person: reuse one an earlier request made.
+    for r in get_store().requests_for_email(req['email']):
+        if r.get('customer'):
+            get_store().set_once(req['id'], 'customer', r['customer'])
+            return get_store().get_request(req['id'])['customer']
     cust = plain(stripe_client().v1.customers.create(
         params={'email': req['email'], 'name': req['name'], 'metadata': {'request_id': req['id']}},
         options={'idempotency_key': f'customer-{req["id"]}'}))
@@ -619,41 +638,45 @@ def plan_of(sub):
     return 'year' if item['price']['recurring']['interval'] == 'year' else 'month'
 
 
-def refund_amount(paid_cents, plan, period_start, now):
+def refund_amount(paid_cents, plan, period_start, now, paid_at=None):
     """What Revoke refunds (#232): monthly gives back the whole current month;
     yearly gives back every month not yet finished, the current one included
-    (same as monthly). Rounded down to the cent."""
+    (same as monthly). An invoice paid mid-year (a tool added later) covered
+    only the months left then, so it's refunded in that proportion. Rounded
+    down to the cent."""
     if plan == 'month':
         return paid_cents
     month = 365.25 / 12 * DAY
     finished = int(max(0, now - period_start) // month)
-    return paid_cents * max(0, 12 - finished) // 12
+    before = int(max(0, (paid_at or period_start) - period_start) // month)
+    return paid_cents * max(0, 12 - finished) // max(1, 12 - before)
 
 
 def refund_and_cancel(sub, now, prorate=True):
-    """Refund the subscription's latest paid invoice (prorated, or in full) and
-    cancel it now. Returns the cents refunded. Safe to repeat: the refund has a
-    fixed idempotency key and a cancelled subscription isn't cancelled again."""
+    """Refund what was paid for the current period (prorated, or in full) and
+    cancel the subscription now. Returns the cents refunded. Safe to repeat:
+    each refund has a fixed idempotency key and a cancelled subscription isn't
+    cancelled again."""
     sc = stripe_client()
     refunded = 0
-    invoice = sub.get('latest_invoice')
-    invoice = invoice['id'] if isinstance(invoice, dict) else invoice
-    if invoice:
-        payments = plain(sc.v1.invoice_payments.list(params={'invoice': invoice, 'status': 'paid', 'limit': 10}))
+    start = sub['items']['data'][0]['current_period_start']
+    invoices = plain(sc.v1.invoices.list(params={'subscription': sub['id'], 'status': 'paid',
+                                                 'created': {'gte': start - DAY}, 'limit': 20}))
+    for inv in invoices['data']:
+        payments = plain(sc.v1.invoice_payments.list(params={'invoice': inv['id'], 'status': 'paid', 'limit': 10}))
         for p in payments['data']:
             pay = p.get('payment') or {}
             if pay.get('type') != 'payment_intent':
                 continue
             paid = p['amount_paid']
-            start = sub['items']['data'][0]['current_period_start']
-            amount = refund_amount(paid, plan_of(sub), start, now) if prorate else paid
+            amount = refund_amount(paid, plan_of(sub), start, now, inv.get('created')) if prorate else paid
             if amount > 0:
                 pi = pay['payment_intent']
                 pi = pi['id'] if isinstance(pi, dict) else pi
                 sc.v1.refunds.create(
                     params={'payment_intent': pi, 'amount': amount, 'reason': 'requested_by_customer',
                             'metadata': {'subscription': sub['id']}},
-                    options={'idempotency_key': f'refund-{sub["id"]}'})
+                    options={'idempotency_key': f'refund-{sub["id"]}-{inv["id"]}'})
                 refunded += amount
             break
     if sub['status'] not in DEAD_SUB:
@@ -670,43 +693,75 @@ def has_tool_elsewhere(email, tool, sub_id):
     return False
 
 
+def sub_tools(sub):
+    """The (tool, request id) pairs a subscription opens, from its metadata
+    "tools" ("checklist@<request>,nutrition@<request>"). A tool added later
+    comes from a later request, so one subscription can span requests."""
+    md = sub.get('metadata') or {}
+    out = []
+    for part in (md.get('tools') or '').split(','):
+        tool, _, rid = part.partition('@')
+        if tool:
+            out.append((tool, rid or md.get('request_id', '')))
+    return out
+
+
+def pairs_text(pairs):
+    return ','.join(f'{t}@{rid}' for t, rid in pairs)
+
+
 def sync_subscription(sub_id, now):
     """Make access match the subscription as Stripe has it now."""
     sub = plain(stripe_client().v1.subscriptions.retrieve(sub_id))
-    md = sub.get('metadata') or {}
-    rid, tool = md.get('request_id', ''), md.get('tool', '')
+    pairs = sub_tools(sub)
     db = get_store()
-    req = db.get_request(rid) if ID_RE.match(rid) else None
-    if not req or tool not in req['tools'] or (req.get('customer') and sub['customer'] != req['customer']):
+    reqs = {}
+    for _, rid in pairs:
+        if rid not in reqs:
+            reqs[rid] = db.get_request(rid) if ID_RE.match(rid) else None
+    if (not pairs or any(not reqs[rid] or t not in reqs[rid]['tools'] for t, rid in pairs)
+            or any(r.get('customer') and r['customer'] != sub['customer'] for r in reqs.values())
+            or len({r['email'] for r in reqs.values()}) != 1):
         print('Webhook: subscription is not one of ours, ignored')
         return
-    current = (req.get('subs') or {}).get(tool) or {}
+    first = reqs[pairs[0][1]]
+    email = first['email']
+    current = {(t, rid): (reqs[rid].get('subs') or {}).get(t) or {} for t, rid in pairs}
     status = sub['status']
 
     if status in LIVE_SUB:
-        if req['status'] in BLOCKED or (current.get('status') == 'active' and current.get('id') != sub_id):
-            # Paid after being denied or revoked, or paid twice for one tool
+        twice = any(has_tool_elsewhere(email, t, sub_id) for t, _ in pairs)
+        if any(r['status'] in BLOCKED for r in reqs.values()) or twice:
+            # Paid after being denied or revoked, or paid twice for a tool
             # (two checkout pages open at once): give it all back.
             print('Webhook: unexpected payment, refunding in full')
             refund_and_cancel(sub, now, prorate=False)
             return
-        if current.get('status') in ('revoked', 'ended') and current.get('id') == sub_id:
+        if all(c.get('id') == sub_id and c.get('status') in ('revoked', 'ended') for c in current.values()):
             return   # this one is finished; Stripe's view will catch up
-        changed = db.set_sub(rid, tool, sub_id, plan_of(sub), 'active', now)
-        db.set_status(rid, 'active', ('pending', 'approved', 'expired', 'ended', 'active'), now)
-        if req['email'] not in ALLOWED_EMAILS:
-            db.grant_tool(req['email'], req['name'], tool, now)
-        if changed and current.get('id') != sub_id:
-            email_welcome(req, tool)
+        plan, opened = plan_of(sub), []
+        for t, rid in pairs:
+            db.set_sub(rid, t, sub_id, plan, 'active', now)
+            if current[(t, rid)].get('id') != sub_id:
+                opened.append(t)
+            if email not in ALLOWED_EMAILS:
+                db.grant_tool(email, reqs[rid]['name'], t, now)
+        for rid in reqs:
+            db.set_status(rid, 'active', ('pending', 'approved', 'expired', 'ended', 'active'), now)
+        if opened:
+            email_welcome(first, opened)
         return
 
-    if status in DEAD_SUB and current.get('id') == sub_id and current.get('status') == 'active':
-        db.set_sub(rid, tool, sub_id, current.get('plan', plan_of(sub)), 'ended', now)
-        if not has_tool_elsewhere(req['email'], tool, sub_id):
-            db.remove_tool(req['email'], tool)
-        others = [s for t, s in (req.get('subs') or {}).items() if t != tool and s.get('status') == 'active']
-        if not others:
-            db.set_status(rid, 'ended', ('active',), now)
+    if status in DEAD_SUB:
+        for (t, rid), c in current.items():
+            if c.get('id') == sub_id and c.get('status') == 'active':
+                db.set_sub(rid, t, sub_id, c.get('plan', plan_of(sub)), 'ended', now)
+                if not has_tool_elsewhere(email, t, sub_id):
+                    db.remove_tool(email, t)
+        for rid in reqs:
+            left = (db.get_request(rid).get('subs') or {}).values()
+            if not any(x.get('status') == 'active' for x in left):
+                db.set_status(rid, 'ended', ('active',), now)
 
 
 def sync_checkout(session_id, now):
@@ -821,14 +876,16 @@ def revoke(req, now):
         return deny(req, now)
     if not db.set_status(req['id'], 'revoked', ('active', 'ended', 'revoked'), now, decided_at=now):
         return False
-    refunded = 0
-    for tool, s in (req.get('subs') or {}).items():
-        if s.get('status') != 'active':
+    refunded, done = 0, set()
+    for tool, x in (req.get('subs') or {}).items():
+        if x.get('status') != 'active':
             continue
-        sub = plain(stripe_client().v1.subscriptions.retrieve(s['id']))
-        refunded += refund_and_cancel(sub, now)
-        db.set_sub(req['id'], tool, s['id'], s.get('plan', 'month'), 'revoked', now)
-        if not has_tool_elsewhere(req['email'], tool, s['id']):
+        if x['id'] not in done:   # one subscription can hold several tools
+            sub = plain(stripe_client().v1.subscriptions.retrieve(x['id']))
+            refunded += refund_and_cancel(sub, now)
+            done.add(x['id'])
+        db.set_sub(req['id'], tool, x['id'], x.get('plan', 'month'), 'revoked', now)
+        if not has_tool_elsewhere(req['email'], tool, x['id']):
             db.remove_tool(req['email'], tool)
     db.set_status(req['id'], 'revoked', ('revoked',), now, refunded=refunded)
     email_revoked(req, refunded)
@@ -838,46 +895,167 @@ def revoke(req, now):
 ACTIONS = {'approve': approve, 'deny': deny, 'revoke': revoke, 'resend': resend}
 
 
-def handle_pay(params):
-    rid, tool, plan, k = (params.get(x, '') for x in ('r', 't', 'p', 'k'))
-    if not (ID_RE.match(rid) and tool in TOOLS and plan in PLANS and isinstance(k, str)
-            and hmac.compare_digest(k, sign('pay', rid, tool, plan))):
-        return to_site('invalid')
+def offer_ok(rid, k):
+    return bool(ID_RE.match(rid or '')) and isinstance(k, str) and hmac.compare_digest(k, sign('offer', rid))
+
+
+def can_pay(req, now):
+    return req['status'] in ('approved', 'active') and now < req.get('expires_at', 0)
+
+
+def paid_tools(req):
+    return {t for t, x in (req.get('subs') or {}).items() if x.get('status') == 'active'}
+
+
+def price_items(tools, plan):
+    """Price IDs for this many tools on one subscription: the tier for the
+    count if one is set, otherwise one single price per tool."""
+    tier = TIERS.get(str(len(tools))) if len(tools) > 1 else None
+    return [tier[plan]] if tier else [TOOLS[t][plan] for t in tools]
+
+
+def plan_to_join(email, plan):
+    """The person's live subscription on this plan with the most tools, which
+    new tools are added to: {"id", "tools": [...]}, or None."""
+    subs = {}
+    for r in get_store().requests_for_email(email):
+        for t, x in (r.get('subs') or {}).items():
+            if x.get('status') == 'active' and x.get('plan') == plan:
+                subs.setdefault(x['id'], []).append(t)
+    if not subs:
+        return None
+    sid = max(subs, key=lambda k: (len(subs[k]), k))
+    return {'id': sid, 'tools': sorted(set(subs[sid]))}
+
+
+def cents(tools, plan):
+    tier = TIERS.get(str(len(tools))) if len(tools) > 1 else None
+    if tier:
+        return tier.get(f'{plan}_cents')
+    return sum(TOOLS.get(t, {}).get(f'{plan}_cents') or 0 for t in tools)
+
+
+def handle_offer(params):
+    """What the /join page shows: the approved tools, the tier prices (cents),
+    and any plan of theirs the picks would be added to."""
+    rid, k = params.get('r', ''), params.get('k', '')
+    if not offer_ok(rid, k):
+        return reply(404, {'state': 'invalid'})
+    req = get_store().get_request(rid)
+    if not req:
+        return reply(404, {'state': 'invalid'})
+    now = int(time.time())
+    paid = paid_tools(req)
+    state = 'open' if can_pay(req, now) else 'paid' if paid else 'expired'
+    if state == 'open' and set(req['tools']) <= paid:
+        state = 'paid'
+    price = lambda v: {'month': v.get('month_cents'), 'year': v.get('year_cents')}   # noqa: E731
+    tool = lambda t: {'id': t, 'name': tool_name(t), 'price': price(TOOLS.get(t, {}))}   # noqa: E731
+    current = {}
+    for plan in PLANS:
+        base = plan_to_join(req['email'], plan)
+        if base:
+            current[plan] = {'tools': [tool(t) for t in base['tools'] if t in TOOLS]}
+    return reply(200, {
+        'name': first_name(req), 'state': state, 'expires_at': req.get('expires_at'),
+        'tools': [dict(tool(t), paid=t in paid) for t in req['tools'] if t in TOOLS],
+        'tiers': [{'count': int(n), 'price': price(v)} for n, v in sorted(TIERS.items(), key=lambda x: int(x[0]))],
+        'current': current,
+    })
+
+
+def add_to_plan(req, base, tools, plan, confirm, now):
+    """Add tools to a plan they already pay for, at the tier price for the new
+    total. Stripe charges the difference for the rest of the period now, on
+    the card already on file. Without confirm, only says what that costs."""
+    sc = stripe_client()
+    sub = plain(sc.v1.subscriptions.retrieve(base['id']))
+    if sub['status'] not in LIVE_SUB or plan_of(sub) != plan:
+        return None
+    pairs = sub_tools(sub)
+    every = [t for t, _ in pairs] + tools
+    want = price_items(every, plan)
+    have = {it['price']['id']: it['id'] for it in sub['items']['data']}
+    items = [{'id': iid, 'deleted': True} for pid, iid in have.items() if pid not in want]
+    items += [{'price': pid, 'quantity': 1} for pid in want if pid not in have]
+    if not confirm:
+        preview = plain(sc.v1.invoices.create_preview(params={
+            'customer': sub['customer'], 'subscription': sub['id'],
+            'subscription_details': {'items': items, 'proration_behavior': 'always_invoice', 'proration_date': now}}))
+        return reply(200, {'upgrade': {'plan': plan, 'now_cents': preview.get('amount_due'),
+                                       'then_cents': cents(every, plan),
+                                       'tools': [tool_name(t) for t in every]}})
+    get_store().set_once(req['id'], 'customer', sub['customer'])
+    md = {'tools': pairs_text(pairs + [(t, req['id']) for t in tools]), 'plan': plan}
+    try:
+        sc.v1.subscriptions.update(sub['id'], params={
+            'items': items, 'metadata': md, 'proration_behavior': 'always_invoice', 'proration_date': now,
+            # Charge now or change nothing: no half-added tools.
+            'payment_behavior': 'error_if_incomplete',
+        }, options={'idempotency_key': f'add-{sub["id"]}-{req["id"]}-{",".join(sorted(tools))}-{now // 600}'})
+    except Exception as e:
+        # Card declined or the bank wants to check it: nothing changed, so a
+        # new Checkout page (where Stripe can ask for that) is used instead.
+        print(f'Adding to a plan failed, using a new checkout: {type(e).__name__}')
+        return None
+    sync_subscription(sub['id'], now)   # open the tools now; the webhook repeats this harmlessly
+    return reply(200, {'added': True})
+
+
+def handle_checkout(event):
+    """Pay for the picks on /join: added to a plan they already have on the
+    same billing period, or else one new Stripe Checkout page (one subscription)."""
+    data = read_json(event)
+    if data is None:
+        return reply(400, {'error': 'Bad request'})
+    rid, k, plan = data.get('r', ''), data.get('k', ''), data.get('plan')
+    picks = data.get('picks') if isinstance(data.get('picks'), list) else []
+    if not offer_ok(rid, k) or plan not in PLANS:
+        return reply(400, {'error': 'That link doesn\'t work. Use the whole link from the email.'})
     db = get_store()
     req = db.get_request(rid)
     now = int(time.time())
-    if not req or tool not in req['tools']:
-        return to_site('invalid')
-    if ((req.get('subs') or {}).get(tool) or {}).get('status') == 'active':
-        return to_site('paid')
-    if req['status'] not in ('approved', 'active') or now >= req.get('expires_at', 0):
-        return to_site('expired')
+    if not req:
+        return reply(400, {'error': 'That link doesn\'t work. Use the whole link from the email.'})
+    if not can_pay(req, now):
+        return reply(409, {'error': 'This invite has expired. You\'re welcome to send a new request.'})
+    paid = paid_tools(req)
+    tools = list(dict.fromkeys(x for x in picks if isinstance(x, str)))
+    if any(t not in TOOLS or t not in req['tools'] for t in tools):
+        return reply(400, {'error': 'Pick from the options on the page.'})
+    if not tools:
+        return reply(400, {'error': 'Pick at least one option.'})
+    if any(t in paid for t in tools) or any(has_tool_elsewhere(req['email'], t, '') for t in tools):
+        return reply(409, {'error': 'You already have one of those. Reload the page to see what\'s left.'})
+
+    base = plan_to_join(req['email'], plan)
+    if base and not data.get('separate'):
+        res = add_to_plan(req, base, tools, plan, data.get('confirm') is True, now)
+        if res:
+            return res
 
     sc = stripe_client()
-    checkout = req.get('checkout') or {}
-    other = checkout.get(f'{tool}:{"year" if plan == "month" else "month"}')
-    if other:
-        expire_session(other['id'])   # one open checkout per tool, so nobody pays twice
-    key, gen = f'{tool}:{plan}', 1
-    if key in checkout:
-        s = plain(sc.v1.checkout.sessions.retrieve(checkout[key]['id']))
+    sel = plan + ':' + ','.join(sorted(tools))
+    cur, gen = (req.get('checkout') or {}).get('current'), 1
+    if cur:
+        s = plain(sc.v1.checkout.sessions.retrieve(cur['id']))
+        if s['status'] == 'open' and cur.get('sel') == sel:
+            return reply(200, {'url': s['url']})
         if s['status'] == 'open':
-            return redirect(s['url'])
-        if s['status'] == 'complete':
-            return to_site('paid')
-        gen = checkout[key]['gen'] + 1
-    md = {'request_id': rid, 'tool': tool, 'plan': plan}
+            expire_session(cur['id'])   # one open page per invite, so nobody pays twice
+        gen = cur['gen'] + 1
+    md = {'request_id': rid, 'tools': pairs_text([(t, rid) for t in tools]), 'plan': plan}
     s = plain(sc.v1.checkout.sessions.create(
         params={
             'mode': 'subscription', 'customer': ensure_customer(req), 'client_reference_id': rid,
-            'line_items': [{'price': TOOLS[tool][plan], 'quantity': 1}],
+            'line_items': [{'price': price, 'quantity': 1} for price in price_items(tools, plan)],
             'metadata': md, 'subscription_data': {'metadata': md},
-            'success_url': f'{SITE_URL}/request?state=paid',
-            'cancel_url': f'{SITE_URL}/request?state=cancelled',
+            'success_url': f'{SITE_URL}/join?r={rid}&k={k}&state=paid',
+            'cancel_url': f'{SITE_URL}/join?r={rid}&k={k}',
         },
-        options={'idempotency_key': f'checkout-{rid}-{tool}-{plan}-{gen}'}))
-    db.set_checkout(rid, key, s['id'], gen)
-    return redirect(s['url'])
+        options={'idempotency_key': f'checkout-{rid}-{gen}'}))
+    db.set_checkout(rid, 'current', s['id'], gen, sel)
+    return reply(200, {'url': s['url']})
 
 
 def handle_portal(params):
@@ -951,8 +1129,10 @@ def lambda_handler(event, context):
             return handle_requests(event, method)
         if path.endswith('/request'):
             return handle_request_form(event, method)
-        if path.endswith('/pay') and method == 'GET':
-            return handle_pay(params)
+        if path.endswith('/offer') and method == 'GET':
+            return handle_offer(params)
+        if path.endswith('/checkout') and method == 'POST':
+            return handle_checkout(event)
         if path.endswith('/portal') and method == 'GET':
             return handle_portal(params)
         return reply(404, {'error': 'Not found'})

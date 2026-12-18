@@ -19,8 +19,11 @@ os.environ.update({
     'TICKET_SECRET': 't' * 48, 'LINK_SECRET': 'l' * 48, 'STRIPE_WEBHOOK_SECRET': 'whsec_test',
     'API_URL': 'https://api.example.com', 'SITE_URL': 'https://setsunaya.com',
     'GOOGLE_CLIENT_ID': 'client', 'ALLOWED_EMAILS': 'owner@example.com', 'OWNER_NOTIFY': 'hello@setsunaya.com',
-    'TOOLS': json.dumps({'checklist': {'name': 'Checklist', 'month': 'price_cm', 'year': 'price_cy'},
-                         'nutrition': {'name': 'Nutrition', 'month': 'price_nm', 'year': 'price_ny'}}),
+    'TOOLS': json.dumps({'checklist': {'name': 'Checklist', 'month': 'price_cm', 'year': 'price_cy',
+                                       'month_cents': 100, 'year_cents': 1000},
+                         'nutrition': {'name': 'Nutrition', 'month': 'price_nm', 'year': 'price_ny',
+                                       'month_cents': 100, 'year_cents': 1000}}),
+    'TIERS': json.dumps({'2': {'month': 'price_2m', 'year': 'price_2y', 'month_cents': 175, 'year_cents': 1750}}),
     'REASONS': json.dumps(['I want to try it for myself', 'Something else']),
 })
 import billing as b  # noqa: E402
@@ -62,8 +65,8 @@ class FakeStore:
         r[field] = value
         return True
 
-    def set_checkout(self, rid, key, session_id, gen):
-        self.reqs[rid]['checkout'][key] = {'id': session_id, 'gen': gen}
+    def set_checkout(self, rid, key, session_id, gen, sel=''):
+        self.reqs[rid]['checkout'][key] = {'id': session_id, 'gen': gen, 'sel': sel}
 
     def set_sub(self, rid, tool, sub_id, plan, state, now):
         cur = self.reqs[rid]['subs'].get(tool)
@@ -95,7 +98,7 @@ class FakeStripe:
     """Just enough of StripeClient.v1 for the flows, with idempotency keys honoured."""
 
     def __init__(self):
-        self.objects, self.by_key, self.calls, self.n = {}, {}, [], 0
+        self.objects, self.by_key, self.calls, self.n, self.decline = {}, {}, [], 0, False
         v1 = mock.Mock()
         v1.customers.create = self._creator('cus', lambda p: dict(p))
         v1.checkout.sessions.create = self._creator('cs', self._session)
@@ -106,6 +109,11 @@ class FakeStripe:
         v1.invoice_payments.list = lambda params: Obj({'data': [p for p in self.objects.values()
                                                                  if p.get('object') == 'invoice_payment'
                                                                  and p['invoice'] == params['invoice']]})
+        v1.invoices.list = lambda params: Obj({'data': [i for i in self.objects.values()
+                                                         if i.get('object') == 'invoice'
+                                                         and i['subscription'] == params['subscription']]})
+        v1.invoices.create_preview = lambda params: Obj({'amount_due': 25})
+        v1.subscriptions.update = self._update
         v1.refunds.create = self._creator('re', lambda p: dict(p))
         v1.billing_portal.sessions.create = lambda params: Obj({'url': 'https://billing.stripe.com/p/session'})
         self.v1 = v1
@@ -134,6 +142,30 @@ class FakeStripe:
     def _expire(self, i):
         self.objects[i]['status'] = 'expired'
 
+    def _update(self, i, params=None, options=None):
+        self.calls.append(('update', i, params))
+        if self.decline:
+            raise RuntimeError('card_declined')
+        sub = self.objects[i]
+        keep = [it for it in sub['items']['data']
+                if not any(x.get('id') == it['id'] and x.get('deleted') for x in params['items'])]
+        interval = sub['items']['data'][0]['price']['recurring']['interval']
+        start = sub['items']['data'][0]['current_period_start']
+        for x in params['items']:
+            if 'price' in x:
+                self.n += 1
+                keep.append({'id': f'si_{self.n}', 'price': {'id': x['price'], 'recurring': {'interval': interval}},
+                             'current_period_start': start})
+        sub['items']['data'] = keep
+        sub['metadata'].update(params['metadata'])
+        self.n += 1
+        inv_id = f'in_{self.n}'
+        self.objects[inv_id] = {'id': inv_id, 'object': 'invoice', 'subscription': i, 'created': time.time()}
+        self.objects[f'inpay_{self.n}'] = {
+            'id': f'inpay_{self.n}', 'object': 'invoice_payment', 'invoice': inv_id, 'amount_paid': 25,
+            'payment': {'type': 'payment_intent', 'payment_intent': f'pi_{self.n}'}}
+        return Obj(sub)
+
     def _cancel(self, i, params=None):
         self.calls.append(('cancel', i, params))
         self.objects[i]['status'] = 'canceled'
@@ -146,7 +178,9 @@ class FakeStripe:
         self.objects[sub_id] = {
             'id': sub_id, 'object': 'subscription', 'status': 'active', 'customer': s['customer'],
             'metadata': dict(s['subscription_data']['metadata']), 'latest_invoice': inv_id,
-            'items': {'data': [{'price': {'recurring': {'interval': interval}}, 'current_period_start': start}]}}
+            'items': {'data': [{'id': f'si_{self.n}_{k}', 'price': {'id': li['price'], 'recurring': {'interval': interval}},
+                                'current_period_start': start} for k, li in enumerate(s['line_items'])]}}
+        self.objects[inv_id] = {'id': inv_id, 'object': 'invoice', 'subscription': sub_id, 'created': start}
         self.objects[f'inpay_{self.n}'] = {
             'id': f'inpay_{self.n}', 'object': 'invoice_payment', 'invoice': inv_id, 'amount_paid': amount,
             'payment': {'type': 'payment_intent', 'payment_intent': f'pi_{self.n}'}}
@@ -216,16 +250,27 @@ class BillingTest(unittest.TestCase):
         self.owner('approve', [rid])
         return rid
 
-    def click(self, rid, tool='checklist', plan='month'):
-        res = b.lambda_handler(http('GET', '/pay', params={'r': rid, 't': tool, 'p': plan,
-                                                           'k': b.sign('pay', rid, tool, plan)}), None)
-        self.assertEqual(res['statusCode'], 303)
-        return res['headers']['Location']
+    def offer(self, rid, k=None):
+        res = b.lambda_handler(http('GET', '/offer', params={'r': rid, 'k': k or b.sign('offer', rid)}), None)
+        return res['statusCode'], json.loads(res['body'])
 
-    def paid(self, **kw):
+    def checkout(self, rid, picks=('checklist',), plan='month', k=None):
+        res = b.lambda_handler(http('POST', '/checkout', {'r': rid, 'k': k or b.sign('offer', rid),
+                                                          'plan': plan, 'picks': list(picks)}), None)
+        return res['statusCode'], json.loads(res['body'])
+
+    def click(self, rid, picks=('checklist',), plan='month'):
+        status, body = self.checkout(rid, picks, plan)
+        self.assertEqual(status, 200, body)
+        return body['url']
+
+    def session(self, rid):
+        return self.db.reqs[rid]['checkout']['current']['id']
+
+    def paid(self, picks=('checklist',), plan='month', **kw):
         rid = self.approved(**kw)
-        url = self.click(rid)
-        session = self.db.reqs[rid]['checkout']['checklist:month']['id']
+        url = self.click(rid, picks, plan)
+        session = self.session(rid)
         sub = self.sc.pay(session)
         res = b.lambda_handler(signed('checkout.session.completed', {'id': session, 'object': 'checkout.session'}), None)
         self.assertEqual(res['statusCode'], 200)
@@ -263,43 +308,64 @@ class BillingTest(unittest.TestCase):
 
     # ------------------------------------------------------------ approve and pay
 
-    def test_approve_emails_signed_links_for_each_plan(self):
+    def test_approve_emails_one_link_to_the_join_page(self):
         rid = self.approved()
         req = self.db.reqs[rid]
         self.assertEqual((req['status'], req['expires_at']), ('approved', NOW + 7 * DAY))
         text = self.mail.sent[-1][2]
-        self.assertIn(b.pay_link(rid, 'checklist', 'month'), text)
-        self.assertIn(b.pay_link(rid, 'checklist', 'year'), text)
+        self.assertIn(b.join_link(rid), text)
+        self.assertIn('/join?r=', text)
         self.assertEqual(self.owner('approve', [rid]), {'done': [], 'skipped': [rid]})   # only once
 
-    def test_pay_link_makes_one_checkout_page_and_reuses_it(self):
+    def test_offer_lists_approved_tools_and_tiers(self):
         rid = self.approved()
-        url = self.click(rid)
+        status, body = self.offer(rid)
+        self.assertEqual((status, body['state'], body['name']), (200, 'open', 'Sam'))
+        self.assertEqual([t['id'] for t in body['tools']], ['checklist'])
+        self.assertEqual(body['tools'][0]['price'], {'month': 100, 'year': 1000})
+        self.assertEqual(body['tiers'], [{'count': 2, 'price': {'month': 175, 'year': 1750}}])
+        self.assertEqual(self.offer(rid, k='x' * 43)[0], 404)
+
+    def test_checkout_makes_one_page_and_reuses_it(self):
+        rid = self.approved(tools=('checklist', 'nutrition'))
+        url = self.click(rid, ('checklist', 'nutrition'))
         self.assertTrue(url.startswith('https://checkout.stripe.com/'))
-        self.assertEqual(self.click(rid), url)
+        self.assertEqual(self.click(rid, ('nutrition', 'checklist')), url)   # same picks, same page
         (_, cus_params, cus_key), (_, params, key) = self.sc.calls
         self.assertEqual((cus_params['email'], cus_key), ('sam@example.com', f'customer-{rid}'))
         self.assertEqual(params['mode'], 'subscription')
-        self.assertEqual(params['line_items'], [{'price': 'price_cm', 'quantity': 1}])
+        self.assertEqual(params['line_items'], [{'price': 'price_2m', 'quantity': 1}])   # the two-tool price
         self.assertEqual(params['client_reference_id'], rid)
-        self.assertEqual(params['subscription_data']['metadata'], {'request_id': rid, 'tool': 'checklist', 'plan': 'month'})
-        self.assertEqual(key, f'checkout-{rid}-checklist-month-1')
+        self.assertEqual(params['subscription_data']['metadata'],
+                         {'request_id': rid, 'tools': f'checklist@{rid},nutrition@{rid}', 'plan': 'month'})
+        self.assertEqual(key, f'checkout-{rid}-1')
 
-    def test_switching_plans_closes_the_other_page(self):
-        rid = self.approved()
-        self.click(rid, plan='month')
-        first = self.db.reqs[rid]['checkout']['checklist:month']['id']
-        self.click(rid, plan='year')
+    def test_one_tool_or_a_count_with_no_tier_is_priced_per_tool(self):
+        rid = self.approved(tools=('checklist', 'nutrition'))
+        self.click(rid, ('checklist',), plan='year')
+        self.assertEqual(self.sc.calls[-1][1]['line_items'], [{'price': 'price_cy', 'quantity': 1}])
+        with mock.patch.object(b, 'TIERS', {}):
+            self.click(rid, ('checklist', 'nutrition'), plan='year')
+        self.assertEqual(self.sc.calls[-1][1]['line_items'],
+                         [{'price': 'price_cy', 'quantity': 1}, {'price': 'price_ny', 'quantity': 1}])
+
+    def test_changing_picks_closes_the_other_page(self):
+        rid = self.approved(tools=('checklist', 'nutrition'))
+        self.click(rid, ('checklist',), plan='month')
+        first = self.session(rid)
+        self.click(rid, ('checklist',), plan='year')
         self.assertEqual(self.sc.objects[first]['status'], 'expired')
-        self.click(rid, plan='month')   # a new page, not the closed one
-        self.assertEqual(self.db.reqs[rid]['checkout']['checklist:month']['gen'], 2)
+        self.assertEqual(self.db.reqs[rid]['checkout']['current']['gen'], 2)
 
-    def test_bad_or_stale_links_go_back_to_the_site(self):
+    def test_bad_picks_and_stale_links_are_refused(self):
         rid = self.approved()
-        bad = b.lambda_handler(http('GET', '/pay', params={'r': rid, 't': 'checklist', 'p': 'month', 'k': 'x' * 32}), None)
-        self.assertTrue(bad['headers']['Location'].endswith('state=invalid'))
+        self.assertEqual(self.checkout(rid, k='x' * 43)[0], 400)
+        self.assertEqual(self.checkout(rid, ('nutrition',))[0], 400)   # not approved for it
+        self.assertEqual(self.checkout(rid, ())[0], 400)
+        self.assertEqual(self.checkout(rid, plan='week')[0], 400)
         self.at(NOW + 8 * DAY)
-        self.assertTrue(self.click(rid).endswith('state=expired'))
+        self.assertEqual(self.checkout(rid)[0], 409)
+        self.assertEqual(self.offer(rid)[1]['state'], 'expired')
         self.assertEqual(self.sc.calls, [])
 
     # ------------------------------------------------------------ webhook
@@ -312,16 +378,33 @@ class BillingTest(unittest.TestCase):
         # Duplicate and later events change nothing and send no second welcome.
         for kind in ('checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated'):
             obj = {'id': sub, 'object': 'subscription'} if kind.startswith('customer') else \
-                {'id': self.db.reqs[rid]['checkout']['checklist:month']['id'], 'object': 'checkout.session'}
+                {'id': self.session(rid), 'object': 'checkout.session'}
             b.lambda_handler(signed(kind, obj), None)
         self.assertEqual(self.mail.subjects('sam@example.com').count('Checklist is open'), 1)
         self.assertEqual(self.db.users['sam@example.com']['tools'], ['checklist'])
         self.assertIn(b.portal_link(rid), self.mail.sent[-1][2])
+        self.assertEqual(self.offer(rid)[1]['state'], 'paid')
+        self.assertEqual(self.checkout(rid)[0], 409)   # can't pay for it again
+
+    def test_one_payment_opens_several_tools_and_cancel_ends_them(self):
+        rid, sub, _ = self.paid(picks=('checklist', 'nutrition'), tools=('checklist', 'nutrition'))
+        self.assertEqual(self.db.users['sam@example.com']['tools'], ['checklist', 'nutrition'])
+        self.assertEqual(self.mail.subjects('sam@example.com').count('Checklist and Nutrition are open'), 1)
+        self.sc.objects[sub]['status'] = 'canceled'
+        b.lambda_handler(signed('customer.subscription.deleted', {'id': sub}), None)
+        self.assertEqual(self.db.users['sam@example.com']['tools'], [])
+        self.assertEqual(self.db.reqs[rid]['status'], 'ended')
+
+    def test_revoke_refunds_a_shared_subscription_once(self):
+        rid, sub, _ = self.paid(picks=('checklist', 'nutrition'), tools=('checklist', 'nutrition'))
+        self.owner('revoke', [rid])
+        self.assertEqual(len([k for k, *_ in self.sc.calls if k == 're']), 1)
+        self.assertEqual(self.db.users['sam@example.com']['tools'], [])
 
     def test_bad_signature_or_other_mode_is_refused(self):
         rid = self.approved()
         self.click(rid)
-        session = self.db.reqs[rid]['checkout']['checklist:month']['id']
+        session = self.session(rid)
         self.sc.pay(session)
         self.assertEqual(b.lambda_handler(signed('checkout.session.completed', {'id': session}, secret='whsec_other'),
                                           None)['statusCode'], 400)
@@ -357,13 +440,76 @@ class BillingTest(unittest.TestCase):
     def test_paying_twice_for_one_tool_is_refunded(self):
         rid, first, _ = self.paid()
         # A second checkout page for the same tool (say, opened before the first was paid).
-        s = self.sc.v1.checkout.sessions.create(params=dict(self.sc.objects[self.db.reqs[rid]['checkout']['checklist:month']['id']]))
+        s = self.sc.v1.checkout.sessions.create(params=dict(self.sc.objects[self.session(rid)]))
         second = self.sc.pay(s['id'], amount=100)
         b.lambda_handler(signed('customer.subscription.created', {'id': second}), None)
         self.assertEqual(self.sc.objects[second]['status'], 'canceled')
         refunds = [p for k, p, _ in self.sc.calls if k == 're']
         self.assertEqual(refunds[-1]['amount'], 100)
         self.assertEqual(self.db.reqs[rid]['subs']['checklist']['id'], first)
+
+    # ------------------------------------------------------------ adding a tool later
+
+    def second_request(self, tool='nutrition'):
+        self.assertEqual(self.ask(tools=(tool,))['statusCode'], 200)
+        rid2 = [r for r in self.db.reqs if self.db.reqs[r]['tools'] == [tool]][0]
+        self.owner('approve', [rid2])
+        return rid2
+
+    def test_adding_a_tool_moves_the_plan_to_the_tier_price(self):
+        rid, sub, _ = self.paid()
+        rid2 = self.second_request()
+        _, offer = self.offer(rid2)
+        self.assertEqual([t['id'] for t in offer['current']['month']['tools']], ['checklist'])
+        status, body = self.checkout(rid2, ('nutrition',))
+        self.assertEqual(body['upgrade'], {'plan': 'month', 'now_cents': 25, 'then_cents': 175,
+                                           'tools': ['Checklist', 'Nutrition']})
+        self.assertNotIn('update', [c[0] for c in self.sc.calls])   # nothing charged yet
+        res = b.lambda_handler(http('POST', '/checkout', {'r': rid2, 'k': b.sign('offer', rid2), 'plan': 'month',
+                                                          'picks': ['nutrition'], 'confirm': True}), None)
+        self.assertEqual(json.loads(res['body']), {'added': True})
+        (_, sid, params) = [c for c in self.sc.calls if c[0] == 'update'][0]
+        self.assertEqual(sid, sub)
+        self.assertEqual(params['proration_behavior'], 'always_invoice')
+        self.assertEqual(params['payment_behavior'], 'error_if_incomplete')
+        self.assertEqual([x['price'] for x in params['items'] if 'price' in x], ['price_2m'])
+        self.assertEqual(len([x for x in params['items'] if x.get('deleted')]), 1)
+        self.assertEqual(params['metadata']['tools'], f'checklist@{rid},nutrition@{rid2}')
+        self.assertEqual(self.db.users['sam@example.com']['tools'], ['checklist', 'nutrition'])
+        self.assertEqual(self.db.reqs[rid2]['status'], 'active')
+        self.assertEqual(self.db.reqs[rid2]['customer'], self.db.reqs[rid]['customer'])
+        self.assertIn('Nutrition is open', self.mail.subjects('sam@example.com'))
+        # Cancelling ends both, across both requests.
+        self.sc.objects[sub]['status'] = 'canceled'
+        b.lambda_handler(signed('customer.subscription.deleted', {'id': sub}), None)
+        self.assertEqual(self.db.users['sam@example.com']['tools'], [])
+        self.assertEqual((self.db.reqs[rid]['status'], self.db.reqs[rid2]['status']), ('ended', 'ended'))
+
+    def test_a_declined_card_or_another_plan_gets_its_own_checkout(self):
+        rid, sub, _ = self.paid()
+        rid2 = self.second_request()
+        self.assertIn('url', self.checkout(rid2, ('nutrition',), plan='year')[1])   # yearly can't join monthly
+        self.sc.decline = True
+        res = b.lambda_handler(http('POST', '/checkout', {'r': rid2, 'k': b.sign('offer', rid2), 'plan': 'month',
+                                                          'picks': ['nutrition'], 'confirm': True}), None)
+        self.assertIn('url', json.loads(res['body']))
+        self.assertEqual(self.sc.objects[sub]['metadata']['tools'], f'checklist@{rid}')
+        self.assertEqual(self.db.users['sam@example.com']['tools'], ['checklist'])
+
+    def test_revoke_after_adding_refunds_both_payments(self):
+        rid, sub, _ = self.paid()
+        rid2 = self.second_request()
+        b.lambda_handler(http('POST', '/checkout', {'r': rid2, 'k': b.sign('offer', rid2), 'plan': 'month',
+                                                    'picks': ['nutrition'], 'confirm': True}), None)
+        self.owner('revoke', [rid])
+        self.assertEqual(sorted(p['amount'] for k, p, _ in self.sc.calls if k == 're'), [25, 100])
+        b.lambda_handler(signed('customer.subscription.deleted', {'id': sub}), None)
+        self.assertEqual(self.db.users['sam@example.com']['tools'], [])
+
+    def test_yearly_refund_for_a_tool_added_mid_year(self):
+        m = 365.25 / 12 * DAY
+        # Added after 6 months (paid for 6), revoked after 8: 4 of those 6 come back.
+        self.assertEqual(b.refund_amount(600, 'year', NOW, NOW + 8.5 * m, NOW + 6.2 * m), 400)
 
     # ------------------------------------------------------------ revoke
 
@@ -374,7 +520,7 @@ class BillingTest(unittest.TestCase):
         refund = [(p, k) for kind, p, k in self.sc.calls if kind == 're'][0]
         self.assertEqual(refund[0]['amount'], 100)
         self.assertEqual(refund[0]['payment_intent'].split('_')[0], 'pi')
-        self.assertEqual(refund[1], f'refund-{sub}')
+        self.assertTrue(refund[1].startswith(f'refund-{sub}-in_'))
         self.assertEqual(self.sc.objects[sub]['status'], 'canceled')
         self.assertEqual(self.db.users['sam@example.com']['tools'], [])
         self.assertEqual((self.db.reqs[rid]['status'], self.db.reqs[rid]['refunded']), ('revoked', 100))
@@ -403,7 +549,7 @@ class BillingTest(unittest.TestCase):
     def test_one_reminder_then_expiry(self):
         rid = self.approved()
         self.click(rid)
-        session = self.db.reqs[rid]['checkout']['checklist:month']['id']
+        session = self.session(rid)
         before = len(self.mail.sent)
         for day in (1, 4, 5, 6):
             self.at(NOW + day * DAY)

@@ -40,6 +40,40 @@ resource "stripe_price" "tool" {
   }
 }
 
+# Tiers: one product per tool count ("any two tools"), used when someone
+# picks that many tools in one checkout. Set in TFVARS_BILLING; none by default.
+locals {
+  tier_prices = {
+    for pair in setproduct(keys(var.tiers), keys(local.plans)) :
+    "${pair[0]}_${pair[1]}" => {
+      tier   = pair[0], plan = pair[1]
+      amount = pair[1] == "month" ? var.tiers[pair[0]].month_cents : var.tiers[pair[0]].year_cents
+    }
+  }
+}
+
+resource "stripe_product" "tier" {
+  for_each    = var.tiers
+  name        = "Setsuna tools, any ${each.key}"
+  description = "Access to ${each.key} tools at setsunaya.com"
+  metadata    = { tier = each.key }
+}
+
+resource "stripe_price" "tier" {
+  for_each            = local.tier_prices
+  product             = stripe_product.tier[each.value.tier].id
+  currency            = "usd"
+  unit_amount         = each.value.amount
+  lookup_key          = "tier_${each.key}"
+  transfer_lookup_key = true
+  nickname            = "Any ${each.value.tier} tools ${each.value.plan == "month" ? "monthly" : "yearly"}"
+  metadata            = { tier = each.value.tier, plan = each.value.plan }
+
+  recurring {
+    interval = each.value.plan
+  }
+}
+
 # 1:1 tech help sessions: invoiced by hand from the Dashboard
 # (Invoices -> Create invoice -> pick this product). Stripe hosts the invoice
 # page and sends the reminders.
@@ -79,8 +113,8 @@ resource "stripe_webhook_endpoint" "billing" {
 }
 
 # The customer portal, linked from the welcome email: receipts, card
-# changes, and cancelling a tool at the end of what's paid for. No switching
-# plans there, so every subscription stays one tool, one plan.
+# changes, and cancelling at the end of what's paid for. No switching plans
+# there, so a subscription keeps the tools and plan picked on /join.
 resource "stripe_billing_portal_configuration" "billing" {
   name               = "Setsuna tools"
   default_return_url = var.site_url

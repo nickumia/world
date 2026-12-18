@@ -41,6 +41,20 @@ variable "tools" {
   }
 }
 
+variable "tiers" {
+  description = "Price for buying several tools in one checkout, keyed by how many (\"2\" = any two). Empty until set in TFVARS_BILLING; then each tool is priced alone."
+  type = map(object({
+    month_cents = number
+    year_cents  = number
+  }))
+  default = {}
+
+  validation {
+    condition     = alltrue([for n in keys(var.tiers) : can(tonumber(n)) && tonumber(n) >= 2])
+    error_message = "Tier keys are tool counts, 2 or more (\"2\", \"3\")."
+  }
+}
+
 variable "monthly_price_cents" {
   description = "Price per tool per month, in US cents"
   type        = number

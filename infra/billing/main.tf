@@ -64,11 +64,22 @@ locals {
   stripe_key_arn = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${trimprefix(var.stripe_key_parameter, "/")}"
   tools_config = {
     for tool, name in var.tools : tool => {
-      name  = name
-      month = stripe_price.tool["${tool}_month"].id
-      year  = stripe_price.tool["${tool}_year"].id
+      name        = name
+      month       = stripe_price.tool["${tool}_month"].id
+      year        = stripe_price.tool["${tool}_year"].id
+      month_cents = var.monthly_price_cents
+      year_cents  = var.yearly_price_cents
     }
   }
+  tiers_config = {
+    for n, v in var.tiers : n => {
+      month       = stripe_price.tier["${n}_month"].id
+      year        = stripe_price.tier["${n}_year"].id
+      month_cents = v.month_cents
+      year_cents  = v.year_cents
+    }
+  }
+
 }
 
 resource "aws_iam_role" "billing" {
@@ -189,6 +200,7 @@ resource "aws_lambda_function" "billing" {
       PAY_LINK_DAYS         = tostring(var.pay_link_days)
       REMINDER_DAYS         = tostring(var.reminder_days)
       TOOLS                 = jsonencode(local.tools_config)
+      TIERS                 = jsonencode(local.tiers_config)
       REASONS               = jsonencode(var.reasons)
     }
   }
@@ -219,7 +231,7 @@ resource "aws_apigatewayv2_integration" "billing" {
 }
 
 locals {
-  routes = ["GET /request", "POST /request", "GET /requests", "POST /requests", "GET /pay", "GET /portal", "POST /stripe/webhook"]
+  routes = ["GET /request", "POST /request", "GET /requests", "POST /requests", "GET /offer", "POST /checkout", "GET /portal", "POST /stripe/webhook"]
 }
 
 resource "aws_apigatewayv2_route" "billing" {

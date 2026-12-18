@@ -1,16 +1,17 @@
 # billing: tool access requests and Stripe
 
-Invite-only, approve-first access to the tools (#232). Each tool is its own
-subscription, monthly or yearly, and people mix and match.
+Invite-only, approve-first access to the tools (#232). People pick from a
+grid on `/join`: any of the tools they were approved for, monthly or yearly,
+and pay once for what they picked (with a tier price for two or more).
 
 ```
 /request form ──> pending ──(owner approves on /requests)──> approved
-                                                               │ email: two pay links per tool
-                                     one reminder, then lapse  │ (monthly, yearly)
-                                                               v
-                     Stripe Checkout (hosted) ──webhook──> active: tool added to the invite
+                                                               │ email: one link to /join
+                                     one reminder, then lapse  │ (grid: tools, tiers,
+                                                               v  monthly or yearly)
+                     Stripe Checkout (hosted) ──webhook──> active: tools added to the invite
                                                                │
-             subscription ends (cancelled in the portal) ──────┤──> that tool comes off
+             subscription ends (cancelled in the portal) ──────┤──> its tools come off
              owner revokes on /requests ───────────────────────┘──> cancel + prorated refund
 ```
 
@@ -18,13 +19,14 @@ subscription, monthly or yearly, and people mix and match.
 |---|---|---|
 | `GET/POST /request` | anyone | the form's tools and reasons; send a request (signed ticket, honeypot, throttled) |
 | `GET/POST /requests` | owners (Google sign-in, `allowed_emails`) | list requests; `approve`, `deny`, `revoke`, `resend` |
-| `GET /pay` | link in the approval email | makes (or reuses) a Checkout Session for one tool and plan, then redirects to Stripe |
+| `GET /offer` | the `/join` page (signed link from the approval email) | the approved tools, single and tier prices, and what's already paid |
+| `POST /checkout` | the `/join` page | makes (or reuses) one Checkout Session for the picks and plan; one open page per invite, so nobody pays twice |
 | `GET /portal` | link in the welcome email | Stripe's customer portal: card, invoices, cancel at period end |
 | `POST /stripe/webhook` | Stripe | checks the signature, then re-reads the session or subscription from Stripe before acting |
 | scheduled, daily | EventBridge | sends the one reminder, then lapses unpaid approvals |
 
 Emails go through SES from `invites@setsunaya.com`, with replies to
-`hello@setsunaya.com`: got your request, approved (pay links), reminder,
+`hello@setsunaya.com`: got your request, approved (link to `/join`), reminder,
 decline, welcome (portal link), revoked (refund amount). The owner gets a
 short "new tool request" note.
 
@@ -32,6 +34,22 @@ Refunds on revoke: a monthly subscription gets its current month back in
 full; a yearly one gets back the months not yet started, counting the month
 in progress as unused. Someone who cancels in the portal keeps the tool to
 the end of the period they paid for, with no refund.
+
+## Tiers (any two, all three)
+
+`tiers` in `TFVARS_BILLING` (see `terraform.tfvars.example`) sets one price
+for buying N tools in one checkout. Ticking two tools on `/join` then costs
+the "2" price, not two single prices. None are set until you add them, so
+those prices live in that secret, not in the repo.
+
+Adding a tool later: someone who already pays monthly (or yearly) and gets
+another tool approved sees on `/join` that it joins their plan. Stripe moves
+the plan to the tier price for the new total and charges the difference for
+the rest of the current month or year, on the card already on file. If that
+charge fails or the bank wants to check it, they get a normal Checkout page
+instead. Picking the other billing period makes a separate plan. Revoke
+cancels a whole plan, so it ends every tool on it, including ones added from
+a later request, and refunds what was paid for the current period.
 
 ## Free access stays manual
 
@@ -82,8 +100,67 @@ webhook's signing secret comes back only when the endpoint is created, so
 Terraform passes it straight to the lambda.
 
 Before going live, run the whole flow in the sandbox with Stripe's test
-card `4242 4242 4242 4242`: request, approve, pay monthly and yearly, cancel
+card `4242 4242 4242 4242`: request, approve, pay monthly and yearly, two tools at once, cancel
 in the portal, revoke and check the refund, and let one link lapse.
+
+## Run it locally against the sandbox
+
+`npm run dev:local` runs this lambda on your machine with your Stripe
+sandbox, so you can click through the whole flow before deploying. Nothing
+touches AWS: requests go to `.dev-data/billing-requests.json`, paid tools to
+`.dev-data/members.json`, and emails print in the terminal. There are no
+webhooks locally; the dev server re-reads open checkouts and subscriptions
+from Stripe every few seconds instead.
+
+1. Install the lambda's Python packages once:
+
+   ```
+   python3 -m pip install -r infra/billing/requirements.txt
+   ```
+
+2. Get the sandbox secret key: in the Stripe Dashboard, switch to the
+   **Setsuna sandbox** (account menu, top left), then **Developers → API
+   keys**, and reveal the **Secret key**. It starts with `sk_test_`. A live
+   key (`sk_live_`) is refused.
+
+3. Put it in your terminal session only, never in a file in the repo, and
+   start the site. `read -s` keeps it out of your shell history:
+
+   ```
+   read -rsp 'Stripe sandbox key: ' STRIPE_SANDBOX_KEY && export STRIPE_SANDBOX_KEY
+   npm run dev:local
+   ```
+
+   The first start makes the sandbox prices (lookup keys starting `dev_`)
+   and a portal configuration, and writes `.dev-data/billing-config.json`.
+   Without the key, the rest of the site still runs and billing answers
+   "Billing is off".
+
+4. Click through it:
+   - <http://localhost:4321/request>: send a request (it waits 3 seconds
+     before it accepts the form, like the live one).
+   - <http://localhost:4321/requests>: approve it. You're the owner locally.
+   - The approval email prints in the terminal with the `/join` link. Open
+     it, tick tools, pick monthly or yearly, and pay with the test card
+     `4242 4242 4242 4242`, any future date, any CVC and any ZIP.
+   - Within about ten seconds the welcome email prints and the tools are in
+     `.dev-data/members.json`. To use them as that person, restart with
+     `npm run dev:local -- --as their@email`.
+   - To try adding a tool later, send a second request with the same email
+     for another tool, approve it, and open its `/join` link: it offers to
+     add the tool to the plan they already pay for.
+   - The welcome email's portal link opens Stripe's portal, where you can
+     cancel; the tools come off once Stripe ends the subscription.
+
+5. To try tier prices, add them to `.dev-data/billing-config.json` (it's
+   git-ignored) and restart:
+
+   ```
+   "tiers": {"2": {"month_cents": ..., "year_cents": ...}, "3": {...}}
+   ```
+
+The `dev_` prices, test customers and subscriptions stay in the sandbox; they
+never reach live mode. Archive them in the Dashboard if they get in the way.
 
 ## Going live
 
