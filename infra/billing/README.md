@@ -106,8 +106,12 @@ All in the Stripe sandbox first (`stripe_mode = "test"`, the default).
    Create parameter: name `/setsuna/billing/stripe-secret-key`, type
    SecureString, value a restricted key. Make the key in the Stripe Dashboard
    → Developers → API keys → Create restricted key, with:
-   - Write: Checkout Sessions, Customers, Subscriptions, Refunds, Customer portal
-   - Read: Invoices, Prices, Products
+   - Write: Checkout Sessions, Customers, Subscriptions, Refunds, Customer
+     portal, Invoices (previewing the price of adding a tool is a POST)
+   - Read: Invoice Payments (if listed separately), Prices, Products
+
+   If a sandbox run fails with a permission error, the key's request log
+   (API keys → ⋯ → View request logs) names the call that was refused.
 
    The lambda refuses a key whose mode (test or live) doesn't match
    `stripe_mode`.
