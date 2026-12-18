@@ -8,11 +8,12 @@ import Base from '../layouts/Base.astro';
 
 const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
 ---
-<Base title="Ask for a tool" comments={false}>
+<Base title="Get invited to use a tool" comments={false}>
   <meta slot="head" name="robots" content="noindex" />
   <main class="container req ui">
     <p class="req-kicker">Setsuna tools</p>
-    <h1>Ask for a tool</h1>
+    <h1>Get invited to use a tool</h1>
+    <p class="req-member">Already a member? <a href="/manage">Sign in to manage your plan</a>.</p>
 
     <p id="req-state" class="req-state" hidden></p>
 
@@ -135,7 +136,8 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
 <style is:global>
   .req { max-width: 32rem; padding: 2.5rem 1rem 3rem; }
   .req-kicker { color: var(--text-secondary); text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; margin: 0; }
-  .req h1 { margin: .25rem 0 1rem; }
+  .req h1 { margin: .25rem 0 .5rem; }
+  .req-member { margin: 0 0 1.25rem; color: var(--text-secondary); }
   .req-sub { margin-bottom: 1.25rem; }
   .req form label, .req legend { display: block; font-weight: 600; margin: .9rem 0 .3rem; }
   .req fieldset { border: 0; padding: 0; margin: 0; }

@@ -1,7 +1,8 @@
 ---
 // Index of the private tools. Not in the main navigation; reached from the
 // footer's Tools column. Each tool requires Google sign-in on its own page;
-// /request is where someone asks for access (infra/billing).
+// /request is where someone asks to be invited, and /manage is where a
+// member changes their plan (infra/billing).
 import Base from '../layouts/Base.astro';
 import { tools } from '../data/tools';
 ---
@@ -9,7 +10,7 @@ import { tools } from '../data/tools';
   <meta slot="head" name="robots" content="noindex" />
   <main class="container tools ui">
     <h1>Tools</h1>
-    <p class="tools-sub">Small tools for everyday life, each behind Google sign-in. Want to use one? <a href="/request">Request access</a>.</p>
+    <p class="tools-sub">Small tools for everyday life, private to you. Want to use one? <a href="/request">Get invited</a>. Already a member? <a href="/manage">Manage your plan</a>.</p>
     <ul class="tools-list">
       {tools.map((t) => (
         <li>

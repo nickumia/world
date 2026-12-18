@@ -10,7 +10,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Navbar from '../components/Navbar.astro';
 import SectionNav from '../components/SectionNav.astro';
-import { tools } from '../data/tools';
 import { site, commons, personal } from '../data/site';
 import { notebookSection } from '../data/featured';
 import '../styles/global.css';
@@ -58,7 +57,7 @@ const issueTerm = commentsKey ?? `[${path}]`;
 // Which side of the site the page is on, for the header and the Notebook's
 // row of pages. The home page and site-wide pages belong to neither.
 const id = path.replace(/^\//, '');
-const siteWide = ['index', 'tools', 'privacy', 'error', '404', 'talk', 'request', 'join'];
+const siteWide = ['index', 'tools', 'privacy', 'error', '404', 'talk', 'request', 'join', 'manage'];
 const side = id === 'commons' || id.startsWith('commons/') ? 'commons' : siteWide.includes(id) ? undefined : 'notebook';
 const current =
   side === 'notebook'
@@ -120,9 +119,9 @@ const year = new Date().getFullYear();
         </div>
         <div>
           <h2><a href="/tools">Tools</a></h2>
-          <p class="footer-blurb">Small tools for everyday life.</p>
+          <p class="footer-blurb">Small tools for everyday life, private to you.</p>
           <ul>
-            {tools.map((t) => <li><a href={t.link}>{t.name}</a></li>)}
+            <li><a href="/tools">See the tools</a></li>
             <li><a href="/request">Request access</a></li>
           </ul>
         </div>

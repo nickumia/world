@@ -1,6 +1,9 @@
 ---
 // Change the tools on a plan: setsunaya.com/manage?r=<request>&k=<signature>.
-// The welcome email links here (#232). It lists every plan the person pays
+// The welcome email links here (#232). Opened with no link (from /request,
+// /tools or a bookmark), it asks for Google sign-in and looks up the
+// person's own link with /my-plan; in the local preview (DEV_NO_AUTH) it
+// skips Google and uses the preview's account. It lists every plan the person pays
 // for and lets them drop a tool (open until the plan renews, then billed for
 // what's left, no refund), undo that, or swap a tool for another one the
 // owner approved (same price, nothing charged). Cancelling a whole plan,
@@ -8,6 +11,8 @@
 import Base from '../layouts/Base.astro';
 
 const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
+const clientId = process.env.GOOGLE_CLIENT_ID || '';
+const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
 ---
 <Base title="Your tools" comments={false}>
   <meta slot="head" name="robots" content="noindex" />
@@ -15,6 +20,11 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
     <p class="manage-kicker">Setsuna tools</p>
     <h1>Your tools</h1>
     <p id="manage-state" class="manage-state-line" hidden></p>
+    <div id="manage-signin" class="manage-signin" hidden>
+      <p>Sign in with the Google account you use for the tools to see your plan.</p>
+      <div id="manage-google"></div>
+      <button id="manage-dev" type="button" hidden>Continue as the preview account</button>
+    </div>
     <div id="manage-plans"></div>
     <p class="manage-fine">Dropping a tool keeps it open until your plan renews, then your plan costs less. Nothing is refunded. Your data stays either way, and you can still download it after a tool closes. <span id="manage-portal"></span></p>
     <p id="manage-msg" class="manage-msg-line" role="status" aria-live="polite"></p>
@@ -28,6 +38,9 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
   .manage h1 { margin: .25rem 0 1rem; }
   .manage-fine { margin-top: 1.5rem; font-size: .85rem; color: var(--text-secondary); }
   .manage-msg-line, .manage-state-line { margin-top: 1rem; font-weight: 600; }
+  .manage-signin { margin: 1rem 0 1.5rem; }
+  .manage-signin p { margin: 0 0 .75rem; }
+  #manage-dev { font: inherit; padding: .45rem .9rem; border: 1px solid var(--divider); border-radius: .45rem; background: #fff; cursor: pointer; }
   .manage-msg-line[data-kind="ok"] { color: #2f7a3e; }
   .manage-msg-line[data-kind="error"] { color: #a33a2a; }
   .manage-plan { margin-top: 1.25rem; padding: 1rem; border: 1px solid var(--divider); border-radius: .75rem; background: #fff; }
@@ -42,7 +55,7 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
   .manage-row button:disabled { opacity: .5; cursor: default; }
 </style>
 
-<script is:inline define:vars={{ endpoint }}>
+<script is:inline define:vars={{ endpoint, clientId, dev }}>
   (() => {
     const $ = (id) => document.getElementById(id);
     const q = new URLSearchParams(location.search);
@@ -143,7 +156,45 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
       }
     }
 
-    if (!r || !k) say('That link doesn’t work. Use the whole link from your welcome email.', 'error');
-    else load();
+    // No link: sign in and ask the server for this account's own link.
+    async function findPlan(token) {
+      say('One moment…');
+      try {
+        const res = await fetch(endpoint + '/my-plan', token ? { headers: { Authorization: 'Bearer ' + token } } : {});
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { say(data.error || 'Something went wrong, try again.', 'error'); return; }
+        if (data.url) { location.replace(data.url); return; }
+        say('');
+        const s = $('manage-state');
+        s.textContent = 'This Google account doesn’t pay for any tools, so there’s no plan to change. If you were given access for free, there’s nothing to do here.';
+        s.hidden = false;
+      } catch {
+        say('Could not reach the server. Try again in a moment.', 'error');
+      }
+    }
+
+    function signIn() {
+      $('manage-signin').hidden = false;
+      if (dev) {
+        const b = $('manage-dev');
+        b.hidden = false;
+        b.addEventListener('click', () => findPlan(''));
+        return;
+      }
+      if (!clientId) { say('Sign-in isn’t set up yet. Use the link from your welcome email.', 'error'); return; }
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client';
+      s.async = true;
+      s.onload = () => {
+        google.accounts.id.initialize({ client_id: clientId, callback: (c) => findPlan(c.credential), use_fedcm_for_prompt: true });
+        google.accounts.id.renderButton($('manage-google'), { theme: 'outline', size: 'large', text: 'signin_with' });
+      };
+      s.onerror = () => say('Google sign-in didn’t load. Check your connection and try again.', 'error');
+      document.head.append(s);
+    }
+
+    if (r && k) load();
+    else if (r || k) say('That link doesn’t work. Use the whole link from your welcome email.', 'error');
+    else signIn();
   })();
 </script>

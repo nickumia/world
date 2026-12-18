@@ -19,7 +19,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withContentSecurityPolicy } from './csp';
 import { site, commons, personal } from '../data/site';
-import { tools } from '../data/tools';
 
 const ICONS = [
   { name: 'Home', link: '/index', d: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z' },
@@ -112,8 +111,8 @@ function toolFooter() {
       ...personal.pages.filter((p) => p.link !== personal.link),
       { name: 'YouTube', link: 'https://www.youtube.com/@nickumia' },
     ]) +
-    footerCol({ name: 'Tools', link: '/tools' }, 'Small tools for everyday life.', [
-      ...tools,
+    footerCol({ name: 'Tools', link: '/tools' }, 'Small tools for everyday life, private to you.', [
+      { name: 'See the tools', link: '/tools' },
       { name: 'Request access', link: '/request' },
     ]) +
     `</div>` +
