@@ -99,6 +99,39 @@ function toolFooter() {
   );
 }
 
+// Shown in place of the tool when the API says this account can't use it
+// (a 403 with no_access). The API refuses it either way; this only stops the
+// page offering forms that can't save. Works the same in the local preview.
+const noAccessPanel = (title: string) =>
+  `<div id="no-access" class="flex flex-col items-center gap-4 px-6 py-24 text-center text-gray-700">` +
+  `<h1 class="text-2xl font-semibold text-gray-900">${title}</h1>` +
+  `<p class="max-w-md">This account doesn't have access to ${title} yet.</p>` +
+  `<a href="/request" class="px-4 py-2 rounded-lg text-white font-medium" style="background:#8a6500">Request access</a>` +
+  `</div>`;
+// The tool stays hidden (tool-checking) until the API's first answer says
+// this account may use it, so someone without access never sees the forms.
+// A cap of 10 s shows it anyway if the API never answers, so the page can
+// say why.
+const noAccessScript = `<style>
+  html:not(.no-access) #no-access { display: none; }
+  html.no-access body > .container, html.tool-checking body > .container { display: none; }
+</style>
+<script>
+(() => {
+  const root = document.documentElement;
+  root.classList.add('tool-checking');
+  const done = () => root.classList.remove('tool-checking');
+  setTimeout(done, 10000);
+  window.toolNoAccess = async (res) => {
+    if (res.status === 403) {
+      const body = await res.clone().json().catch(() => ({}));
+      if (body.no_access) root.classList.add('no-access');
+    }
+    done();
+  };
+})();
+</script>`;
+
 // Kept dependency-free: Google Identity Services gives us an ID token (a JWT,
 // valid ~1h) which the lambda verifies. sessionStorage keeps it across the
 // tracker <-> analytics hop without outliving the tab.
@@ -201,6 +234,7 @@ function authScript(clientId: string) {
         $('auth-request')?.classList.remove('hidden');
       }
     }
+    await window.toolNoAccess(res);
     return res;
   };
 
@@ -224,7 +258,7 @@ function authScript(clientId: string) {
 const devBar =
   `<div id="auth-bar" class="px-6 py-2 text-sm text-amber-900 bg-amber-50 border-b">` +
   `Local preview: sign-in skipped, data in .dev-data/</div>`;
-const devScript = `<script>window.authFetch = (url, opts) => fetch(url, opts);</script>`;
+const devScript = `<script>window.authFetch = async (url, opts) => { const res = await fetch(url, opts); await window.toolNoAccess(res); return res; };</script>`;
 
 // blurb: optional one-line description on the sign-in screen (plain text).
 // Tailwind for the tool pages is built at deploy time (npm run tools-css ->
@@ -248,8 +282,8 @@ export function renderTool(raw: string, title: string, blurb = '', otherApis: st
   const clientId = process.env.GOOGLE_CLIENT_ID || '';
   const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
   const html = raw
-    .replace('<!--NAVBAR-->', navbar() + (dev ? devBar : authBar(title, blurb)))
-    .replace('</head>', (dev ? devScript : authScript(clientId)) + '\n' + toolsCss() + '\n</head>')
+    .replace('<!--NAVBAR-->', navbar() + (dev ? devBar : authBar(title, blurb)) + noAccessPanel(title))
+    .replace('</head>', noAccessScript + '\n' + (dev ? devScript : authScript(clientId)) + '\n' + toolsCss() + '\n</head>')
     .replace('</body>', toolFooter() + '\n</body>')
     .replaceAll('{{API_ENDPOINT}}', endpoint);
   return new Response(withContentSecurityPolicy(html, [endpoint, ...otherApis]), {

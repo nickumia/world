@@ -410,16 +410,9 @@
         authFetch(API + '?view=summary').then((r) => r.ok ? r.json() : null).then((s) => {
             if (s && !full && 'total' in s) { summary = s; renderNow(); }
         }).catch(() => {});
-        // An account without Energy sees only that, not a check-in screen
-        // that can't save (the API refuses it either way).
-        function lockOut() {
-            document.querySelectorAll('[role="tablist"], .panel').forEach((el) => el.classList.add('hidden'));
-            const box = $('status'); clearTimeout(showStatus.t);
-            box.replaceChildren('This account doesn\'t have access to Energy yet. ');
-            const a = document.createElement('a'); a.href = '/request'; a.className = 'underline'; a.textContent = 'Request access';
-            box.append(a, '.'); box.classList.remove('hidden');
-        }
-        call().then(() => { renderNow(); renderTimeline(); }, (e) => (e.status === 403 ? lockOut() : showStatus(e.message)));
+        // A 403 means this account can't use Energy: authFetch already swapped
+        // the page for the "Request access" panel (render.ts), so say nothing.
+        call().then(() => { renderNow(); renderTimeline(); }, (e) => { if (e.status !== 403) showStatus(e.message); });
     })();
     </script>
 </body>

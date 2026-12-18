@@ -302,7 +302,9 @@ def lambda_handler(event, context):
         # what this user may use before anything is read.
         tool = tool_for_path(event.get('resource') or event.get('path'))
         if not can_use(user, tool):
-            return {'statusCode': 403, 'headers': headers, 'body': json.dumps({'error': 'This account cannot use this tool'})}
+            # no_access tells the page to show "Request access" in place of the tool.
+            return {'statusCode': 403, 'headers': headers,
+                    'body': json.dumps({'error': 'This account cannot use this tool', 'no_access': True})}
         if tool == 'nutrition':
             return handle_nutrition(event, headers, user)
         if tool == 'checklist':
