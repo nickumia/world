@@ -216,6 +216,7 @@ class SpacesTest(unittest.TestCase):
                        links=[{'label': 'Shop', 'url': 'https://example.com/seeds'}],
                        share=[{'email': 'mom@example.com', 'notes': True, 'history': True}])
         self.assertEqual(it['code'], 'G1')
+        self.post({'action': 'share_from', 'from': OWNER['sub'], 'choice': 'shown'}, user=MOM)
         _, hers = self.get(MOM)
         copy = hers['shared_with_me'][0]['items'][0]
         for key in ('space', 'code', 'status', 'waiting_on', 'links'):

@@ -1286,6 +1286,12 @@ def _int(value, name, lo, hi):
 # sharer; notes and the full check-off history go along only if chosen.
 # The inbox is rewritten whenever the sharer saves, so it follows edits,
 # check-offs and un-sharing. A recipient can't change anything shared.
+# Nothing tells the sharer whether a typed email uses the checklist (the item
+# keeps every email typed; only people who use it get a copy), so sharing
+# can't be used to find out who's a member. A recipient sees a new sharer's
+# items only after choosing to: share_from {sharer's account id: "shown" or
+# "blocked"} in their own file; until then the page asks.
+MAX_SHARE_FROM = 200
 CLOSED_ONE_OFF_SHOWN_DAYS = 7   # a done/OBE shared one-off stays visible this long
 DEFAULT_REMIND_DAYS = 7         # a dated one-off comes back this many days before it's due
 DEFAULT_LEAD_DAYS = 7           # a monthly item opens this many days before its due day
@@ -1303,8 +1309,10 @@ def inbox_key(email):
 def _checklist_doc(raw):
     raw = raw if isinstance(raw, dict) else {}
     contacts = [c for c in raw.get('contacts') or [] if isinstance(c, dict) and isinstance(c.get('email'), str)]
+    share_from = {k: v for k, v in (raw.get('share_from') or {}).items()
+                  if isinstance(k, str) and v in ('shown', 'blocked')} if isinstance(raw.get('share_from'), dict) else {}
     return {'version': 2, 'items': raw.get('items', []), 'spaces': raw.get('spaces', []),
-            'contacts': contacts, 'metadata': raw.get('metadata', {})}
+            'contacts': contacts, 'share_from': share_from, 'metadata': raw.get('metadata', {})}
 
 
 def load_checklist(user):
@@ -1353,25 +1361,21 @@ EMAIL_RE = re.compile(r'^[^@\s]{1,64}@[^@\s]{1,190}\.[^@\s]{2,}$')
 MAX_CONTACTS = 30
 
 
-def clean_share(share, allowed):
-    """(share list, skipped emails). People share by typing an email: it's
-    shared only if that email uses the checklist; anything else is skipped
-    (not an error, so the item still saves)."""
+def clean_share(share):
+    """The share list as typed. Every email is kept, whether or not it uses
+    the checklist, so the answer never tells the sharer which do; only those
+    who do get a copy (sync_shares)."""
     if share is None:
-        return [], []
+        return []
     if not isinstance(share, list) or len(share) > 20:
         raise ValueError('share must be a list')
-    out, skipped = {}, []
+    out = {}
     for s in share:
         email = str((s or {}).get('email', '')).strip().lower() if isinstance(s, dict) else ''
         if not EMAIL_RE.match(email):
             raise ValueError(f'"{email}" is not an email address' if email else 'Each person needs an email address')
-        if email not in allowed:
-            if email not in skipped:
-                skipped.append(email)
-            continue
         out[email] = {'email': email, 'notes': s.get('notes') is True, 'history': s.get('history') is True}
-    return list(out.values()), skipped
+    return list(out.values())
 
 
 def remember_contacts(doc, emails, names):
@@ -1407,12 +1411,13 @@ def _shared_copy(item, share, now):
     return out
 
 
-def sync_shares(user, before, doc):
-    """Rewrite the inbox of everyone this user shares with (or just stopped sharing with)."""
+def sync_shares(user, before, doc, people):
+    """Rewrite the inbox of everyone this user shares with (or just stopped
+    sharing with). people: who uses the checklist; nobody else gets a copy."""
     now = utcnow()
     for email in sorted(before | _recipients(doc)):
         items = [c for it in doc['items'] for sh in it.get('share') or [] if sh['email'] == email
-                 for c in [_shared_copy(it, sh, now)] if c]
+                 for c in [_shared_copy(it, sh, now)] if c] if email in people else []
         key = inbox_key(email)
         for _ in range(SAVE_ATTEMPTS):
             raw, etag = _read(key)
@@ -1451,10 +1456,21 @@ def checklist_response(user, doc, inbox=None):
     with the people you've shared with before (doc contacts) offered."""
     if inbox is None:
         inbox = _read(inbox_key(user['email']))[0] or {}
-    shared = [{'name': f['name'], 'email': f['email'], 'items': f['items']}
-              for sub, f in (inbox.get('from') or {}).items() if sub != user['sub']]
-    return {**doc, 'me': user['email'],
-            'shared_with_me': sorted(shared, key=lambda f: f['name'].lower())}
+    choice = doc.get('share_from') or {}
+    shared, asking, blocked = [], [], []
+    for sub, f in (inbox.get('from') or {}).items():
+        if sub == user['sub'] or not f.get('items'):
+            continue
+        who = {'id': sub, 'name': f['name'], 'email': f['email']}
+        if choice.get(sub) == 'shown':
+            shared.append({**who, 'items': f['items']})
+        elif choice.get(sub) == 'blocked':
+            blocked.append(who)
+        else:
+            asking.append({**who, 'count': len(f['items'])})   # names only until they say yes
+    by_name = lambda f: f['name'].lower()   # noqa: E731
+    return {**doc, 'me': user['email'], 'shared_with_me': sorted(shared, key=by_name),
+            'share_requests': sorted(asking, key=by_name), 'share_blocked': sorted(blocked, key=by_name)}
 
 
 def clean_recurrence(rec):
@@ -1672,25 +1688,32 @@ def _find_item(doc, item_id):
     return item
 
 
-def apply_checklist_action(doc, body, people=None):
+def apply_checklist_action(doc, body):
     """Mutate the checklist doc for one POSTed action. Raises ValueError on bad input.
 
-    people: {email: name} this user may share with; a typed email that isn't
-    here is skipped. Returns the skipped emails (for the page to say so).
     """
-    people = people or {}
-    skipped = []
     action = body.get('action')
+
+    if action == 'share_from':
+        # The recipient's choice about one sharer: see their items, or not.
+        sub, choice = body.get('from'), body.get('choice')
+        if not isinstance(sub, str) or not USER_KEY_RE.match(sub) or choice not in ('shown', 'blocked', None):
+            raise ValueError('share_from needs from and a choice of shown or blocked')
+        chosen = doc.setdefault('share_from', {})
+        chosen.pop(sub, None)
+        if choice:
+            if len(chosen) >= MAX_SHARE_FROM:
+                raise ValueError('Too many people to remember; unblock someone first')
+            chosen[sub] = choice
+        return
 
     if action == 'save_item':
         fields = clean_item_fields(body.get('item'))
         item_id = (body.get('item') or {}).get('id')
         if 'share' in (body.get('item') or {}):
-            # Anyone who can use the checklist, plus whoever it's already shared
-            # with (so a person losing access doesn't block saving the item).
-            already = {sh['email'] for sh in (_find_item(doc, item_id).get('share') or [])} if item_id else set()
-            fields['share'], skipped = clean_share(body['item']['share'], set(people) | already)
-            remember_contacts(doc, [sh['email'] for sh in fields['share']], people)
+            fields['share'] = clean_share(body['item']['share'])
+            # Contacts carry no names from the invite list: a name would show who's a member.
+            remember_contacts(doc, [sh['email'] for sh in fields['share']], {})
         fields.update(clean_item_extras(body.get('item')))
         if item_id:
             existing = _find_item(doc, item_id)
@@ -1777,7 +1800,6 @@ def apply_checklist_action(doc, body, people=None):
 
     else:
         raise ValueError('Unknown action')
-    return skipped
 
 
 def handle_checklist(event, headers, user):
@@ -1801,14 +1823,12 @@ def handle_checklist(event, headers, user):
             body = None
         if not isinstance(body, dict):
             return reply(400, {'error': 'Body must be a JSON object'})
-        sharing = body.get('action') == 'save_item' and 'share' in (body.get('item') or {})
-        people = checklist_people(user) if sharing else {}
         key = checklist_key(user)
         for _ in range(SAVE_ATTEMPTS):
             doc, etag = load_checklist(user)
             before = _recipients(doc)
             try:
-                skipped = apply_checklist_action(doc, body, people)
+                apply_checklist_action(doc, body)
             except ValueError as e:
                 return reply(400, {'error': str(e)})
             try:
@@ -1821,13 +1841,10 @@ def handle_checklist(event, headers, user):
             raise SaveConflict()
         if before or _recipients(doc):
             try:
-                sync_shares(user, before, doc)
+                sync_shares(user, before, doc, checklist_people(user))
             except Exception as e:      # the list is saved; the copies catch up next time
                 print(f"Checklist share error: {type(e).__name__}")
-        out = checklist_response(user, doc)
-        if skipped:
-            out['share_skipped'] = skipped   # typed emails that don't use the checklist
-        return reply(200, out)
+        return reply(200, checklist_response(user, doc))
     except SaveConflict:
         return reply(409, {'error': 'Busy saving, try again'})
     except Exception as e:

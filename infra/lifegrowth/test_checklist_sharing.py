@@ -27,6 +27,8 @@ class ChecklistTest(unittest.TestCase):
                   mock.patch.dict(lf._people_cache, {'at': 0, 'people': None})):
             p.start()
             self.addCleanup(p.stop)
+        # Mom has said yes to seeing what the owner shares (see test_new_sharers_wait_for_a_yes).
+        self.post(MOM, {'action': 'share_from', 'from': OWNER['sub'], 'choice': 'shown'})
 
     def get(self, user):
         r = lf.handle_checklist({'httpMethod': 'GET'}, {}, user)
@@ -65,7 +67,8 @@ class ChecklistTest(unittest.TestCase):
     def test_sharing_remembers_who_for_next_time(self):
         self.add(OWNER, 'Pool filter', share=[{'email': ' Mom@Example.com '}])
         _, doc = self.get(OWNER)
-        self.assertEqual(doc['contacts'], [{'email': 'mom@example.com', 'name': 'Mom'}])
+        # No name from the invite list: it would show that she's a member.
+        self.assertEqual(doc['contacts'], [{'email': 'mom@example.com', 'name': 'mom@example.com'}])
         it = next(i for i in doc['items'] if i['name'] == 'Pool filter')
         self.post(OWNER, {'action': 'save_item', 'item': {**it, 'share': []}})
         self.assertEqual(self.get(OWNER)[1]['contacts'][0]['email'], 'mom@example.com')   # still offered after un-sharing
@@ -107,17 +110,38 @@ class ChecklistTest(unittest.TestCase):
         self.post(OWNER, {'action': 'save_item', 'item': {**item, 'name': 'Pool filter (big)'}})
         self.assertEqual(self.get(MOM)[1]['shared_with_me'][0]['items'][0]['name'], 'Pool filter (big)')
 
-    def test_email_outside_the_checklist_is_not_shared_but_the_item_saves(self):
-        # Sam doesn't use the checklist, the stranger isn't invited, and you can't share with yourself.
-        for email in ('sam@example.com', 'stranger@example.com', 'owner@example.com'):
+    def test_sharing_never_says_who_uses_the_checklist(self):
+        # Sam doesn't use the checklist and the stranger isn't invited: the
+        # answer looks the same as for Mom, but only Mom gets a copy.
+        for email in ('sam@example.com', 'stranger@example.com', 'mom@example.com'):
             status, body = self.post(OWNER, {'action': 'save_item', 'item': {
-                'name': 'X ' + email, 'recurrence': {'type': 'daily'}, 'share': [{'email': email}, {'email': 'mom@example.com'}]}})
+                'name': 'X ' + email, 'recurrence': {'type': 'daily'}, 'share': [{'email': email}]}})
             self.assertEqual(status, 200, email)
-            self.assertEqual(body['share_skipped'], [email])
+            self.assertNotIn('share_skipped', body)
             item = next(i for i in body['items'] if i['name'] == 'X ' + email)
-            self.assertEqual([sh['email'] for sh in item['share']], ['mom@example.com'])
-            self.assertNotIn(email, [c['email'] for c in body['contacts']])
+            self.assertEqual([sh['email'] for sh in item['share']], [email])
+            self.assertEqual(next(c for c in body['contacts'] if c['email'] == email)['name'], email)
         self.assertNotIn(lf.inbox_key('stranger@example.com'), self.s3.objects)
+        self.assertNotIn(lf.inbox_key('sam@example.com'), self.s3.objects)
+        self.assertEqual([i['name'] for i in self.get(MOM)[1]['shared_with_me'][0]['items']], ['X mom@example.com'])
+
+    def test_new_sharers_wait_for_a_yes(self):
+        mom2 = dict(MOM, sub='444')   # someone who hasn't said yes to the owner
+        it = self.add(OWNER, 'Pool filter', share=[{'email': 'mom@example.com'}])
+        _, doc = self.get(mom2)
+        self.assertEqual(doc['shared_with_me'], [])
+        self.assertEqual(doc['share_requests'], [{'id': '111', 'name': 'Owner', 'email': 'owner@example.com', 'count': 1}])
+        self.assertNotIn('Pool filter', json.dumps(doc))         # no item names until she says yes
+        _, doc = self.post(mom2, {'action': 'share_from', 'from': '111', 'choice': 'blocked'})
+        self.assertEqual((doc['shared_with_me'], doc['share_requests']), ([], []))
+        self.assertEqual([b['id'] for b in doc['share_blocked']], ['111'])
+        self.post(OWNER, {'action': 'save_item', 'item': {**it, 'name': 'Pool filter 2'}})
+        self.assertEqual(self.get(mom2)[1]['share_requests'], [])   # still blocked after more shares
+        _, doc = self.post(mom2, {'action': 'share_from', 'from': '111', 'choice': 'shown'})
+        self.assertEqual(doc['shared_with_me'][0]['items'][0]['name'], 'Pool filter 2')
+        _, doc = self.post(mom2, {'action': 'share_from', 'from': '111', 'choice': None})
+        self.assertEqual(len(doc['share_requests']), 1)          # asked again
+        self.assertEqual(self.post(mom2, {'action': 'share_from', 'from': '../x', 'choice': 'shown'})[0], 400)
 
     def test_bad_email_is_refused(self):
         for email in ('', 'mom', 'mom@', '@example.com', 'a b@example.com'):
