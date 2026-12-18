@@ -6,8 +6,8 @@
 //   /tools.css        the Tailwind build for these pages (see toolsCss)
 //   {{API_ENDPOINT}}  API Gateway URL, from the API_ENDPOINT env var
 //                     (GitHub secret in CI; local default otherwise)
-//   footer            a privacy link (/privacy#tools: what's stored, who
-//                     sees it, how long it's kept), before </body>
+//   footer            the site footer (same columns as Base.astro), with
+//                     the privacy link (/privacy#tools), before </body>
 //   sign-in           a Google sign-in bar under the navbar, plus
 //                     window.authFetch(), which waits for sign-in and sends
 //                     the Google ID token as a Bearer token. The client ID
@@ -18,6 +18,8 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withContentSecurityPolicy } from './csp';
+import { site, commons, personal } from '../data/site';
+import { tools } from '../data/tools';
 
 const ICONS = [
   { name: 'Home', link: '/index', d: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z' },
@@ -57,9 +59,45 @@ const authBar = (title: string, blurb = '') =>
   `<p class="text-xs text-gray-500">What's stored, who can see it and how long it's kept: <a href="/privacy#tools" class="underline">privacy policy</a>.</p>` +
   `</div>`;
 
-const toolFooter =
-  `<footer class="px-6 py-6 text-center text-xs text-gray-500">` +
-  `Your data here is private to you · <a href="/privacy#tools" class="underline hover:text-gray-700">Privacy policy</a></footer>`;
+// The site footer, the same columns as Base.astro's (from the same data, so
+// they stay in step), in Tailwind since these pages don't load global.css.
+// Colours are global.css's: --shade/--shade-strong, --shade-line, --primary.
+// It shows signed in or out, so the rest of the site is one click away.
+const fa = 'hover:text-[#8a6500] hover:underline';
+const footerCol = (head: { name: string; link: string }, blurb: string, items: { name: string; link: string }[]) =>
+  `<div><h2 class="mb-1 text-xs font-bold uppercase tracking-[0.12em] text-[#212529]"><a href="${head.link}" class="${fa}">${head.name}</a></h2>` +
+  `<p class="mb-3 text-sm">${blurb}</p><ul>` +
+  items.map((i) => `<li class="mb-1.5"><a href="${i.link}" class="${fa}">${i.name}</a></li>`).join('') +
+  `</ul></div>`;
+
+function toolFooter() {
+  const year = new Date().getFullYear();
+  return (
+    `<footer class="mt-16 px-4 pt-11 pb-7 border-t border-[rgba(138,101,0,0.18)] bg-gradient-to-b from-[#f1e7d2] to-[#f8f2e5] text-[0.95rem] text-black/60">` +
+    `<div class="grid gap-7 max-w-[1200px] mx-auto md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-2">` +
+    `<div><p class="mb-1 text-xl font-bold"><a href="/" class="text-[#8a6500] hover:underline">${site.name}</a></p>` +
+    `<p class="mb-1.5">${site.tagline}</p>` +
+    (site.contactEmail
+      ? `<p>Say hello: <a href="mailto:${site.contactEmail}" class="font-semibold text-[#8a6500] hover:underline">${site.contactEmail}</a></p>`
+      : '') +
+    `</div>` +
+    footerCol(commons, 'The research, shared freely.', commons.pages.filter((p) => p.link !== commons.link)) +
+    footerCol(personal, 'nickumia’s own writing and travel.', [
+      ...personal.pages.filter((p) => p.link !== personal.link),
+      { name: 'YouTube', link: 'https://www.youtube.com/@nickumia' },
+    ]) +
+    footerCol({ name: 'Tools', link: '/tools' }, 'Small tools for everyday life.', [
+      ...tools,
+      { name: 'Request access', link: '/request' },
+    ]) +
+    `</div>` +
+    `<div class="flex flex-wrap justify-between gap-x-4 gap-y-1.5 max-w-[1200px] mx-auto mt-7 pt-4 px-2 border-t border-[rgba(138,101,0,0.18)] text-sm">` +
+    `<p>© ${year} nickumia. Your data in these tools is private to you.</p>` +
+    `<p class="flex flex-wrap gap-x-3.5 gap-y-1"><a href="/privacy#tools" class="${fa}">Privacy</a>` +
+    `<a href="https://github.com/nickumia/world" class="${fa}">Source on GitHub</a></p>` +
+    `</div></footer>`
+  );
+}
 
 // Kept dependency-free: Google Identity Services gives us an ID token (a JWT,
 // valid ~1h) which the lambda verifies. sessionStorage keeps it across the
@@ -212,7 +250,7 @@ export function renderTool(raw: string, title: string, blurb = '', otherApis: st
   const html = raw
     .replace('<!--NAVBAR-->', navbar() + (dev ? devBar : authBar(title, blurb)))
     .replace('</head>', (dev ? devScript : authScript(clientId)) + '\n' + toolsCss() + '\n</head>')
-    .replace('</body>', toolFooter + '\n</body>')
+    .replace('</body>', toolFooter() + '\n</body>')
     .replaceAll('{{API_ENDPOINT}}', endpoint);
   return new Response(withContentSecurityPolicy(html, [endpoint, ...otherApis]), {
     headers: { 'Content-Type': 'text/html; charset=utf-8' },
