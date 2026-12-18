@@ -8,8 +8,11 @@
 // for the new total (the rest of the period is charged now, on the card on
 // file). Stripe sends people back here with &state=paid. API: infra/billing.
 import Base from '../layouts/Base.astro';
+import { tools } from '../data/tools';
 
 const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
+// Tool pages, by id ("/checklist" -> "checklist"), for the links after paying.
+const toolLinks = Object.fromEntries(tools.map((t) => [t.link.replace(/^\//, ''), t.link]));
 ---
 <Base title="Pick your tools" comments={false}>
   <meta slot="head" name="robots" content="noindex" />
@@ -47,7 +50,7 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
   </main>
 </Base>
 
-<script is:inline define:vars={{ endpoint }}>
+<script is:inline define:vars={{ endpoint, toolLinks }}>
   (() => {
     const $ = (id) => document.getElementById(id);
     const q = new URLSearchParams(location.search);
@@ -61,6 +64,20 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
     // "Manage my plan" goes to their own plan page when the API sends its
     // signed link, otherwise to /manage, which asks them to sign in.
     let manageUrl = '/manage';
+    // Links to the tools they just paid for (ids checked against this invite).
+    const toolsNote = (ids, names) => {
+      const list = ids.filter((id) => toolLinks[id]);
+      if (!list.length) return;
+      const p = document.createElement('p'); p.className = 'join-next';
+      p.append(list.length > 1 ? 'Your tools: ' : 'Your tool: ');
+      list.forEach((id, i) => {
+        const a = document.createElement('a'); a.href = toolLinks[id]; a.textContent = names[id] || id;
+        if (i) p.append(', ');
+        p.append(a);
+      });
+      p.append('.');
+      $('join-state').after(p);
+    };
     const manageNote = () => {
       const p = document.createElement('p'); p.className = 'join-next';
       const a = document.createElement('a'); a.href = manageUrl; a.textContent = 'Manage my plan';
@@ -187,6 +204,7 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
           $('join-title').textContent = "You're all set";
           showState("Done! They're added to your plan and open now. Your receipt comes by email from Stripe.", 'ok');
           manageNote();
+          toolsNote([...picked], Object.fromEntries(offer.tools.map((t) => [t.id, t.name])));
           return;
         }
         if (res.ok && data.upgrade) {
@@ -226,6 +244,9 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
         if (justPaid) {
           if (data.name) $('join-title').textContent = `You're all set, ${data.name}`;
           manageNote();
+          const names = Object.fromEntries(data.tools.map((t) => [t.id, t.name]));
+          const bought = (q.get('t') || '').split(',').filter((id) => id in names);
+          toolsNote(bought.length ? bought : data.tools.filter((t) => t.paid).map((t) => t.id), names);
           return;
         }
         offer = data; offer.current = offer.current || {};
