@@ -1,6 +1,6 @@
 // Private tools: pages behind Google sign-in (see web/tracker/render.ts).
-// Listed on /tools, which is linked quietly from the site footer and from
-// the tools' own navbar. Add new tools here.
+// Listed on /tools and in the site footer's Tools column (with a link to
+// /request), and in the tools' own navbar. Add new tools here.
 //
 // Archived (still built and reachable by URL, just not listed): /tracker and
 // /analytics, the life growth tracker. See content/posts/thoughts-on-life-tracking.html.

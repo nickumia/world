@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Navbar from '../components/Navbar.astro';
 import SectionNav from '../components/SectionNav.astro';
+import { tools } from '../data/tools';
 import { site, commons, personal } from '../data/site';
 import { notebookSection } from '../data/featured';
 import '../styles/global.css';
@@ -117,6 +118,14 @@ const year = new Date().getFullYear();
             <li><a href="https://www.youtube.com/@nickumia">YouTube</a></li>
           </ul>
         </div>
+        <div>
+          <h2><a href="/tools">Tools</a></h2>
+          <p class="footer-blurb">Small tools for everyday life.</p>
+          <ul>
+            {tools.map((t) => <li><a href={t.link}>{t.name}</a></li>)}
+            <li><a href="/request">Request access</a></li>
+          </ul>
+        </div>
       </div>
       <div class="site-footer-base">
         <p>
@@ -128,7 +137,6 @@ const year = new Date().getFullYear();
         <p class="footer-links">
           <a href="/privacy">Privacy</a>
           <a href="https://github.com/nickumia/world">Source on GitHub</a>
-          <span class="footer-quiet"><a href="/tools">Tools</a></span>
         </p>
       </div>
     </footer>
