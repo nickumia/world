@@ -72,6 +72,19 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
     const find = (id) => offer.tools.find((t) => t.id === id) || (offer.current[plan]?.tools || []).find((t) => t.id === id);
     const mine = () => (offer.current[plan]?.tools || []).map((t) => t.id);
     const names = (ids) => ids.map((id) => find(id).name).join(' and ');
+    // What any n tools cost on this plan, whichever they are (all tools
+    // share one price): the tier for n, else n single prices.
+    function tierPrice(n) {
+      const tier = n > 1 && offer.tiers.find((t) => t.count === n);
+      const one = offer.tools[0].price[plan];
+      return { price: tier ? tier.price[plan] : n * one, full: n * one };
+    }
+    // What a tool adds to what's already chosen (the plan they pay for,
+    // plus their other picks), so the cards match the total at the bottom.
+    function adds(id) {
+      const base = [...mine(), ...[...picked].filter((x) => x !== id)];
+      return base.length ? cost([...base, id]) - cost(base) : null;
+    }
 
     function card(el, { title, price, note, pressed, disabled, badge }) {
       el.replaceChildren();
@@ -91,17 +104,15 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
       const counts = [1, ...offer.tiers.map((t) => t.count).filter((n) => n <= open.length + mine().length)];
       for (const n of counts) {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'join-card join-tier';
-        const ids = open.slice(0, n).map((t) => t.id);
-        const all = n === offer.tools.length && n > 1;
-        const price = n === 1 ? (open[0] || offer.tools[0]).price[plan] : cost(ids);
-        const full = n === 1 ? 0 : single(ids);
+        const all = n === offer.tools.length + mine().filter((id) => !offer.tools.some((t) => t.id === id)).length && n > 1;
+        const { price, full } = tierPrice(n);
         card(b, {
           title: n === 1 ? 'One tool' : all ? `All ${n}` : `Any ${n}`,
           price: `${money(price)} ${per()}`,
           note: full > price ? `instead of ${money(full)}` : '',
           pressed: mine().length + picked.size === n,
         });
-        b.title = all ? 'Pick all of them' : `Pick any ${n} below`;
+        b.title = all ? 'Pick all of them' : `Pick any ${n}`;
         if (all) b.addEventListener('click', () => { open.forEach((t) => picked.add(t.id)); render(); });
         else b.addEventListener('click', () => $('join-tools').querySelector('button:not([disabled])')?.focus());
         tiers.append(b);
@@ -109,13 +120,21 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
       $('join-tiers').hidden = counts.length < 2;
       document.querySelectorAll('.join-h')[0].hidden = counts.length < 2;
 
-      // Tool cards: tap to pick; already paid ones are marked and locked.
+      // Tool cards: tap to pick; ones they already have are marked and
+      // locked. Once something is chosen, a card shows what it adds.
       const grid = $('join-tools'); grid.replaceChildren();
+      const listed = new Set(offer.tools.map((t) => t.id));
+      for (const id of mine().filter((x) => !listed.has(x))) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'join-card join-tool';
+        card(b, { title: find(id).name, price: 'On your plan', pressed: true, disabled: true, badge: 'Yours' });
+        grid.append(b);
+      }
       for (const t of offer.tools) {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'join-card join-tool';
+        const extra = t.paid ? null : adds(t.id);
         card(b, {
           title: t.name,
-          price: t.paid ? 'Yours' : `${money(t.price[plan])} ${per()}`,
+          price: t.paid ? 'Yours' : extra === null ? `${money(t.price[plan])} ${per()}` : `+${money(extra)} ${per()}`,
           pressed: t.paid || picked.has(t.id),
           disabled: t.paid,
           badge: t.paid ? 'Paid' : picked.has(t.id) ? 'Picked' : '',
@@ -188,7 +207,9 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
           return;
         }
         offer = data; offer.current = offer.current || {};
-        if (data.name) $('join-title').textContent = `Pick your tools, ${data.name}`;
+        const adding = Object.values(offer.current).some((c) => c && c.tools && c.tools.length);
+        const lead = adding ? 'Add to your plan' : 'Pick your tools';
+        $('join-title').textContent = data.name ? `${lead}, ${data.name}` : lead;
         if (data.state === 'expired') {
           showState('This invite has expired. You\u2019re welcome to send a new request.', 'error');
           const a = document.createElement('a'); a.href = '/request'; a.textContent = 'Ask again';
