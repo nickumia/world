@@ -14,7 +14,6 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Nutrition">
     <meta name="description" content="Log what you eat and drink, against daily targets.">
-    <script src="https://cdn.tailwindcss.com"></script>
     <style>
         .tab-panel { display: none; }
         /* first load / first-run setup: only one thing on screen */
@@ -418,7 +417,10 @@
                 const msg = res.status === 403 && !data.signed_out
                     ? 'This Google account doesn\'t have access to Nutrition yet. Ask whoever invited you to add it, or sign out and use the account you were invited with.'
                     : data.error || 'Could not load (' + res.status + ')';
-                if (!doc) $('loading').innerHTML = `${esc(msg)} <button type="button" class="ml-1 text-blue-600 underline" onclick="location.reload()">Try again</button>`;
+                if (!doc) {
+                    $('loading').innerHTML = `${esc(msg)} <button type="button" id="retry-load" class="ml-1 text-blue-600 underline">Try again</button>`;
+                    $('retry-load').addEventListener('click', () => location.reload());
+                }
                 else status(msg);
                 return;
             }

@@ -1,8 +1,9 @@
 // Shared build step for the life-tracker tool pages (tracker.html,
-// analytics.html). They are standalone Tailwind pages served as-is; the
-// build only injects:
+// analytics.html and the other tools). They are standalone Tailwind pages
+// served as-is; the build only injects:
 //   <!--NAVBAR-->     the site navbar (these pages don't use Base.astro,
-//                     so it's styled with the Tailwind they already load)
+//                     so it's styled with the same Tailwind classes)
+//   /tools.css        the Tailwind build for these pages (see toolsCss)
 //   {{API_ENDPOINT}}  API Gateway URL, from the API_ENDPOINT env var
 //                     (GitHub secret in CI; local default otherwise)
 //   footer            a privacy link (/privacy#tools: what's stored, who
@@ -11,6 +12,12 @@
 //                     window.authFetch(), which waits for sign-in and sends
 //                     the Google ID token as a Bearer token. The client ID
 //                     comes from GOOGLE_CLIENT_ID (GitHub variable in CI).
+//   CSP               a content security policy <meta> (see csp.ts)
+
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { withContentSecurityPolicy } from './csp';
 
 const ICONS = [
   { name: 'Home', link: '/index', d: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z' },
@@ -177,14 +184,32 @@ const devBar =
 const devScript = `<script>window.authFetch = (url, opts) => fetch(url, opts);</script>`;
 
 // blurb: optional one-line description on the sign-in screen (plain text).
-export function renderTool(raw: string, title: string, blurb = ''): Response {
+// Tailwind for the tool pages is built at deploy time (npm run tools-css ->
+// public/tools.css, only the classes these pages use) instead of the Tailwind
+// CDN script, so no third-party script runs next to the sign-in token. The
+// ?v= hash makes browsers fetch it again when it changes. It goes last in
+// <head>, where the CDN put its styles, so the cascade is unchanged.
+function toolsCss(): string {
+  try {
+    const v = createHash('sha1').update(readFileSync(join(process.cwd(), 'public/tools.css'))).digest('hex').slice(0, 10);
+    return `<link rel="stylesheet" href="/tools.css?v=${v}">`;
+  } catch {
+    return '<link rel="stylesheet" href="/tools.css">';
+  }
+}
+
+// otherApis: endpoints a page calls besides API_ENDPOINT (talks.html.ts
+// passes the email-query API), for the page's content security policy.
+export function renderTool(raw: string, title: string, blurb = '', otherApis: string[] = []): Response {
   const endpoint = process.env.API_ENDPOINT || 'http://localhost:5000/tracker';
   const clientId = process.env.GOOGLE_CLIENT_ID || '';
   const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
   const html = raw
     .replace('<!--NAVBAR-->', navbar() + (dev ? devBar : authBar(title, blurb)))
-    .replace('</head>', (dev ? devScript : authScript(clientId)) + '\n</head>')
+    .replace('</head>', (dev ? devScript : authScript(clientId)) + '\n' + toolsCss() + '\n</head>')
     .replace('</body>', toolFooter + '\n</body>')
     .replaceAll('{{API_ENDPOINT}}', endpoint);
-  return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+  return new Response(withContentSecurityPolicy(html, [endpoint, ...otherApis]), {
+    headers: { 'Content-Type': 'text/html; charset=utf-8' },
+  });
 }

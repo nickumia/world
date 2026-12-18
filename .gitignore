@@ -158,6 +158,7 @@ infra/**/*.zip
 dist/
 .astro/
 public/diagrams/
+public/tools.css
 
 .claude/**
 

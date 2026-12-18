@@ -7,6 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 [ -f build/nutrition_knowledge.json ] || npm run nutrition
+npm run tools-css
 
 if (exec 3<>/dev/tcp/127.0.0.1/5000) 2>/dev/null; then
   echo "Port 5000 is in use (an earlier dev:local still running?). Stop it with: npx astro dev stop; pkill -f scripts/dev-api.py" >&2
