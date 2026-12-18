@@ -24,6 +24,18 @@
         .pill.active { background: #edf6ee; color: #2f7a3e; }
         .pill.denied, .pill.revoked { background: #fbeeeb; color: #a33a2a; }
         .row + .row { border-top: 1px solid #f1ece4; }
+        /* One badge per tool: its own color, the plan and how long it ran. */
+        .tool-badge { display: inline-flex; flex-direction: column; gap: .05rem; border-radius: .5rem; padding: .3rem .6rem;
+                      border: 1px solid var(--tb-line); border-left: 4px solid var(--tb); background: var(--tb-bg); line-height: 1.25; }
+        .tool-badge b { font-size: .8rem; color: var(--tb); text-transform: capitalize; }
+        .tool-badge span { font-size: .72rem; color: #57534e; }
+        .tool-badge.off { opacity: .6; }
+        .tool-badge.off b { text-decoration: line-through; }
+        .tool-badge.unpaid { border-style: dashed; border-left-style: solid; }
+        .tb-checklist { --tb: #2a5a8a; --tb-bg: #f2f6fb; --tb-line: #d4e1ef; }
+        .tb-talks { --tb: #6b3f8f; --tb-bg: #f6f1fa; --tb-line: #e2d5ec; }
+        .tb-nutrition { --tb: #2f7a3e; --tb-bg: #f1f8f2; --tb-line: #d3e8d7; }
+        .tb-other { --tb: #78716c; --tb-bg: #f7f4ef; --tb-line: #e7e0d5; }
         #toast { transition: opacity .25s, transform .25s; }
         #toast.hide { opacity: 0; transform: translate(-50%, 1rem); pointer-events: none; }
     </style>
@@ -100,14 +112,41 @@
             } catch (e) { toast(e.message); btn.disabled = false; }
         }
 
-        function toolsLine(r) {
-            return r.tools.map((t) => {
-                const s = r.subs[t];
-                if (!s) return (r.status === 'approved' || r.status === 'active') ? `${t} (not paid)` : t;
-                const plan = s.plan === 'year' ? 'yearly' : 'monthly';
-                if (s.ends_at && s.status === 'active') return `${t} (${plan}, ends ${date(s.ends_at)})`;
-                return `${t} (${plan}, ${s.status})`;
-            }).join(', ');
+        const TOOL_COLORS = ['checklist', 'talks', 'nutrition'];
+
+        // One colored badge per tool: name, then plan and period, e.g.
+        // "Yearly · since Dec 18", "Monthly · since Dec 1, ends Jan 1", "Monthly · Dec 1 to Dec 18, ended".
+        function toolBadge(r, t) {
+            const s = r.subs[t];
+            const b = el('span', 'tool-badge tb-' + (TOOL_COLORS.includes(t) ? t : 'other'));
+            b.append(el('b', '', t));
+            let line, off = false;
+            if (!s) {
+                const waiting = r.status === 'approved' || r.status === 'active';
+                line = waiting ? 'Not paid' : r.status === 'pending' ? 'Asked for' : 'Not opened';
+                off = !waiting && r.status !== 'pending';
+                if (waiting) b.classList.add('unpaid');
+            } else {
+                const plan = s.plan === 'year' ? 'Yearly' : 'Monthly';
+                const from = s.since ? date(s.since) : '';
+                if (s.status === 'active' && s.ends_at) line = `${plan} \u00b7 ${from ? 'since ' + from + ', ' : ''}ends ${date(s.ends_at)}`;
+                else if (s.status === 'active') line = `${plan} \u00b7 ${from ? 'since ' + from : 'active'}`;
+                else {
+                    off = true;
+                    const span = from && s.until ? `${from} to ${date(s.until)}, ` : (s.until ? `until ${date(s.until)}, ` : '');
+                    line = `${plan} \u00b7 ${span}${s.status}`;
+                }
+            }
+            if (off) b.classList.add('off');
+            b.append(el('span', '', line));
+            b.title = `${t}: ${line}`;
+            return b;
+        }
+
+        function toolBadges(r) {
+            const row = el('div', 'flex flex-wrap gap-2');
+            for (const t of r.tools) row.append(toolBadge(r, t));
+            return row;
         }
 
         // One request: its status, tools, why, dates and buttons.
@@ -117,7 +156,7 @@
             if (showName) top.append(el('span', 'font-semibold', r.name), el('span', 'text-sm text-stone-500', r.email));
             top.append(el('span', 'pill ' + r.status, LABEL[r.status] || r.status));
             part.append(top);
-            part.append(el('p', 'text-sm', 'Tools: ' + toolsLine(r)));
+            part.append(toolBadges(r));
             part.append(el('p', 'text-sm text-stone-600', 'Why: ' + r.reason));
             if (r.note) part.append(el('p', 'text-sm text-stone-600 italic', '\u201c' + r.note + '\u201d'));
             let when = 'Asked ' + date(r.created_at);

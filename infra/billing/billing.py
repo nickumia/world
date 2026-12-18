@@ -228,15 +228,22 @@ class DynamoStore:
             ExpressionAttributeNames={'#k': key},
             ExpressionAttributeValues={':c': {'M': {'id': _s(session_id), 'gen': _n(gen), 'sel': _s(sel)}}})
 
-    def set_sub(self, rid, tool, sub_id, plan, state, now):
-        """Record a tool's subscription state. True if anything changed."""
+    def set_sub(self, rid, tool, sub_id, plan, state, now, since=None):
+        """Record a tool's subscription state. True if anything changed.
+        `since` is when this subscription first opened the tool; a closed
+        tool also gets `until`, so the owner page can show the period."""
+        sub = {'id': _s(sub_id), 'plan': _s(plan), 'status': _s(state)}
+        if since:
+            sub['since'] = _n(since)
+        if state != 'active':
+            sub['until'] = _n(now)
         try:
             self.db.update_item(
                 TableName=REQUESTS_TABLE, Key={'id': _s(rid)},
                 UpdateExpression='SET subs.#t = :sub, updated_at = :now',
                 ConditionExpression='attribute_not_exists(subs.#t) OR subs.#t.#id <> :id OR subs.#t.#st <> :state',
                 ExpressionAttributeNames={'#t': tool, '#st': 'status', '#id': 'id'},
-                ExpressionAttributeValues={':sub': {'M': {'id': _s(sub_id), 'plan': _s(plan), 'status': _s(state)}},
+                ExpressionAttributeValues={':sub': {'M': sub},
                                            ':id': _s(sub_id), ':state': _s(state), ':now': _n(now)})
             return True
         except self.Conflict:
@@ -614,7 +621,8 @@ def public_request(r):
     keys = ('id', 'email', 'name', 'tools', 'reason', 'note', 'status', 'created_at', 'decided_at', 'expires_at',
             'reminded_at', 'refunded')
     out = {k: r[k] for k in keys if k in r}
-    out['subs'] = {t: {k: s[k] for k in ('plan', 'status', 'ends_at') if k in s} for t, s in (r.get('subs') or {}).items()}
+    out['subs'] = {t: {k: s[k] for k in ('plan', 'status', 'ends_at', 'since', 'until') if k in s}
+                   for t, s in (r.get('subs') or {}).items()}
     return out
 
 # ---------------------------------------------------------------- Stripe flows
@@ -762,7 +770,9 @@ def sync_subscription(sub_id, now):
             return   # this one is finished; Stripe's view will catch up
         plan, opened = plan_of(sub), []
         for t, rid in pairs:
-            db.set_sub(rid, t, sub_id, plan, 'active', now)
+            c = current[(t, rid)]
+            db.set_sub(rid, t, sub_id, plan, 'active', now,
+                       since=(c.get('since') if c.get('id') == sub_id else None) or now)
             if current[(t, rid)].get('id') != sub_id:
                 opened.append(t)
             if email not in ALLOWED_EMAILS:
@@ -777,7 +787,7 @@ def sync_subscription(sub_id, now):
     if status in DEAD_SUB:
         for (t, rid), c in current.items():
             if c.get('id') == sub_id and c.get('status') == 'active':
-                db.set_sub(rid, t, sub_id, c.get('plan', plan_of(sub)), 'ended', now)
+                db.set_sub(rid, t, sub_id, c.get('plan', plan_of(sub)), 'ended', now, since=c.get('since'))
                 if not has_tool_elsewhere(email, t, sub_id):
                     db.remove_tool(email, t)
         for rid in reqs:
@@ -807,7 +817,8 @@ def close_tool(sub, tool, rid, plan, now):
     plan of theirs has it), and the request ends when nothing on it is left."""
     db = get_store()
     req = db.get_request(rid)
-    db.set_sub(rid, tool, sub['id'], plan, 'ended', now)
+    since = ((req.get('subs') or {}).get(tool) or {}).get('since')
+    db.set_sub(rid, tool, sub['id'], plan, 'ended', now, since=since)
     if not has_tool_elsewhere(req['email'], tool, sub['id']):
         db.remove_tool(req['email'], tool)
     left = (db.get_request(rid).get('subs') or {}).values()
@@ -941,7 +952,7 @@ def revoke(req, now):
             sub = plain(stripe_client().v1.subscriptions.retrieve(x['id']))
             refunded += refund_and_cancel(sub, now)
             done.add(x['id'])
-        db.set_sub(req['id'], tool, x['id'], x.get('plan', 'month'), 'revoked', now)
+        db.set_sub(req['id'], tool, x['id'], x.get('plan', 'month'), 'revoked', now, since=x.get('since'))
         if not has_tool_elsewhere(req['email'], tool, x['id']):
             db.remove_tool(req['email'], tool)
     db.set_status(req['id'], 'revoked', ('revoked',), now, refunded=refunded)

@@ -68,11 +68,16 @@ class FakeStore:
     def set_checkout(self, rid, key, session_id, gen, sel=''):
         self.reqs[rid]['checkout'][key] = {'id': session_id, 'gen': gen, 'sel': sel}
 
-    def set_sub(self, rid, tool, sub_id, plan, state, now):
+    def set_sub(self, rid, tool, sub_id, plan, state, now, since=None):
         cur = self.reqs[rid]['subs'].get(tool)
         if cur and cur['id'] == sub_id and cur['status'] == state:
             return False
-        self.reqs[rid]['subs'][tool] = {'id': sub_id, 'plan': plan, 'status': state}
+        sub = {'id': sub_id, 'plan': plan, 'status': state}
+        if since:
+            sub['since'] = since
+        if state != 'active':
+            sub['until'] = now
+        self.reqs[rid]['subs'][tool] = sub
         return True
 
     def set_sub_end(self, rid, tool, ends_at):
@@ -399,7 +404,7 @@ class BillingTest(unittest.TestCase):
         rid, sub, _ = self.paid()
         self.assertEqual(self.db.users['sam@example.com']['tools'], ['checklist'])
         self.assertEqual(self.db.reqs[rid]['status'], 'active')
-        self.assertEqual(self.db.reqs[rid]['subs']['checklist'], {'id': sub, 'plan': 'month', 'status': 'active'})
+        self.assertEqual(self.db.reqs[rid]['subs']['checklist'], {'id': sub, 'plan': 'month', 'status': 'active', 'since': NOW})
         # Duplicate and later events change nothing and send no second welcome.
         for kind in ('checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated'):
             obj = {'id': sub, 'object': 'subscription'} if kind.startswith('customer') else \
@@ -610,6 +615,19 @@ class BillingTest(unittest.TestCase):
         self.owner('approve', [rid2])
         self.assertEqual(self.manage(rid2, {'action': 'drop', 'plan': sub, 'tool': 'checklist'})[0], 409)
         self.assertEqual(self.manage(rid2)[1]['plans'], [])
+
+    def test_owner_page_gets_each_tools_period(self):
+        rid, sub, _ = self.paid()
+        self.at(NOW + 5 * DAY)
+        b.lambda_handler(signed('customer.subscription.updated', {'id': sub}), None)   # e.g. a renewal
+        got = b.public_request(self.db.reqs[rid])['subs']['checklist']
+        self.assertEqual((got['status'], got['since']), ('active', NOW))                 # start kept
+        self.assertNotIn('until', got)
+        self.at(NOW + 40 * DAY)
+        self.sc.objects[sub]['status'] = 'canceled'
+        b.lambda_handler(signed('customer.subscription.deleted', {'id': sub}), None)
+        got = b.public_request(self.db.reqs[rid])['subs']['checklist']
+        self.assertEqual((got['status'], got['since'], got['until']), ('ended', NOW, NOW + 40 * DAY))
 
     def test_paying_separately_gives_a_second_subscription(self):
         rid, sub, _ = self.paid()

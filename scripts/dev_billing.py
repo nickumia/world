@@ -93,13 +93,18 @@ class Store:
             reqs[rid]['checkout'][key] = {'id': session_id, 'gen': gen, 'sel': sel}
             self._save(reqs)
 
-    def set_sub(self, rid, tool, sub_id, plan, state, now):
+    def set_sub(self, rid, tool, sub_id, plan, state, now, since=None):
         with self.lock:
             reqs = self._load()
             cur = reqs[rid]['subs'].get(tool)
             if cur and cur['id'] == sub_id and cur['status'] == state:
                 return False
-            reqs[rid]['subs'][tool] = {'id': sub_id, 'plan': plan, 'status': state}
+            sub = {'id': sub_id, 'plan': plan, 'status': state}
+            if since:
+                sub['since'] = since
+            if state != 'active':
+                sub['until'] = now
+            reqs[rid]['subs'][tool] = sub
             reqs[rid]['updated_at'] = now
             self._save(reqs)
             return True
