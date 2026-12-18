@@ -89,7 +89,9 @@ def main():
     if args.cmd == 'list':
         for it in sorted(table.scan().get('Items', []), key=lambda i: i['email']):
             state = 'disabled' if it.get('disabled') else ('signed in' if it.get('sub') else 'invited')
-            print(f"{it['email']:40} {it.get('name', ''):16} {','.join(it.get('tools', [])):20} {state}")
+            billed = it.get('billed') or set()   # tools opened by payment (infra/billing), shown with a $
+            tools = ','.join(t + ('$' if t in billed else '') for t in it.get('tools', []))
+            print(f"{it['email']:40} {it.get('name', ''):16} {tools:20} {state}")
         return
 
     email = args.email.strip().lower()
@@ -101,13 +103,7 @@ def main():
         bad = [t for t in tools if t not in TOOLS]
         if bad:
             sys.exit(f"unknown tool(s): {', '.join(bad)}")
-        table.update_item(
-            Key={'email': email},
-            UpdateExpression='SET #n = :n, #r = :r, tools = :t, invited_at = if_not_exists(invited_at, :now)',
-            ExpressionAttributeNames={'#n': 'name', '#r': 'role'},
-            ExpressionAttributeValues={':n': args.name, ':r': 'member', ':t': tools, ':now': datetime.now(timezone.utc).isoformat()},
-        )
-        print(f"invited {email}: {', '.join(tools)}")
+        add_member(table, email, args.name, tools)
     elif args.cmd in ('disable', 'enable'):
         try:
             table.update_item(Key={'email': email}, UpdateExpression='SET disabled = :d',
@@ -125,6 +121,25 @@ def main():
     elif args.cmd == 'remove':
         table.delete_item(Key={'email': email})
         print(f"removed {email} (their data, if any, is untouched; `purge` removes both)")
+
+
+def add_member(table, email, name, tools):
+    """Invite someone (or change their tools) for free. Tools they pay for
+    (infra/billing marks them in `billed`) stay on: free access given here is
+    added next to them, never in place of them."""
+    paid = sorted((table.get_item(Key={'email': email}).get('Item') or {}).get('billed') or set())
+    kept = [t for t in paid if t not in tools]
+    if kept:
+        print(f"keeping paid tool(s): {', '.join(kept)}")
+    tools = list(tools) + kept
+    table.update_item(
+        Key={'email': email},
+        UpdateExpression='SET #n = :n, #r = :r, tools = :t, invited_at = if_not_exists(invited_at, :now)',
+        ExpressionAttributeNames={'#n': 'name', '#r': 'role'},
+        ExpressionAttributeValues={':n': name, ':r': 'member', ':t': tools, ':now': datetime.now(timezone.utc).isoformat()},
+    )
+    print(f"invited {email}: {', '.join(tools)}")
+    return tools
 
 
 def set_member(table, email, **values):

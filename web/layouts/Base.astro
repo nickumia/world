@@ -57,7 +57,7 @@ const issueTerm = commentsKey ?? `[${path}]`;
 // Which side of the site the page is on, for the header and the Notebook's
 // row of pages. The home page and site-wide pages belong to neither.
 const id = path.replace(/^\//, '');
-const siteWide = ['index', 'tools', 'privacy', 'error', '404', 'talk'];
+const siteWide = ['index', 'tools', 'privacy', 'error', '404', 'talk', 'request', 'join', 'manage'];
 const side = id === 'commons' || id.startsWith('commons/') ? 'commons' : siteWide.includes(id) ? undefined : 'notebook';
 const current =
   side === 'notebook'
@@ -117,6 +117,14 @@ const year = new Date().getFullYear();
             <li><a href="https://www.youtube.com/@nickumia">YouTube</a></li>
           </ul>
         </div>
+        <div>
+          <h2><a href="/tools">Tools</a></h2>
+          <p class="footer-blurb">Small tools for everyday life, private to you.</p>
+          <ul>
+            <li><a href="/tools">See the tools</a></li>
+            <li><a href="/request">Request access</a></li>
+          </ul>
+        </div>
       </div>
       <div class="site-footer-base">
         <p>
@@ -128,7 +136,6 @@ const year = new Date().getFullYear();
         <p class="footer-links">
           <a href="/privacy">Privacy</a>
           <a href="https://github.com/nickumia/world">Source on GitHub</a>
-          <span class="footer-quiet"><a href="/tools">Tools</a></span>
         </p>
       </div>
     </footer>

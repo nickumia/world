@@ -169,7 +169,7 @@
         async function call(body) {
             const res = await authFetch(API, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
             const data = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+            if (!res.ok) { const err = new Error(data.error || `Request failed (${res.status})`); err.status = res.status; throw err; }
             checkins = data.checkins || [];
             summary = null; full = true;
         }
@@ -410,7 +410,9 @@
         authFetch(API + '?view=summary').then((r) => r.ok ? r.json() : null).then((s) => {
             if (s && !full && 'total' in s) { summary = s; renderNow(); }
         }).catch(() => {});
-        call().then(() => { renderNow(); renderTimeline(); }, (e) => showStatus(e.message));
+        // A 403 means this account can't use Energy: authFetch already swapped
+        // the page for the "Request access" panel (render.ts), so say nothing.
+        call().then(() => { renderNow(); renderTimeline(); }, (e) => { if (e.status !== 403) showStatus(e.message); });
     })();
     </script>
 </body>

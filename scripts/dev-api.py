@@ -3,6 +3,8 @@
 
 Runs the real lambdas on http://localhost:5000:
   /signup, /talks           infra/email-query/email_query.py (talk sign-ups)
+  /billing/...              infra/billing/billing.py (tool requests and paying),
+                            only with STRIPE_SANDBOX_KEY set: see scripts/dev_billing.py
   everything else           infra/lifegrowth/lambda_function.py
 with two swaps:
   - S3 is a local folder (.dev-data/ by default): each key is a file.
@@ -194,6 +196,12 @@ def main():
                     'role': 'member', 'tools': found.get('tools') or []}
     else:
         dev_user = {'email': 'owner@local', 'sub': 'dev', 'name': 'Owner', 'role': 'owner', 'tools': None}
+
+    def current_tools():
+        """A member's tools as members.json has them now, like the real site reads
+        the members table on every request, so a payment or a revoke shows at once."""
+        found = members.get_item(Key={'email': dev_user['email']}).get('Item') or {}
+        return found.get('tools') or []
     sys.path.insert(0, str(ROOT / 'infra' / 'lifegrowth'))
     source = ROOT / 'infra' / 'lifegrowth' / 'lambda_function.py'
     storage = LocalS3(Path(args.data))
@@ -208,8 +216,11 @@ def main():
             lf = importlib.reload(lambda_function) if loaded['module'] else lambda_function
             lf.s3 = storage
             lf._users_table = members
-            user = {**dev_user, 'tools': dev_user['tools'] if dev_user['tools'] is not None else list(lf.TOOLS)}
-            lf.authenticate = lambda event: (dict(user), None)
+            if dev_user['role'] == 'owner':
+                lf.authenticate = lambda event, lf=lf: ({**dev_user, 'tools': list(lf.TOOLS)}, None)
+            else:
+                lf.authenticate = lambda event, lf=lf: (
+                    {**dev_user, 'tools': [t for t in current_tools() if t in lf.TOOLS]}, None)
             loaded.update(mtime=mtime, module=lf)
         return loaded['module']
 
@@ -229,12 +240,27 @@ def main():
             eq.store = talk_store
             # The same person as the tools; a member needs "talks" in their tools (#229).
             talk_user = {'email': dev_user['email'], 'sub': dev_user['sub'], 'role': dev_user['role']}
-            if dev_user['role'] == 'owner' or 'talks' in dev_user['tools']:
-                eq.authenticate = lambda event: (dict(talk_user), None)
-            else:
-                eq.authenticate = lambda event: (None, (403, 'This account cannot use talks', False))
+            def talk_auth(event):
+                if dev_user['role'] == 'owner' or 'talks' in current_tools():
+                    return dict(talk_user), None
+                return None, (403, 'This account cannot use talks', False)
+            eq.authenticate = talk_auth
             talk_loaded.update(mtime=mtime, module=eq)
         return talk_loaded['module']
+
+    # Billing never takes the rest of the preview down: if it can't start,
+    # the tools still run and /billing/... answers with the reason.
+    import dev_billing
+    billing_off = 'Billing is off: set STRIPE_SANDBOX_KEY and restart (infra/billing/README.md)'
+    try:
+        billing_handler = dev_billing.start(Path(args.data), args.port, owner=dev_user['role'] == 'owner',
+                                            email=dev_user['email'])
+    except BaseException as e:
+        if isinstance(e, KeyboardInterrupt):
+            raise
+        reason = str(e) if isinstance(e, SystemExit) else f'{type(e).__name__}: {e}'
+        print(f'[billing] could not start, so it is off: {reason}', flush=True)
+        billing_handler, billing_off = None, f'Billing could not start: {reason}'
 
     # API Gateway adds these live (cors_configuration); locally we do.
     talk_cors = {
@@ -247,6 +273,24 @@ def main():
         def _run(self):
             url = urlparse(self.path)
             length = int(self.headers.get('Content-Length') or 0)
+            if url.path == dev_billing.PREFIX or url.path.startswith(dev_billing.PREFIX + '/'):
+                if not billing_handler:
+                    return self._send({'statusCode': 503, 'headers': {**talk_cors, 'Content-Type': 'application/json'},
+                                       'body': json.dumps({'error': billing_off})})
+                event = {
+                    'rawPath': url.path[len(dev_billing.PREFIX):] or '/',
+                    'requestContext': {'http': {'method': self.command}},
+                    'headers': {k.lower(): v for k, v in self.headers.items()},
+                    'queryStringParameters': {k: v[-1] for k, v in parse_qs(url.query).items()} or None,
+                    'body': self.rfile.read(length).decode() if length else None,
+                }
+                try:
+                    res = billing_handler(event, None)
+                except Exception as e:
+                    print(f'[billing] {self.command} {url.path} failed: {type(e).__name__}: {e}', flush=True)
+                    res = {'statusCode': 500, 'headers': {'Content-Type': 'application/json'}, 'body': json.dumps({'error': f'Billing failed: {type(e).__name__}: {e}'})}
+                res['headers'] = {**(res.get('headers') or {}), **talk_cors}
+                return self._send(res)
             if url.path.rstrip('/') in ('/signup', '/talks'):
                 event = {
                     'rawPath': url.path,

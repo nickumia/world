@@ -157,7 +157,7 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
   display: grid; gap: 28px; max-width: 1200px; margin-inline: auto;
   grid-template-columns: 1fr;
 }
-@media (min-width: 700px) { .site-footer-inner { grid-template-columns: 1.4fr 1fr 1fr; padding-inline: 8px; } }
+@media (min-width: 700px) { .site-footer-inner { grid-template-columns: 1.4fr 1fr 1fr 1fr; padding-inline: 8px; } }
 .site-footer h2 { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text); margin-bottom: 4px; }
 .site-footer h2 a { color: inherit; }
 .site-footer .footer-blurb { font-size: 0.88rem; margin-bottom: 12px; }
@@ -176,8 +176,6 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
 .site-footer-base p { margin: 0; }
 .site-footer-base .footer-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 /* Private-tools link: there for the owner, easy to miss for everyone else. */
-.site-footer .footer-quiet, .site-footer .footer-quiet a { color: inherit; opacity: 0.45; text-decoration: none; }
-.site-footer .footer-quiet a:hover { opacity: 1; text-decoration: underline; }
 
 /* ---- Shared page pieces ---- */
 .ui { font-family: var(--ui-font); }

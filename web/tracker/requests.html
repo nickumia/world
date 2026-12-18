@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Requests</title>
+    <style>
+        :root { --sand: #c7a97b; --page: #faf7f2; }
+        body { background: var(--page); }
+        .card { background: #fff; border: 1px solid #ece6dc; border-radius: .75rem; }
+        .btn { border: 1px solid #ddd5c8; border-radius: .5rem; padding: .35rem .75rem; font-size: .875rem; background: #fff; color: #292524; }
+        .btn:hover { background: #f5efe5; }
+        .btn:disabled { opacity: .5; cursor: wait; }
+        .btn-main { background: var(--sand); border-color: var(--sand); color: #fff; font-weight: 600; }
+        .btn-main:hover { background: #b8986a; }
+        .btn-danger { color: #a33a2a; border-color: #e7c4bd; }
+        .btn-danger:hover { background: #fbeeeb; }
+        .tab { padding: .35rem .8rem; border-radius: 999px; font-size: .875rem; color: #57534e; }
+        .tab[aria-selected="true"] { background: var(--sand); color: #fff; font-weight: 600; }
+        .pill { font-size: .75rem; border-radius: 999px; padding: .1rem .55rem; background: #f1ece4; color: #78716c; }
+        .pill.pending { background: #fdf3dc; color: #8a5a00; }
+        .pill.approved { background: #e9f1fb; color: #2a5a8a; }
+        .pill.active { background: #edf6ee; color: #2f7a3e; }
+        .pill.denied, .pill.revoked { background: #fbeeeb; color: #a33a2a; }
+        .row + .row { border-top: 1px solid #f1ece4; }
+        /* One badge per tool: its own color, the plan and how long it ran. */
+        .tool-badge { display: inline-flex; flex-direction: column; gap: .05rem; border-radius: .5rem; padding: .3rem .6rem;
+                      border: 1px solid var(--tb-line); border-left: 4px solid var(--tb); background: var(--tb-bg); line-height: 1.25; }
+        .tool-badge b { font-size: .8rem; color: var(--tb); text-transform: capitalize; }
+        .tool-badge span { font-size: .72rem; color: #57534e; }
+        .tool-badge.off { opacity: .6; }
+        .tool-badge.off b { text-decoration: line-through; }
+        .tool-badge.unpaid { border-style: dashed; border-left-style: solid; }
+        .tb-checklist { --tb: #2a5a8a; --tb-bg: #f2f6fb; --tb-line: #d4e1ef; }
+        .tb-talks { --tb: #6b3f8f; --tb-bg: #f6f1fa; --tb-line: #e2d5ec; }
+        .tb-nutrition { --tb: #2f7a3e; --tb-bg: #f1f8f2; --tb-line: #d3e8d7; }
+        .tb-other { --tb: #78716c; --tb-bg: #f7f4ef; --tb-line: #e7e0d5; }
+        #toast { transition: opacity .25s, transform .25s; }
+        #toast.hide { opacity: 0; transform: translate(-50%, 1rem); pointer-events: none; }
+    </style>
+</head>
+<body class="text-stone-800">
+    <!--NAVBAR-->
+    <div class="container mx-auto max-w-3xl px-4 py-8 space-y-6">
+        <div>
+            <h1 class="text-2xl font-semibold">Requests</h1>
+            <p class="text-sm text-stone-500">People ask at <span class="font-mono">/request</span>. Approve emails a payment link (open for a set number of days, with one reminder); the tool opens when they pay. Deny sends a kind note, and they can't ask again. Revoke ends access, cancels the subscription and refunds what's unused. Free access is given by hand with <span class="font-mono">manage_users.py</span>, never here.</p>
+        </div>
+
+        <div class="flex flex-wrap gap-1" role="tablist" id="tabs"></div>
+        <div id="list" class="card"><p class="p-4 text-sm text-stone-500">Loading…</p></div>
+    </div>
+
+    <div id="toast" class="hide fixed bottom-6 left-1/2 -translate-x-1/2 bg-stone-800 text-white text-sm px-4 py-2 rounded-lg"></div>
+
+    <script>
+    (() => {
+        const API = '{{BILLING_ENDPOINT}}'.replace(/\/$/, '') + '/requests';
+        const $ = (id) => document.getElementById(id);
+        const TABS = [
+            ['pending', 'Pending', ['pending']],
+            ['accepted', 'Accepted', ['approved', 'active', 'ended']],
+            ['denied', 'Denied', ['denied', 'revoked', 'expired']],
+        ];
+        const LABEL = { pending: 'Pending', approved: 'Waiting for payment', active: 'Paying', ended: 'Ended',
+                        denied: 'Denied', revoked: 'Revoked', expired: 'Link expired' };
+        let tab = 'pending', rows = [];
+
+        function toast(text) {
+            const t = $('toast'); t.textContent = text; t.classList.remove('hide');
+            clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.add('hide'), 2600);
+        }
+        function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+        const date = (ts) => new Date(ts * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
+        async function api(body) {
+            const res = await authFetch(API, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
+            return data;
+        }
+
+        function drawTabs() {
+            const box = $('tabs'); box.replaceChildren();
+            for (const [id, name, states] of TABS) {
+                const n = new Set(rows.filter((r) => states.includes(r.status)).map((r) => r.email)).size;
+                const b = el('button', 'tab', `${name} (${n})`);
+                b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(id === tab));
+                b.onclick = () => { tab = id; draw(); };
+                box.append(b);
+            }
+        }
+
+        const ACTIONS = {
+            pending: [['approve', 'Approve', 'btn-main'], ['deny', 'Deny', 'btn-danger']],
+            approved: [['resend', 'Resend link', ''], ['deny', 'Withdraw', 'btn-danger']],
+            active: [['revoke', 'Revoke and refund', 'btn-danger']],
+            denied: [['allow', 'Allow again', '']],
+            revoked: [['allow', 'Allow again', '']],
+        };
+        const CONFIRM = {
+            deny: 'Send this person a decline? They won\u2019t be able to ask again.',
+            revoke: 'End their access, cancel the subscription and refund the unused part? This can\u2019t be undone.',
+            allow: 'Let this person ask again from the request form? Nothing is sent to them, and a new request still waits for your approval.',
+        };
+
+        async function act(action, r, btn) {
+            if (CONFIRM[action] && !confirm(CONFIRM[action])) return;
+            btn.disabled = true;
+            try {
+                const { done } = await api({ action, ids: [r.id] });
+                toast(done.length ? 'Done' : 'Nothing changed (it may have moved on already)');
+                await load();
+            } catch (e) { toast(e.message); btn.disabled = false; }
+        }
+
+        const TOOL_COLORS = ['checklist', 'talks', 'nutrition'];
+
+        // One colored badge per tool: name, then plan and period, e.g.
+        // "Yearly · since Dec 18", "Monthly · since Dec 1, ends Jan 1", "Monthly · Dec 1 to Dec 18, ended".
+        function toolBadge(r, t) {
+            const s = r.subs[t];
+            const b = el('span', 'tool-badge tb-' + (TOOL_COLORS.includes(t) ? t : 'other'));
+            b.append(el('b', '', t));
+            let line, off = false;
+            if (!s) {
+                const waiting = r.status === 'approved' || r.status === 'active';
+                line = waiting ? 'Not paid' : r.status === 'pending' ? 'Asked for' : 'Not opened';
+                off = !waiting && r.status !== 'pending';
+                if (waiting) b.classList.add('unpaid');
+            } else {
+                const plan = s.plan === 'year' ? 'Yearly' : 'Monthly';
+                const from = s.since ? date(s.since) : '';
+                if (s.status === 'active' && s.ends_at) line = `${plan} \u00b7 ${from ? 'since ' + from + ', ' : ''}ends ${date(s.ends_at)}`;
+                else if (s.status === 'active') line = `${plan} \u00b7 ${from ? 'since ' + from : 'active'}`;
+                else {
+                    off = true;
+                    const span = from && s.until ? `${from} to ${date(s.until)}, ` : (s.until ? `until ${date(s.until)}, ` : '');
+                    line = `${plan} \u00b7 ${span}${s.status}`;
+                }
+            }
+            if (off) b.classList.add('off');
+            b.append(el('span', '', line));
+            b.title = `${t}: ${line}`;
+            return b;
+        }
+
+        function toolBadges(r) {
+            const row = el('div', 'flex flex-wrap gap-2');
+            for (const t of r.tools) row.append(toolBadge(r, t));
+            return row;
+        }
+
+        // One request: its status, tools, why, dates and buttons.
+        function requestBlock(r, showName) {
+            const part = el('div', 'space-y-2');
+            const top = el('div', 'flex flex-wrap items-center gap-2');
+            if (showName) top.append(el('span', 'font-semibold', r.name), el('span', 'text-sm text-stone-500', r.email));
+            top.append(el('span', 'pill ' + r.status, LABEL[r.status] || r.status));
+            part.append(top);
+            part.append(toolBadges(r));
+            part.append(el('p', 'text-sm text-stone-600', 'Why: ' + r.reason));
+            if (r.note) part.append(el('p', 'text-sm text-stone-600 italic', '\u201c' + r.note + '\u201d'));
+            let when = 'Asked ' + date(r.created_at);
+            if (r.status === 'approved' && r.expires_at) when += ' \u00b7 link open until ' + date(r.expires_at) + (r.reminded_at ? ' \u00b7 reminder sent' : '');
+            if (r.decided_at && r.status !== 'approved') when += ' \u00b7 decided ' + date(r.decided_at);
+            if (r.allowed_again_at) when += ' \u00b7 allowed to ask again ' + date(r.allowed_again_at);
+            if (r.refunded) when += ` \u00b7 refunded $${(r.refunded / 100).toFixed(2)}`;
+            part.append(el('p', 'text-xs text-stone-400', when));
+            const acts = (ACTIONS[r.status] || []).filter(([action]) => !(action === 'allow' && r.allowed_again_at));
+            if (acts.length) {
+                const bar = el('div', 'flex flex-wrap gap-2 pt-1');
+                for (const [action, label, cls] of acts) {
+                    const b = el('button', 'btn ' + cls, label);
+                    b.onclick = () => act(action, r, b);
+                    bar.append(b);
+                }
+                part.append(bar);
+            }
+            return part;
+        }
+
+        function draw() {
+            drawTabs();
+            const states = TABS.find((t) => t[0] === tab)[2];
+            const shown = rows.filter((r) => states.includes(r.status));
+            const box = $('list'); box.replaceChildren();
+            if (!shown.length) { box.append(el('p', 'p-4 text-sm text-stone-500', 'Nothing here.')); return; }
+            // One card per person: someone who asked more than once (say, for a
+            // second tool later) gets their requests together, newest first.
+            const people = new Map();
+            for (const r of shown) {
+                if (!people.has(r.email)) people.set(r.email, []);
+                people.get(r.email).push(r);
+            }
+            for (const list of people.values()) {
+                list.sort((a, b) => b.created_at - a.created_at);
+                const row = el('div', 'row p-4 space-y-3');
+                if (list.length === 1) {
+                    row.append(requestBlock(list[0], true));
+                } else {
+                    const head = el('div', 'flex flex-wrap items-center gap-2');
+                    head.append(el('span', 'font-semibold', list[0].name), el('span', 'text-sm text-stone-500', list[0].email),
+                                el('span', 'text-xs text-stone-400', `${list.length} requests`));
+                    row.append(head);
+                    for (const r of list) {
+                        const part = requestBlock(r, false);
+                        part.className += ' pl-3 border-l-2 border-stone-200';
+                        row.append(part);
+                    }
+                }
+                box.append(row);
+            }
+        }
+
+        async function load() {
+            try {
+                ({ requests: rows } = await api(null));
+                draw();
+            } catch (e) {
+                $('list').replaceChildren(el('p', 'p-4 text-sm text-red-700', e.message));
+            }
+        }
+
+        load();
+    })();
+    </script>
+</body>
+</html>
