@@ -44,6 +44,7 @@ const authBar = (title: string, blurb = '') =>
   `<div id="auth-bar" class="flex flex-wrap items-center justify-end gap-3 px-6 py-2 text-sm text-gray-700 bg-white border-b">` +
   `<span id="auth-status">Sign in with Google to use the tracker.</span>` +
   `<div id="auth-button"></div>` +
+  `<a id="auth-request" href="/request" class="hidden underline text-gray-600 hover:text-gray-900">Request access</a>` +
   `<button id="auth-signout" type="button" class="hidden underline text-gray-600 hover:text-gray-900">Sign out</button>` +
   `</div>` +
   // Shown instead of the page content until signed in (see html.signed-out).
@@ -52,6 +53,7 @@ const authBar = (title: string, blurb = '') =>
   (blurb ? `<p class="max-w-md text-gray-800">${blurb}</p>` : '') +
   `<p id="auth-gate-msg">This is a private tool. Sign in with Google to continue.</p>` +
   `<div id="auth-gate-button"></div>` +
+  `<p class="text-sm">No access yet? <a href="/request" class="underline">Request it here</a>.</p>` +
   `<p class="text-xs text-gray-500">What's stored, who can see it and how long it's kept: <a href="/privacy#tools" class="underline">privacy policy</a>.</p>` +
   `</div>`;
 
@@ -156,7 +158,10 @@ function authScript(clientId: string) {
       const body = await res.clone().json().catch(() => ({}));
       if (body.signed_out) endSession(body.error || 'You were signed out.');
       else if (res.status === 401) { save(null); render('Your sign-in expired. Sign in again, then retry.'); }
-      else render('That Google account is not allowed to use this tool.');
+      else {
+        render('That Google account does not have access to this tool yet.');
+        $('auth-request')?.classList.remove('hidden');
+      }
     }
     return res;
   };
