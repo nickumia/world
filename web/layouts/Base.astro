@@ -57,7 +57,7 @@ const issueTerm = commentsKey ?? `[${path}]`;
 // Which side of the site the page is on, for the header and the Notebook's
 // row of pages. The home page and site-wide pages belong to neither.
 const id = path.replace(/^\//, '');
-const siteWide = ['index', 'tools', 'privacy', 'error', '404', 'talk'];
+const siteWide = ['index', 'tools', 'privacy', 'error', '404', 'talk', 'request'];
 const side = id === 'commons' || id.startsWith('commons/') ? 'commons' : siteWide.includes(id) ? undefined : 'notebook';
 const current =
   side === 'notebook'
