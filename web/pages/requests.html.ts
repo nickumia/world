@@ -6,5 +6,5 @@ import { renderTool } from '../tracker/render';
 
 export const GET = () => {
   const endpoint = process.env.BILLING_ENDPOINT || 'http://localhost:5000';
-  return renderTool(raw.replaceAll('{{BILLING_ENDPOINT}}', endpoint), 'Requests', 'Who asked for which tool, and who has access.', [endpoint]);
+  return renderTool(raw.replaceAll('{{BILLING_ENDPOINT}}', endpoint), 'Requests', 'Who asked for which tool, and who has access.', [endpoint], true);
 };

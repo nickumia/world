@@ -194,7 +194,7 @@ def ensure_portal(sc, config, config_path):
     return portal
 
 
-def start(data, port):
+def start(data, port, owner=True):
     """Set up billing.py for local use. Returns its lambda_handler, or None
     (with the reason printed) when the sandbox key isn't set."""
     key = os.environ.get('STRIPE_SANDBOX_KEY', '').strip()
@@ -230,7 +230,9 @@ def start(data, port):
     billing.store = Store(data)
     billing.mailer = ConsoleMailer()
     billing._stripe = sc
-    billing.authenticate_owner = lambda event: None   # you're the owner locally
+    # Locally you're the owner, unless you started with --as someone: then
+    # /requests refuses you, as it does for them on the real site.
+    billing.authenticate_owner = (lambda event: None) if owner else (lambda event: (403, 'This account is not allowed'))
 
     def sync_loop():
         """Stand-in for the webhook: re-read what could have changed."""

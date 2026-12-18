@@ -243,7 +243,7 @@ def main():
     import dev_billing
     billing_off = 'Billing is off: set STRIPE_SANDBOX_KEY and restart (infra/billing/README.md)'
     try:
-        billing_handler = dev_billing.start(Path(args.data), args.port)
+        billing_handler = dev_billing.start(Path(args.data), args.port, owner=dev_user['role'] == 'owner')
     except BaseException as e:
         if isinstance(e, KeyboardInterrupt):
             raise

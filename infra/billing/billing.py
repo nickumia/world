@@ -822,7 +822,9 @@ def handle_request_form(event, method):
 def handle_requests(event, method):
     denied = authenticate_owner(event)
     if denied:
-        return reply(denied[0], {'error': denied[1]})
+        # no_access: a signed-in non-owner gets "Request access", not the page.
+        body = {'error': denied[1], 'no_access': True} if denied[0] == 403 else {'error': denied[1]}
+        return reply(denied[0], body)
     db = get_store()
     now = int(time.time())
     if method == 'GET':
