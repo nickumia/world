@@ -210,9 +210,8 @@ items:
     default_servings: 1
     section: Carbs
     order: 51
-    # fat from the reference bun: 1.5 g; the kinds aren't listed
-    nutrients: { protein_g: 6, calcium_mg: 1, sodium_mg: 330, potassium_mg: 65, oxalate_mg: 5, fiber_g: 1, sugar_g: 1, added_sugar_g: 1, calories_kcal: 150, fat_g: 1.5 }
-    unknown: [saturated_fat_g, unsaturated_fat_g, trans_fat_g]
+    # fat from the reference bun: 1.5 g; kinds from the Cristal sandwich roll label (2 g fat, 0 g saturated, 0 g trans per 85 g roll; olive oil)
+    nutrients: { protein_g: 6, calcium_mg: 1, sodium_mg: 330, potassium_mg: 65, oxalate_mg: 5, fiber_g: 1, sugar_g: 1, added_sugar_g: 1, calories_kcal: 150, fat_g: 1.5, saturated_fat_g: 0, unsaturated_fat_g: 1.5, trans_fat_g: 0 }
     notes: |-
       Reference: EuroClassic Cristal burger bun, 65 g: 150 kcal, 6 g protein, 330 mg sodium, 1 g fiber, ~1 g sugar, 1.5 g fat. Potassium (~65 mg) is a USDA estimate for a plain bun that size.
       Mom's homemade roll uses fewer ingredients; a plain roll of similar size should be close on everything except sodium, which depends on the salt she uses. Update this when the recipe is known.
@@ -344,9 +343,8 @@ items:
     default_servings: 1
     section: Carbs
     order: 58
-    # fat from Cinnaholic's table (roll with vanilla frosting): 28 g; the kinds aren't published
-    nutrients: { calories_kcal: 730, protein_g: 8, sodium_mg: 600, sugar_g: 50, added_sugar_g: 48, fiber_g: 2, potassium_mg: 150, calcium_mg: 30, magnesium_mg: 20, oxalate_mg: 25, oxalate_max_mg: 45, fat_g: 28 }
-    unknown: [saturated_fat_g, unsaturated_fat_g, trans_fat_g]
+    # fat from Cinnaholic's table (roll with vanilla frosting): 28 g; the kinds aren't published, so split evenly between saturated and unsaturated (an estimate)
+    nutrients: { calories_kcal: 730, protein_g: 8, sodium_mg: 600, sugar_g: 50, added_sugar_g: 48, fiber_g: 2, potassium_mg: 150, calcium_mg: 30, magnesium_mg: 20, oxalate_mg: 25, oxalate_max_mg: 45, fat_g: 28, saturated_fat_g: 14, unsaturated_fat_g: 14, trans_fat_g: 0 }
     notes: |-
       Cinnaholic (100% plant-based, so no dairy or eggs). Their published nutrition table has no "Old Skool" row; the closest is "Cinnamon roll w/vanilla frosting": 730 kcal, 28 g fat, 600 mg sodium, 109 g carbs, 8 g protein (cinnaholic.com/ingredients). For comparison: plain roll, no frosting, 470 kcal / 410 mg sodium / 78 g carbs / 7 g protein; a 2 oz side of frosting 260 kcal / 190 mg sodium / 31 g carbs.
       Estimates (not published): sugar ~50 g (frosting is nearly all sugar, plus the sweetened dough and cinnamon-sugar filling; scaled from similar rolls), almost all added (48 g). Fiber, potassium, calcium and magnesium are small estimates for ~100 g of white flour.
