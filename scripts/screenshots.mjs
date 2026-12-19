@@ -61,7 +61,7 @@ const tidy = () => {
   // it would reload the page mid-picture.
   const Real = window.WebSocket;
   window.WebSocket = function (url, p) {
-    if (String(url).includes('setsunaya.com')) return Object.assign(new EventTarget(), { readyState: 0, send() {}, close() {} });
+    if (new URL(String(url), location.href).hostname === 'setsunaya.com') return Object.assign(new EventTarget(), { readyState: 0, send() {}, close() {} });
     return new Real(url, p);
   };
   const go = () => {
