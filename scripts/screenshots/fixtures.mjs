@@ -27,12 +27,15 @@ const MOVE = 'sp_move';
 function checklist() {
   const items = [
     item('Water the plants', { type: 'interval', days: 7 }, { area: 'Home', done: [daysAgo(22), daysAgo(15), daysAgo(8)] }),
-    item('Call Grandma', { type: 'interval', days: 14 }, { area: 'People', done: [daysAgo(30), daysAgo(16)] }),
+    item('Call Grandma', { type: 'interval', days: 14 }, { area: 'People', done: [daysAgo(30), daysAgo(16)],
+      share: [{ email: 'leo@example.com', notes: '', history: true }] }),
     item('Test the smoke alarms', { type: 'interval', days: 90 }, { area: 'Home', done: [daysAgo(95)] }),
     item('Renew the passport', { type: 'once', due: dateIn(5), remind_days: 14 }, { area: 'Errands', created_at: daysAgo(20) }),
     item('Return the library books', { type: 'once' }, { area: 'Errands', created_at: daysAgo(2) }),
     item('Book a dentist cleaning', { type: 'once' }, { area: 'Health', status: 'waiting', waiting_on: 'the office to call back', created_at: daysAgo(6) }),
     item('Stretch', { type: 'daily' }, { done: [daysAgo(2), daysAgo(1)] }),
+    // Due the 10th and not done yet this month: waits on top in amber.
+    item('Pay the water bill', { type: 'monthly', due: 10, lead_days: 7 }, { area: 'Money', done: [daysAgo(33)] }),
     item('Pay the credit card', { type: 'monthly', due: 25, lead_days: 7 }, { area: 'Money', done: [daysAgo(21)] }),
     item('Change the fridge water filter', { type: 'interval', days: 180 }, { area: 'Home', done: [daysAgo(175)],
       notes: 'The filter model is on the inside of the fridge door.' }),

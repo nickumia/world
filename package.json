@@ -11,7 +11,8 @@
     "diagrams": "node scripts/render-mermaid.mjs",
     "nutrition": "node scripts/build-nutrition.mjs",
     "tools-css": "tailwindcss -c tailwind.tools.config.cjs -i web/tracker/tools.tailwind.css -o public/tools.css --minify",
-    "screenshots": "node scripts/screenshots.mjs"
+    "screenshots": "node scripts/screenshots.mjs",
+    "videos": "node scripts/videos.mjs"
   },
   "dependencies": {
     "astro": "7.4.11",

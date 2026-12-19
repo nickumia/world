@@ -1,0 +1,53 @@
+{
+  "title": "Checklist",
+  "url": "setsunaya.com/tools/checklist",
+  "voice": "af_heart",
+  "scenes": [
+    {
+      "card": { "type": "reminder", "text": "Water the plants", "when": "Tuesday, 9:00 AM" },
+      "say": "A reminder goes off. You swipe it away. A week later, can you say whether you actually did it?"
+    },
+    {
+      "card": { "type": "todo", "items": ["Water the plants", "Call Grandma", "Change the fridge water filter", "Water the plants", "Call Grandma"] },
+      "say": "A to-do list forgets each task the moment you tick it. So everything that comes back has to be written down again, and again."
+    },
+    {
+      "frame": "list",
+      "say": "Checklist gives a to-do list the best part of a calendar. It remembers when you last did each thing, and brings it back when it's due."
+    },
+    {
+      "frame": "add",
+      "say": "Add something that repeats. Say, change the fridge water filter, every hundred and eighty days."
+    },
+    {
+      "frame": "ticked",
+      "say": "Tick it off, and it goes quiet until it comes around again. That small \"I did this thing\" is part of the point."
+    },
+    {
+      "frame": "overdue",
+      "say": "Some things are due by a date each month. If one slips, it waits for you in calm amber."
+    },
+    {
+      "frame": "obe",
+      "say": "And when something no longer needs doing, archive it, or let it go as O. B. E.: overcome by events. It leaves your list without counting as a failure.",
+      "caption": "And when something no longer needs doing, archive it, or let it go as OBE: overcome by events. It leaves your list without counting as a failure."
+    },
+    {
+      "frame": "space",
+      "say": "Bigger efforts, like a move, get their own space."
+    },
+    {
+      "frame": "space-row",
+      "say": "On your everyday list, the whole move is just one row, so it doesn't crowd the rest."
+    },
+    {
+      "frame": "share",
+      "say": "You can share an item with someone you trust. They see when it was last done. Only you tick it off."
+    },
+    {
+      "frame": "list",
+      "say": "One glance, and you know the things you tend to forget haven't been missed. That's Checklist."
+    },
+    { "card": { "type": "end" }, "hold": 3 }
+  ]
+}

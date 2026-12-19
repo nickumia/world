@@ -1,11 +1,14 @@
 ---
 name: Guide screenshots
 
-# Retakes the tool guides' pictures (npm run screenshots, from sample data)
-# when a pull request changes the tools or the scenes, and commits any
-# picture that changed back to the pull request's branch, so the guides
-# always show the tools as they are. Run by hand, or on a pull request from a
-# fork, it only offers the pictures as a download.
+# Takes the tool guides' pictures (npm run screenshots, from sample data),
+# so the guides always show the tools as they are. The pictures never go in
+# the repo.
+#   - On a pull request that changes the tools or the scenes, it offers them
+#     as the "guide-screenshots" download on the run's page, to look over.
+#   - After the merge, on main, it takes them again and uploads them to the
+#     site's /static/img/guides/ (scripts/upload-guide-files.sh), with the
+#     same main-only deploy role as the site upload. Branches never upload.
 
 on:
   workflow_dispatch:
@@ -22,10 +25,28 @@ on:
       - scripts/dev-api.py
       - scripts/screenshots.mjs
       - scripts/screenshots/**
+      - scripts/upload-guide-files.sh
+      - .github/workflows/screenshots.yml
+  push:
+    branches: [main]
+    paths:
+      - web/tracker/**
+      - web/pages/talk.astro
+      - web/pages/checklist.html.ts
+      - web/pages/talks.html.ts
+      - web/data/tools.ts
+      - tailwind.tools.config.cjs
+      - infra/lifegrowth/lambda_function.py
+      - infra/email-query/email_query.py
+      - scripts/dev-api.py
+      - scripts/screenshots.mjs
+      - scripts/screenshots/**
+      - scripts/upload-guide-files.sh
       - .github/workflows/screenshots.yml
 
 permissions:
-  contents: write   # to commit the refreshed pictures to the PR branch
+  contents: read
+  id-token: write   # GitHub's OIDC token, exchanged for the deploy role on main
 
 concurrency:
   group: screenshots-${{ github.head_ref || github.ref }}
@@ -34,14 +55,10 @@ concurrency:
 jobs:
   screenshots:
     name: Retake guide screenshots
-    # Its own picture commits don't start it again.
-    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: checkout
         uses: actions/checkout@v7
-        with:
-          ref: ${{ github.head_ref || github.ref }}
 
       - name: setup node
         uses: actions/setup-node@v7
@@ -79,20 +96,21 @@ jobs:
         run: npm run screenshots
 
       - name: keep a copy
+        if: github.event_name != 'push'
         uses: actions/upload-artifact@v7
         with:
           name: guide-screenshots
-          path: public/static/img/guides/
+          path: build/screenshots/guides/
 
-      - name: commit changed pictures
-        if: github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          git add public/static/img/guides
-          if git diff --cached --quiet; then
-            echo "The pictures are up to date."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore(guides): retake the guide screenshots" -m "Refs #234"
-          git push
+      # Only main may upload, with the same role as the site upload.
+      - name: Configure AWS credentials
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/setsuna-site-deploy
+          role-session-name: guide-screenshots-${{ github.run_id }}
+          aws-region: us-east-1
+
+      - name: Upload
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: ./scripts/upload-guide-files.sh

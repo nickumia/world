@@ -137,11 +137,30 @@ starts the local preview with made-up sample data
 (`scripts/screenshots/fixtures.mjs`), opens each scene in
 `scripts/screenshots/scenes.mjs` in a headless browser with its clock
 pinned to the sample data's date, and saves the pictures to
-`public/static/img/guides/<tool>/<name>.png`; `npm run screenshots --
-checklist` takes one tool's. On a pull request that changes the tools or
-the scenes, GitHub runs it too (`.github/workflows/screenshots.yml`) and
-commits any picture that changed to that branch. To add a picture, add a
-scene and link the file from the guide.
+`build/screenshots/guides/<tool>/<name>.png`; `npm run screenshots --
+checklist` takes one tool's. The pictures never go in the repo. On a pull
+request that changes the tools or the scenes, GitHub takes them
+(`.github/workflows/screenshots.yml`) and offers them as the
+"guide-screenshots" download on the run's page; after the merge, main takes
+them again and uploads them to the site's `/static/img/guides/`
+(`scripts/upload-guide-files.sh`). Running the site locally shows no guide
+pictures. To add a picture, add a scene and link
+`/static/img/guides/<tool>/<name>.png` from the guide.
+
+Each guide can open with a short narrated video, built the same way:
+`npm run videos -- checklist` takes 1920x1080 stills from the sample data
+(`videoFrames` in `scripts/screenshots/scenes.mjs`), draws the simple
+cards, has Kokoro (a free, open-source voice) read each scene's line from
+`scripts/videos/<tool>.json`, and joins them into
+`build/video/guides/<tool>.mp4` with captions (`.vtt`) and a poster.
+It needs ffmpeg, espeak-ng and `pip install -r scripts/videos/requirements.txt`,
+so GitHub usually does it (`.github/workflows/videos.yml`). The videos never
+go in the repo. On a pull request that changes a video, its scenes or a tool
+page, GitHub builds them to watch (the "guide-videos" download on the run's
+page), with a short sample of each voice. After the merge, main builds them
+again and uploads them to the site's `/static/video/guides/`
+(`scripts/upload-guide-files.sh`). Running the site locally shows no video. To
+change the voice, set `voice` in the tool's JSON.
 
 ## Life hacks
 

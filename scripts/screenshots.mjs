@@ -4,7 +4,8 @@
 // (scripts/dev-api.py and astro dev, on their own ports, with a throwaway data
 // folder filled from scripts/screenshots/fixtures.mjs), opens each scene in
 // scripts/screenshots/scenes.mjs in a headless browser, and saves the
-// pictures under public/static/img/guides/. The browser's clock is pinned to
+// pictures under build/screenshots/guides/ (on main, GitHub uploads them to
+// the site's /static/img/guides/; they stay out of the repo). The browser's clock is pinned to
 // the sample data's date, so nothing changes between runs unless the pages
 // do. The pages load as https://setsunaya.com (answered from the local
 // servers, never the real site), so links and QR codes read as they will for
@@ -14,6 +15,10 @@
 //
 //   npm run screenshots                  every scene
 //   npm run screenshots -- checklist     one tool's scenes
+//   node scripts/screenshots.mjs --frames checklist
+//                                        the stills for that tool's guide video
+//                                        (videoFrames in scenes.mjs), into
+//                                        build/video/frames/ for scripts/videos.mjs
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,19 +26,22 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer';
 import { NOW, writeFixtures } from './screenshots/fixtures.mjs';
-import { scenes } from './screenshots/scenes.mjs';
+import { scenes, videoFrames } from './screenshots/scenes.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const API_PORT = 5055, SITE_PORT = 4399;
 const LOCAL_SITE = `http://localhost:${SITE_PORT}`, LOCAL_API = `http://localhost:${API_PORT}`;
 const SITE = 'https://setsunaya.com', API = SITE + '/__api';
-const OUT = join(ROOT, 'public/static/img/guides');
+const args = process.argv.slice(2);
+const FRAMES = args.includes('--frames');
+const OUT = join(ROOT, FRAMES ? 'build/video/frames' : 'build/screenshots/guides');
 const SIZES = {
+  video: { width: 960, height: 540, deviceScaleFactor: 2 },
   desktop: { width: 1280, height: 860, deviceScaleFactor: 1 },
   phone: { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
 };
-const only = process.argv.slice(2);
-const wanted = scenes.filter((s) => !only.length || only.includes(s.tool) || only.includes(`${s.tool}/${s.name}`));
+const only = args.filter((a) => a !== '--frames');
+const wanted = (FRAMES ? videoFrames : scenes).filter((s) => !only.length || only.includes(s.tool) || only.includes(`${s.tool}/${s.name}`));
 if (!wanted.length) { console.error(`No scenes match ${only.join(' ')}`); process.exit(1); }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -166,7 +174,7 @@ try {
     const shot = await target.screenshot({ type: 'png', ...(s.fullPage && !s.clip ? { fullPage: true } : {}) });
     const old = existsSync(file) ? readFileSync(file) : null;
     if (!old || !old.equals(shot)) writeFileSync(file, shot);
-    console.log(`${old && old.equals(shot) ? 'same   ' : 'updated'} ${s.tool}/${s.name}.png  ${s.note}`);
+    console.log(`${old && old.equals(shot) ? 'same   ' : 'updated'} ${s.tool}/${s.name}.png${s.note ? '  ' + s.note : ''}`);
     await page.close();
   }
 } finally {
