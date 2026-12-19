@@ -55,6 +55,24 @@ jobs:
       - name: install
         run: npm ci
 
+      # The pictures should look like a phone or laptop, not a server: Inter
+      # stands in for the system font (San Francisco, Roboto, Segoe), where
+      # the runner's default would be DejaVu Sans, which is much wider.
+      - name: fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-inter
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <alias><family>sans-serif</family><prefer><family>Inter</family></prefer></alias>
+            <alias><family>system-ui</family><prefer><family>Inter</family></prefer></alias>
+          </fontconfig>
+          XML
+          fc-match sans-serif
+
       - name: take screenshots
         run: npm run screenshots
 
