@@ -207,3 +207,34 @@ class PurgeTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class AddMemberTest(unittest.TestCase):
+    """Free access by hand never drops tools someone pays for (infra/billing)."""
+
+    class Table:
+        def __init__(self, item=None):
+            self.item, self.update = item, None
+
+        def get_item(self, Key):
+            return {'Item': self.item} if self.item else {}
+
+        def update_item(self, **kw):
+            self.update = kw
+
+    def add(self, table, tools):
+        with redirect_stdout(io.StringIO()) as out:
+            got = mu.add_member(table, 'sam@example.com', 'Sam', tools)
+        return got, out.getvalue()
+
+    def test_new_free_invite(self):
+        table = self.Table()
+        got, _ = self.add(table, ['nutrition'])
+        self.assertEqual(got, ['nutrition'])
+        self.assertEqual(table.update['ExpressionAttributeValues'][':t'], ['nutrition'])
+
+    def test_paid_tools_are_kept(self):
+        table = self.Table({'email': 'sam@example.com', 'tools': ['checklist'], 'billed': {'checklist'}})
+        got, out = self.add(table, ['nutrition'])
+        self.assertEqual(got, ['nutrition', 'checklist'])
+        self.assertIn('keeping paid tool(s): checklist', out)

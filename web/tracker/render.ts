@@ -6,8 +6,8 @@
 //   /tools.css        the Tailwind build for these pages (see toolsCss)
 //   {{API_ENDPOINT}}  API Gateway URL, from the API_ENDPOINT env var
 //                     (GitHub secret in CI; local default otherwise)
-//   footer            a privacy link (/privacy#tools: what's stored, who
-//                     sees it, how long it's kept), before </body>
+//   footer            the site footer (same columns as Base.astro), with
+//                     the privacy link (/privacy#tools), before </body>
 //   sign-in           a Google sign-in bar under the navbar, plus
 //                     window.authFetch(), which waits for sign-in and sends
 //                     the Google ID token as a Bearer token. The client ID
@@ -18,6 +18,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withContentSecurityPolicy } from './csp';
+import { site, commons, personal } from '../data/site';
 
 const ICONS = [
   { name: 'Home', link: '/index', d: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z' },
@@ -40,10 +41,37 @@ function navbar() {
   );
 }
 
+// "Manage my plan": shown only to someone who pays for a plan, and opens
+// /manage for it (drop or swap a tool; Stripe's page for the rest). The
+// billing API's /my-plan finds it from their sign-in, so no email is needed.
+const planLink = `<a id="auth-plan" href="/manage" class="hidden underline text-gray-600 hover:text-gray-900">Manage my plan</a>`;
+const planScript = (billing: string) => `<script>
+(() => {
+  const BILLING = ${JSON.stringify(billing)};
+  let asked = false;
+  async function show() {
+    const link = document.getElementById('auth-plan');
+    if (!link || asked) return;
+    if (window.trackerEmail && !window.trackerEmail()) return;   // wait for sign-in
+    asked = true;
+    try {
+      const res = await window.authFetch(BILLING + '/my-plan');
+      const data = res.ok ? await res.json() : {};
+      if (data.url) { link.href = data.url; link.classList.remove('hidden'); }
+      else if (!res.ok) asked = false;   // try again on the next sign-in
+    } catch { asked = false; }
+  }
+  window.addEventListener('load', show);
+  window.addEventListener('tracker-signin', show);
+})();
+</script>`;
+
 const authBar = (title: string, blurb = '') =>
   `<div id="auth-bar" class="flex flex-wrap items-center justify-end gap-3 px-6 py-2 text-sm text-gray-700 bg-white border-b">` +
   `<span id="auth-status">Sign in with Google to use the tracker.</span>` +
   `<div id="auth-button"></div>` +
+  `<a id="auth-request" href="/request" class="hidden underline text-gray-600 hover:text-gray-900">Request access</a>` +
+  planLink +
   `<button id="auth-signout" type="button" class="hidden underline text-gray-600 hover:text-gray-900">Sign out</button>` +
   `</div>` +
   // Shown instead of the page content until signed in (see html.signed-out).
@@ -52,12 +80,116 @@ const authBar = (title: string, blurb = '') =>
   (blurb ? `<p class="max-w-md text-gray-800">${blurb}</p>` : '') +
   `<p id="auth-gate-msg">This is a private tool. Sign in with Google to continue.</p>` +
   `<div id="auth-gate-button"></div>` +
+  `<p class="text-sm">No access yet? <a href="/request" class="underline">Request it here</a>.</p>` +
   `<p class="text-xs text-gray-500">What's stored, who can see it and how long it's kept: <a href="/privacy#tools" class="underline">privacy policy</a>.</p>` +
   `</div>`;
 
-const toolFooter =
-  `<footer class="px-6 py-6 text-center text-xs text-gray-500">` +
-  `Your data here is private to you · <a href="/privacy#tools" class="underline hover:text-gray-700">Privacy policy</a></footer>`;
+// The site footer, the same columns as Base.astro's (from the same data, so
+// they stay in step), in Tailwind since these pages don't load global.css.
+// Colours are global.css's: --shade/--shade-strong, --shade-line, --primary.
+// It shows signed in or out, so the rest of the site is one click away.
+const fa = 'hover:text-[#8a6500] hover:underline';
+const footerCol = (head: { name: string; link: string }, blurb: string, items: { name: string; link: string }[]) =>
+  `<div><h2 class="mb-1 text-xs font-bold uppercase tracking-[0.12em] text-[#212529]"><a href="${head.link}" class="${fa}">${head.name}</a></h2>` +
+  `<p class="mb-3 text-sm">${blurb}</p><ul>` +
+  items.map((i) => `<li class="mb-1.5"><a href="${i.link}" class="${fa}">${i.name}</a></li>`).join('') +
+  `</ul></div>`;
+
+function toolFooter() {
+  const year = new Date().getFullYear();
+  return (
+    `<footer class="mt-16 px-4 pt-11 pb-7 border-t border-[rgba(138,101,0,0.18)] bg-gradient-to-b from-[#f1e7d2] to-[#f8f2e5] text-[0.95rem] text-black/60">` +
+    `<div class="grid gap-7 max-w-[1200px] mx-auto md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-2">` +
+    `<div><p class="mb-1 text-xl font-bold"><a href="/" class="text-[#8a6500] hover:underline">${site.name}</a></p>` +
+    `<p class="mb-1.5">${site.tagline}</p>` +
+    (site.contactEmail
+      ? `<p>Say hello: <a href="mailto:${site.contactEmail}" class="font-semibold text-[#8a6500] hover:underline">${site.contactEmail}</a></p>`
+      : '') +
+    `</div>` +
+    footerCol(commons, 'The research, shared freely.', commons.pages.filter((p) => p.link !== commons.link)) +
+    footerCol(personal, 'nickumia’s own writing and travel.', [
+      ...personal.pages.filter((p) => p.link !== personal.link),
+      { name: 'YouTube', link: 'https://www.youtube.com/@nickumia' },
+    ]) +
+    footerCol({ name: 'Tools', link: '/tools' }, 'Small tools for everyday life, private to you.', [
+      { name: 'See the tools', link: '/tools' },
+      { name: 'Request access', link: '/request' },
+    ]) +
+    `</div>` +
+    `<div class="flex flex-wrap justify-between gap-x-4 gap-y-1.5 max-w-[1200px] mx-auto mt-7 pt-4 px-2 border-t border-[rgba(138,101,0,0.18)] text-sm">` +
+    `<p>© ${year} nickumia. Your data in these tools is private to you.</p>` +
+    `<p class="flex flex-wrap gap-x-3.5 gap-y-1"><a href="/privacy#tools" class="${fa}">Privacy</a>` +
+    `<a href="https://github.com/nickumia/world" class="${fa}">Source on GitHub</a></p>` +
+    `</div></footer>`
+  );
+}
+
+// Shown in place of the tool when the API says this account can't use it
+// (a 403 with no_access). The API refuses it either way; this only stops the
+// page offering forms that can't save. Works the same in the local preview.
+// ownerOnly pages (/requests) can't be requested, so they point to /tools.
+const noAccessPanel = (title: string, ownerOnly: boolean) =>
+  `<div id="no-access" class="flex flex-col items-center gap-4 px-6 py-24 text-center text-gray-700">` +
+  `<h1 class="text-2xl font-semibold text-gray-900">${title}</h1>` +
+  (ownerOnly
+    ? `<p class="max-w-md">This page is only for the site's owner.</p>` +
+      `<a href="/tools" class="px-4 py-2 rounded-lg text-white font-medium" style="background:#8a6500">See the tools</a>`
+    : `<p class="max-w-md">This account doesn't have access to ${title} yet.</p>` +
+      `<a href="/request" class="px-4 py-2 rounded-lg text-white font-medium" style="background:#8a6500">Request access</a>` +
+      // Shown only when the API says a download is possible (access ended,
+      // data kept): what they saved here stays theirs to take.
+      `<p id="no-access-export" hidden class="max-w-md text-sm text-gray-600">Used ${title} before? Your data is kept. ` +
+      `<button type="button" class="underline hover:text-gray-900" data-file="${title.toLowerCase()}">Download what you saved</button>` +
+      `<span class="block mt-1" role="status"></span></p>`) +
+  `</div>`;
+// The tool stays hidden (tool-checking) until the API's first answer says
+// this account may use it, so someone without access never sees the forms.
+// A cap of 10 s shows it anyway if the API never answers, so the page can
+// say why.
+const noAccessScript = `<style>
+  html:not(.no-access) #no-access { display: none; }
+  html.no-access body > .container, html.tool-checking body > .container { display: none; }
+</style>
+<script>
+(() => {
+  const root = document.documentElement;
+  root.classList.add('tool-checking');
+  const done = () => root.classList.remove('tool-checking');
+  setTimeout(done, 10000);
+  window.toolNoAccess = async (res) => {
+    if (res.status === 403) {
+      const body = await res.clone().json().catch(() => ({}));
+      if (body.no_access) root.classList.add('no-access');
+      if (body.can_export) offerExport(res.url);
+    }
+    done();
+  };
+  function offerExport(apiUrl) {
+    const box = document.getElementById('no-access-export');
+    if (!box || !box.hidden) return;
+    const btn = box.querySelector('button'), say = box.querySelector('[role=status]');
+    const url = new URL(apiUrl);
+    url.search = '?export=1';
+    box.hidden = false;
+    btn.addEventListener('click', async () => {
+      say.textContent = 'One moment…';
+      try {
+        const res = await window.authFetch(url.toString());
+        const data = await res.json();
+        if (!res.ok) { say.textContent = data.error || 'Could not download it.'; return; }
+        const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+        const a = Object.assign(document.createElement('a'),
+          { href: URL.createObjectURL(blob), download: btn.dataset.file + '-' + new Date().toISOString().slice(0, 10) + '.json' });
+        a.click();
+        URL.revokeObjectURL(a.href);
+        say.textContent = '';
+      } catch {
+        say.textContent = 'Could not reach the server. Try again in a moment.';
+      }
+    });
+  }
+})();
+</script>`;
 
 // Kept dependency-free: Google Identity Services gives us an ID token (a JWT,
 // valid ~1h) which the lambda verifies. sessionStorage keeps it across the
@@ -156,8 +288,12 @@ function authScript(clientId: string) {
       const body = await res.clone().json().catch(() => ({}));
       if (body.signed_out) endSession(body.error || 'You were signed out.');
       else if (res.status === 401) { save(null); render('Your sign-in expired. Sign in again, then retry.'); }
-      else render('That Google account is not allowed to use this tool.');
+      else {
+        render('That Google account does not have access to this tool yet.');
+        $('auth-request')?.classList.remove('hidden');
+      }
     }
+    await window.toolNoAccess(res);
     return res;
   };
 
@@ -179,9 +315,9 @@ function authScript(clientId: string) {
 // against scripts/dev-api.py. Needs both `astro dev` and DEV_NO_AUTH=1, so a
 // production build can never include it.
 const devBar =
-  `<div id="auth-bar" class="px-6 py-2 text-sm text-amber-900 bg-amber-50 border-b">` +
-  `Local preview: sign-in skipped, data in .dev-data/</div>`;
-const devScript = `<script>window.authFetch = (url, opts) => fetch(url, opts);</script>`;
+  `<div id="auth-bar" class="flex flex-wrap items-center justify-between gap-3 px-6 py-2 text-sm text-amber-900 bg-amber-50 border-b">` +
+  `<span>Local preview: sign-in skipped, data in .dev-data/</span>` + planLink + `</div>`;
+const devScript = `<script>window.authFetch = async (url, opts) => { const res = await fetch(url, opts); await window.toolNoAccess(res); return res; };</script>`;
 
 // blurb: optional one-line description on the sign-in screen (plain text).
 // Tailwind for the tool pages is built at deploy time (npm run tools-css ->
@@ -200,16 +336,19 @@ function toolsCss(): string {
 
 // otherApis: endpoints a page calls besides API_ENDPOINT (talks.html.ts
 // passes the email-query API), for the page's content security policy.
-export function renderTool(raw: string, title: string, blurb = '', otherApis: string[] = []): Response {
+// ownerOnly: a page only the owner can use (no "Request access" offered).
+export function renderTool(raw: string, title: string, blurb = '', otherApis: string[] = [], ownerOnly = false): Response {
   const endpoint = process.env.API_ENDPOINT || 'http://localhost:5000/tracker';
   const clientId = process.env.GOOGLE_CLIENT_ID || '';
   const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
+  const billing = process.env.BILLING_ENDPOINT || '';
   const html = raw
-    .replace('<!--NAVBAR-->', navbar() + (dev ? devBar : authBar(title, blurb)))
-    .replace('</head>', (dev ? devScript : authScript(clientId)) + '\n' + toolsCss() + '\n</head>')
-    .replace('</body>', toolFooter + '\n</body>')
+    .replace('<!--NAVBAR-->', navbar() + (dev ? devBar : authBar(title, blurb)) + noAccessPanel(title, ownerOnly))
+    .replace('</head>', noAccessScript + '\n' + (dev ? devScript : authScript(clientId)) + '\n' + (billing ? planScript(billing) + '\n' : '') + toolsCss() + '\n</head>')
+    .replace('</body>', toolFooter() + '\n</body>')
     .replaceAll('{{API_ENDPOINT}}', endpoint);
-  return new Response(withContentSecurityPolicy(html, [endpoint, ...otherApis]), {
+  const apis = [...new Set([endpoint, ...otherApis, ...(billing ? [billing] : [])])];
+  return new Response(withContentSecurityPolicy(html, apis), {
     headers: { 'Content-Type': 'text/html; charset=utf-8' },
   });
 }

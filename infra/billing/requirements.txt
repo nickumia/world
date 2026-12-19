@@ -1,0 +1,5 @@
+# The billing lambda's own packages, shipped as a Lambda layer (build_layer.sh;
+# boto3 comes with the runtime). Pinned: only a change here publishes a new layer.
+stripe==17.2.0
+pyjwt[crypto]==2.15.1
+cryptography==51.0.1

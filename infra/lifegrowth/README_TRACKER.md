@@ -298,10 +298,13 @@ effect for an owner who hasn't opened the checklist yet. It refuses to
 replace a list that already has items.
 
 **Sharing (view-only).** In the editor, "Share with" takes an email. The
-lambda checks it against who may use the checklist (the invite list, never
-sent to the page); an email that doesn't use it isn't shared and comes back
-in `share_skipped` so the page can say so. People you've shared with are
-kept in your own file as `contacts` (newest first, up to 30) and offered as
+item keeps every email typed, and the answer is the same whether or not it
+uses the checklist, so sharing can't show who's a member; only emails on the
+invite list (never sent to the page) get a copy. A recipient sees nothing of a
+new sharer's items, only their name and how many, until they choose "Show
+them" (or "No thanks"): the `share_from` action keeps that choice in their own
+file. People you've shared with are
+kept in your own file as `contacts` (newest first, up to 30, emails only) and offered as
 "Shared with before"; `forget_contact` removes one. Ticking a person sends them the item's name and
 whether it's open (its recurrence and last check-off); its notes and full
 check-off history go along only if ticked as well. They see it under
@@ -312,7 +315,7 @@ un-sharing. Archived items drop out, except a done or OBE one-off, which
 stays visible for 7 days. How to add someone and share with them:
 [PEOPLE.md](PEOPLE.md).
 
-POST actions: `save_item`, `done`, `undo_done`, `obe`, `archive`, `delete_item`,
+POST actions: `save_item`, `share_from`, `done`, `undo_done`, `obe`, `archive`, `delete_item`,
 `save_space`, `archive_space`, `delete_space`, `import_items`, `forget_contact`.
 `GET /checklist?export=1` returns your own file as it's stored (the
 "Download my checklist" button), without shared copies or people.

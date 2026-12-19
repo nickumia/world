@@ -36,6 +36,7 @@ locals {
   # sign-in check gives when Google's keys can't be fetched, hence 3, not 1.
   error_alarms = {
     "tools-lambda-errors" = {
+      name        = "Setsuna tools: server crashed"
       description = "The tools lambda (checklist, nutrition, energy) crashed or timed out"
       namespace   = "AWS/Lambda"
       metric      = "Errors"
@@ -43,6 +44,7 @@ locals {
       threshold   = 1
     }
     "tools-api-5xx" = {
+      name        = "Setsuna tools: server errors"
       description = "The tools API answered with server errors (5xx)"
       namespace   = "AWS/ApiGateway"
       metric      = "5XXError"
@@ -50,6 +52,7 @@ locals {
       threshold   = 3
     }
     "talks-lambda-errors" = {
+      name        = "Setsuna talks: server crashed"
       description = "The talks lambda (sign-up form, /talks) crashed or timed out"
       namespace   = "AWS/Lambda"
       metric      = "Errors"
@@ -57,6 +60,7 @@ locals {
       threshold   = 1
     }
     "talks-api-5xx" = {
+      name        = "Setsuna talks: server errors"
       description = "The talks API answered with server errors (5xx)"
       namespace   = "AWS/ApiGateway"
       metric      = "5xx"
@@ -69,7 +73,8 @@ locals {
 resource "aws_cloudwatch_metric_alarm" "errors" {
   for_each = local.error_alarms
 
-  alarm_name          = "setsuna-${each.key}"
+  # The name is the email's subject line, so it says what broke in words.
+  alarm_name          = each.value.name
   alarm_description   = each.value.description
   namespace           = each.value.namespace
   metric_name         = each.value.metric

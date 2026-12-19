@@ -1,0 +1,224 @@
+---
+// Change the tools on a plan: setsunaya.com/manage?r=<request>&k=<signature>.
+// The welcome email links here (#232). Opened with no link (from /request,
+// /tools or a bookmark), it asks for Google sign-in and looks up the
+// person's own link with /my-plan; in the local preview (DEV_NO_AUTH) it
+// skips Google and uses the preview's account. It lists every plan the person pays
+// for and lets them drop a tool (open until the plan renews, then billed for
+// what's left, no refund), undo that, or swap a tool for another one the
+// owner approved (same price, nothing charged). Cancelling a whole plan,
+// receipts and the card are in Stripe's portal. API: infra/billing (/plan).
+import Base from '../layouts/Base.astro';
+
+const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
+const clientId = process.env.GOOGLE_CLIENT_ID || '';
+const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
+---
+<Base title="Your tools" comments={false}>
+  <meta slot="head" name="robots" content="noindex" />
+  <main class="container manage ui">
+    <p class="manage-kicker">Setsuna tools</p>
+    <h1>Your tools</h1>
+    <p id="manage-state" class="manage-state-line" hidden></p>
+    <div id="manage-signin" class="manage-signin" hidden>
+      <p>Sign in with the Google account you use for the tools to see your plan.</p>
+      <div id="manage-google"></div>
+      <button id="manage-dev" type="button" hidden>Continue as the preview account</button>
+    </div>
+    <div id="manage-plans"></div>
+    <p class="manage-fine">Dropping a tool keeps it open until your plan renews, then your plan costs less. Nothing is refunded. Your data stays either way, and you can still download it after a tool closes. <span id="manage-portal"></span></p>
+    <p id="manage-msg" class="manage-msg-line" role="status" aria-live="polite"></p>
+  </main>
+</Base>
+
+<style is:global>
+  .manage [hidden] { display: none !important; }
+  .manage { max-width: 40rem; padding: 2.5rem 1rem 3rem; }
+  .manage-kicker { color: var(--text-secondary); text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; margin: 0; }
+  .manage h1 { margin: .25rem 0 1rem; }
+  .manage-fine { margin-top: 1.5rem; font-size: .85rem; color: var(--text-secondary); }
+  .manage-msg-line, .manage-state-line { margin-top: 1rem; font-weight: 600; }
+  .manage-signin { margin: 1rem 0 1.5rem; }
+  .manage-signin p { margin: 0 0 .75rem; }
+  #manage-dev { font: inherit; padding: .45rem .9rem; border: 1px solid var(--divider); border-radius: .45rem; background: #fff; cursor: pointer; }
+  .manage-msg-line[data-kind="ok"] { color: #2f7a3e; }
+  .manage-msg-line[data-kind="error"] { color: #a33a2a; }
+  .manage-plan { margin-top: 1.25rem; padding: 1rem; border: 1px solid var(--divider); border-radius: .75rem; background: #fff; }
+  .manage-plan h2 { font-size: 1.05rem; margin: 0 0 .25rem; }
+  .manage-plan .manage-sub { color: var(--text-secondary); margin: 0 0 .75rem; }
+  .manage-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .6rem 0; border-top: 1px solid var(--divider); }
+  .manage-row:first-of-type { border-top: 0; }
+  .manage-name { font-weight: 600; flex: 1 1 8rem; }
+  .manage-note { font-size: .85rem; color: var(--text-secondary); flex-basis: 100%; }
+  .manage-row button, .manage-row select { font: inherit; font-size: .9rem; padding: .35rem .75rem; border: 1px solid var(--divider); border-radius: .45rem; background: #fff; cursor: pointer; }
+  .manage-row button:hover:not(:disabled) { border-color: var(--primary); }
+  .manage-row button:disabled { opacity: .5; cursor: default; }
+  .manage-add { font-size: .9rem; padding: .35rem .75rem; border-radius: .45rem; background: var(--primary); color: #fff; text-decoration: none; }
+  .manage-add:hover { opacity: .9; }
+</style>
+
+<script is:inline define:vars={{ endpoint, clientId, dev }}>
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    const q = new URLSearchParams(location.search);
+    const r = q.get('r') || '', k = q.get('k') || '';
+    const msg = $('manage-msg'), box = $('manage-plans');
+    const say = (text, kind) => { msg.textContent = text; msg.dataset.kind = kind || ''; };
+    const money = (c) => (c % 100 === 0 ? `$${c / 100}` : `$${(c / 100).toFixed(2)}`);
+    const day = (t) => new Date(t * 1000).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+
+    function show(view) {
+      box.replaceChildren();
+      if (view.portal) {
+        const a = el('a', '', 'Stripe’s page');
+        a.href = view.portal;
+        $('manage-portal').replaceChildren('To cancel a whole plan, see receipts or change your card, use ', a, '.');
+      }
+      if (!view.plans.length) {
+        const s = $('manage-state');
+        s.textContent = 'You don’t pay for any tools right now.';
+        s.hidden = false;
+        return;
+      }
+      for (const p of view.plans) {
+        const card = el('section', 'manage-plan');
+        card.append(el('h2', '', p.plan === 'year' ? 'Yearly plan' : 'Monthly plan'));
+        const when = p.renews_at ? day(p.renews_at) : 'its next renewal';
+        card.append(el('p', 'manage-sub', p.cancelling
+          ? `Ends on ${when}. To keep it, use Stripe’s page below.`
+          : `Renews on ${when} at ${money(p.cents)} a ${p.plan}.`));
+        const many = p.tools.length > 1 && !p.cancelling;
+        for (const t of p.tools) {
+          const row = el('div', 'manage-row');
+          row.append(el('span', 'manage-name', t.name));
+          if (many) row.append(button('Drop', () => act({ action: 'drop', plan: p.id, tool: t.id },
+            `Drop ${t.name}? It stays open until ${when}.`)));
+          if (view.swaps.length && !p.cancelling) {
+            const pick = el('select');
+            pick.setAttribute('aria-label', `Swap ${t.name} for`);
+            pick.append(new Option('Swap for…', ''), ...view.swaps.map((s) => new Option(s.name, s.id)));
+            pick.addEventListener('change', () => {
+              const to = view.swaps.find((s) => s.id === pick.value);
+              if (to) act({ action: 'swap', plan: p.id, tool: t.id, to: to.id },
+                `Swap ${t.name} for ${to.name}? ${t.name} closes now and ${to.name} opens, at no cost.`);
+              pick.value = '';
+            });
+            row.append(pick);
+          }
+          card.append(row);
+        }
+        for (const t of p.dropping) {
+          const row = el('div', 'manage-row');
+          row.append(el('span', 'manage-name', t.name));
+          if (!p.cancelling) row.append(button('Keep it', () => act({ action: 'undo', plan: p.id, tool: t.id })));
+          row.append(el('span', 'manage-note', `Dropped: open until ${when}.`));
+          card.append(row);
+        }
+        if (p.tools.length === 1 && !p.cancelling) {
+          card.append(el('p', 'manage-note', 'This is the only tool on the plan. To stop it, cancel the plan on Stripe’s page.'));
+        }
+        box.append(card);
+      }
+      // Tools they were approved for but don't have yet: added through
+      // /join, which shows what the plan will cost and asks before charging.
+      const more = el('section', 'manage-plan');
+      more.append(el('h2', '', 'Add a tool'));
+      if (view.adds && view.adds.length) {
+        more.append(el('p', 'manage-sub', 'You’ll see the new price before anything is charged.'));
+        for (const t of view.adds) {
+          const row = el('div', 'manage-row');
+          row.append(el('span', 'manage-name', t.name));
+          const a = el('a', 'manage-add', 'Add to my plan');
+          a.href = t.url;
+          row.append(a);
+          more.append(row);
+        }
+      } else {
+        const a = el('a', '', 'ask for an invite');
+        a.href = '/request';
+        const p = el('p', 'manage-sub');
+        p.append('Want another tool? You can ', a, '.');
+        more.append(p);
+      }
+      box.append(more);
+    }
+
+    function button(label, onClick) {
+      const b = el('button', '', label);
+      b.type = 'button';
+      b.addEventListener('click', onClick);
+      return b;
+    }
+
+    async function call(body) {
+      const res = await fetch(endpoint + '/plan' + (body ? '' : `?r=${encodeURIComponent(r)}&k=${encodeURIComponent(k)}`),
+        body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, r, k }) } : {});
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Something went wrong, try again.');
+      return data;
+    }
+
+    async function act(body, question) {
+      if (question && !confirm(question)) return;
+      box.querySelectorAll('button, select').forEach((x) => { x.disabled = true; });
+      say('One moment…');
+      try {
+        show(await call(body));
+        say('Done.', 'ok');
+      } catch (e) {
+        say(e.message, 'error');
+        load();
+      }
+    }
+
+    async function load() {
+      try {
+        show(await call());
+      } catch (e) {
+        say(e.message || 'Could not reach the server. Try again in a moment.', 'error');
+      }
+    }
+
+    // No link: sign in and ask the server for this account's own link.
+    async function findPlan(token) {
+      say('One moment…');
+      try {
+        const res = await fetch(endpoint + '/my-plan', token ? { headers: { Authorization: 'Bearer ' + token } } : {});
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { say(data.error || 'Something went wrong, try again.', 'error'); return; }
+        if (data.url) { location.replace(data.url); return; }
+        say('');
+        const s = $('manage-state');
+        s.textContent = 'This Google account doesn’t pay for any tools, so there’s no plan to change. If you were given access for free, there’s nothing to do here.';
+        s.hidden = false;
+      } catch {
+        say('Could not reach the server. Try again in a moment.', 'error');
+      }
+    }
+
+    function signIn() {
+      $('manage-signin').hidden = false;
+      if (dev) {
+        const b = $('manage-dev');
+        b.hidden = false;
+        b.addEventListener('click', () => findPlan(''));
+        return;
+      }
+      if (!clientId) { say('Sign-in isn’t set up yet. Use the link from your welcome email.', 'error'); return; }
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client';
+      s.async = true;
+      s.onload = () => {
+        google.accounts.id.initialize({ client_id: clientId, callback: (c) => findPlan(c.credential), use_fedcm_for_prompt: true });
+        google.accounts.id.renderButton($('manage-google'), { theme: 'outline', size: 'large', text: 'signin_with' });
+      };
+      s.onerror = () => say('Google sign-in didn’t load. Check your connection and try again.', 'error');
+      document.head.append(s);
+    }
+
+    if (r && k) load();
+    else if (r || k) say('That link doesn’t work. Use the whole link from your welcome email.', 'error');
+    else signIn();
+  })();
+</script>

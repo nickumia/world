@@ -210,6 +210,8 @@
         <div id="list"></div>
         <p id="empty" class="hidden text-center text-stone-500 py-10"></p>
 
+        <section id="share-asks" class="hidden mt-8"></section>
+
         <section id="shared-wrap" class="hidden mt-8">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-1">Shared with you</h2>
             <p class="text-xs text-stone-400 mb-2">To keep you in the loop. Only the person who shared them can check them off.</p>
@@ -289,6 +291,7 @@
                 <button type="button" id="f-link-add" class="text-xs text-stone-500 hover:text-stone-800">+ Add a link</button></div>
             <div id="f-share-wrap" class="field">
                 <label for="f-share-email">Share with <span class="font-normal text-stone-500">(they can see it, not change it)</span></label>
+                <p class="text-xs text-stone-500 mb-1">They see it if that email uses the checklist and they say yes to seeing what you share.</p>
                 <div id="f-share" class="space-y-2"></div>
                 <div class="flex gap-2 mt-1">
                     <input id="f-share-email" type="email" autocomplete="off" placeholder="Their email" class="flex-1 min-w-0">
@@ -358,7 +361,7 @@
         const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-        let items = [], contacts = [], sharedWithMe = [], spaces = [];
+        let items = [], contacts = [], sharedWithMe = [], spaces = [], shareAsks = [], shareBlocked = [];
         // Spaces: the same list, narrowed. curSpace null = the main checklist
         // (items with no space); an id = only that space's items. Everything
         // below (rows, Later, by area, archived, history) works on `scope`.
@@ -523,6 +526,8 @@
             items = data.items || [];
             spaces = data.spaces || [];
             contacts = data.contacts || [];
+            shareAsks = data.share_requests || [];
+            shareBlocked = data.share_blocked || [];
             if (curSpace && !spaceOf(curSpace)) curSpace = null;
             // View-only copies; without the history they carry just the last check-off.
             sharedWithMe = (data.shared_with_me || []).map((f) => ({ ...f, items: f.items.map((it) =>
@@ -730,6 +735,14 @@
             $('empty').classList.toggle('hidden', !!shown.length || !main.length);
             $('empty').textContent = 'Nothing matches these filters.';
 
+            // Someone new shared with you: nothing of theirs shows until you say yes.
+            $('share-asks').classList.toggle('hidden', (!shareAsks.length && !shareBlocked.length) || !!curSpace);
+            $('share-asks').innerHTML = shareAsks.map((f) => `
+                <div class="card p-3 mb-2 text-sm"><p class="mb-2"><b>${esc(f.name)}</b> (${esc(f.email)}) wants to share ${f.count} item${f.count === 1 ? '' : 's'} with you.</p>
+                 <button class="px-3 py-1 rounded-md bg-stone-800 text-white" data-share-from="${esc(f.id)}" data-choice="shown">Show them</button>
+                 <button class="px-3 py-1 rounded-md border border-stone-300" data-share-from="${esc(f.id)}" data-choice="blocked">No thanks</button></div>`).join('')
+              + (shareBlocked.length ? `<details class="text-xs text-stone-500"><summary>Hidden sharers (${shareBlocked.length})</summary>${shareBlocked.map((f) =>
+                `<div class="mt-1">${esc(f.name)} (${esc(f.email)}) <button class="underline" data-share-from="${esc(f.id)}" data-choice="shown">Show</button></div>`).join('')}</details>` : '');
             $('shared-wrap').classList.toggle('hidden', !sharedWithMe.length || !!curSpace);
             $('shared').innerHTML = sharedWithMe.map((f) => `
                 <h3 class="text-sm font-semibold text-stone-700 mt-3 mb-1 px-1">From ${esc(f.name)}</h3>
@@ -896,6 +909,7 @@
             }
             else if (t.dataset.edit) openEditor(items.find((x) => x.id === t.dataset.edit));
             else if (t.dataset.unarchive) call({ action: 'archive', item_id: t.dataset.unarchive, archived: false }).then(render, (err) => showStatus(err.message));
+            else if (t.dataset.shareFrom) call({ action: 'share_from', from: t.dataset.shareFrom, choice: t.dataset.choice }).then(render, (err) => showStatus(err.message));
             else if (t.dataset.view) { vp().view = t.dataset.view; savePrefs(); render(); }
             else if (t.dataset.space) openSpace(t.dataset.space);
             else if (t.dataset.unarchiveSpace) call({ action: 'archive_space', space_id: t.dataset.unarchiveSpace, archived: false }).then(render, (err) => showStatus(err.message));
@@ -1098,10 +1112,8 @@
             item.share = shareFromForm();
             oneAtATime($('edit-form'), async () => {
                 try {
-                    const data = await call({ action: 'save_item', item });
+                    await call({ action: 'save_item', item });
                     $('editor').close(); render();
-                    const skipped = data.share_skipped || [];
-                    if (skipped.length) showStatus(`Saved, but not shared with ${skipped.join(', ')}: ${skipped.length > 1 ? "those emails don't" : "that email doesn't"} use the checklist. Check the spelling, or ask them which email they sign in with.`);
                 }
                 catch (err) { showStatus(err.message); }
             });

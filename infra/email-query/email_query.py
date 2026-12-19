@@ -454,7 +454,12 @@ def handle_talks(event, method, params):
     user, denied = authenticate(event)
     if denied:
         status, message, end_session = denied
-        return reply(status, {'error': message, 'signed_out': True} if end_session else {'error': message})
+        # A signed-in member without talks gets no_access, so the page shows
+        # "Request access" in place of the tool.
+        body = {'error': message, 'signed_out': True} if end_session else {'error': message}
+        if status == 403 and not end_session:
+            body['no_access'] = True
+        return reply(status, body)
     now = int(time.time())
     db = get_store()
 

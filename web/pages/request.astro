@@ -1,0 +1,159 @@
+---
+// Public form to ask for access to a tool: setsunaya.com/request. Access is
+// invite only (#232): a request waits for the owner's approval on /requests,
+// approval emails a link to /join to pick and pay, and paying opens the
+// tool. The portal link lands here with ?state=invalid when it's stale, and
+// older links may still carry ?state=paid|cancelled|expired. API: infra/billing.
+import Base from '../layouts/Base.astro';
+
+const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
+---
+<Base title="Get invited to use a tool" comments={false}>
+  <meta slot="head" name="robots" content="noindex" />
+  <main class="container req ui">
+    <p class="req-kicker">Setsuna tools</p>
+    <h1>Get invited to use a tool</h1>
+    <p class="req-member">Already a member? <a href="/manage">Sign in to manage your plan</a>.</p>
+
+    <p id="req-state" class="req-state" hidden></p>
+
+    <form id="req-form" hidden novalidate>
+      <p class="req-sub">The tools are small and private, so I add people one at a time. Tell me a little about yourself and I'll email you. If I say yes, the email has a link to pick and pay ($1 a month or $10 a year per tool, less when you take more than one), and the tools open as soon as you've paid.</p>
+
+      <label for="req-name">Name</label>
+      <input id="req-name" name="name" type="text" autocomplete="name" maxlength="100" required />
+
+      <label for="req-email">Google email</label>
+      <input id="req-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" required />
+      <p class="req-hint">The Google account you'll sign in to the tools with.</p>
+
+      <fieldset id="req-tools">
+        <legend>Which tools?</legend>
+      </fieldset>
+
+      <label for="req-reason">Why these tools?</label>
+      <select id="req-reason" name="reason" required>
+        <option value="">Pick the one that fits best</option>
+      </select>
+
+      <label for="req-note">Anything else? <span class="req-optional">(optional)</span></label>
+      <textarea id="req-note" name="note" maxlength="500" rows="3"></textarea>
+
+      <!-- Honeypot: hidden from people, filled in by bots. -->
+      <div class="req-hp" aria-hidden="true">
+        <label for="req-website">Website</label>
+        <input id="req-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+      </div>
+
+      <button id="req-submit" type="submit">Send my request</button>
+      <p class="req-fine">I use your name and email only to answer this request and, if you join, to run your account and billing. Payments go through Stripe; I never see your card. Nothing is shared or added to a mailing list. More in the <a href="/privacy#paying">privacy policy</a>.</p>
+    </form>
+
+    <p id="req-msg" class="req-msg" role="status" aria-live="polite"></p>
+  </main>
+</Base>
+
+<script is:inline define:vars={{ endpoint }}>
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    const form = $('req-form'), msg = $('req-msg'), btn = $('req-submit');
+    let ticket = '', ticketAt = 0;
+
+    const say = (text, kind) => { msg.textContent = text; msg.dataset.kind = kind || ''; };
+
+    // Where Stripe or a payment link sent them back.
+    const STATES = {
+      paid: ['ok', "Thank you! Your payment went through. The tool opens in a minute or two, and I'll email you when it's ready."],
+      cancelled: ['', 'No payment was taken. Your link from the email still works until it expires.'],
+      expired: ['error', 'That payment link has expired. Send a new request below and I\u2019ll take another look.'],
+      invalid: ['error', 'That link doesn\u2019t work. Check you used the whole link from the email.'],
+    };
+    const state = STATES[new URLSearchParams(location.search).get('state') || ''];
+    if (state) {
+      const box = $('req-state');
+      box.textContent = state[1]; box.dataset.kind = state[0]; box.hidden = false;
+    }
+
+    async function load() {
+      try {
+        const res = await fetch(endpoint + '/request');
+        const data = await res.json();
+        if (!res.ok) { say(data.error || 'Something went wrong.', 'error'); return; }
+        const box = $('req-tools');
+        for (const t of data.tools) {
+          const label = document.createElement('label'); label.className = 'req-check';
+          const input = document.createElement('input'); input.type = 'checkbox'; input.value = t.id; input.name = 'tools';
+          label.append(input, ' ' + t.name);
+          if (t.closed) {
+            input.disabled = true; label.classList.add('req-closed');
+            const note = document.createElement('span'); note.className = 'req-closed-note';
+            note.textContent = 'Not taking new people right now'; label.append(note);
+          }
+          box.append(label);
+        }
+        for (const r of data.reasons) {
+          const o = document.createElement('option'); o.value = r; o.textContent = r; $('req-reason').append(o);
+        }
+        ticket = data.ticket; ticketAt = Date.now();
+        form.hidden = false;
+      } catch {
+        say('Could not reach the server. Check your connection and reload.', 'error');
+      }
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = $('req-name').value.trim();
+      const email = $('req-email').value.trim();
+      const tools = [...form.querySelectorAll('input[name=tools]:checked')].map((i) => i.value);
+      const reason = $('req-reason').value;
+      if (!name) { say('Add your name.', 'error'); $('req-name').focus(); return; }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) { say('That email address doesn\'t look right.', 'error'); $('req-email').focus(); return; }
+      if (!tools.length) { say('Pick at least one tool.', 'error'); return; }
+      if (!reason) { say('Pick the reason that fits best.', 'error'); $('req-reason').focus(); return; }
+      btn.disabled = true; say('Sending…');
+      // The server refuses forms sent within 3s of loading (bot check).
+      const wait = ticketAt + 3500 - Date.now();
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      const body = JSON.stringify({ ticket, name, email, tools, reason, note: $('req-note').value, website: $('req-website').value });
+      try {
+        const res = await fetch(endpoint + '/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+        const data = await res.json();
+        if (res.ok) { form.hidden = true; say('Thanks! I\u2019ve got your request and sent you an email. I\u2019ll be in touch soon.', 'ok'); return; }
+        say(data.error || 'Something went wrong.', 'error');
+      } catch {
+        say('Could not reach the server. Wait a moment and press the button again.', 'error');
+      }
+      btn.disabled = false;
+    });
+
+    load();
+  })();
+</script>
+
+<!-- Global (every selector starts with .req): the tool checkboxes are made
+     by the script, and scoped styles don't reach those. -->
+<style is:global>
+  .req { max-width: 32rem; padding: 2.5rem 1rem 3rem; }
+  .req-kicker { color: var(--text-secondary); text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; margin: 0; }
+  .req h1 { margin: .25rem 0 .5rem; }
+  .req-member { margin: 0 0 1.25rem; color: var(--text-secondary); }
+  .req-sub { margin-bottom: 1.25rem; }
+  .req form label, .req legend { display: block; font-weight: 600; margin: .9rem 0 .3rem; }
+  .req fieldset { border: 0; padding: 0; margin: 0; }
+  .req form .req-check { font-weight: 400; margin: .35rem 0; }
+  .req form .req-closed { color: var(--text-secondary); }
+  .req-closed-note { margin-left: .5rem; font-size: .85rem; font-style: italic; }
+  .req-optional { font-weight: 400; color: var(--text-secondary); }
+  .req-hint { margin: .3rem 0 0; font-size: .85rem; color: var(--text-secondary); }
+  .req form input[type=text], .req form input[type=email], .req form select, .req form textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 1.05rem; padding: .65rem .75rem; border: 1px solid var(--divider); border-radius: .5rem; background: #fff; }
+  .req form input:focus, .req form select:focus, .req form textarea:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
+  .req-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+  .req button { margin-top: 1.4rem; width: 100%; padding: .8rem; font-size: 1.05rem; font-weight: 600; color: #fff; background: var(--primary); border: 0; border-radius: .5rem; }
+  .req button:hover { background: #b8986a; }
+  .req button:disabled { opacity: .6; cursor: wait; }
+  .req-fine { margin-top: 1rem; font-size: .85rem; color: var(--text-secondary); }
+  .req-msg, .req-state { margin-top: 1rem; font-weight: 600; }
+  .req-msg[data-kind="ok"], .req-state[data-kind="ok"] { color: #2f7a3e; }
+  .req-msg[data-kind="error"], .req-state[data-kind="error"] { color: #a33a2a; }
+</style>

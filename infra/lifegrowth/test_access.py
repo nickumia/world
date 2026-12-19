@@ -124,6 +124,27 @@ class AccessTest(SignedInCase):
             self.assertFalse(lf.can_use(user, 'checklist'))   # safe, but not in Sam's tools
             self.assertFalse(lf.can_use(user, 'energy'))
 
+    def test_after_access_ends_only_the_download_is_open(self):
+        def export(token, path):
+            event = {'httpMethod': 'GET', 'resource': path, 'queryStringParameters': {'export': '1'},
+                     'headers': {'Authorization': f'Bearer {token}'}}
+            return lf.lambda_handler(event, None)
+        saved = {'items': [], 'spaces': []}
+        lf.s3.get_object.side_effect = None
+        lf.s3.get_object.return_value = {'Body': mock.Mock(read=lambda: json.dumps(saved).encode()), 'ETag': '"e"'}
+        res = export('sam', '/checklist')   # Sam's checklist access ended; the file is still there
+        self.assertEqual(res['statusCode'], 200)
+        self.assertIn('items', json.loads(res['body']))
+        # Everything else stays refused, and says a download is possible.
+        body = self.body('sam', '/checklist')
+        self.assertEqual((body.get('no_access'), body.get('can_export')), (True, True))
+        self.assertEqual(self.status('sam', '/checklist', 'POST'), 403)
+        self.assertEqual(export('sam', '/energy')['statusCode'], 403)          # not a downloadable tool
+        self.assertEqual(export('stranger', '/checklist')['statusCode'], 403)  # never invited
+        # Nothing saved: a plain 404.
+        lf.s3.get_object.side_effect = ClientError({'Error': {'Code': 'NoSuchKey'}}, 'GetObject')
+        self.assertEqual(export('sam', '/checklist')['statusCode'], 404)
+
     def test_tool_from_path(self):
         self.assertEqual(lf.tool_for_path('/nutrition'), 'nutrition')
         self.assertEqual(lf.tool_for_path('/tools/checklist/'), 'checklist')
