@@ -34,7 +34,11 @@
     },
     {
       "frame": "space",
-      "say": "Bigger efforts, like a move, get their own space, so they don't crowd your everyday list."
+      "say": "Bigger efforts, like a move, get their own space."
+    },
+    {
+      "frame": "space-row",
+      "say": "On your everyday list, the whole move is just one row, so it doesn't crowd the rest."
     },
     {
       "frame": "share",

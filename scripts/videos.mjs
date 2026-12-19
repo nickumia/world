@@ -48,7 +48,7 @@ if (samples) {
   const dir = join(BUILD, 'voices');
   rmSync(dir, { recursive: true, force: true });
   run('python3', ['scripts/videos/tts.py', '--samples', dir,
-    'Checklist gives a to-do list the best part of a calendar. It remembers when you last did each thing, and brings it back when it\'s due.']);
+    'Hi, I\'m Mia. Let me show you around. Checklist gives a to-do list the best part of a calendar: it remembers when you last did each thing, and brings it back when it\'s due.']);
   for (const f of readdirWav(dir)) ffmpeg(['-i', join(dir, f), '-b:a', '96k', join(dir, f.replace('.wav', '.mp3'))]);
   console.log(`Voice samples in ${dir}`);
   process.exit(0);

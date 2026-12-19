@@ -20,8 +20,10 @@ import wave
 from pathlib import Path
 
 RATE = 24000
-# Kokoro's best-rated English voices (its VOICES.md): a = American, b = British.
-SAMPLE_VOICES = ['af_heart', 'af_bella', 'bf_emma', 'am_michael', 'bm_george']
+# Kokoro's English women's voices (its VOICES.md), to find Mia's:
+# a = American, b = British. af_heart is the default.
+SAMPLE_VOICES = ['af_heart', 'af_bella', 'af_nicole', 'af_sarah', 'af_sky', 'af_aoede', 'af_kore',
+                 'af_nova', 'bf_emma', 'bf_isabella', 'bf_lily']
 
 
 def write_wav(path, samples):

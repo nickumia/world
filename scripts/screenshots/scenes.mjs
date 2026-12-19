@@ -106,6 +106,18 @@ export const videoFrames = [
     },
   },
   {
+    // The everyday list, where the whole move is one quiet row (ringed).
+    tool: 'checklist', name: 'space-row', size: 'video', path: '/checklist',
+    setup: async (page) => {
+      await page.waitForSelector('[data-space]');
+      await listReady(page);
+      await page.$eval('[data-space]', (e) => {
+        e.style.outline = '3px solid #c9a227'; e.style.outlineOffset = '3px'; e.style.borderRadius = '12px';
+        window.scrollTo(0, Math.max(0, e.getBoundingClientRect().top + window.scrollY - 120));
+      });
+    },
+  },
+  {
     tool: 'checklist', name: 'space', size: 'video', path: '/checklist',
     setup: async (page) => {
       await page.waitForSelector('[data-space]');
