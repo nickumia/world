@@ -100,7 +100,7 @@
         details > summary::-webkit-details-marker { display: none; }
         details[open] > summary .caret { transform: rotate(90deg); }
         .caret { display: inline-block; transition: transform .15s; color: #a8a29e; }
-        /* OBE ("overtaken by events"): a calm dusk tone, a wave, and the row drifts off. */
+        /* OBE ("overcome by events"): a calm dusk tone, a wave, and the row drifts off. */
         .obe-btn { flex: none; font-size: .72rem; font-weight: 600; letter-spacing: .04em; color: var(--obe);
                    border: 1px solid #ddd9ef; background: #fff; border-radius: 999px; padding: .2rem .6rem;
                    transition: background .2s, border-color .2s; }
@@ -589,7 +589,7 @@
                     <div class="text-sm ${s.overdue ? 'text-red-700' : 'text-stone-500'}">${statusTag(it)}${esc(s.text)}${s.sub ? ` <span class="text-stone-400">· ${esc(s.sub)}</span>` : ''}</div>
                     ${noteText(it)}${linkChips(it.links)}
                 </div>
-                <button class="obe-btn" data-obe="${it.id}" title="Overtaken by events: let it go without doing it" aria-label="Let ${esc(it.name)} go (OBE)">OBE</button>
+                <button class="obe-btn" data-obe="${it.id}" title="Overcome by events: let it go without doing it" aria-label="Let ${esc(it.name)} go (OBE)">OBE</button>
                 <button class="p-2 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
             </div>`;
         }
