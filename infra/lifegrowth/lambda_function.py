@@ -493,7 +493,7 @@ def get_knowledge():
 #              own targets, on top of everything else ({} = no target)
 #            modules: {name: bool}   switched on/off by hand (else: the goals')
 #            tracking: {key: bool}   nutrients switched on/off by hand
-#            ui: {chart, past_meals, onboarded, weight_unit, fluid_unit, wake,
+#            ui: {chart, order, past_meals, onboarded, weight_unit, fluid_unit, wake,
 #                 sleep, sitting_min}  page settings (see _clean_ui)}
 # What a person sees is worked out in layers (effective_settings):
 #   general targets -> base -> modules that are on -> goals -> own targets.
@@ -704,6 +704,7 @@ def _new_food_id(name):
 
 NUTRIENT_KEY_RE = re.compile(r'^[a-z0-9_]{1,40}$')
 MAX_CHART = 8   # one color each from the chart palette
+MAX_ORDER = 40  # the person's nutrient order (My Plan); more than there are nutrients
 CLOCK_RE = re.compile(r'^([01]\d|2[0-3]):[0-5]\d$')
 UI_CHOICES = {'weight_unit': ('lb', 'kg'), 'fluid_unit': ('oz', 'ml')}
 # past_meals: show "+ Past meal"; onboarded: the first-run setup is done or
@@ -723,6 +724,13 @@ def _clean_ui(ui, strict=False):
             out['chart'] = list(dict.fromkeys(chart))
         elif strict:
             raise ValueError(f'chart must list 1 to {MAX_CHART} nutrients')
+    order = ui.get('order')
+    if order is not None:
+        ok = isinstance(order, list) and len(order) <= MAX_ORDER and all(isinstance(k, str) and NUTRIENT_KEY_RE.match(k) for k in order)
+        if ok:
+            out['order'] = list(dict.fromkeys(order))
+        elif strict:
+            raise ValueError(f'order must list up to {MAX_ORDER} nutrients')
     for key in UI_FLAGS:
         if key in ui:
             if isinstance(ui[key], bool):
