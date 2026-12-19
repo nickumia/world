@@ -31,7 +31,7 @@ When someone else needs to know, share an item with them view-only. They see whe
 ## Your first five minutes
 
 1. Sign in with your Google account.
-2. Tap **+ Add** and add something that repeats, such as "Change the water filter, every 180 days."
+2. Tap **+ Add** and add something that repeats, such as "Change the fridge water filter, every 180 days."
 3. Add a monthly one, such as "Pay the credit card, due the 25th, show 7 days before."
 4. Tick one off and watch it go quiet until it comes around again.
 5. Add a one-off, let it go as OBE, and find it under History.
