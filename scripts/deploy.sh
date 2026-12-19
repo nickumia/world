@@ -26,7 +26,17 @@ DRY="${DRY_RUN:+--dryrun}"
 aws s3 sync $DRY --size-only "$DIST/static/" "s3://$BUCKET/static/"
 
 # 2. Other assets (css/js/svg/pdf/...): normal sync.
-aws s3 sync $DRY "$DIST/" "s3://$BUCKET/" --exclude "*.html" --exclude "static/*" --exclude "data/*"
+aws s3 sync $DRY "$DIST/" "s3://$BUCKET/" --exclude "*.html" --exclude "static/*" --exclude "data/*" --exclude "tools.css"
+
+# 2a. The tool pages' stylesheet, gzipped (see 3): its URL carries a hash of
+#     its contents (/tools.css?v=...), so browsers may keep it for a year.
+if [ -f "$DIST/tools.css" ]; then
+  gzip -9 -n -c "$DIST/tools.css" > "$DIST/tools.css.gz"
+  aws s3 cp $DRY "$DIST/tools.css.gz" "s3://$BUCKET/tools.css" --content-encoding gzip \
+    --content-type "text/css; charset=utf-8" --cache-control "max-age=31536000, immutable" --only-show-errors
+  rm -f "$DIST/tools.css.gz"
+  echo "css: /tools.css (gzip)"
+fi
 
 # 2b. Data files (JSON: the /nutrition USDA food catalog). Stored gzipped
 #     (1.2 MB -> ~270 KB): CloudFront doesn't compress while caching is off
@@ -44,18 +54,24 @@ if [ -d "$DIST/data" ]; then
   done
 fi
 
-# 3. Pages: extensionless keys served as HTML.
+# 3. Pages: extensionless keys served as HTML, stored gzipped like the data
+#    files in 2b, because CloudFront doesn't compress while caching is off
+#    (the tool pages shrink about 4x: /nutrition ~180 KB -> ~50 KB).
+put_page() {   # put_page <file> <key>
+  gzip -9 -n -c "$1" > "$1.gz"
+  aws s3 cp $DRY "$1.gz" "s3://$BUCKET/$2" --content-encoding gzip \
+    --content-type "text/html; charset=utf-8" --cache-control "max-age=300" --only-show-errors
+  rm -f "$1.gz"
+}
 find "$DIST" -name '*.html' -print0 | while IFS= read -r -d '' file; do
   rel="${file#"$DIST"/}"
   key="${rel%.html}"
-  aws s3 cp $DRY "$file" "s3://$BUCKET/$key" \
-    --content-type "text/html; charset=utf-8" --cache-control "max-age=300" --only-show-errors
+  put_page "$file" "$key"
   echo "page: /$key"
 done
 # S3 website index + error documents need the .html keys too.
 for doc in index error; do
-  aws s3 cp $DRY "$DIST/$doc.html" "s3://$BUCKET/$doc.html" \
-    --content-type "text/html; charset=utf-8" --cache-control "max-age=300" --only-show-errors
+  put_page "$DIST/$doc.html" "$doc.html"
 done
 
 if [ -n "${CLOUDFRONT_DISTRIBUTION_ID:-}" ] && [ -z "$DRY" ]; then
