@@ -61,21 +61,10 @@ addresses, so replies to anyone else fail. Request production access first
 ## Moved into site (December 2026)
 
 To cut down on separate states, mail's resources moved from `mail.tfstate`
-into `site.tfstate` with the import blocks in `mail-imports.tf`. The
-`infra/mail` folder is gone, so CI never plans or applies `mail.tfstate`
-again; until it is deleted it still lists the same resources, which is
-harmless because nothing runs it. In order:
-
-1. Copy the lines from `TFVARS_MAIL` into `TFVARS_SITE` (keep what's already
-   there), then re-run the pull request's plan. The site plan must show only
-   imports: nothing to add or destroy. (The Lambda may show an in-place
-   update that re-uploads the same `forward.py`, because an import doesn't
-   record which zip it came from.)
-2. Merge, and approve the apply.
-3. Once it has applied, delete the old state (the bucket is versioned, so a
-   copy is kept for a year) and the `TFVARS_MAIL` secret:
-   `aws s3 rm s3://setsuna-terraform-state/mail.tfstate`
-4. Delete `mail-imports.tf` in a follow-up pull request.
+into `site.tfstate` with one-time import blocks (#247): 21 imported, nothing
+added or destroyed. The import file was deleted once that had applied. The
+old `mail.tfstate` and the `TFVARS_MAIL` secret are no longer used; mail's
+variables live in `TFVARS_SITE`.
 
 ## Notes
 
