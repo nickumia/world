@@ -30,7 +30,7 @@ The room gets exactly what it asked for, and you keep control of the rest. For p
 ## Your first five minutes
 
 1. Sign in with your Google account and open Talks.
-2. Create a talk with the title people will see.
+2. Create a talk and give it a title. That title is what your audience sees when they scan the code.
 3. Show its QR code full screen, or put it on your last slide.
 4. Scan it from your phone and sign up, to see what your audience sees.
 5. After the talk, copy the emails for Bcc or download them as a CSV file.
