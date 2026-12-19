@@ -6,7 +6,7 @@
 # FROM, DMARC), which every sender uses: these forwards and infra/lottery.
 #
 # This was its own stack (infra/mail, mail.tfstate) until December 2026. It
-# moved here by import (mail-imports.tf); nothing was recreated. Its resources
+# moved here by import (#247); nothing was recreated. Its resources
 # use the aws.mail provider (versions.tf) so they keep their own tags.
 
 data "aws_caller_identity" "current" {}
