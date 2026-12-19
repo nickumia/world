@@ -25,14 +25,8 @@ DRY="${DRY_RUN:+--dryrun}"
 #    checkout (new mtimes) doesn't re-upload ~100MB every time.
 aws s3 sync $DRY --size-only "$DIST/static/" "s3://$BUCKET/static/" --exclude "video/*"
 
-# 1a. Guide videos (npm run videos): compared by content, since a rebuilt
-#     video can keep its size, and with their types set, so browsers play
-#     the .mp4 and show the .vtt captions.
-if [ -d "$DIST/static/video" ]; then
-  aws s3 sync $DRY "$DIST/static/video/" "s3://$BUCKET/static/video/" --exclude "*" --include "*.mp4" --content-type "video/mp4" --only-show-errors
-  aws s3 sync $DRY "$DIST/static/video/" "s3://$BUCKET/static/video/" --exclude "*" --include "*.vtt" --content-type "text/vtt; charset=utf-8" --only-show-errors
-  aws s3 sync $DRY "$DIST/static/video/" "s3://$BUCKET/static/video/" --exclude "*.mp4" --exclude "*.vtt" --only-show-errors
-fi
+#    The guide videos under static/video/ aren't in the repo: the Guide
+#    videos workflow builds and uploads them itself (scripts/upload-videos.sh).
 
 # 2. Other assets (css/js/svg/pdf/...): normal sync.
 aws s3 sync $DRY "$DIST/" "s3://$BUCKET/" --exclude "*.html" --exclude "static/*" --exclude "data/*" --exclude "tools.css"

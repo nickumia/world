@@ -3,11 +3,14 @@ name: Guide videos
 
 # Builds the tools' narrated guide videos (npm run videos) with Kokoro, a
 # free, open-source voice that runs on GitHub's own machines: no account or
-# key. On a pull request that changes a video's scenes, its builder, or the
-# guides' screenshot scenes, it commits the rebuilt videos to that branch.
-# Every run also offers the videos and one short sample per voice as a
-# download (the "guide-videos" artifact), to pick a voice by ear: put its
-# name in "voice" in scripts/videos/<tool>.json.
+# key. The videos never go in the repo.
+#   - On a pull request that changes a video, its scenes or a tool page, it
+#     builds them to watch, plus one short sample per voice, as the
+#     "guide-videos" download on the run's page. To change the voice, put its
+#     name in "voice" in scripts/videos/<tool>.json.
+#   - After the merge, on main, it builds them again and uploads them to the
+#     site's /static/video/guides/ (scripts/upload-videos.sh), with the same
+#     main-only deploy role as the site upload. Branches never upload.
 
 on:
   workflow_dispatch:
@@ -16,28 +19,48 @@ on:
       - scripts/videos.mjs
       - scripts/videos/**
       - scripts/screenshots/**
+      - scripts/screenshots.mjs
+      - scripts/upload-videos.sh
       - .github/workflows/videos.yml
+      # The tools' own pages, so a video keeps up with how a tool looks.
+      - web/tracker/**
+      - web/pages/checklist.html.ts
+      - web/pages/talks.html.ts
+      - web/pages/talk.astro
+      - web/data/tools.ts
+      - tailwind.tools.config.cjs
+  push:
+    branches: [main]
+    paths:
+      - scripts/videos.mjs
+      - scripts/videos/**
+      - scripts/screenshots/**
+      - scripts/screenshots.mjs
+      - scripts/upload-videos.sh
+      - .github/workflows/videos.yml
+      # The tools' own pages, so a video keeps up with how a tool looks.
+      - web/tracker/**
+      - web/pages/checklist.html.ts
+      - web/pages/talks.html.ts
+      - web/pages/talk.astro
+      - web/data/tools.ts
+      - tailwind.tools.config.cjs
 
 permissions:
-  contents: write   # to commit the rebuilt videos to the PR branch
+  contents: read
+  id-token: write   # GitHub's OIDC token, exchanged for the deploy role on main
 
-# The bot's own picture or video commits start runs that skip at once;
-# they get their own group so they never cancel a real run.
 concurrency:
-  group: videos-${{ github.head_ref || github.ref }}-${{ github.actor == 'github-actions[bot]' && 'bot' || 'build' }}
+  group: videos-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
   videos:
     name: Build guide videos
-    # Its own commits don't start it again.
-    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: checkout
         uses: actions/checkout@v7
-        with:
-          ref: ${{ github.head_ref || github.ref }}
 
       - name: setup node
         uses: actions/setup-node@v7
@@ -83,25 +106,27 @@ jobs:
           done
 
       - name: voice samples
+        if: github.event_name != 'push'
         run: npm run videos -- --samples
 
       - name: keep a copy
+        if: github.event_name != 'push'
         uses: actions/upload-artifact@v7
         with:
           name: guide-videos
           path: |
-            public/static/video/guides/
+            build/video/guides/
             build/video/voices/*.mp3
 
-      - name: commit changed videos
-        if: github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          git add public/static/video/guides
-          if git diff --cached --quiet; then
-            echo "The videos are up to date."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore(guides): rebuild the guide videos" -m "Refs #234"
-          git push
+      # Only main may upload, with the same role as the site upload.
+      - name: Configure AWS credentials
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/setsuna-site-deploy
+          role-session-name: guide-videos-${{ github.run_id }}
+          aws-region: us-east-1
+
+      - name: Upload
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: ./scripts/upload-videos.sh

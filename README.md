@@ -148,12 +148,15 @@ Each guide can open with a short narrated video, built the same way:
 (`videoFrames` in `scripts/screenshots/scenes.mjs`), draws the simple
 cards, has Kokoro (a free, open-source voice) read each scene's line from
 `scripts/videos/<tool>.json`, and joins them into
-`public/static/video/guides/<tool>.mp4` with captions (`.vtt`) and a poster.
+`build/video/guides/<tool>.mp4` with captions (`.vtt`) and a poster.
 It needs ffmpeg, espeak-ng and `pip install -r scripts/videos/requirements.txt`,
-so GitHub usually does it (`.github/workflows/videos.yml`): on a pull request
-that changes a video's scenes it rebuilds the video and commits it, and every
-run offers short samples of each voice to download. To change the voice, set
-`voice` in the tool's JSON.
+so GitHub usually does it (`.github/workflows/videos.yml`). The videos never
+go in the repo. On a pull request that changes a video, its scenes or a tool
+page, GitHub builds them to watch (the "guide-videos" download on the run's
+page), with a short sample of each voice. After the merge, main builds them
+again and uploads them to the site's `/static/video/guides/`
+(`scripts/upload-videos.sh`). Running the site locally shows no video. To
+change the voice, set `voice` in the tool's JSON.
 
 ## Life hacks
 

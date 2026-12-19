@@ -11,8 +11,10 @@
 //
 // The voice is Kokoro (scripts/videos/tts.py), free and open source; `voice`
 // in the JSON picks which of its voices (af_heart unless set). It
-// writes public/static/video/guides/<tool>.mp4, its captions (.vtt) and a
-// poster picture (.jpg), which the tool's guide plays.
+// writes build/video/guides/<tool>.mp4, its captions (.vtt) and a poster
+// picture (.jpg). They stay out of the repo: GitHub builds them and, on
+// main, uploads them to the site's /static/video/guides/, which the tool's
+// guide plays (scripts/upload-videos.sh).
 //
 //   npm run videos -- checklist                    build the video
 //   npm run videos -- checklist --voice bf_emma    with another voice
@@ -29,7 +31,7 @@ import puppeteer from 'puppeteer';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BUILD = join(ROOT, 'build/video');
-const OUT = join(ROOT, 'public/static/video/guides');
+const OUT = join(ROOT, 'build/video/guides');
 const W = 1920, H = 1080, LEAD = 0.3, TAIL = 0.7, FADE = 0.25;
 
 const args = process.argv.slice(2);
