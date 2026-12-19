@@ -140,6 +140,11 @@
         .import-table { width: 100%; font-size: .8rem; }
         .import-table td { padding: .25rem .4rem; border-top: 1px solid #f1ece4; vertical-align: top; }
         @media (prefers-reduced-motion: reduce) { .check.pop, .check.pop::after, .spark, .row.let-go, .row.flash::before { animation: none; } }
+        /* "More options" in the item editor: a quiet fold for the optional fields. */
+        .more > summary { cursor: pointer; font-size: .875rem; font-weight: 600; color: #57534e; list-style: none; }
+        .more > summary::-webkit-details-marker { display: none; }
+        .more > summary::before { content: '▸ '; }
+        .more[open] > summary::before { content: '▾ '; }
     </style>
 </head>
 <body class="min-h-screen text-stone-800">
@@ -247,13 +252,9 @@
     <dialog id="editor">
         <form id="edit-form" method="dialog" class="p-5 space-y-4">
             <h2 id="edit-title" class="text-lg font-semibold">Add item</h2>
-            <div class="grid grid-cols-[5.5rem_1fr] gap-3">
-                <div class="field"><label for="f-code">Code</label><input id="f-code" maxlength="12" placeholder="A1"></div>
-                <div class="field"><label for="f-name">Name</label><input id="f-name" required maxlength="120"></div>
-            </div>
-            <div id="f-space-wrap" class="field hidden"><label for="f-space">List</label><select id="f-space"></select></div>
+            <div class="field"><label for="f-name">Name<span class="text-[#8a6500]" aria-hidden="true"> *</span></label><input id="f-name" required maxlength="120"></div>
             <div class="field">
-                <label>Comes around</label>
+                <label>Comes around<span class="text-[#8a6500]" aria-hidden="true"> *</span></label>
                 <div class="seg" role="group" aria-label="Recurrence">
                     <button type="button" data-rec="interval">Every N days</button>
                     <button type="button" data-rec="daily">Daily</button>
@@ -279,35 +280,48 @@
                         show it <input id="f-remind" type="number" min="0" max="365" value="7" class="!w-20"> days before;
                         until then it waits under Later
                     </div>
-                    <div class="mt-3 flex flex-wrap items-center gap-2">
-                        <div class="seg" role="group" aria-label="Status">
-                            <button type="button" data-status="">To do</button>
-                            <button type="button" data-status="in_progress">In progress</button>
-                            <button type="button" data-status="waiting">Waiting</button>
+                </div>
+            </div>
+            <p class="text-xs text-stone-500"><span class="text-[#8a6500]" aria-hidden="true">*</span> required. Everything else is optional.</p>
+            <!-- Everything optional sits here, folded, so a new item is just a
+                 name and how it comes around. It opens by itself when an item
+                 being edited already uses any of it (openEditor). -->
+            <details id="f-more" class="more">
+                <summary>More options</summary>
+                <div class="space-y-4 pt-3">
+                    <div data-show="once" class="field"><label>Status</label>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="seg" role="group" aria-label="Status">
+                                <button type="button" data-status="">To do</button>
+                                <button type="button" data-status="in_progress">In progress</button>
+                                <button type="button" data-status="waiting">Waiting</button>
+                            </div>
+                            <input id="f-waiting" maxlength="120" placeholder="on whom or what" class="hidden flex-1 min-w-[10rem] border border-stone-300 rounded-lg px-2 py-1">
                         </div>
-                        <input id="f-waiting" maxlength="120" placeholder="on whom or what" class="hidden flex-1 min-w-[10rem] border border-stone-300 rounded-lg px-2 py-1">
+                    </div>
+                    <div id="f-space-wrap" class="field hidden"><label for="f-space">List</label><select id="f-space"></select></div>
+                    <div class="field"><label for="f-code">Code</label><input id="f-code" maxlength="12" placeholder="A1" class="!w-28"></div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="field"><label for="f-area">Area</label><input id="f-area" list="areas" maxlength="40" placeholder="optional"><datalist id="areas"></datalist></div>
+                        <div class="field"><label for="f-since">Last done, roughly</label><input id="f-since" type="date">
+                            <p class="text-xs text-stone-500 mt-1">Counts until you check it off here.</p></div>
+                    </div>
+                    <div class="field"><label for="f-notes">Notes</label><textarea id="f-notes" rows="2" maxlength="2000" placeholder="optional"></textarea></div>
+                    <div class="field"><label>Links</label><div id="f-links"></div>
+                        <button type="button" id="f-link-add" class="text-xs text-stone-500 hover:text-stone-800">+ Add a link</button></div>
+                    <div id="f-share-wrap" class="field">
+                        <label for="f-share-email">Share with <span class="font-normal text-stone-500">(they can see it, not change it)</span></label>
+                        <p class="text-xs text-stone-500 mb-1">They see it if that email uses the checklist and they say yes to seeing what you share.</p>
+                        <div id="f-share" class="space-y-2"></div>
+                        <div class="flex gap-2 mt-1">
+                            <input id="f-share-email" type="email" autocomplete="off" placeholder="Their email" class="flex-1 min-w-0">
+                            <button type="button" id="f-share-add" class="!w-auto px-3 rounded-lg border border-stone-300 text-sm text-stone-700 hover:bg-stone-50">Add</button>
+                        </div>
+                        <p class="text-xs text-stone-400 mt-1">It's shared only if that email uses the checklist.</p>
+                        <div id="f-share-picks" class="flex flex-wrap items-center gap-1.5 mt-1 text-xs text-stone-500"></div>
                     </div>
                 </div>
-            </div>
-            <div class="grid grid-cols-2 gap-4">
-                <div class="field"><label for="f-area">Area</label><input id="f-area" list="areas" maxlength="40" placeholder="optional"><datalist id="areas"></datalist></div>
-                <div class="field"><label for="f-since">Last done, roughly</label><input id="f-since" type="date">
-                    <p class="text-xs text-stone-500 mt-1">Counts until you check it off here.</p></div>
-            </div>
-            <div class="field"><label for="f-notes">Notes</label><textarea id="f-notes" rows="2" maxlength="2000" placeholder="optional"></textarea></div>
-            <div class="field"><label>Links</label><div id="f-links"></div>
-                <button type="button" id="f-link-add" class="text-xs text-stone-500 hover:text-stone-800">+ Add a link</button></div>
-            <div id="f-share-wrap" class="field">
-                <label for="f-share-email">Share with <span class="font-normal text-stone-500">(they can see it, not change it)</span></label>
-                <p class="text-xs text-stone-500 mb-1">They see it if that email uses the checklist and they say yes to seeing what you share.</p>
-                <div id="f-share" class="space-y-2"></div>
-                <div class="flex gap-2 mt-1">
-                    <input id="f-share-email" type="email" autocomplete="off" placeholder="Their email" class="flex-1 min-w-0">
-                    <button type="button" id="f-share-add" class="!w-auto px-3 rounded-lg border border-stone-300 text-sm text-stone-700 hover:bg-stone-50">Add</button>
-                </div>
-                <p class="text-xs text-stone-400 mt-1">It's shared only if that email uses the checklist.</p>
-                <div id="f-share-picks" class="flex flex-wrap items-center gap-1.5 mt-1 text-xs text-stone-500"></div>
-            </div>
+            </details>
             <div id="f-history" class="hidden text-xs text-stone-500"></div>
             <div class="flex flex-wrap items-center gap-2 pt-2">
                 <button type="submit" value="save" class="px-4 py-2 rounded-lg text-white font-medium" style="background:var(--sand)">Save</button>
@@ -1000,6 +1014,7 @@
             showRemind();
             setRec(r.type);
             renderShare(it?.share || []);
+            $('f-more').open = !!(it && (it.code || it.area || it.notes || it.since || it.status || it.space || it.links?.length || it.share?.length));
             const hist = (it?.done || []).slice(-6).reverse().map((ts) => new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }));
             $('f-history').classList.toggle('hidden', !hist.length);
             $('f-history').textContent = hist.length ? `Checked off here: ${hist.join(', ')}${it.done.length > 6 ? ', …' : ''}` : '';
