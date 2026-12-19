@@ -9,7 +9,7 @@ name: Guide videos
 #     "guide-videos" download on the run's page. To change the voice, put its
 #     name in "voice" in scripts/videos/<tool>.json.
 #   - After the merge, on main, it builds them again and uploads them to the
-#     site's /static/video/guides/ (scripts/upload-videos.sh), with the same
+#     site's /static/video/guides/ (scripts/upload-guide-files.sh), with the same
 #     main-only deploy role as the site upload. Branches never upload.
 
 on:
@@ -20,7 +20,7 @@ on:
       - scripts/videos/**
       - scripts/screenshots/**
       - scripts/screenshots.mjs
-      - scripts/upload-videos.sh
+      - scripts/upload-guide-files.sh
       - .github/workflows/videos.yml
       # The tools' own pages, so a video keeps up with how a tool looks.
       - web/tracker/**
@@ -36,7 +36,7 @@ on:
       - scripts/videos/**
       - scripts/screenshots/**
       - scripts/screenshots.mjs
-      - scripts/upload-videos.sh
+      - scripts/upload-guide-files.sh
       - .github/workflows/videos.yml
       # The tools' own pages, so a video keeps up with how a tool looks.
       - web/tracker/**
@@ -129,4 +129,4 @@ jobs:
 
       - name: Upload
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        run: ./scripts/upload-videos.sh
+        run: ./scripts/upload-guide-files.sh

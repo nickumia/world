@@ -14,7 +14,7 @@
 // writes build/video/guides/<tool>.mp4, its captions (.vtt) and a poster
 // picture (.jpg). They stay out of the repo: GitHub builds them and, on
 // main, uploads them to the site's /static/video/guides/, which the tool's
-// guide plays (scripts/upload-videos.sh).
+// guide plays (scripts/upload-guide-files.sh).
 //
 //   npm run videos -- checklist                    build the video
 //   npm run videos -- checklist --voice bf_emma    with another voice

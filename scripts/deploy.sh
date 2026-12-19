@@ -23,10 +23,11 @@ DRY="${DRY_RUN:+--dryrun}"
 
 # 1. Images: big and rarely change. Compare by size only so a fresh CI
 #    checkout (new mtimes) doesn't re-upload ~100MB every time.
-aws s3 sync $DRY --size-only "$DIST/static/" "s3://$BUCKET/static/" --exclude "video/*"
+aws s3 sync $DRY --size-only "$DIST/static/" "s3://$BUCKET/static/" --exclude "video/*" --exclude "img/guides/*"
 
-#    The guide videos under static/video/ aren't in the repo: the Guide
-#    videos workflow builds and uploads them itself (scripts/upload-videos.sh).
+#    The guides' pictures (static/img/guides/) and videos (static/video/)
+#    aren't in the repo: their workflows build and upload them
+#    (scripts/upload-guide-files.sh).
 
 # 2. Other assets (css/js/svg/pdf/...): normal sync.
 aws s3 sync $DRY "$DIST/" "s3://$BUCKET/" --exclude "*.html" --exclude "static/*" --exclude "data/*" --exclude "tools.css"

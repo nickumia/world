@@ -1,6 +1,7 @@
 // What the guide screenshots show. Each scene opens a page, gets it into the
 // state a guide talks about, and saves one picture to
-// public/static/img/guides/<tool>/<name>.png. A guide shows one with
+// build/screenshots/guides/<tool>/<name>.png, which the site serves as
+// /static/img/guides/<tool>/<name>.png once main uploads it. A guide shows one with
 //   ![What the picture shows](/static/img/guides/checklist/list.png)
 // To add a picture: add a scene here, run `npm run screenshots`, and link it.
 //

@@ -4,7 +4,8 @@
 // (scripts/dev-api.py and astro dev, on their own ports, with a throwaway data
 // folder filled from scripts/screenshots/fixtures.mjs), opens each scene in
 // scripts/screenshots/scenes.mjs in a headless browser, and saves the
-// pictures under public/static/img/guides/. The browser's clock is pinned to
+// pictures under build/screenshots/guides/ (on main, GitHub uploads them to
+// the site's /static/img/guides/; they stay out of the repo). The browser's clock is pinned to
 // the sample data's date, so nothing changes between runs unless the pages
 // do. The pages load as https://setsunaya.com (answered from the local
 // servers, never the real site), so links and QR codes read as they will for
@@ -33,7 +34,7 @@ const LOCAL_SITE = `http://localhost:${SITE_PORT}`, LOCAL_API = `http://localhos
 const SITE = 'https://setsunaya.com', API = SITE + '/__api';
 const args = process.argv.slice(2);
 const FRAMES = args.includes('--frames');
-const OUT = join(ROOT, FRAMES ? 'build/video/frames' : 'public/static/img/guides');
+const OUT = join(ROOT, FRAMES ? 'build/video/frames' : 'build/screenshots/guides');
 const SIZES = {
   video: { width: 960, height: 540, deviceScaleFactor: 2 },
   desktop: { width: 1280, height: 860, deviceScaleFactor: 1 },
