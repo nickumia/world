@@ -15,7 +15,9 @@
 # nutrients: protein_g, calcium_mg, sodium_mg, potassium_mg, oxalate_mg,
 #          omega3_mg, vitamin_c_mg, b12_mcg, sugar_g, added_sugar_g (the part
 #          of sugar_g that's added; leave out when 0), magnesium_mg, fiber_g,
-#          calories_kcal, fluid_oz
+#          fat_g (total), saturated_fat_g, unsaturated_fat_g (mono +
+#          poly), trans_fat_g, calories_kcal, fluid_oz. A food with no fat_g
+#          shows "no data" for the fats (not 0); give fat_g: 0 when it has none.
 # targets, modules, presets, untracked: see the bottom of this file (layers:
 #          general targets -> base -> modules -> goals -> the person's own).
 
@@ -427,7 +429,7 @@ items:
     default_servings: 1
     section: Drinks
     order: 60
-    nutrients: { fluid_oz: 12 }
+    nutrients: { fluid_oz: 12, fat_g: 0 }
     notes: &fluids |-
       Target ~100-120 oz fluid/day so urine output is ≥ 2.5 L and stays pale. Every drink counts toward Fluids.
       Have a good amount with the tofu meals; the more front-loaded the day's drinking is, the more time to flush before bed.
@@ -440,7 +442,7 @@ items:
     default_servings: 1
     section: Drinks
     order: 61
-    nutrients: { fluid_oz: 8 }
+    nutrients: { fluid_oz: 8, fat_g: 0 }
     notes: *fluids
 
   - id: orange-juice
@@ -479,7 +481,7 @@ items:
     default_servings: 1
     section: Start the day
     order: 2
-    nutrients: { calcium_mg: 50, magnesium_mg: 20, vitamin_c_mg: 75, b12_mcg: 50 }
+    nutrients: { calcium_mg: 50, magnesium_mg: 20, vitamin_c_mg: 75, b12_mcg: 50, fat_g: 0 }
     notes: |-
       Half a tablet daily beats a whole one every other day: 75 mg vitamin C instead of a 150 mg spike, gentler on the bladder, steadier B12.
       Covers B12 (~50 mcg) and iodine. Take with food, never alone with juice on an empty stomach, and not with tofu (vitamin C → oxalate, vitamin D raises calcium absorption).
@@ -527,7 +529,7 @@ items:
     default_servings: 1
     section: Supplements
     order: 82
-    nutrients: { magnesium_mg: 500 }
+    nutrients: { magnesium_mg: 500, fat_g: 0 }
     notes: |-
       Nobi Nutrition magnesium, per capsule: 500 mg magnesium (as magnesium oxide and magnesium citrate), 119% DV. Other ingredients: hypromellose (plant-based capsule), magnesium stearate, silicon dioxide, microcrystalline cellulose. Free of gluten, dairy and soy.
       The label doesn't split oxide vs citrate. Oxide packs the most magnesium per capsule but is the least absorbed form, so the body takes up much less than 500 mg; logged at the label amount.
@@ -587,7 +589,7 @@ items:
     default_servings: 1
     section: Drinks
     order: 100
-    nutrients: { sugar_g: 1, added_sugar_g: 1, calories_kcal: 115 }
+    nutrients: { sugar_g: 1, added_sugar_g: 1, calories_kcal: 115, fat_g: 0 }
     notes: |-
       Plain soju, 4 oz at ~16.5% ABV: ~115 kcal, almost all from the alcohol; a trace of sweetener (logged 1 g sugar). Flavored soju (fruit) runs ~10+ g sugar per 4 oz.
       Not the same as sake (see Sake). ~1 standard drink (~14 g alcohol).
@@ -602,7 +604,7 @@ items:
     default_servings: 1
     section: Drinks
     order: 101
-    nutrients: { protein_g: 0.6, calcium_mg: 6, sodium_mg: 2, potassium_mg: 29, magnesium_mg: 7, calories_kcal: 157 }
+    nutrients: { protein_g: 0.6, calcium_mg: 6, sodium_mg: 2, potassium_mg: 29, magnesium_mg: 7, calories_kcal: 157, fat_g: 0 }
     notes: |-
       Not the same as soju: sake is brewed rice wine (~15% ABV, Japanese); soju is a distilled, diluted spirit (~16-17% ABV for plain bottles, Korean).
       USDA rice wine (sake), 4 fl oz ≈ 117 g: ~157 kcal, ~6 g carbs (residual starch/sugar, not counted as sugar), traces of potassium and magnesium.
@@ -616,7 +618,7 @@ items:
     default_servings: 1
     section: Drinks
     order: 102
-    nutrients: { protein_g: 0.9, calcium_mg: 14, sodium_mg: 14, potassium_mg: 74, magnesium_mg: 18, oxalate_mg: 2, sugar_g: 0.3, calories_kcal: 103 }
+    nutrients: { protein_g: 0.9, calcium_mg: 14, sodium_mg: 14, potassium_mg: 74, magnesium_mg: 18, oxalate_mg: 2, sugar_g: 0.3, calories_kcal: 103, fat_g: 0 }
     notes: |-
       USDA light beer, 12 oz: ~103 kcal, ~6 g carbs, 74 mg potassium, 18 mg magnesium. Oxalate is low for light lagers (~1-3 mg, logged 2); dark beers run higher.
       Beer has the most purines of these drinks (uric acid), the one to keep most occasional.
@@ -630,7 +632,7 @@ items:
     default_servings: 1
     section: Drinks
     order: 103
-    nutrients: { sodium_mg: 14, potassium_mg: 192, sugar_g: 21, added_sugar_g: 21, calories_kcal: 199 }
+    nutrients: { sodium_mg: 14, potassium_mg: 192, sugar_g: 21, added_sugar_g: 21, calories_kcal: 199, fat_g: 0 }
     notes: |-
       USDA hard cider (amber), 12 oz: ~199 kcal, 21 g sugar, 192 mg potassium, 14 mg sodium. Brands range ~140-200 kcal; dry ciders have much less sugar.
       Low oxalate, low purines, but the sugar counts toward the cap like juice.
@@ -644,7 +646,7 @@ items:
     default_servings: 1
     section: Drinks
     order: 104
-    nutrients: { calories_kcal: 97 }
+    nutrients: { calories_kcal: 97, fat_g: 0 }
     notes: |-
       A standard pour of an 80-proof spirit (rum, gin, vodka, whiskey) is 1.5 oz: ~97 kcal, essentially nothing else. A typical mixed drink has one shot (1 standard drink); strong pours or doubles are two.
       Not counted toward Fluids: have a glass of water with it.
@@ -698,6 +700,21 @@ targets:
   fiber_g:
     min: 30
     notes: Adequate intake is 38 g for men and 25 for women (pick a base on My Plan). Fruit, vegetables, beans and whole grains; most people get about half.
+  # Fats: grams for a 2,000 kcal day (the Adult man base scales them to
+  # ~2,500 kcal). Percent-of-calories advice turned into grams at 9 kcal/g.
+  fat_g:
+    min: 44
+    max: 78
+    notes: Total fat, 20-35% of calories (Dietary Guidelines for Americans), which is 44-78 g at 2,000 kcal; 78 g is also the Daily Value on US labels. The top of the range isn't harmful; what kind of fat matters more than how much.
+  saturated_fat_g:
+    max: 22
+    notes: Under 10% of calories (Dietary Guidelines for Americans, WHO), 22 g at 2,000 kcal; US labels use 20 g as the Daily Value. Mostly from butter, cheese, fatty meat, coconut and palm oil. Swapping it for unsaturated fat, not for sugar or refined carbs, is what lowers LDL cholesterol.
+  unsaturated_fat_g:
+    min: 30
+    notes: Mono + poly (olive and canola oil, nuts, seeds, avocado, fish). This is the fat to get most of yours from; 30 g is about half of a mid-range day's fat at 2,000 kcal. Labels often skip it, so a food you add works it out as total − saturated − trans when you leave it blank.
+  trans_fat_g:
+    max: 2
+    notes: As low as possible (Dietary Guidelines for Americans); the WHO limit is under 1% of calories, about 2 g at 2,000 kcal. Artificial trans fat (partially hydrogenated oil) is banned in the US, so what's left is the small natural amount in dairy and beef, plus some imported or older packaged foods.
   calories_kcal:
     notes: No target on purpose; shown so changes are visible (a +250-300 kcal/day surplus for building muscle, a small deficit for losing fat).
   fluid_oz:
@@ -740,6 +757,10 @@ presets:
         magnesium_mg: { min: 420 }
         fiber_g: { min: 38 }
         fluid_oz: { min: 100 }
+        # fats at ~2,500 kcal (the general numbers are for 2,000)
+        fat_g: { min: 56, max: 97, notes: "Total fat, 20-35% of calories (Dietary Guidelines for Americans): 56-97 g at ~2,500 kcal, a typical day for an active man. Eat more or less than that and the range moves with it; change it under Daily targets if so." }
+        saturated_fat_g: { max: 28, notes: "Under 10% of calories (Dietary Guidelines for Americans, WHO): 28 g at ~2,500 kcal. Mostly from butter, cheese, fatty meat, coconut and palm oil; swapping it for unsaturated fat lowers LDL cholesterol." }
+        unsaturated_fat_g: { min: 38, notes: "Mono + poly (olive and canola oil, nuts, seeds, avocado, fish), the fat to get most of yours from: 38 g is about half of a mid-range day's fat at ~2,500 kcal." }
     woman:
       label: Adult woman
       targets:
@@ -800,6 +821,9 @@ presets:
         calcium_mg:
           min: 1250
           notes: DASH's 1,250 mg at 2,000 kcal, mostly from low-fat dairy (or fortified plant milks).
+        saturated_fat_g:
+          max: 13
+          notes: DASH and the American Heart Association aim for 5-6% of calories from saturated fat, about 13 g at 2,000 kcal. Low-fat dairy, plant oils instead of butter, and less fatty meat do most of it.
     low_sodium:
       label: Lower sodium
       about: Sodium capped at 1,500 mg, the lower limit for blood pressure.
@@ -836,4 +860,6 @@ presets:
           notes: The biggest single lever against stones (dilute urine can't crystallize). Enough for ≥ 2.5 L urine/day; pale urine is the check.
 
 # Nutrients that start switched off (each person can turn them on).
-untracked: [omega3_mg]
+# The fats start off so pages that don't use them stay as they were; turn
+# them on in setup or on My Plan.
+untracked: [omega3_mg, fat_g, saturated_fat_g, unsaturated_fat_g, trans_fat_g]

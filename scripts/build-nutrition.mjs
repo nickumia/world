@@ -15,7 +15,7 @@ const SRC = 'content/nutrition';
 const OUT = 'build/nutrition_knowledge.json';
 // oxalate_max_mg: optional worst-case oxalate for items whose oxalate varies a
 // lot (tofu); the page uses it for the worst-case Ca:Ox.
-const NUTRIENTS = ['protein_g', 'calcium_mg', 'sodium_mg', 'potassium_mg', 'oxalate_mg', 'oxalate_max_mg', 'omega3_mg', 'vitamin_c_mg', 'b12_mcg', 'sugar_g', 'added_sugar_g', 'magnesium_mg', 'fiber_g', 'calories_kcal', 'fluid_oz'];
+const NUTRIENTS = ['protein_g', 'calcium_mg', 'sodium_mg', 'potassium_mg', 'oxalate_mg', 'oxalate_max_mg', 'omega3_mg', 'vitamin_c_mg', 'b12_mcg', 'sugar_g', 'added_sugar_g', 'magnesium_mg', 'fiber_g', 'fat_g', 'saturated_fat_g', 'unsaturated_fat_g', 'trans_fat_g', 'calories_kcal', 'fluid_oz'];
 // serving + tip: the short version shown on Today (serving / package
 // details, one plain tip); notes: the full reference, shown on My Plan.
 const ITEM_KEYS = ['id', 'name', 'kind', 'unit', 'default_servings', 'section', 'order', 'nutrients', 'serving', 'tip', 'notes', 'archived'];
@@ -73,6 +73,10 @@ const items = (plan.items || []).map((raw, n) => {
   }
   if (it.nutrients.added_sugar_g != null && !(it.nutrients.added_sugar_g <= (it.nutrients.sugar_g ?? 0))) fail(where, 'added_sugar_g must be ≤ sugar_g');
   if (it.nutrients.oxalate_max_mg != null && !(it.nutrients.oxalate_max_mg >= (it.nutrients.oxalate_mg ?? 0))) fail(where, 'oxalate_max_mg must be ≥ oxalate_mg');
+  // Each kind of fat is part of the total (labels round, so allow 1 g).
+  for (const k of ['saturated_fat_g', 'unsaturated_fat_g', 'trans_fat_g']) {
+    if (it.nutrients[k] != null && it.nutrients.fat_g != null && it.nutrients[k] > it.nutrients.fat_g + 1) fail(where, `${k} must be ≤ fat_g`);
+  }
   return it;
 });
 
