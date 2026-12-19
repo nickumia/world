@@ -1,0 +1,37 @@
+{
+  "name": "Talks",
+  "short_name": "Talks",
+  "description": "Email lists for talk materials: one link and QR code per talk.",
+  "id": "/talks",
+  "start_url": "/talks",
+  "scope": "/talks",
+  "display": "standalone",
+  "background_color": "#faf7f2",
+  "theme_color": "#c7a97b",
+  "icons": [
+    {
+      "src": "/icons/talks-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/talks-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/talks-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/talks.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

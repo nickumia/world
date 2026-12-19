@@ -1,0 +1,37 @@
+{
+  "name": "Checklist",
+  "short_name": "Checklist",
+  "description": "Recurring life maintenance: what has come around, with no deadlines.",
+  "id": "/checklist",
+  "start_url": "/checklist",
+  "scope": "/checklist",
+  "display": "standalone",
+  "background_color": "#faf7f2",
+  "theme_color": "#c7a97b",
+  "icons": [
+    {
+      "src": "/icons/checklist-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/checklist-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/checklist-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/checklist.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
