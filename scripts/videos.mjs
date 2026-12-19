@@ -144,7 +144,10 @@ spec.scenes.forEach((s, i) => {
 });
 writeFileSync(join(segs, 'list.txt'), list.join('\n') + '\n');
 mkdirSync(OUT, { recursive: true });
-ffmpeg(['-f', 'concat', '-safe', '0', '-i', join(segs, 'list.txt'), '-c', 'copy', '-movflags', '+faststart', join(OUT, `${tool}.mp4`)]);
+ffmpeg(['-f', 'concat', '-safe', '0', '-i', join(segs, 'list.txt'), '-c', 'copy', join(segs, 'joined.mp4')]);
+// The voice at a steady, comfortable loudness (-16 LUFS, usual for the web).
+ffmpeg(['-i', join(segs, 'joined.mp4'), '-c:v', 'copy', '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11',
+  '-c:a', 'aac', '-b:a', '96k', '-ar', '48000', '-ac', '1', '-movflags', '+faststart', join(OUT, `${tool}.mp4`)]);
 const ts = (x) => { const ms = Math.round(x * 1000); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60;
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms % 1000).padStart(3, '0')}`; };
 writeFileSync(join(OUT, `${tool}.vtt`), 'WEBVTT\n\n' + cues.map(([a, b, c], n) => `${n + 1}\n${ts(a)} --> ${ts(b)}\n${c}\n`).join('\n'));
