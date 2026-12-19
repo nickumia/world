@@ -1,21 +1,26 @@
 ---
 // Index of the private tools. Not in the main navigation; reached from the
-// footer's Tools column. Each tool requires Google sign-in on its own page;
+// footer's Tools column and from each tool's Guide link (which lands on the
+// tool's entry here, #<id>, until it has a guide page of its own). Each tool requires Google sign-in on its own page;
 // /request is where someone asks to be invited, and /manage is where a
 // member changes their plan (infra/billing).
 import Base from '../layouts/Base.astro';
-import { tools } from '../data/tools';
+import { tools, guideHref } from '../data/tools';
 ---
 <Base title="Tools" comments={false}>
   <meta slot="head" name="robots" content="noindex" />
   <main class="container tools ui">
     <h1>Tools</h1>
     <p class="tools-sub">Small tools for everyday life, private to you. Want to use one? <a href="/request">Get invited</a>. Already a member? <a href="/manage">Manage your plan</a>.</p>
+    <p class="tools-sub">On a phone? <a href="/tools/phone">Put a tool on your home screen</a> so it opens like an app.</p>
     <ul class="tools-list">
       {tools.map((t) => (
-        <li>
+        <li id={t.id}>
           <a href={t.link}>{t.name}</a>
           <span>{t.description}</span>
+          {t.guide
+            ? <a class="tools-guide" href={guideHref(t)}>Read the guide</a>
+            : <span class="tools-guide-soon">A guide is on its way.</span>}
         </li>
       ))}
     </ul>
@@ -29,4 +34,7 @@ import { tools } from '../data/tools';
   .tools-list li { display: flex; flex-direction: column; padding: 0.85rem 0; border-bottom: 1px solid var(--divider, #e5e7eb); }
   .tools-list a { font-weight: 600; font-size: 1.1rem; }
   .tools-list span { color: var(--muted, #6b7280); font-size: 0.95rem; }
+  .tools-list li:target { background: #fdf8ee; border-radius: 0.5rem; padding-left: 0.75rem; padding-right: 0.75rem; }
+  .tools-list .tools-guide { font-weight: 400; font-size: 0.95rem; margin-top: 0.25rem; }
+  .tools-list .tools-guide-soon { font-style: italic; font-size: 0.85rem; margin-top: 0.25rem; }
 </style>

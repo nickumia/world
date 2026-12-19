@@ -1,0 +1,49 @@
+---
+// One guide per tool at /tools/<id>, from content/guides/<id>.md, plus the
+// shared /tools/phone guide. A tool's Guide link opens its page once
+// web/data/tools.ts marks it `guide: true` (see guideHref there).
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { tools } from '../../data/tools';
+
+export async function getStaticPaths() {
+  const guides = await getCollection('guides', ({ data }) => !data.draft);
+  return guides.map((guide) => ({ params: { id: guide.id }, props: { guide } }));
+}
+
+const { guide } = Astro.props;
+const { data } = guide;
+const tool = data.tool ? tools.find((t) => t.id === data.tool) : undefined;
+const { Content } = await render(guide);
+---
+<Base title={data.title} comments={false}>
+  <main class="container guide ui">
+    <p class="guide-kicker"><a href="/tools">Setsuna tools</a></p>
+    <h1>{data.title}</h1>
+    <p class="guide-tagline">{data.tagline}</p>
+    {tool && (
+      <p class="guide-actions">
+        <a class="guide-btn" href="/request">Request an invite</a>
+        <a class="guide-btn guide-quiet" href={tool.link}>Open {tool.name}</a>
+      </p>
+    )}
+    <div class="guide-body">
+      <Content />
+    </div>
+  </main>
+</Base>
+
+<style>
+  .guide { max-width: 42rem; padding: 2rem 1rem 3rem; }
+  .guide-kicker { font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 .5rem; }
+  .guide-kicker a { color: var(--muted, #6b7280); text-decoration: none; }
+  .guide h1 { margin: 0; }
+  .guide-tagline { font-size: 1.2rem; color: var(--muted, #57534e); margin: .5rem 0 1.25rem; }
+  .guide-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 0 0 2rem; }
+  .guide-btn { display: inline-block; padding: .55rem 1.1rem; border-radius: .5rem; background: #8a6500; color: #fff; font-weight: 600; text-decoration: none; }
+  .guide-btn:hover { background: #735400; color: #fff; }
+  .guide-quiet { background: transparent; color: #8a6500; border: 1px solid #c7a97b; }
+  .guide-quiet:hover { background: #fdf8ee; color: #735400; }
+  .guide-body :global(h2) { margin-top: 2rem; }
+  .guide-body :global(li) { margin: .35rem 0; }
+</style>

@@ -21,62 +21,62 @@
         #page:not(.booting) #loading { display: none; }
         #page.setup-on #setup { display: block; }
         /* a visible keyboard focus ring everywhere */
-        :focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+        :focus-visible { outline: 2px solid #8a6500; outline-offset: 2px; }
         .day-pill input:focus-visible { outline: none; }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
-        .opt { display: flex; align-items: flex-start; gap: .75rem; padding: .75rem; border: 1px solid #e5e7eb; border-radius: .5rem; cursor: pointer; }
-        .opt:has(input:checked) { border-color: #2563eb; background: #eff6ff; }
-        .opt input { width: 1.25rem; height: 1.25rem; margin-top: .1rem; accent-color: #2563eb; flex-shrink: 0; }
+        .opt { display: flex; align-items: flex-start; gap: .75rem; padding: .75rem; border: 1px solid #e7e5e4; border-radius: .5rem; cursor: pointer; }
+        .opt:has(input:checked) { border-color: #8a6500; background: #fdf8ee; }
+        .opt input { width: 1.25rem; height: 1.25rem; margin-top: .1rem; accent-color: #8a6500; flex-shrink: 0; }
         .tab-panel.active { display: block; }
         .stepper button.dec, .stepper button.inc { width: 2.5rem; height: 2.5rem; font-size: 1.1rem; }
         .qty { border-radius: .375rem; padding: 1px 4px; }
-        .qty:hover { background: #f3f4f6; }
-        .qty-pick button { min-width: 2.75rem; min-height: 2.25rem; padding: 4px 10px; border-radius: 999px; border: 1px solid #e5e7eb; background: #fff; }
-        .qty-pick button[aria-pressed="true"] { border-color: #2563eb; color: #1d4ed8; background: #eff6ff; font-weight: 600; }
+        .qty:hover { background: #f5f5f4; }
+        .qty-pick button { min-width: 2.75rem; min-height: 2.25rem; padding: 4px 10px; border-radius: 999px; border: 1px solid #e7e5e4; background: #fff; }
+        .qty-pick button[aria-pressed="true"] { border-color: #8a6500; color: #735400; background: #fdf8ee; font-weight: 600; }
         /* day arrows: quiet, but clearly buttons */
         .day-nav { width: 2.25rem; height: 2.25rem; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
-            background: #fff; border: 1px solid #e5e7eb; color: #878c94; box-shadow: 0 1px 2px rgba(0,0,0,.05); transition: color .15s, border-color .15s, background .15s; }
-        .day-nav:hover { color: #374151; border-color: #d1d5db; background: #f9fafb; }
+            background: #fff; border: 1px solid #e7e5e4; color: #878c94; box-shadow: 0 1px 2px rgba(0,0,0,.05); transition: color .15s, border-color .15s, background .15s; }
+        .day-nav:hover { color: #44403c; border-color: #d6d3d1; background: #fafaf9; }
         .day-nav:active { transform: scale(.94); }
         /* date: a pill in the same family as the arrows; the native picker opens on tap */
         .day-pill { position: relative; height: 2.25rem; padding: 0 .9rem; border-radius: 999px; display: inline-flex; align-items: center; gap: .45rem;
-            background: #fff; border: 1px solid #e5e7eb; box-shadow: 0 1px 2px rgba(0,0,0,.05); color: #111827; font-weight: 600; white-space: nowrap;
+            background: #fff; border: 1px solid #e7e5e4; box-shadow: 0 1px 2px rgba(0,0,0,.05); color: #1c1917; font-weight: 600; white-space: nowrap;
             transition: border-color .15s, background .15s; cursor: pointer; }
-        .day-pill:hover { border-color: #d1d5db; background: #f9fafb; }
-        .day-pill:focus-within { border-color: #93c5fd; box-shadow: 0 0 0 3px rgba(147,197,253,.35); }
+        .day-pill:hover { border-color: #d6d3d1; background: #fafaf9; }
+        .day-pill:focus-within { border-color: #d9bf86; box-shadow: 0 0 0 3px rgba(217,191,134,.35); }
         .day-pill input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
-        .day-pill .today-tag { font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #2563eb; }
+        .day-pill .today-tag { font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #8a6500; }
         /* (i) buttons: the small print opens on demand */
         .info-btn { color: #878c94; padding: 8px; margin: -6px; border-radius: 999px; line-height: 0; }
         /* ☆ / ★: keep a food on Today (favorites) */
         .fav { width: 2.5rem; height: 2.5rem; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
             border-radius: 999px; color: #878c94; font-size: 1.3rem; line-height: 1; }
-        .fav:hover { background: #f3f4f6; color: #6b7280; }
+        .fav:hover { background: #f5f5f4; color: #6b7280; }
         .fav[aria-pressed="true"] { color: #d97706; }
-        .info-btn:hover, .info-btn[aria-expanded="true"] { color: #374151; }
+        .info-btn:hover, .info-btn[aria-expanded="true"] { color: #44403c; }
         dialog::backdrop { background: rgba(17,24,39,.4); }
         /* 30-day chart. Categorical slots from the dataviz reference palette
            (validated light-mode set); each nutrient owns a slot for good. */
-        .viz-root { --surface-1: #ffffff; --grid: #e5e7eb; --target: #9ca3af; --text-primary: #191919; --text-secondary: #666666;
+        .viz-root { --surface-1: #ffffff; --grid: #e7e5e4; --target: #9ca3af; --text-primary: #191919; --text-secondary: #666666;
             --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647; }
         .viz-root svg text { font-size: 11px; fill: var(--text-secondary); }
         .drag { cursor: grab; touch-action: none; user-select: none; font-size: 18px; line-height: 1; }
-        .dragging { background: #eff6ff; box-shadow: 0 2px 8px rgba(0,0,0,.15); position: relative; z-index: 1; }
-        .chip { border: 1px solid #d1d5db; border-radius: 999px; padding: 2px 10px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; color: #374151; background: #fff; }
-        .chip[aria-pressed="true"] { border-color: #6b7280; background: #f3f4f6; }
+        .dragging { background: #fdf8ee; box-shadow: 0 2px 8px rgba(0,0,0,.15); position: relative; z-index: 1; }
+        .chip { border: 1px solid #d6d3d1; border-radius: 999px; padding: 2px 10px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; color: #44403c; background: #fff; }
+        .chip[aria-pressed="true"] { border-color: #6b7280; background: #f5f5f4; }
         .chip .key { width: 14px; height: 2px; border-radius: 2px; display: inline-block; }
         .chip[aria-pressed="false"] .key { opacity: .35; }
         #chart-tip, .tl-tip { pointer-events: none; }
     </style>
 </head>
-<body class="bg-gray-50 min-h-screen">
+<body class="bg-[#faf7f2] min-h-screen">
     <!--NAVBAR-->
     <!-- Everything below is generic: foods, notes and history load from the
          private API after sign-in. Nothing personal lives in this file. -->
     <div id="page" class="booting container mx-auto px-4 py-6 max-w-3xl">
         <h1 class="sr-only">Nutrition</h1>
-        <div id="loading" class="py-16 text-center text-sm text-gray-500" role="status">Loading your log…</div>
-        <div id="tabs" class="flex gap-1 mb-6 bg-gray-200 rounded-lg p-1 text-sm font-medium" role="tablist" aria-label="Nutrition">
+        <div id="loading" class="py-16 text-center text-sm text-stone-500" role="status">Loading your log…</div>
+        <div id="tabs" class="flex gap-1 mb-6 bg-stone-200 rounded-lg p-1 text-sm font-medium" role="tablist" aria-label="Nutrition">
             <button data-tab="today" id="tabbtn-today" role="tab" aria-controls="tab-today" class="tab flex-1 py-2 rounded-md">Today</button>
             <button data-tab="history" id="tabbtn-history" role="tab" aria-controls="tab-history" class="tab flex-1 py-2 rounded-md">History</button>
             <button data-tab="plan" id="tabbtn-plan" role="tab" aria-controls="tab-plan" class="tab flex-1 py-2 rounded-md">My Plan</button>
@@ -91,16 +91,16 @@
             <div class="bg-white rounded-lg shadow-sm">
                 <div class="px-5 pt-5 pb-4 border-b">
                     <div class="flex gap-1 mb-3" aria-hidden="true" id="setup-progress"></div>
-                    <p id="setup-step" class="text-xs font-semibold uppercase tracking-wide text-blue-700"></p>
-                    <h2 id="setup-title" tabindex="-1" class="text-xl font-semibold text-gray-900 mt-1 focus:outline-none"></h2>
-                    <p id="setup-lead" class="text-sm text-gray-600 mt-1"></p>
+                    <p id="setup-step" class="text-xs font-semibold uppercase tracking-wide text-[#8a6500]"></p>
+                    <h2 id="setup-title" tabindex="-1" class="text-xl font-semibold text-stone-900 mt-1 focus:outline-none"></h2>
+                    <p id="setup-lead" class="text-sm text-stone-600 mt-1"></p>
                 </div>
                 <div id="setup-body" class="px-5 py-4 text-sm"></div>
                 <div class="px-5 py-3 border-t flex flex-wrap items-center gap-2">
-                    <button type="button" id="setup-skip" class="px-2 py-2 text-gray-600 underline hover:text-gray-900">Skip setup</button>
+                    <button type="button" id="setup-skip" class="px-2 py-2 text-stone-600 underline hover:text-stone-900">Skip setup</button>
                     <span class="flex-1"></span>
-                    <button type="button" id="setup-back" class="px-4 py-2 rounded-md text-gray-700 border hover:bg-gray-50">Back</button>
-                    <button type="button" id="setup-next" class="px-4 py-2 rounded-md bg-blue-600 text-white font-medium hover:bg-blue-700 disabled:opacity-50">Next</button>
+                    <button type="button" id="setup-back" class="px-4 py-2 rounded-md text-stone-700 border hover:bg-stone-50">Back</button>
+                    <button type="button" id="setup-next" class="px-4 py-2 rounded-md bg-[#8a6500] text-white font-medium hover:bg-[#735400] disabled:opacity-50">Next</button>
                 </div>
             </div>
         </section>
@@ -108,10 +108,10 @@
         <!-- Today -->
         <section id="tab-today" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-today">
             <!-- Getting started: until the first food is logged (or "Got it") -->
-            <div id="getting-started" class="hidden bg-blue-50 border border-blue-200 rounded-lg p-4 mb-5 text-sm text-gray-800">
+            <div id="getting-started" class="hidden bg-[#fdf8ee] border border-[#ead9b5] rounded-lg p-4 mb-5 text-sm text-stone-800">
                 <div class="flex items-start gap-3">
-                    <h2 class="flex-1 font-semibold text-gray-900">Log your first food</h2>
-                    <button type="button" id="gs-hide" class="text-blue-700 hover:underline shrink-0">Got it</button>
+                    <h2 class="flex-1 font-semibold text-stone-900">Log your first food</h2>
+                    <button type="button" id="gs-hide" class="text-[#8a6500] hover:underline shrink-0">Got it</button>
                 </div>
                 <ol class="list-decimal ml-5 mt-2 space-y-1">
                     <li>Tick the box next to a food to log one serving, eaten now.</li>
@@ -120,17 +120,17 @@
                     <li>The bar at the top fills as you get closer to your daily targets. Tap it for the numbers.</li>
                     <li>The blue H₂O strip counts drinks: water, milk, juice, coffee, tea. Water in food and alcohol don't count.</li>
                 </ol>
-                <p id="gs-install" class="hidden mt-3 text-gray-700"></p>
+                <p id="gs-install" class="hidden mt-3 text-stone-700"></p>
             </div>
             <div class="flex items-center justify-between mb-7">
                 <button id="prev-day" class="day-nav" aria-label="Previous day" title="Previous day"><svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg></button>
                 <div class="relative text-center">
                     <label class="day-pill" title="Pick a day">
-                        <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current text-gray-400" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>
+                        <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current text-stone-400" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>
                         <span id="day-label"></span>
                         <input type="date" id="day" aria-label="Day">
                     </label>
-                    <div class="absolute inset-x-0 top-full mt-1 text-xs"><button id="go-today" class="text-blue-600 hover:underline">Jump to today</button></div>
+                    <div class="absolute inset-x-0 top-full mt-1 text-xs"><button id="go-today" class="text-[#8a6500] hover:underline">Jump to today</button></div>
                 </div>
                 <button id="next-day" class="day-nav" aria-label="Next day" title="Next day"><svg viewBox="0 0 24 24" class="w-5 h-5 fill-current"><path d="M8.6 16.6 10 18l6-6-6-6-1.4 1.4 4.6 4.6z"/></svg></button>
             </div>
@@ -140,28 +140,28 @@
             </div>
             <div class="viz-root bg-white rounded-lg shadow-sm p-4 mb-4">
                 <div class="flex items-center justify-between mb-2 gap-2">
-                    <h2 class="text-sm font-semibold text-gray-900 flex items-center gap-1"><span id="tl-title"></span><button type="button" class="info-btn" data-info="tl-info" aria-expanded="false" aria-label="About this chart"></button></h2>
-                    <div id="tl-scale" class="flex rounded-md bg-gray-100 p-0.5 text-xs" role="group" aria-label="Time scale">
+                    <h2 class="text-sm font-semibold text-stone-900 flex items-center gap-1"><span id="tl-title"></span><button type="button" class="info-btn" data-info="tl-info" aria-expanded="false" aria-label="About this chart"></button></h2>
+                    <div id="tl-scale" class="flex rounded-md bg-stone-100 p-0.5 text-xs" role="group" aria-label="Time scale">
                         <button type="button" data-back="3" class="px-2 py-0.5 rounded">3 h</button>
                         <button type="button" data-back="24" class="px-2 py-0.5 rounded">24 h</button>
                     </div>
                 </div>
                 <div id="tl-chips" class="flex flex-wrap gap-2 mb-2" role="group" aria-label="Nutrients to show"></div>
-                <div id="tl-info" class="hidden text-xs text-gray-500 mb-2 space-y-1"><div id="tl-mode"></div>
+                <div id="tl-info" class="hidden text-xs text-stone-500 mb-2 space-y-1"><div id="tl-mode"></div>
                     <div>Rough model of what's still being digested or absorbed (not measured): food builds up over a meal (<span class="tl-sitting">45</span> min, set on My Plan), fast at first; drinks over ~10 min. Fluids show a hydration trend (each drink fades out over 3 h). Shaded = projection. Dots on the baseline = sittings. Pick which nutrients appear here on My Plan.</div></div>
                 <div class="relative">
                     <svg id="tl" class="w-full block" role="img" aria-label="Rough amount of each nutrient still being absorbed, recent hours and the next 6"></svg>
-                    <div id="tl-tip" class="tl-tip hidden absolute z-10 bg-white border rounded-md shadow-md px-3 py-2 text-xs text-gray-800"></div>
+                    <div id="tl-tip" class="tl-tip hidden absolute z-10 bg-white border rounded-md shadow-md px-3 py-2 text-xs text-stone-800"></div>
                 </div>
             </div>
             <div id="meals" class="bg-white rounded-lg shadow-sm mb-4 text-sm"></div>
             <div class="relative mb-3">
-                <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>
+                <svg viewBox="0 0 24 24" class="w-4 h-4 fill-current text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>
                 <input id="item-search" type="search" autocomplete="off" placeholder="Search foods" aria-label="Search foods" class="w-full border rounded-lg pl-9 pr-3 py-2.5 text-base sm:text-sm bg-white shadow-sm">
             </div>
             <div id="checklist" class="space-y-4"></div>
             <div class="bg-white rounded-lg shadow-sm p-4 mt-4">
-                <label for="day-note" class="block text-sm font-medium text-gray-700 mb-1">How did today go?</label>
+                <label for="day-note" class="block text-sm font-medium text-stone-700 mb-1">How did today go?</label>
                 <textarea id="day-note" rows="3" class="w-full border rounded-md p-2 text-sm" placeholder="Anything worth remembering (saves when you click away)"></textarea>
             </div>
         </section>
@@ -170,7 +170,7 @@
         <dialog id="meal-dialog" aria-labelledby="meal-title" class="rounded-lg shadow-xl p-0 w-full max-w-md">
             <form method="dialog" id="meal-form" class="flex flex-col max-h-[85vh]">
                 <div class="px-4 pt-4 pb-3 border-b">
-                    <h2 id="meal-title" class="font-semibold text-gray-900 mb-2">Add a past meal</h2>
+                    <h2 id="meal-title" class="font-semibold text-stone-900 mb-2">Add a past meal</h2>
                     <div class="flex gap-2 text-sm">
                         <label class="flex-1">Day <input type="date" id="meal-date" required class="w-full border rounded-md p-1.5"></label>
                         <label class="flex-1">Eaten at <input type="time" id="meal-time" required class="w-full border rounded-md p-1.5"></label>
@@ -179,9 +179,9 @@
                 </div>
                 <ul id="meal-items" class="divide-y overflow-y-auto flex-1 text-sm"></ul>
                 <div class="px-4 py-3 border-t flex items-center gap-2">
-                    <span id="meal-summary" class="text-xs text-gray-500 flex-1 min-w-0 truncate"></span>
-                    <button type="button" id="meal-cancel" class="px-3 py-1.5 rounded-md text-gray-700 hover:bg-gray-100">Cancel</button>
-                    <button type="submit" id="meal-save" class="px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-40">Save meal</button>
+                    <span id="meal-summary" class="text-xs text-stone-500 flex-1 min-w-0 truncate"></span>
+                    <button type="button" id="meal-cancel" class="px-3 py-1.5 rounded-md text-stone-700 hover:bg-stone-100">Cancel</button>
+                    <button type="submit" id="meal-save" class="px-3 py-1.5 bg-[#8a6500] text-white rounded-md hover:bg-[#735400] disabled:opacity-40">Save meal</button>
                 </div>
             </form>
         </dialog>
@@ -189,28 +189,28 @@
         <!-- Add / edit one of your own foods -->
         <dialog id="food-dialog" aria-labelledby="food-title" class="rounded-lg shadow-xl p-0 w-full max-w-md">
             <form method="dialog" id="food-form" class="flex flex-col max-h-[85vh] text-sm">
-                <div class="px-4 pt-4 pb-3 border-b"><h2 id="food-title" class="font-semibold text-gray-900">Add a food</h2></div>
+                <div class="px-4 pt-4 pb-3 border-b"><h2 id="food-title" class="font-semibold text-stone-900">Add a food</h2></div>
                 <div class="px-4 py-3 space-y-3 overflow-y-auto flex-1">
-                    <label class="block text-gray-700">Name <input name="name" required maxlength="80" autocomplete="off" class="w-full border rounded-md p-2 text-base sm:text-sm"></label>
+                    <label class="block text-stone-700">Name <input name="name" required maxlength="80" autocomplete="off" class="w-full border rounded-md p-2 text-base sm:text-sm"></label>
                     <div class="flex gap-2">
-                        <label class="flex-1 text-gray-700">Unit <input name="unit" maxlength="30" autocomplete="off" placeholder="piece, cup, oz" class="w-full border rounded-md p-2 text-base sm:text-sm"></label>
-                        <label class="w-28 text-gray-700">One tap adds <input name="default_servings" type="number" min="0.01" max="50" step="any" required class="w-full border rounded-md p-2 text-base sm:text-sm"></label>
+                        <label class="flex-1 text-stone-700">Unit <input name="unit" maxlength="30" autocomplete="off" placeholder="piece, cup, oz" class="w-full border rounded-md p-2 text-base sm:text-sm"></label>
+                        <label class="w-28 text-stone-700">One tap adds <input name="default_servings" type="number" min="0.01" max="50" step="any" required class="w-full border rounded-md p-2 text-base sm:text-sm"></label>
                     </div>
-                    <label class="block text-gray-700">Listed under <input name="section" maxlength="30" list="food-sections" autocomplete="off" placeholder="My foods" class="w-full border rounded-md p-2 text-base sm:text-sm"></label>
+                    <label class="block text-stone-700">Listed under <input name="section" maxlength="30" list="food-sections" autocomplete="off" placeholder="My foods" class="w-full border rounded-md p-2 text-base sm:text-sm"></label>
                     <datalist id="food-sections"></datalist>
-                    <label class="block text-gray-700">Serving <span class="text-gray-500">(optional)</span> <input name="serving" maxlength="80" autocomplete="off" placeholder="1 piece = 135 g" class="w-full border rounded-md p-2 text-base sm:text-sm"></label>
+                    <label class="block text-stone-700">Serving <span class="text-stone-500">(optional)</span> <input name="serving" maxlength="80" autocomplete="off" placeholder="1 piece = 135 g" class="w-full border rounded-md p-2 text-base sm:text-sm"></label>
                     <div>
-                        <div class="font-medium text-gray-700">Per 1 <span id="food-per-unit">serving</span></div>
-                        <p class="text-xs text-gray-500">From the label or USDA. Leave a box empty if it has none. For a drink, fill Fluids so it counts toward your fluids (not for alcohol).</p>
+                        <div class="font-medium text-stone-700">Per 1 <span id="food-per-unit">serving</span></div>
+                        <p class="text-xs text-stone-500">From the label or USDA. Leave a box empty if it has none. For a drink, fill Fluids so it counts toward your fluids (not for alcohol).</p>
                         <div id="food-nutrients" class="grid grid-cols-2 gap-2 mt-2"></div>
                     </div>
-                    <label class="block text-gray-700">Notes <span class="text-gray-500">(optional)</span> <textarea name="notes" rows="2" maxlength="4000" class="w-full border rounded-md p-2 text-base sm:text-sm"></textarea></label>
+                    <label class="block text-stone-700">Notes <span class="text-stone-500">(optional)</span> <textarea name="notes" rows="2" maxlength="4000" class="w-full border rounded-md p-2 text-base sm:text-sm"></textarea></label>
                 </div>
                 <div class="px-4 py-3 border-t flex items-center gap-2">
                     <button type="button" id="food-delete" class="px-3 py-2 text-red-700 rounded-md hover:bg-red-50">Delete</button>
                     <span class="flex-1"></span>
-                    <button type="button" id="food-cancel" class="px-3 py-2 rounded-md text-gray-700 hover:bg-gray-100">Cancel</button>
-                    <button type="submit" id="food-save" class="px-3 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-40">Save</button>
+                    <button type="button" id="food-cancel" class="px-3 py-2 rounded-md text-stone-700 hover:bg-stone-100">Cancel</button>
+                    <button type="submit" id="food-save" class="px-3 py-2 bg-[#8a6500] text-white rounded-md hover:bg-[#735400] disabled:opacity-40">Save</button>
                 </div>
             </form>
         </dialog>
@@ -218,7 +218,7 @@
         <!-- History -->
         <section id="tab-history" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-history">
             <div class="flex items-center justify-between mb-3">
-                <h2 class="text-lg font-semibold text-gray-900">History</h2>
+                <h2 class="text-lg font-semibold text-stone-900">History</h2>
                 <select id="history-range" class="border rounded-md text-sm p-1" aria-label="How far back">
                     <option value="14">Last 14 days</option>
                     <option value="30" selected>Last 30 days</option>
@@ -226,27 +226,27 @@
                     <option value="365">Last year</option>
                 </select>
             </div>
-            <div id="history-empty" class="hidden bg-white rounded-lg shadow-sm p-6 mb-4 text-sm text-gray-700 text-center">
-                <p class="font-medium text-gray-900">No days logged yet</p>
+            <div id="history-empty" class="hidden bg-white rounded-lg shadow-sm p-6 mb-4 text-sm text-stone-700 text-center">
+                <p class="font-medium text-stone-900">No days logged yet</p>
                 <p class="mt-1">Once you log food on Today, each day's totals show here: a 30-day chart against your targets, averages, and a row per day you can open again.</p>
-                <button type="button" data-go-tab="today" class="mt-3 px-4 py-2 rounded-md bg-blue-600 text-white hover:bg-blue-700">Go to Today</button>
+                <button type="button" data-go-tab="today" class="mt-3 px-4 py-2 rounded-md bg-[#8a6500] text-white hover:bg-[#735400]">Go to Today</button>
             </div>
             <div id="history-chart-card" class="viz-root bg-white rounded-lg shadow-sm p-4 mb-4">
                 <div class="flex items-baseline justify-between mb-2">
-                    <h2 class="text-sm font-semibold text-gray-900">Last 30 days</h2>
-                    <span id="chart-mode" class="text-xs text-gray-500"></span>
+                    <h2 class="text-sm font-semibold text-stone-900">Last 30 days</h2>
+                    <span id="chart-mode" class="text-xs text-stone-500"></span>
                 </div>
                 <div id="chart-chips" class="flex flex-wrap gap-2 mb-3" role="group" aria-label="Lines to show"></div>
                 <div class="relative">
                     <svg id="chart" class="w-full block" role="img" aria-label="Daily totals for the last 30 days against targets"></svg>
-                    <div id="chart-tip" class="hidden absolute z-10 bg-white border rounded-md shadow-md px-3 py-2 text-xs text-gray-800"></div>
+                    <div id="chart-tip" class="hidden absolute z-10 bg-white border rounded-md shadow-md px-3 py-2 text-xs text-stone-800"></div>
                 </div>
             </div>
             <div id="history-summary" class="bg-white rounded-lg shadow-sm p-4 mb-4 text-sm"></div>
             <div id="history-table" class="bg-white rounded-lg shadow-sm overflow-x-auto">
                 <table class="w-full text-sm">
                     <caption class="sr-only">Daily totals, newest first. Open a day with its date.</caption>
-                    <thead id="history-head" class="text-left text-gray-500 border-b"></thead>
+                    <thead id="history-head" class="text-left text-stone-500 border-b"></thead>
                     <tbody id="history-body"></tbody>
                 </table>
             </div>
@@ -255,90 +255,90 @@
         <!-- My Plan: your starting point and settings, then targets (editable), the foods, and "Your data" last -->
         <section id="tab-plan" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-plan">
             <div class="flex items-center justify-between mb-2">
-                <h2 class="text-lg font-semibold text-gray-900">Starting point</h2>
-                <a id="notes-link" href="/nutrition-notes" class="text-sm text-blue-600 hover:underline">Notes →</a>
+                <h2 class="text-lg font-semibold text-stone-900">Starting point</h2>
+                <a id="notes-link" href="/nutrition-notes" class="text-sm text-[#8a6500] hover:underline">Notes →</a>
             </div>
             <div class="bg-white rounded-lg shadow-sm divide-y mb-6 text-sm">
                 <div class="p-4">
-                    <div class="font-medium text-gray-700">Body</div>
-                    <p class="text-xs text-gray-500 mb-2">Sets the amounts that differ for men and women (fiber, potassium, magnesium, vitamin C, fluids). "General" uses in-between numbers.</p>
+                    <div class="font-medium text-stone-700">Body</div>
+                    <p class="text-xs text-stone-500 mb-2">Sets the amounts that differ for men and women (fiber, potassium, magnesium, vitamin C, fluids). "General" uses in-between numbers.</p>
                     <div id="set-base" class="flex flex-wrap gap-2" role="radiogroup" aria-label="Body"></div>
                 </div>
                 <div class="p-4">
-                    <div class="font-medium text-gray-700">Goals</div>
-                    <p class="text-xs text-gray-500 mb-2">Pick any that fit; none is general health.</p>
+                    <div class="font-medium text-stone-700">Goals</div>
+                    <p class="text-xs text-stone-500 mb-2">Pick any that fit; none is general health.</p>
                     <div id="set-goals" class="space-y-2" role="group" aria-label="Goals"></div>
                 </div>
                 <div class="p-4 flex flex-wrap items-center gap-3">
-                    <span id="own-count" class="flex-1 text-xs text-gray-500"></span>
-                    <button id="rerun-setup" type="button" class="px-3 py-1.5 text-blue-600 rounded-md hover:bg-blue-50">Run setup again</button>
-                    <button id="reset-preset" type="button" class="px-3 py-1.5 border rounded-md text-gray-700 hover:bg-gray-50 disabled:opacity-40">Reset to preset</button>
+                    <span id="own-count" class="flex-1 text-xs text-stone-500"></span>
+                    <button id="rerun-setup" type="button" class="px-3 py-1.5 text-[#8a6500] rounded-md hover:bg-[#fdf8ee]">Run setup again</button>
+                    <button id="reset-preset" type="button" class="px-3 py-1.5 border rounded-md text-stone-700 hover:bg-stone-50 disabled:opacity-40">Reset to preset</button>
                 </div>
             </div>
 
-            <h2 class="text-lg font-semibold text-gray-900 mb-2">Settings</h2>
+            <h2 class="text-lg font-semibold text-stone-900 mb-2">Settings</h2>
             <div class="bg-white rounded-lg shadow-sm divide-y mb-6 text-sm">
                 <div class="p-4">
-                    <label for="weight" class="block font-medium text-gray-700">Reference body weight <span class="font-normal text-gray-500">(private)</span></label>
-                    <p class="text-xs text-gray-500">Used for per-weight targets like protein. Update it now and then; it doesn't need to track daily swings.</p>
+                    <label for="weight" class="block font-medium text-stone-700">Reference body weight <span class="font-normal text-stone-500">(private)</span></label>
+                    <p class="text-xs text-stone-500">Used for per-weight targets like protein. Update it now and then; it doesn't need to track daily swings.</p>
                     <div class="flex flex-wrap gap-2 mt-1">
                         <input id="weight" type="number" min="20" max="700" step="0.5" class="border rounded-md p-2 w-28" aria-label="Body weight">
                         <select id="weight-unit" class="border rounded-md p-2" aria-label="Weight unit"><option value="lb">lb</option><option value="kg">kg</option></select>
-                        <button id="save-weight" class="px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700">Save</button>
+                        <button id="save-weight" class="px-3 py-1.5 bg-[#8a6500] text-white rounded-md hover:bg-[#735400]">Save</button>
                     </div>
                 </div>
                 <div class="p-4">
-                    <label for="fluid-unit" class="block font-medium text-gray-700">Fluids in</label>
+                    <label for="fluid-unit" class="block font-medium text-stone-700">Fluids in</label>
                     <select id="fluid-unit" class="border rounded-md p-2 mt-1"><option value="oz">fl oz</option><option value="ml">ml</option></select>
                 </div>
                 <div class="p-4">
-                    <div class="font-medium text-gray-700">Waking hours</div>
-                    <p class="text-xs text-gray-500">Fluid pacing spreads the day's target over these hours.</p>
+                    <div class="font-medium text-stone-700">Waking hours</div>
+                    <p class="text-xs text-stone-500">Fluid pacing spreads the day's target over these hours.</p>
                     <div class="flex flex-wrap items-center gap-2 mt-1">
                         <label class="flex items-center gap-1">Up <input id="wake" type="time" class="border rounded-md p-1.5"></label>
                         <label class="flex items-center gap-1">Asleep <input id="sleep" type="time" class="border rounded-md p-1.5"></label>
                     </div>
                 </div>
                 <div class="p-4">
-                    <label for="sitting" class="block font-medium text-gray-700">Meal window</label>
-                    <p class="text-xs text-gray-500">Foods logged within this many minutes of each other count as one meal (for per-meal protein and calcium).</p>
-                    <div class="flex items-center gap-2 mt-1"><input id="sitting" type="number" min="15" max="120" step="5" class="border rounded-md p-2 w-24"> <span class="text-gray-500">minutes</span></div>
+                    <label for="sitting" class="block font-medium text-stone-700">Meal window</label>
+                    <p class="text-xs text-stone-500">Foods logged within this many minutes of each other count as one meal (for per-meal protein and calcium).</p>
+                    <div class="flex items-center gap-2 mt-1"><input id="sitting" type="number" min="15" max="120" step="5" class="border rounded-md p-2 w-24"> <span class="text-stone-500">minutes</span></div>
                 </div>
                 <div class="p-4">
-                    <div class="font-medium text-gray-700">Extra checks</div>
-                    <p class="text-xs text-gray-500 mb-2">Goals turn these on; you can switch them yourself too.</p>
+                    <div class="font-medium text-stone-700">Extra checks</div>
+                    <p class="text-xs text-stone-500 mb-2">Goals turn these on; you can switch them yourself too.</p>
                     <div id="set-modules" class="space-y-2"></div>
                 </div>
                 <label class="p-4 flex items-start gap-3 cursor-pointer">
-                    <input id="set-past-meals" type="checkbox" class="w-5 h-5 mt-0.5 accent-blue-600">
-                    <span><span class="block font-medium text-gray-700">Add past meals</span>
-                        <span class="text-xs text-gray-500">Shows "+ Past meal" on the Meals card: pick the time and everything you had, saved at once. Taps on Today always log as now (or untimed on other days).</span></span>
+                    <input id="set-past-meals" type="checkbox" class="w-5 h-5 mt-0.5 accent-[#8a6500]">
+                    <span><span class="block font-medium text-stone-700">Add past meals</span>
+                        <span class="text-xs text-stone-500">Shows "+ Past meal" on the Meals card: pick the time and everything you had, saved at once. Taps on Today always log as now (or untimed on other days).</span></span>
                 </label>
                 <div class="p-4">
-                    <div class="font-medium text-gray-700">Chart nutrients</div>
-                    <p class="text-xs text-gray-500 mb-2">Which tracked nutrients the charts on Today and History offer (up to <span id="chart-max"></span>). Tap a chip on a chart to show or hide its line.</p>
+                    <div class="font-medium text-stone-700">Chart nutrients</div>
+                    <p class="text-xs text-stone-500 mb-2">Which tracked nutrients the charts on Today and History offer (up to <span id="chart-max"></span>). Tap a chip on a chart to show or hide its line.</p>
                     <div id="set-chart" class="viz-root flex flex-wrap gap-2" role="group" aria-label="Chart nutrients"></div>
                 </div>
             </div>
-            <h2 class="text-lg font-semibold text-gray-900 mb-1">Daily targets</h2>
-            <p class="text-xs text-gray-500 mb-2">General guidance from public guidelines, not medical advice: if you have a condition or a doctor's plan, theirs comes first. Switch off what you don't want to follow: it leaves HP, the details and the charts. Edit sets your own number on top of the preset. Past days keep the amounts they were logged with. Drag ⠿ to put what matters most to you at the top: the details under HP, the Low line and the charts follow this order.</p>
+            <h2 class="text-lg font-semibold text-stone-900 mb-1">Daily targets</h2>
+            <p class="text-xs text-stone-500 mb-2">General guidance from public guidelines, not medical advice: if you have a condition or a doctor's plan, theirs comes first. Switch off what you don't want to follow: it leaves HP, the details and the charts. Edit sets your own number on top of the preset. Past days keep the amounts they were logged with. Drag ⠿ to put what matters most to you at the top: the details under HP, the Low line and the charts follow this order.</p>
             <div id="targets-list" class="bg-white rounded-lg shadow-sm divide-y mb-6 text-sm"></div>
             <div class="flex items-center justify-between mb-1">
-                <h2 class="text-lg font-semibold text-gray-900">Foods</h2>
-                <button id="add-food" type="button" class="px-3 py-2 text-sm text-blue-600 rounded-md hover:bg-blue-50">+ Add a food</button>
+                <h2 class="text-lg font-semibold text-stone-900">Foods</h2>
+                <button id="add-food" type="button" class="px-3 py-2 text-sm text-[#8a6500] rounded-md hover:bg-[#fdf8ee]">+ Add a food</button>
             </div>
-            <p class="text-xs text-gray-500 mb-2">★ keeps a food on Today. Searching on Today finds all of these, plus about 7,400 foods from USDA FoodData Central (no oxalate data). Foods you add, or pick from USDA, are yours to edit; days you've logged keep the amounts they were logged with.</p>
+            <p class="text-xs text-stone-500 mb-2">★ keeps a food on Today. Searching on Today finds all of these, plus about 7,400 foods from USDA FoodData Central (no oxalate data). Foods you add, or pick from USDA, are yours to edit; days you've logged keep the amounts they were logged with.</p>
             <div id="plan-list" class="space-y-2 mb-6"></div>
-            <h2 class="text-lg font-semibold text-gray-900 mb-2">On your phone</h2>
+            <h2 class="text-lg font-semibold text-stone-900 mb-2">On your phone</h2>
             <div class="bg-white rounded-lg shadow-sm p-4 mb-6 text-sm">
-                <p id="install-how" class="text-gray-700"></p>
-                <button id="install-app" type="button" class="hidden mt-3 px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700">Add to home screen</button>
+                <p id="install-how" class="text-stone-700"></p>
+                <button id="install-app" type="button" class="hidden mt-3 px-3 py-1.5 bg-[#8a6500] text-white rounded-md hover:bg-[#735400]">Add to home screen</button>
             </div>
-            <h2 class="text-lg font-semibold text-gray-900 mb-2">Your data</h2>
+            <h2 class="text-lg font-semibold text-stone-900 mb-2">Your data</h2>
             <div class="bg-white rounded-lg shadow-sm p-4 mb-6 text-sm">
-                <p class="text-xs text-gray-500 mb-3">Only you can see what you log here. <i>Download</i> gives you everything (days, settings, profile) as one JSON file to keep or use elsewhere; <i>Delete</i> erases it, and earlier saved versions are gone within 90 days. What's stored, where, and for how long: <a href="/privacy#tools" class="text-blue-600 hover:underline">privacy policy</a>.</p>
+                <p class="text-xs text-stone-500 mb-3">Only you can see what you log here. <i>Download</i> gives you everything (days, settings, profile) as one JSON file to keep or use elsewhere; <i>Delete</i> erases it, and earlier saved versions are gone within 90 days. What's stored, where, and for how long: <a href="/privacy#tools" class="text-[#8a6500] hover:underline">privacy policy</a>.</p>
                 <div class="flex flex-wrap gap-2">
-                    <button id="export-data" class="px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700">Download my data</button>
+                    <button id="export-data" class="px-3 py-1.5 bg-[#8a6500] text-white rounded-md hover:bg-[#735400]">Download my data</button>
                     <button id="delete-data" class="px-3 py-1.5 border border-red-300 text-red-700 rounded-md hover:bg-red-50">Delete all my data…</button>
                 </div>
             </div>
@@ -425,7 +425,7 @@
                     ? 'This Google account doesn\'t have access to Nutrition yet. Use Request access at the top, or sign out and use the account you were approved with.'
                     : data.error || 'Could not load (' + res.status + ')';
                 if (!doc) {
-                    $('loading').innerHTML = `${esc(msg)} <button type="button" id="retry-load" class="ml-1 text-blue-600 underline">Try again</button>`;
+                    $('loading').innerHTML = `${esc(msg)} <button type="button" id="retry-load" class="ml-1 text-[#8a6500] underline">Try again</button>`;
                     $('retry-load').addEventListener('click', () => location.reload());
                 }
                 else status(msg);
@@ -490,7 +490,7 @@
             if (!TABS.includes(name)) name = 'today';
             document.querySelectorAll('.tab').forEach((b) => {
                 const on = b.dataset.tab === name;
-                b.className = 'tab flex-1 py-2 rounded-md ' + (on ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600');
+                b.className = 'tab flex-1 py-2 rounded-md ' + (on ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-600');
                 b.setAttribute('aria-selected', String(on));
                 b.tabIndex = on ? 0 : -1;
                 if (on && focus) b.focus();
@@ -570,7 +570,7 @@
             if (tg.min != null && value < tg.min) return 'under';
             return 'ok';
         }
-        const STATE_CLASS = { ok: 'text-green-700', under: 'text-amber-700', over: 'text-red-600', high: 'text-amber-700', covered: 'text-gray-500', none: 'text-gray-800' };
+        const STATE_CLASS = { ok: 'text-green-700', under: 'text-amber-700', over: 'text-red-600', high: 'text-amber-700', covered: 'text-stone-500', none: 'text-stone-800' };
         const inTarget = (st) => st === 'ok' || st === 'covered';
         // The same states in words, for screen readers (color alone says nothing to them)
         const STATE_WORD = { ok: 'in target', under: 'under target', over: 'over the cap', high: 'above the range', covered: 'over, but covered by calcium', none: '' };
@@ -712,7 +712,7 @@
                 return `<div class="flex items-center gap-2"><span style="width:10px;height:2px;background:${color(s.k)};display:inline-block"></span><span class="flex-1">${esc(m.label)}</span><b>${val}</b></div>`;
             }).join('');
             const tip = $('chart-tip');
-            tip.innerHTML = `<div class="font-semibold mb-1">${dates[i]}${doc.days[dates[i]] ? '' : ' · nothing logged'}</div>${rows}<div class="text-gray-500 mt-1">click to open this day</div>`;
+            tip.innerHTML = `<div class="font-semibold mb-1">${dates[i]}${doc.days[dates[i]] ? '' : ' · nothing logged'}</div>${rows}<div class="text-stone-500 mt-1">click to open this day</div>`;
             tip.classList.remove('hidden');
             const svgR = $('chart').getBoundingClientRect(), left = (x(i) / chartData.W) * svgR.width;
             tip.style.left = Math.min(Math.max(0, left + 12), svgR.width - tip.offsetWidth) + 'px'; tip.style.top = '8px';
@@ -882,7 +882,7 @@
             const row = (time, chunks, tot) => {
                 const bits = [];
                 if (tot.protein_g >= 1 && isTracked('protein_g')) {
-                    const p = tot.protein_g, tag = !muscle() || p < PROTEIN_SITTING_MIN_G ? '' : p < lo ? ' <span class="text-amber-700">light</span>' : p <= hi ? ' <span class="text-green-700">good dose</span>' : ' <span class="text-gray-500">big meal</span>';
+                    const p = tot.protein_g, tag = !muscle() || p < PROTEIN_SITTING_MIN_G ? '' : p < lo ? ' <span class="text-amber-700">light</span>' : p <= hi ? ' <span class="text-green-700">good dose</span>' : ' <span class="text-stone-500">big meal</span>';
                     bits.push(`<b>${fmt(p)} g</b> protein${tag}`);
                 }
                 if (stones() && tot.oxalate_mg >= 5) {
@@ -893,16 +893,16 @@
                 if (tot.calcium_mg > CALCIUM_SITTING_MG && isTracked('calcium_mg')) bits.push(`<span class="text-amber-700">${fmt(tot.calcium_mg)} mg calcium at once</span>`);
                 if (tot.vitamin_c_mg > VITC_SITTING_MG && isTracked('vitamin_c_mg')) bits.push(`<span class="text-amber-700">${fmt(tot.vitamin_c_mg)} mg vit C at once</span>`);
                 if (tot.fluid_oz && isTracked('fluid_oz')) bits.push(`${amount('fluid_oz', tot.fluid_oz)} fluid`);
-                return `<li class="px-4 py-2 flex gap-3"><span class="w-20 shrink-0 whitespace-nowrap text-gray-500">${time}</span>
-                    <div class="min-w-0"><div class="text-gray-800">${names(chunks)}</div><div class="text-xs text-gray-600">${bits.join(' · ')}</div></div></li>`;
+                return `<li class="px-4 py-2 flex gap-3"><span class="w-20 shrink-0 whitespace-nowrap text-stone-500">${time}</span>
+                    <div class="min-w-0"><div class="text-stone-800">${names(chunks)}</div><div class="text-xs text-stone-600">${bits.join(' · ')}</div></div></li>`;
             };
             const rows = sittings.map((s) => row(clock(s.t), s.chunks, s.tot));
             if (untimed.length) rows.push(row('untimed', untimed, chunkTotals(untimed)));
             $('meals').innerHTML = `<div class="flex items-center justify-between gap-2 px-4 py-2 border-b">
-                    <span class="font-semibold text-gray-900 flex items-center gap-1">Meals ${infoBtn('meals-info', 'About meals')}</span>
-                    ${doc.ui?.past_meals ? '<button type="button" id="past-meal" class="text-sm text-blue-600 hover:underline">+ Past meal</button>' : ''}</div>
-                <div id="meals-info" class="${infoHidden('meals-info')} px-4 py-2 border-b text-xs text-gray-500">Taps within ${sittingMin()} min are one meal (change it on My Plan).${muscle() ? ` Protein: ${lo}–${hi} g per meal is a good dose, ~${NEXT_PROTEIN_H} h apart.` : ''}${stones() ? ' Ca:Ox is per sitting, worst case: 2:1 or better is green.' : ''} Taps log as now on today; on other days they're untimed${doc.ui?.past_meals ? ' (use "+ Past meal" to give a time)' : ''}.</div>
-                ${rows.length ? `<ul class="divide-y">${rows.join('')}</ul>` : `<div class="px-4 py-3 text-gray-600">No meals ${day === localDate(new Date()) ? 'yet today' : 'logged this day'}. Foods you log show here, grouped into meals by when you ate them.</div>`}`;
+                    <span class="font-semibold text-stone-900 flex items-center gap-1">Meals ${infoBtn('meals-info', 'About meals')}</span>
+                    ${doc.ui?.past_meals ? '<button type="button" id="past-meal" class="text-sm text-[#8a6500] hover:underline">+ Past meal</button>' : ''}</div>
+                <div id="meals-info" class="${infoHidden('meals-info')} px-4 py-2 border-b text-xs text-stone-500">Taps within ${sittingMin()} min are one meal (change it on My Plan).${muscle() ? ` Protein: ${lo}–${hi} g per meal is a good dose, ~${NEXT_PROTEIN_H} h apart.` : ''}${stones() ? ' Ca:Ox is per sitting, worst case: 2:1 or better is green.' : ''} Taps log as now on today; on other days they're untimed${doc.ui?.past_meals ? ' (use "+ Past meal" to give a time)' : ''}.</div>
+                ${rows.length ? `<ul class="divide-y">${rows.join('')}</ul>` : `<div class="px-4 py-3 text-stone-600">No meals ${day === localDate(new Date()) ? 'yet today' : 'logged this day'}. Foods you log show here, grouped into meals by when you ate them.</div>`}`;
         }
 
         // 30-hour chart: last 24 h + next 6 h of "still being absorbed".
@@ -957,7 +957,7 @@
             $('tl-title').textContent = `Last ${cfg.back} h · next ${cfg.ahead} h`;
             $('tl-scale').querySelectorAll('button').forEach((b) => {
                 const on = +b.dataset.back === tlBack;
-                b.className = 'px-2 py-0.5 rounded ' + (on ? 'bg-white shadow-sm text-gray-900' : 'text-gray-600');
+                b.className = 'px-2 py-0.5 rounded ' + (on ? 'bg-white shadow-sm text-stone-900' : 'text-stone-600');
                 b.setAttribute('aria-pressed', String(on));
             });
             drawTimeline(cfg);
@@ -1046,7 +1046,7 @@
                 const t = from + Math.max(0, Math.min(1, (px - L) / (W - L - R))) * (to - from);
                 const i = Math.max(0, Math.min(ts.length - 1, Math.round((t - from) / (ts[1] - ts[0]))));
                 const cross = svg.querySelector('.tl-cross'); cross.classList.remove('hidden'); cross.setAttribute('x1', x(ts[i])); cross.setAttribute('x2', x(ts[i]));
-                const lines = series.filter((s) => !s.skipped).map((s) => `<div class="flex items-center gap-2"><span class="inline-block w-3 h-0.5" style="background:${color(s.k)}"></span>${esc(meta[s.k].label)}: <b>${amount(s.k, s.raw[i])}</b>${!single && s.ref ? ` <span class="text-gray-500">(${fmt((s.raw[i] / s.ref) * 100)}%)</span>` : ''}</div>`).join('');
+                const lines = series.filter((s) => !s.skipped).map((s) => `<div class="flex items-center gap-2"><span class="inline-block w-3 h-0.5" style="background:${color(s.k)}"></span>${esc(meta[s.k].label)}: <b>${amount(s.k, s.raw[i])}</b>${!single && s.ref ? ` <span class="text-stone-500">(${fmt((s.raw[i] / s.ref) * 100)}%)</span>` : ''}</div>`).join('');
                 tip.innerHTML = `<div class="font-semibold mb-1">${clock(ts[i])}${ts[i] > now ? ' (projected)' : ''}</div>${lines}`;
                 tip.classList.remove('hidden');
                 const left = (x(ts[i]) / W) * r.width;
@@ -1141,8 +1141,8 @@
                 <div id="hp-box" class="rounded-xl overflow-hidden cursor-pointer select-none" style="border:2px solid #3b3b3b;background:#fbfaf3">
                     <div class="px-3 pt-2 pb-1">
                         <div class="flex items-baseline justify-between gap-2 mb-1">
-                            <span class="font-semibold text-gray-900">${isToday ? 'Last 24 h' : esc(day)}</span>
-                            <button id="hp-toggle" class="text-xs text-blue-600 hover:underline" aria-expanded="${hpOpen}" aria-controls="totals">${hpOpen ? 'Hide details ▴' : 'Details ▾'}</button>
+                            <span class="font-semibold text-stone-900">${isToday ? 'Last 24 h' : esc(day)}</span>
+                            <button id="hp-toggle" class="text-xs text-[#8a6500] hover:underline" aria-expanded="${hpOpen}" aria-controls="totals">${hpOpen ? 'Hide details ▴' : 'Details ▾'}</button>
                         </div>
                         <div class="flex items-center gap-1.5">
                             <div class="flex-1 flex items-center gap-1 rounded-full pl-2 pr-[3px] py-[3px]" style="background:#3b3b3b" role="meter" aria-label="Day status (HP)" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${hp}" aria-valuetext="${empty ? 'nothing logged' : `${hp} of 100${conds.length ? ', ' + conds.map((c) => c.code.toLowerCase()).join(', ') : ''}`}">
@@ -1156,7 +1156,7 @@
                         </div>
                         <div class="flex items-center justify-between gap-2 mt-1">
                             <span class="flex flex-wrap gap-1 min-w-0">${conds.map(pill).join('')}</span>
-                            <span class="font-bold tabular-nums text-gray-900 leading-tight shrink-0" aria-hidden="true">${empty ? '–' : hp}<span class="text-gray-500 font-normal"> / 100</span></span>
+                            <span class="font-bold tabular-nums text-stone-900 leading-tight shrink-0" aria-hidden="true">${empty ? '–' : hp}<span class="text-stone-500 font-normal"> / 100</span></span>
                         </div>
                     </div>
                     ${flT ? `<div class="flex items-center gap-1.5 px-3 py-1" style="background:#3b3b3b" role="meter" aria-label="Fluids" aria-valuemin="0" aria-valuemax="${Math.round(flT)}" aria-valuenow="${Math.min(Math.round(fl), Math.round(flT))}" aria-valuetext="${fmtU('fluid_oz', fl)} of ${amount('fluid_oz', flT)}" title="Fluids ${span}: ${fmtU('fluid_oz', fl)} of ${amount('fluid_oz', flT)}">
@@ -1167,12 +1167,12 @@
                         <span class="text-[10px] leading-none tabular-nums" style="color:#bae6fd">${fmtU('fluid_oz', fl)}/${amount('fluid_oz', flT)}</span>
                     </div>` : ''}
                 </div>
-                <div class="text-xs text-gray-600 mt-2 flex items-start gap-1"><span>${!sc.length ? 'No targets to score. Set some on <button type="button" data-go-tab="plan" class="text-blue-700 underline">My Plan</button>.'
+                <div class="text-xs text-stone-600 mt-2 flex items-start gap-1"><span>${!sc.length ? 'No targets to score. Set some on <button type="button" data-go-tab="plan" class="text-[#8a6500] underline">My Plan</button>.'
                     : empty ? (isToday ? 'Nothing logged in the last 24 h. The bar fills as you log.' : 'Nothing logged that day.')
                     : low.length ? 'Low: ' + low.map((x) => `${esc(x.label.toLowerCase())} ${Math.round(x.sc * 100)}%`).join(' · ') : conds.length ? '' : 'All in target'}</span>${infoBtn('hp-info', 'About this bar')}</div>
-                <div id="hp-info" class="${infoHidden('hp-info')} mt-2 text-xs text-gray-500 space-y-1">
-                    ${tips.length ? `<div class="text-blue-700">${tips.map(esc).join(' · ')}</div>` : ''}
-                    ${conds.map((c) => `<div><b style="color:#4b5563">${c.code}</b> ${esc(c.why)}: ${esc(c.tip)}</div>`).join('')}
+                <div id="hp-info" class="${infoHidden('hp-info')} mt-2 text-xs text-stone-500 space-y-1">
+                    ${tips.length ? `<div class="text-[#8a6500]">${tips.map(esc).join(' · ')}</div>` : ''}
+                    ${conds.map((c) => `<div><b style="color:#57534e">${c.code}</b> ${esc(c.why)}: ${esc(c.tip)}</div>`).join('')}
                     <div>HP averages every target except fluids (${isToday ? 'over the last 24 h' : 'for that day'}): a minimum counts up to 100% once reached, a cap drains once you're over it, and the top of a range costs nothing. The blue bar is fluids against your daily target.</div>
                     <div>A rough guide from general guidelines, not medical advice.</div>
                 </div>`;
@@ -1207,22 +1207,22 @@
                 const on = doc.targets[k]?.max_on;
                 const sub = on ? `${fmt(totals[on])} ${unit} added · cap ${fmt(effTarget(k).max)}`
                     : st === 'covered' ? `covered by calcium · target ${rangeText(k)} ${unit}` : rangeText(k) ? 'target ' + rangeText(k) + ' ' + unit : '&nbsp;';
-                return `<div title="${esc(tgt?.notes || '')}"><div class="text-gray-500">${esc(label)}</div>
+                return `<div title="${esc(tgt?.notes || '')}"><div class="text-stone-500">${esc(label)}</div>
                     <div class="font-semibold ${STATE_CLASS[st]}">${amount(k, totals[k])}${stateSr(st)}</div>
-                    <div class="text-xs text-gray-500">${sub}</div>${hints[k] ? `<div class="text-xs text-blue-700">${esc(hints[k])}</div>` : ''}
+                    <div class="text-xs text-stone-500">${sub}</div>${hints[k] ? `<div class="text-xs text-[#8a6500]">${esc(hints[k])}</div>` : ''}
                     ${nUnknown ? `<div class="text-xs text-amber-700">+ ${nUnknown} food${nUnknown > 1 ? 's' : ''} with no ${esc(meta[k].label.toLowerCase())} data</div>` : ''}</div>`;
             });
             if (stones() && (totals.oxalate_mg > 0 || doc.targets.ca_ox_ratio)) {
                 const ratio = totals.oxalate_mg > 0 ? totals.calcium_mg / totals.oxalate_mg : null;
                 const st = ratio == null ? 'none' : targetState('ca_ox_ratio', ratio);
                 const r = rangeText('ca_ox_ratio');
-                cells.push(`<div title="${esc(doc.targets.ca_ox_ratio?.notes || 'Dietary calcium ÷ oxalate for the day')}"><div class="text-gray-500">Ca : Ox</div>
+                cells.push(`<div title="${esc(doc.targets.ca_ox_ratio?.notes || 'Dietary calcium ÷ oxalate for the day')}"><div class="text-stone-500">Ca : Ox</div>
                     <div class="font-semibold ${STATE_CLASS[st]}">${ratio == null ? '—' : fmt(ratio) + ' : 1'}</div>
-                    <div class="text-xs text-gray-500">${worstCaOx(totals) != null && totals.oxalate_worst_mg > totals.oxalate_mg + 0.5 ? 'worst case ' + fmt(worstCaOx(totals)) + ' : 1' : r ? 'target ' + r + ' : 1' : 'calcium ÷ oxalate'}</div></div>`);
+                    <div class="text-xs text-stone-500">${worstCaOx(totals) != null && totals.oxalate_worst_mg > totals.oxalate_mg + 0.5 ? 'worst case ' + fmt(worstCaOx(totals)) + ' : 1' : r ? 'target ' + r + ' : 1' : 'calcium ÷ oxalate'}</div></div>`);
             }
-            $('totals').innerHTML = cells.join('') || `<div class="col-span-full text-gray-600">${trackedNutrients().length
+            $('totals').innerHTML = cells.join('') || `<div class="col-span-full text-stone-600">${trackedNutrients().length
                 ? 'Nothing logged yet. Each nutrient\'s total shows here as you log.'
-                : 'You aren\'t tracking any nutrients. Pick some under Daily targets on <button type="button" data-go-tab="plan" class="text-blue-700 underline">My Plan</button>.'}</div>`;
+                : 'You aren\'t tracking any nutrients. Pick some under Daily targets on <button type="button" data-go-tab="plan" class="text-[#8a6500] underline">My Plan</button>.'}</div>`;
             $('getting-started').classList.toggle('hidden', gsHidden || anyLogged());
             renderHp(totals, hints);
             renderMeals(sittings, untimed);
@@ -1336,8 +1336,8 @@
             const favs = favorites(), open = (i) => !i.archived && !dayData.entries[i.id] && matches(i, q);
             const rest = favs.filter(open).sort(byListOrder(favs));
             const section = (title, items, empty, { count = items.length, foot = '' } = {}) => `<div class="bg-white rounded-lg shadow-sm">
-                <div class="flex justify-between px-4 py-2 border-b text-sm"><span class="font-semibold text-gray-900">${title}</span><span class="text-gray-500">${count}</span></div>
-                ${items.length ? `<ul class="divide-y">${items.map((i) => itemRow(i, dayData.entries[i.id], { star: !!q })).join('')}</ul>` : `<div class="px-4 py-3 text-sm text-gray-500">${empty}</div>`}${foot}</div>`;
+                <div class="flex justify-between px-4 py-2 border-b text-sm"><span class="font-semibold text-stone-900">${title}</span><span class="text-stone-500">${count}</span></div>
+                ${items.length ? `<ul class="divide-y">${items.map((i) => itemRow(i, dayData.entries[i.id], { star: !!q })).join('')}</ul>` : `<div class="px-4 py-3 text-sm text-stone-500">${empty}</div>`}${foot}</div>`;
             const groups = new Map();
             rest.forEach((i) => { const k = sectionOf(i); groups.set(k, [...(groups.get(k) || []), i]); });
             let lists = [...groups].map(([name, items]) => section(esc(name), items, '')).join('');
@@ -1349,12 +1349,12 @@
                 if (q.length >= 2) {
                     if (catalogState === 'idle') loadCatalog();
                     if (catalogState === 'loading') usda = section('USDA foods', [], 'Loading about 7,400 more foods…', { count: '' });
-                    else if (catalogState === 'failed') usda = section('USDA foods', [], 'Couldn\'t load the USDA list. <button type="button" class="retry-catalog text-blue-600 hover:underline">Try again</button>', { count: '' });
+                    else if (catalogState === 'failed') usda = section('USDA foods', [], 'Couldn\'t load the USDA list. <button type="button" class="retry-catalog text-[#8a6500] hover:underline">Try again</button>', { count: '' });
                     else {
                         const skip = new Set([...doc.items.map((i) => i.id), ...Object.keys(dayData.entries)]);
                         const { total, list } = searchCatalog(q, skip, CATALOG_SHOWN);
                         if (total) usda = section('USDA foods', list, '', { count: total > list.length ? `${list.length} of ${total.toLocaleString()}` : total,
-                            foot: `<div class="px-4 py-2 border-t text-xs text-gray-500">${total > list.length ? 'Keep typing to narrow it down. ' : ''}From USDA FoodData Central; no oxalate data. ☆ or logging one makes it yours to edit.</div>` });
+                            foot: `<div class="px-4 py-2 border-t text-xs text-stone-500">${total > list.length ? 'Keep typing to narrow it down. ' : ''}From USDA FoodData Central; no oxalate data. ☆ or logging one makes it yours to edit.</div>` });
                     }
                 }
                 lists += usda || (!rest.length && !more.length ? section('Search', [], `Nothing matches "${esc(q)}".`) : '');
@@ -1381,12 +1381,12 @@
         }
         const unknownText = (item) => unknownOf(item).filter((k) => isTracked(k)).map((k) => meta[k]?.label || k).join(', ');
         const starBtn = (item) => { const on = isFavorite(item.id); return `<button type="button" class="fav" aria-pressed="${on}" aria-label="${on ? 'Take ' + esc(item.name) + ' off Today' : 'Keep ' + esc(item.name) + ' on Today'}" title="${on ? 'On Today (tap to remove)' : 'Keep on Today'}">${on ? '★' : '☆'}</button>`; };
-        const sourceTag = (item) => (item.catalog || item.source ? ' <span class="text-xs font-normal text-gray-500">USDA</span>' : item.own ? ' <span class="text-xs font-normal text-blue-700">yours</span>' : '');
+        const sourceTag = (item) => (item.catalog || item.source ? ' <span class="text-xs font-normal text-stone-500">USDA</span>' : item.own ? ' <span class="text-xs font-normal text-[#8a6500]">yours</span>' : '');
         function itemRow(item, entry, { star = false } = {}) {
             const checked = !!entry;
             const servings = entry ? entry.servings : item.default_servings;
             const isHabit = item.kind === 'habit';
-            if (item.missing) return `<li class="px-4 py-3 text-sm text-gray-500" data-id="${esc(item.id)}">${esc(item.name)} · ${fmt(servings)} ${esc(item.unit)} <span class="text-xs">(no longer in your foods)</span></li>`;
+            if (item.missing) return `<li class="px-4 py-3 text-sm text-stone-500" data-id="${esc(item.id)}">${esc(item.name)} · ${fmt(servings)} ${esc(item.unit)} <span class="text-xs">(no longer in your foods)</span></li>`;
             const summary = isHabit ? '' : nutrientSummary(item.nutrients || {}), infoId = 'info-item-' + item.id, unknown = unknownText(item);
             const hasInfo = summary || item.serving || item.tip || unknown;
             // Search results that aren't logged yet: the checkbox logs one
@@ -1396,25 +1396,25 @@
                 <div class="flex items-center gap-2">
                     <label class="flex-1 min-w-0 flex items-center gap-3 py-1.5 cursor-pointer">
                         <input type="checkbox" class="check w-6 h-6 shrink-0 accent-green-600" ${checked ? 'checked' : ''} aria-label="${esc(item.name)}${checked ? ', logged' : ''}">
-                        <span class="min-w-0 break-words font-medium ${checked ? 'text-gray-900' : 'text-gray-700'}">${esc(item.name)}${item.archived ? ' <span class="text-xs text-gray-500">(archived)</span>' : ''}${star ? sourceTag(item) : ''}</span>
+                        <span class="min-w-0 break-words font-medium ${checked ? 'text-stone-900' : 'text-stone-700'}">${esc(item.name)}${item.archived ? ' <span class="text-xs text-stone-500">(archived)</span>' : ''}${star ? sourceTag(item) : ''}</span>
                     </label>
                     ${stepper ? `<div class="stepper flex items-center gap-1 text-sm">
-                        <button class="dec rounded bg-gray-100 hover:bg-gray-200" aria-label="${esc(item.name)}: half a serving less">−</button>
-                        <button type="button" class="qty w-20 sm:w-28 text-center leading-tight whitespace-nowrap" aria-expanded="${pickerFor === item.id}" aria-label="${esc(item.name)}: ×${mult(servings / baseOf(item))}, ${fmt2(servings)} ${esc(item.unit)}. Pick an amount" title="Pick an amount"><b>×${mult(servings / baseOf(item))}</b><span class="block text-gray-500 text-xs truncate">${fmt2(servings)} ${esc(item.unit)}</span></button>
-                        <button class="inc rounded bg-gray-100 hover:bg-gray-200" aria-label="${esc(item.name)}: half a serving more">+</button></div>` : ''}
+                        <button class="dec rounded bg-stone-100 hover:bg-stone-200" aria-label="${esc(item.name)}: half a serving less">−</button>
+                        <button type="button" class="qty w-20 sm:w-28 text-center leading-tight whitespace-nowrap" aria-expanded="${pickerFor === item.id}" aria-label="${esc(item.name)}: ×${mult(servings / baseOf(item))}, ${fmt2(servings)} ${esc(item.unit)}. Pick an amount" title="Pick an amount"><b>×${mult(servings / baseOf(item))}</b><span class="block text-stone-500 text-xs truncate">${fmt2(servings)} ${esc(item.unit)}</span></button>
+                        <button class="inc rounded bg-stone-100 hover:bg-stone-200" aria-label="${esc(item.name)}: half a serving more">+</button></div>` : ''}
                     ${star ? starBtn(item) : ''}
                     ${hasInfo ? infoBtn(infoId, 'About ' + item.name) : ''}
                 </div>
                 ${pickerFor === item.id && !isHabit ? `<div class="qty-pick mt-2 ml-9 flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label="Servings of ${esc(item.name)}">
                     ${MULTS.map((m) => `<button type="button" data-m="${m}" aria-pressed="${checked && Math.abs(servings - m * baseOf(item)) < 1e-6}">×${mult(m)}</button>`).join('')}
-                    <label class="flex items-center gap-1 text-gray-500">or <input type="number" class="qty-custom w-16 border rounded px-1 py-0.5 text-gray-800" min="0" max="50" step="any" placeholder="${fmt(baseOf(item))}" aria-label="Amount in ${esc(item.unit)}"> ${esc(item.unit)}</label>
+                    <label class="flex items-center gap-1 text-stone-500">or <input type="number" class="qty-custom w-16 border rounded px-1 py-0.5 text-stone-800" min="0" max="50" step="any" placeholder="${fmt(baseOf(item))}" aria-label="Amount in ${esc(item.unit)}"> ${esc(item.unit)}</label>
                 </div>` : ''}
-                ${hasInfo ? `<div id="${esc(infoId)}" class="${infoHidden(infoId)} mt-1 mb-1.5 ml-9 text-xs text-gray-600 space-y-0.5">
-                    ${item.serving ? `<div><span class="text-gray-500">Serving</span> ${esc(item.serving)}</div>` : ''}
-                    ${summary ? `<div class="text-gray-500">Per ${esc(item.unit || 'serving')}: ${esc(summary)}</div>` : ''}
+                ${hasInfo ? `<div id="${esc(infoId)}" class="${infoHidden(infoId)} mt-1 mb-1.5 ml-9 text-xs text-stone-600 space-y-0.5">
+                    ${item.serving ? `<div><span class="text-stone-500">Serving</span> ${esc(item.serving)}</div>` : ''}
+                    ${summary ? `<div class="text-stone-500">Per ${esc(item.unit || 'serving')}: ${esc(summary)}</div>` : ''}
                     ${unknown ? `<div class="text-amber-700">No data for ${esc(unknown.toLowerCase())} (counts as 0)</div>` : ''}
                     ${item.tip ? `<div>${esc(item.tip)}</div>` : ''}
-                    ${item.catalog || item.source ? '<div class="text-gray-500">USDA FoodData Central</div>' : ''}</div>` : ''}
+                    ${item.catalog || item.source ? '<div class="text-stone-500">USDA FoodData Central</div>' : ''}</div>` : ''}
             </li>`;
         }
         // ---- Amounts: shown as a multiple of each food's serving
@@ -1547,22 +1547,22 @@
             for (let i = 0; i < n; i++) {
                 const d = shiftDay(today, -i);
                 const dd = doc.days[d];
-                if (!dd) { rows.push(`<tr class="border-b text-gray-300"><td class="p-2">${d}</td><td class="p-2" colspan="${keys.length + 2}">—</td></tr>`); continue; }
+                if (!dd) { rows.push(`<tr class="border-b text-stone-300"><td class="p-2">${d}</td><td class="p-2" colspan="${keys.length + 2}">—</td></tr>`); continue; }
                 const t = dayTotals(dd);
                 const count = Object.keys(dd.entries).length;
                 if (count) inRange.logged++;
                 keys.forEach(([k]) => { inRange.sums[k] += t[k]; if (inTarget(targetState(k, t[k], t))) inRange.hits[k]++; });
-                rows.push(`<tr class="border-b hover:bg-gray-50 cursor-pointer" data-day="${d}">
-                    <td class="p-2 whitespace-nowrap"><button type="button" data-day="${d}" class="text-blue-700 hover:underline" aria-label="Open ${d}">${d}</button></td>
-                    <td class="p-2 text-gray-600">${count}</td>
+                rows.push(`<tr class="border-b hover:bg-stone-50 cursor-pointer" data-day="${d}">
+                    <td class="p-2 whitespace-nowrap"><button type="button" data-day="${d}" class="text-[#8a6500] hover:underline" aria-label="Open ${d}">${d}</button></td>
+                    <td class="p-2 text-stone-600">${count}</td>
                     ${keys.map(([k]) => { const st = targetState(k, t[k], t); return `<td class="p-2 ${STATE_CLASS[st]}"${st === 'covered' ? ' title="Over, but covered by calcium (worst case)"' : doc.targets[k]?.max_on ? ` title="${fmt(t[doc.targets[k].max_on])} added"` : ''}>${t[k] ? fmtU(k, t[k]) + stateSr(st) : '<span aria-label="none">·</span>'}</td>`; }).join('')}
-                    <td class="p-2 text-gray-500 max-w-[12rem] truncate" title="${esc(dd.note)}">${esc(dd.note)}</td></tr>`);
+                    <td class="p-2 text-stone-500 max-w-[12rem] truncate" title="${esc(dd.note)}">${esc(dd.note)}</td></tr>`);
             }
             $('history-body').innerHTML = rows.join('');
             const L = inRange.logged;
             $('history-summary').innerHTML = L
-                ? `<div class="mb-2 text-gray-700">Logged <b>${L}</b> of ${n} days.</div><div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${keys.map(([k, l]) =>
-                    `<div><div class="text-gray-500">${esc(l)}</div><div><b>${fmtU(k, inRange.sums[k] / L)}</b> ${unitOf(k)}/day avg</div>${targetState(k, 0) !== 'none' ? `<div class="text-xs text-gray-500">in target ${inRange.hits[k]}/${L} days</div>` : ''}</div>`).join('')}</div>`
+                ? `<div class="mb-2 text-stone-700">Logged <b>${L}</b> of ${n} days.</div><div class="grid grid-cols-2 sm:grid-cols-3 gap-2">${keys.map(([k, l]) =>
+                    `<div><div class="text-stone-500">${esc(l)}</div><div><b>${fmtU(k, inRange.sums[k] / L)}</b> ${unitOf(k)}/day avg</div>${targetState(k, 0) !== 'none' ? `<div class="text-xs text-stone-500">in target ${inRange.hits[k]}/${L} days</div>` : ''}</div>`).join('')}</div>`
                 : 'No logged days in this range yet.';
         }
         $('history-range').addEventListener('change', renderHistory);
@@ -1598,11 +1598,11 @@
             return `<form class="target-form mt-2 ml-8 flex flex-wrap items-end gap-2 text-xs" data-k="${k}" data-pw="${pw ? 1 : ''}" aria-label="${esc(meta[k].label)} target">
                 <label>At least<input name="min" type="number" min="0" step="any" value="${val('min')}" class="block w-24 border rounded-md p-1.5 text-sm"></label>
                 <label>At most<input name="max" type="number" min="0" step="any" value="${val('max')}" class="block w-24 border rounded-md p-1.5 text-sm"></label>
-                <span class="pb-2 text-gray-500">${esc(u)}</span>
-                <button class="px-3 py-1.5 bg-blue-600 text-white rounded-md hover:bg-blue-700">Save</button>
-                <button type="button" data-cancel class="px-2 py-1.5 text-gray-600 hover:underline">Cancel</button>
-                ${mine ? `<button type="button" data-preset="${k}" class="px-2 py-1.5 text-blue-600 hover:underline">Back to preset (${esc(rangeOf(k, pre))})</button>` : ''}
-                <div class="basis-full text-gray-500">Leave a box empty for no limit on that side.</div></form>`;
+                <span class="pb-2 text-stone-500">${esc(u)}</span>
+                <button class="px-3 py-1.5 bg-[#8a6500] text-white rounded-md hover:bg-[#735400]">Save</button>
+                <button type="button" data-cancel class="px-2 py-1.5 text-stone-600 hover:underline">Cancel</button>
+                ${mine ? `<button type="button" data-preset="${k}" class="px-2 py-1.5 text-[#8a6500] hover:underline">Back to preset (${esc(rangeOf(k, pre))})</button>` : ''}
+                <div class="basis-full text-stone-500">Leave a box empty for no limit on that side.</div></form>`;
         }
         // Edit / Cancel / Back to preset, then the form's Save; redraw() is
         // whichever list the form sits in.
@@ -1642,17 +1642,17 @@
             $('set-base').innerHTML = [[null, 'General'], ...Object.entries(ch.bases).map(([k, b]) => [k, b.label])].map(([k, label]) =>
                 `<button type="button" class="chip" role="radio" data-base="${esc(k ?? '')}" aria-checked="${(preset.base ?? null) === k}" aria-pressed="${(preset.base ?? null) === k}">${esc(label)}</button>`).join('');
             $('set-goals').innerHTML = Object.entries(ch.goals).map(([k, g]) => `<label class="flex items-start gap-3 cursor-pointer">
-                    <input type="checkbox" class="w-5 h-5 mt-0.5 accent-blue-600" data-goal="${esc(k)}" ${preset.goals.includes(k) ? 'checked' : ''}>
-                    <span><span class="block text-gray-800">${esc(g.label)}</span>${g.about ? `<span class="text-xs text-gray-500">${esc(g.about)}</span>` : ''}</span></label>`).join('')
-                + `<div class="text-xs text-gray-500">${preset.goals.length ? '' : 'No goal picked: general health.'}</div>`;
+                    <input type="checkbox" class="w-5 h-5 mt-0.5 accent-[#8a6500]" data-goal="${esc(k)}" ${preset.goals.includes(k) ? 'checked' : ''}>
+                    <span><span class="block text-stone-800">${esc(g.label)}</span>${g.about ? `<span class="text-xs text-stone-500">${esc(g.about)}</span>` : ''}</span></label>`).join('')
+                + `<div class="text-xs text-stone-500">${preset.goals.length ? '' : 'No goal picked: general health.'}</div>`;
             const n = ownCount();
             $('own-count').textContent = n ? `${n} change${n > 1 ? 's' : ''} of your own on top of the preset.` : 'Everything follows the preset.';
             $('reset-preset').disabled = !n;
             const fromGoals = goalModules();
             $('set-modules').innerHTML = Object.entries(ch.modules).map(([k, m]) => `<label class="flex items-start gap-3 cursor-pointer">
-                    <input type="checkbox" class="w-5 h-5 mt-0.5 accent-blue-600" data-module="${esc(k)}" ${doc.modules?.[k] ? 'checked' : ''}>
-                    <span><span class="block text-gray-800">${esc(m.label)} <span class="text-xs text-gray-500">${k in (doc.own?.modules || {}) ? '(your choice)' : fromGoals.has(k) ? '(from your goals)' : ''}</span></span>
-                    ${m.about ? `<span class="text-xs text-gray-500">${esc(m.about)}</span>` : ''}</span></label>`).join('') || '<div class="text-xs text-gray-500">None available.</div>';
+                    <input type="checkbox" class="w-5 h-5 mt-0.5 accent-[#8a6500]" data-module="${esc(k)}" ${doc.modules?.[k] ? 'checked' : ''}>
+                    <span><span class="block text-stone-800">${esc(m.label)} <span class="text-xs text-stone-500">${k in (doc.own?.modules || {}) ? '(your choice)' : fromGoals.has(k) ? '(from your goals)' : ''}</span></span>
+                    ${m.about ? `<span class="text-xs text-stone-500">${esc(m.about)}</span>` : ''}</span></label>`).join('') || '<div class="text-xs text-stone-500">None available.</div>';
 
             $('chart-max').textContent = MAX_CHART;
             const keys = chartKeys(), full = keys.length >= MAX_CHART;
@@ -1666,20 +1666,20 @@
             const rows = trackable.map(([k, label]) => {
                 const on = isTracked(k), t = doc.targets[k], pre = doc.preset_targets?.[k], mine = k in (doc.own?.targets || {});
                 const r = on ? rangeText(k) : '';
-                const perLbNote = on && perWeight(t) ? ` <span class="text-gray-500">(${rangeOf(k, t)})</span>` : '';
+                const perLbNote = on && perWeight(t) ? ` <span class="text-stone-500">(${rangeOf(k, t)})</span>` : '';
                 const head = `<div class="flex items-center gap-3">
-                    <button type="button" class="drag shrink-0 -ml-1 px-1 text-gray-400 hover:text-gray-700" data-drag="${k}" title="Drag to reorder" aria-label="Move ${esc(label)}: up and down arrow keys">⠿</button>
-                    <input type="checkbox" class="w-5 h-5 accent-blue-600 shrink-0" data-track="${k}" ${on ? 'checked' : ''} aria-label="Track ${esc(label)}">
-                    <span class="font-medium flex-1 min-w-0 ${on ? '' : 'text-gray-500'}">${esc(label)}${mine ? ' <span class="text-xs font-normal text-blue-700">yours</span>' : ''}</span>
-                    ${on ? `<span class="text-right">${r ? esc(r) + (r.startsWith('set') ? '' : ' ' + unitOf(k)) : '<span class="text-gray-500">no target</span>'}${perLbNote}</span>
-                        <button type="button" class="text-blue-600 hover:underline shrink-0" data-edit="${k}" aria-expanded="${editingTarget === k}">Edit</button>` : '<span class="text-xs text-gray-500">not tracked</span>'}</div>`;
+                    <button type="button" class="drag shrink-0 -ml-1 px-1 text-stone-400 hover:text-stone-700" data-drag="${k}" title="Drag to reorder" aria-label="Move ${esc(label)}: up and down arrow keys">⠿</button>
+                    <input type="checkbox" class="w-5 h-5 accent-[#8a6500] shrink-0" data-track="${k}" ${on ? 'checked' : ''} aria-label="Track ${esc(label)}">
+                    <span class="font-medium flex-1 min-w-0 ${on ? '' : 'text-stone-500'}">${esc(label)}${mine ? ' <span class="text-xs font-normal text-[#8a6500]">yours</span>' : ''}</span>
+                    ${on ? `<span class="text-right">${r ? esc(r) + (r.startsWith('set') ? '' : ' ' + unitOf(k)) : '<span class="text-stone-500">no target</span>'}${perLbNote}</span>
+                        <button type="button" class="text-[#8a6500] hover:underline shrink-0" data-edit="${k}" aria-expanded="${editingTarget === k}">Edit</button>` : '<span class="text-xs text-stone-500">not tracked</span>'}</div>`;
                 if (!on) return `<div class="p-3" data-row="${k}">${head}</div>`;
                 const edit = editingTarget === k ? targetForm(k) : '';
-                return `<div class="p-3" data-row="${k}">${head}${edit}${t?.notes ? `<div class="text-xs text-gray-500 mt-1 ml-14">${esc(t.notes)}</div>` : ''}</div>`;
+                return `<div class="p-3" data-row="${k}">${head}${edit}${t?.notes ? `<div class="text-xs text-stone-500 mt-1 ml-14">${esc(t.notes)}</div>` : ''}</div>`;
             });
-            if (stones() && doc.targets.ca_ox_ratio) rows.push(`<div class="p-3"><div class="flex justify-between gap-3 ml-8"><span class="font-medium">Ca : Ox ratio</span><span class="text-gray-500">shown, no target</span></div>
-                ${doc.targets.ca_ox_ratio.notes ? `<div class="text-xs text-gray-500 mt-1 ml-8">${esc(doc.targets.ca_ox_ratio.notes)}</div>` : ''}</div>`);
-            $('targets-list').innerHTML = rows.join('') || '<div class="p-3 text-gray-500">No targets.</div>';
+            if (stones() && doc.targets.ca_ox_ratio) rows.push(`<div class="p-3"><div class="flex justify-between gap-3 ml-8"><span class="font-medium">Ca : Ox ratio</span><span class="text-stone-500">shown, no target</span></div>
+                ${doc.targets.ca_ox_ratio.notes ? `<div class="text-xs text-stone-500 mt-1 ml-8">${esc(doc.targets.ca_ox_ratio.notes)}</div>` : ''}</div>`);
+            $('targets-list').innerHTML = rows.join('') || '<div class="p-3 text-stone-500">No targets.</div>';
 
             // Your favorites first (in Today's order), then the rest; archived last.
             const favs = favorites(), favIds = new Set(favs.map((i) => i.id)), order = byListOrder(favs);
@@ -1687,13 +1687,13 @@
             $('plan-list').innerHTML = items.length ? `<div class="bg-white rounded-lg shadow-sm"><ul class="divide-y">${items.map((i) => `<li class="px-2 py-1 text-sm flex items-start gap-1 ${i.archived ? 'opacity-50' : ''}" data-id="${esc(i.id)}">
                 ${i.archived ? '<span class="w-10 shrink-0"></span>' : starBtn(i)}
                 <div class="flex-1 min-w-0 py-2">
-                    <div class="font-medium">${esc(i.name)}${sourceTag(i)}${i.archived ? ' <span class="text-xs text-gray-500">(archived)</span>' : ''}</div>
-                    <div class="text-xs text-gray-500">${i.kind === 'habit' ? 'habit' : `${fmt(i.default_servings)} ${esc(i.unit)} · ${esc(nutrientSummary(i.nutrients || {})) || 'no nutrients set'}`}</div>
+                    <div class="font-medium">${esc(i.name)}${sourceTag(i)}${i.archived ? ' <span class="text-xs text-stone-500">(archived)</span>' : ''}</div>
+                    <div class="text-xs text-stone-500">${i.kind === 'habit' ? 'habit' : `${fmt(i.default_servings)} ${esc(i.unit)} · ${esc(nutrientSummary(i.nutrients || {})) || 'no nutrients set'}`}</div>
                     ${unknownText(i) ? `<div class="text-xs text-amber-700">No data for ${esc(unknownText(i).toLowerCase())}</div>` : ''}
-                    ${i.notes ? `<details class="mt-1"><summary class="text-xs text-blue-600 cursor-pointer">${i.own ? 'Notes' : 'Why'}</summary><div class="text-xs text-gray-600 whitespace-pre-wrap mt-1">${esc(i.notes)}</div></details>` : ''}
+                    ${i.notes ? `<details class="mt-1"><summary class="text-xs text-[#8a6500] cursor-pointer">${i.own ? 'Notes' : 'Why'}</summary><div class="text-xs text-stone-600 whitespace-pre-wrap mt-1">${esc(i.notes)}</div></details>` : ''}
                 </div>
-                ${i.own ? '<button type="button" data-edit-food class="px-3 py-2 text-blue-600 hover:underline shrink-0">Edit</button>' : ''}
-            </li>`).join('')}</ul></div>` : '<div class="bg-white rounded-lg shadow-sm p-4 text-sm text-gray-600">No foods yet. Search on Today and tap ☆ on what you eat, or use + Add a food.</div>';
+                ${i.own ? '<button type="button" data-edit-food class="px-3 py-2 text-[#8a6500] hover:underline shrink-0">Edit</button>' : ''}
+            </li>`).join('')}</ul></div>` : '<div class="bg-white rounded-lg shadow-sm p-4 text-sm text-stone-600">No foods yet. Search on Today and tap ☆ on what you eat, or use + Add a food.</div>';
         }
         // One save_settings call; page settings (ui) show at once, the rest
         // when the server has worked out the new targets.
@@ -1815,15 +1815,15 @@
             if (q.length >= 2) {
                 if (catalogState === 'idle') loadCatalog();
                 if (catalogState === 'ready') list.push(...searchCatalog(q, new Set([...doc.items.map((i) => i.id), ...pickedIds]), CATALOG_SHOWN).list);
-                else usdaNote = `<li class="px-4 py-3 text-gray-500">${catalogState === 'failed' ? 'Couldn\'t load the USDA list.' : 'Loading the USDA list…'}</li>`;
+                else usdaNote = `<li class="px-4 py-3 text-stone-500">${catalogState === 'failed' ? 'Couldn\'t load the USDA list.' : 'Loading the USDA list…'}</li>`;
             }
             $('meal-items').innerHTML = list.map((i) => `<li class="px-4 py-2 flex items-center gap-3" data-id="${esc(i.id)}">
-                <span class="flex-1 min-w-0 break-words ${meal[i.id] ? 'font-medium text-gray-900' : 'text-gray-700'}">${esc(i.name)}${i.catalog ? ' <span class="text-xs text-gray-500">USDA</span>' : ''}</span>
+                <span class="flex-1 min-w-0 break-words ${meal[i.id] ? 'font-medium text-stone-900' : 'text-stone-700'}">${esc(i.name)}${i.catalog ? ' <span class="text-xs text-stone-500">USDA</span>' : ''}</span>
                 <div class="stepper flex items-center gap-1">
-                    <button type="button" class="dec rounded bg-gray-100 hover:bg-gray-200" aria-label="Fewer ${esc(i.name)}">−</button>
-                    <span class="w-24 text-center leading-tight whitespace-nowrap"><b>×${mult((meal[i.id] || 0) / baseOf(i))}</b><span class="block text-gray-500 text-xs truncate">${fmt2(meal[i.id] || 0)} ${esc(i.unit)}</span></span>
-                    <button type="button" class="inc rounded bg-gray-100 hover:bg-gray-200" aria-label="More ${esc(i.name)}">+</button></div></li>`).join('')
-                + usdaNote || `<li class="px-4 py-3 text-gray-500">${q ? `Nothing matches "${esc(q)}".` : 'No favorites yet: search for what you had.'}</li>`;
+                    <button type="button" class="dec rounded bg-stone-100 hover:bg-stone-200" aria-label="Fewer ${esc(i.name)}">−</button>
+                    <span class="w-24 text-center leading-tight whitespace-nowrap"><b>×${mult((meal[i.id] || 0) / baseOf(i))}</b><span class="block text-stone-500 text-xs truncate">${fmt2(meal[i.id] || 0)} ${esc(i.unit)}</span></span>
+                    <button type="button" class="inc rounded bg-stone-100 hover:bg-stone-200" aria-label="More ${esc(i.name)}">+</button></div></li>`).join('')
+                + usdaNote || `<li class="px-4 py-3 text-stone-500">${q ? `Nothing matches "${esc(q)}".` : 'No favorites yet: search for what you had.'}</li>`;
             const count = Object.keys(meal).length;
             $('meal-summary').textContent = count ? `${count} food${count > 1 ? 's' : ''}` : 'Pick what you had';
             $('meal-save').disabled = !count;
@@ -1898,8 +1898,8 @@
             $('food-nutrients').innerHTML = foodNutrientKeys().map((k) => {
                 const label = k === 'added_sugar_g' ? 'Added sugar' : meta[k].label, unit = k === 'added_sugar_g' ? 'g' : unitOf(k);
                 const v = n[k] == null ? '' : Math.round(toShown(k, n[k]) * 1000) / 1000;
-                return `<label class="text-xs text-gray-600">${esc(label)} <span class="text-gray-500">(${esc(unit)})</span>
-                    <input type="number" min="0" step="any" data-n="${k}" value="${v}" placeholder="${k === 'unsaturated_fat_g' ? 'total − sat − trans' : unknown.has(k) ? 'unknown' : ''}" class="w-full border rounded-md p-2 text-base sm:text-sm text-gray-900"></label>`;
+                return `<label class="text-xs text-stone-600">${esc(label)} <span class="text-stone-500">(${esc(unit)})</span>
+                    <input type="number" min="0" step="any" data-n="${k}" value="${v}" placeholder="${k === 'unsaturated_fat_g' ? 'total − sat − trans' : unknown.has(k) ? 'unknown' : ''}" class="w-full border rounded-md p-2 text-base sm:text-sm text-stone-900"></label>`;
             }).join('');
             $('food-save').disabled = false;
             $('food-dialog').showModal();
@@ -1956,7 +1956,7 @@
         // Imperial where it's the norm (US, Liberia, Myanmar); metric elsewhere.
         const imperialHere = () => /-(US|LR|MM)\b/i.test(navigator.language || 'en-US');
         const opt = (type, name, value, checked, label, about = '') => `<label class="opt"><input type="${type}" name="${name}" value="${esc(value)}" ${checked ? 'checked' : ''}>
-            <span><span class="block font-medium text-gray-900">${esc(label)}</span>${about ? `<span class="block text-xs text-gray-600 mt-0.5">${esc(about)}</span>` : ''}</span></label>`;
+            <span><span class="block font-medium text-stone-900">${esc(label)}</span>${about ? `<span class="block text-xs text-stone-600 mt-0.5">${esc(about)}</span>` : ''}</span></label>`;
         const SETUP = [
             {   // 1. units (and weight, for per-weight targets)
                 title: 'Units',
@@ -1966,14 +1966,14 @@
                     return { weight_unit: wu, fluid_unit: doc.ui?.fluid_unit || (imp ? 'oz' : 'ml'), weight: w ? String(Math.round((wu === 'kg' ? w / LB_PER_KG : w) * 10) / 10) : '' };
                 },
                 body: (d) => `<div class="space-y-5">
-                    <fieldset><legend class="font-medium text-gray-900 mb-2">Body weight in</legend>
+                    <fieldset><legend class="font-medium text-stone-900 mb-2">Body weight in</legend>
                         <div class="grid grid-cols-2 gap-2">${opt('radio', 'weight_unit', 'lb', d.weight_unit === 'lb', 'Pounds (lb)')}${opt('radio', 'weight_unit', 'kg', d.weight_unit === 'kg', 'Kilograms (kg)')}</div></fieldset>
-                    <fieldset><legend class="font-medium text-gray-900 mb-2">Drinks in</legend>
+                    <fieldset><legend class="font-medium text-stone-900 mb-2">Drinks in</legend>
                         <div class="grid grid-cols-2 gap-2">${opt('radio', 'fluid_unit', 'oz', d.fluid_unit === 'oz', 'Fluid ounces (fl oz)')}${opt('radio', 'fluid_unit', 'ml', d.fluid_unit === 'ml', 'Milliliters (ml)')}</div></fieldset>
-                    <div><label for="su-weight" class="font-medium text-gray-900">Your weight <span class="font-normal text-gray-500">(optional, private)</span></label>
-                        <p id="su-weight-help" class="text-xs text-gray-600">Only used for targets that scale with body weight, like protein when building muscle.</p>
+                    <div><label for="su-weight" class="font-medium text-stone-900">Your weight <span class="font-normal text-stone-500">(optional, private)</span></label>
+                        <p id="su-weight-help" class="text-xs text-stone-600">Only used for targets that scale with body weight, like protein when building muscle.</p>
                         <div class="flex items-center gap-2 mt-2"><input id="su-weight" name="weight" type="number" inputmode="decimal" min="20" max="700" step="0.5" value="${esc(d.weight)}" aria-describedby="su-weight-help" class="border rounded-md p-2 w-28 text-base">
-                        <span class="text-gray-600" id="su-weight-unit">${d.weight_unit}</span></div></div></div>`,
+                        <span class="text-stone-600" id="su-weight-unit">${d.weight_unit}</span></div></div></div>`,
                 save: async (d) => {
                     let lb = null;
                     if (d.weight.trim() !== '') {
@@ -1992,11 +1992,11 @@
                     const ch = doc.choices || { bases: {}, goals: {} };
                     const needWeight = d.goals.some((g) => g === 'muscle' || g === 'lose_fat') && !doc.profile?.weight_lb;
                     return `<div class="space-y-5">
-                    <fieldset><legend class="font-medium text-gray-900">Body</legend>
-                        <p class="text-xs text-gray-600 mb-2">A few amounts differ for men and women (fiber, potassium, magnesium, vitamin C, fluids). General uses in-between numbers.</p>
+                    <fieldset><legend class="font-medium text-stone-900">Body</legend>
+                        <p class="text-xs text-stone-600 mb-2">A few amounts differ for men and women (fiber, potassium, magnesium, vitamin C, fluids). General uses in-between numbers.</p>
                         <div class="grid sm:grid-cols-3 gap-2">${[['', 'General'], ...Object.entries(ch.bases).map(([k, b]) => [k, b.label])].map(([k, l]) => opt('radio', 'base', k, d.base === k, l)).join('')}</div></fieldset>
-                    <fieldset><legend class="font-medium text-gray-900">Goals</legend>
-                        <p class="text-xs text-gray-600 mb-2">Pick any that fit. None is fine: that's general health.</p>
+                    <fieldset><legend class="font-medium text-stone-900">Goals</legend>
+                        <p class="text-xs text-stone-600 mb-2">Pick any that fit. None is fine: that's general health.</p>
                         <div class="space-y-2">${Object.entries(ch.goals).map(([k, g]) => opt('checkbox', 'goal', k, d.goals.includes(k), g.label, g.about)).join('')}</div>
                         ${needWeight ? '<p class="text-xs text-amber-700 mt-2">Protein for this goal comes from your weight. Add it with Back, or later on My Plan.</p>' : ''}</fieldset></div>`;
                 },
@@ -2034,15 +2034,15 @@
                 body: () => {
                     const rows = trackedNutrients().map(([k, label]) => {
                         const r = rangeText(k), mine = k in (doc.own?.targets || {});
-                        const txt = !r ? '<span class="text-gray-500">no target</span>' : r.startsWith('set') ? '<span class="text-amber-700">needs your weight</span>' : esc(r) + ' ' + unitOf(k);
+                        const txt = !r ? '<span class="text-stone-500">no target</span>' : r.startsWith('set') ? '<span class="text-amber-700">needs your weight</span>' : esc(r) + ' ' + unitOf(k);
                         return `<div class="p-3"><div class="flex items-center gap-3">
-                            <span class="flex-1 min-w-0 font-medium text-gray-900">${esc(label)}${mine ? ' <span class="text-xs font-normal text-blue-700">yours</span>' : ''}</span>
-                            <span class="text-right text-gray-700">${txt}</span>
-                            <button type="button" class="text-blue-600 hover:underline shrink-0" data-edit="${k}" aria-expanded="${editingTarget === k}" aria-label="Edit ${esc(label)} target">Edit</button></div>
+                            <span class="flex-1 min-w-0 font-medium text-stone-900">${esc(label)}${mine ? ' <span class="text-xs font-normal text-[#8a6500]">yours</span>' : ''}</span>
+                            <span class="text-right text-stone-700">${txt}</span>
+                            <button type="button" class="text-[#8a6500] hover:underline shrink-0" data-edit="${k}" aria-expanded="${editingTarget === k}" aria-label="Edit ${esc(label)} target">Edit</button></div>
                             ${editingTarget === k ? targetForm(k) : ''}</div>`;
                     }).join('');
                     return `<div id="su-targets" class="divide-y border rounded-lg">${rows}</div>
-                        <p class="text-xs text-gray-600 mt-3">General guidance, not medical advice: if you have a condition or a doctor's plan, use their numbers. You can change targets any time on My Plan → Daily targets, and "Back to preset" undoes a change. Why each number: <a href="/nutrition-notes" target="_blank" rel="noopener" class="text-blue-700 underline">Notes</a>.</p>`;
+                        <p class="text-xs text-stone-600 mt-3">General guidance, not medical advice: if you have a condition or a doctor's plan, use their numbers. You can change targets any time on My Plan → Daily targets, and "Back to preset" undoes a change. Why each number: <a href="/nutrition-notes" target="_blank" rel="noopener" class="text-[#8a6500] underline">Notes</a>.</p>`;
                 },
                 save: async () => { editingTarget = null; },
             },
@@ -2062,7 +2062,7 @@
         function renderSetup({ focus = false } = {}) {
             const st = SETUP[setupStep - 1];
             if (!draft) draft = st.init();
-            $('setup-progress').innerHTML = SETUP.map((_, i) => `<span class="h-1.5 flex-1 rounded-full ${i < setupStep ? 'bg-blue-600' : 'bg-gray-200'}"></span>`).join('');
+            $('setup-progress').innerHTML = SETUP.map((_, i) => `<span class="h-1.5 flex-1 rounded-full ${i < setupStep ? 'bg-[#8a6500]' : 'bg-stone-200'}"></span>`).join('');
             $('setup-step').textContent = `Step ${setupStep} of ${SETUP_STEPS}`;
             $('setup-title').textContent = st.title;
             $('setup-lead').textContent = st.lead;
@@ -2077,8 +2077,8 @@
         function renderSetupFoods() {
             const box = $('su-foods'); if (!box) return;
             const q = ($('su-search')?.value || '').trim().toLowerCase();
-            const row = (i) => `<li class="flex items-center gap-2 px-3 py-1" data-id="${esc(i.id)}"><span class="flex-1 min-w-0 break-words text-gray-900">${esc(i.name)}${sourceTag(i)}</span>
-                <span class="text-xs text-gray-500 hidden sm:inline">${esc(i.serving || (i.default_servings ? fmt2(i.default_servings) + ' ' + (i.unit || '') : ''))}</span>${starBtn(i)}</li>`;
+            const row = (i) => `<li class="flex items-center gap-2 px-3 py-1" data-id="${esc(i.id)}"><span class="flex-1 min-w-0 break-words text-stone-900">${esc(i.name)}${sourceTag(i)}</span>
+                <span class="text-xs text-stone-500 hidden sm:inline">${esc(i.serving || (i.default_servings ? fmt2(i.default_servings) + ' ' + (i.unit || '') : ''))}</span>${starBtn(i)}</li>`;
             let list = [], note = '';
             if (q) {
                 list = doc.items.filter((i) => !i.archived && i.kind !== 'habit' && matches(i, q));
@@ -2096,12 +2096,12 @@
                 const starters = STARTERS.map((id) => doc.items.find((i) => i.id === id && !i.archived)).filter(Boolean);
                 list = [...starters, ...favorites().filter((i) => !STARTERS.includes(i.id))];
                 note = list.length ? '' : 'Search for what you eat and tap ☆.';
-                if (list.length) note = `<span class="font-medium text-gray-700">Common picks</span>`;
+                if (list.length) note = `<span class="font-medium text-stone-700">Common picks</span>`;
             }
             const n = (doc.favorites || []).length;
-            box.innerHTML = `${note ? `<p class="text-xs text-gray-600 mb-1 px-1">${note}</p>` : ''}
+            box.innerHTML = `${note ? `<p class="text-xs text-stone-600 mb-1 px-1">${note}</p>` : ''}
                 ${list.length ? `<ul class="divide-y border rounded-lg">${list.map(row).join('')}</ul>` : ''}
-                <p class="text-xs text-gray-600 mt-3 px-1">${n ? `${n} food${n > 1 ? 's' : ''} on your Today list.` : 'Nothing starred yet. That\'s fine: you can search on Today too.'}</p>`;
+                <p class="text-xs text-stone-600 mt-3 px-1">${n ? `${n} food${n > 1 ? 's' : ''} on your Today list.` : 'Nothing starred yet. That\'s fine: you can search on Today too.'}</p>`;
         }
         function startSetup() {
             setupStep = 1; draft = null;
@@ -2170,7 +2170,7 @@
             $('install-how').textContent = how;
             $('install-app').classList.toggle('hidden', !installEvt || standalone());
             $('gs-install').classList.toggle('hidden', standalone());
-            $('gs-install').innerHTML = 'On a phone? Add this page to your home screen so it opens like an app (how: <button type="button" data-go-tab="plan" class="text-blue-700 underline">My Plan</button>).';
+            $('gs-install').innerHTML = 'On a phone? Add this page to your home screen so it opens like an app (how: <button type="button" data-go-tab="plan" class="text-[#8a6500] underline">My Plan</button>).';
         }
         window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; renderInstall(); });
         window.addEventListener('appinstalled', () => { installEvt = null; renderInstall(); status('Added to your home screen', 'ok'); });
