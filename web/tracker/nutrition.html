@@ -60,6 +60,8 @@
         .viz-root { --surface-1: #ffffff; --grid: #e5e7eb; --target: #9ca3af; --text-primary: #191919; --text-secondary: #666666;
             --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600; --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647; }
         .viz-root svg text { font-size: 11px; fill: var(--text-secondary); }
+        .drag { cursor: grab; touch-action: none; user-select: none; font-size: 18px; line-height: 1; }
+        .dragging { background: #eff6ff; box-shadow: 0 2px 8px rgba(0,0,0,.15); position: relative; z-index: 1; }
         .chip { border: 1px solid #d1d5db; border-radius: 999px; padding: 2px 10px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; color: #374151; background: #fff; }
         .chip[aria-pressed="true"] { border-color: #6b7280; background: #f3f4f6; }
         .chip .key { width: 14px; height: 2px; border-radius: 2px; display: inline-block; }
@@ -319,7 +321,7 @@
                 </div>
             </div>
             <h2 class="text-lg font-semibold text-gray-900 mb-1">Daily targets</h2>
-            <p class="text-xs text-gray-500 mb-2">General guidance from public guidelines, not medical advice: if you have a condition or a doctor's plan, theirs comes first. Switch off what you don't want to follow: it leaves HP, the details and the charts. Edit sets your own number on top of the preset. Past days keep the amounts they were logged with.</p>
+            <p class="text-xs text-gray-500 mb-2">General guidance from public guidelines, not medical advice: if you have a condition or a doctor's plan, theirs comes first. Switch off what you don't want to follow: it leaves HP, the details and the charts. Edit sets your own number on top of the preset. Past days keep the amounts they were logged with. Drag ⠿ to put what matters most to you at the top: the details under HP, the Low line and the charts follow this order.</p>
             <div id="targets-list" class="bg-white rounded-lg shadow-sm divide-y mb-6 text-sm"></div>
             <div class="flex items-center justify-between mb-1">
                 <h2 class="text-lg font-semibold text-gray-900">Foods</h2>
@@ -452,7 +454,15 @@
         const muscle = () => doc?.modules?.muscle === true;
         // Tracked nutrients (My Plan): the rest leave HP, details, charts and History.
         const isTracked = (k) => !Array.isArray(doc?.tracked) || doc.tracked.includes(k);
-        const trackedNutrients = () => NUTRIENTS.filter(([k]) => isTracked(k));
+        // Each person's order (My Plan: drag a Daily target's ⠿), so what
+        // matters most to them comes first in the details, the Low line, the
+        // charts and food summaries. Nutrients not in it follow, as listed above.
+        function orderRank() {
+            const o = Array.isArray(doc?.ui?.order) ? doc.ui.order : [];
+            return (k) => { const i = o.indexOf(k); return i >= 0 ? i : o.length + NUTRIENTS.findIndex(([x]) => x === k); };
+        }
+        const orderedNutrients = () => { const r = orderRank(); return [...NUTRIENTS].sort((a, b) => r(a[0]) - r(b[0])); };
+        const trackedNutrients = () => orderedNutrients().filter(([k]) => isTracked(k));
         // Units: everything is stored in lb and fl oz; ml / kg are display only.
         const ML_PER_OZ = 29.5735, LB_PER_KG = 2.20462;
         const metricFluid = () => doc?.ui?.fluid_unit === 'ml';
@@ -582,7 +592,8 @@
         function chartKeys() {
             const mine = Array.isArray(doc?.ui?.chart) ? doc.ui.chart.filter((k) => meta[k] && isTracked(k)) : [];
             const keys = mine.length ? mine : CHART_DEFAULT.filter(isTracked);
-            return (keys.length ? keys : trackedNutrients().map(([k]) => k)).slice(0, MAX_CHART);
+            const r = orderRank();
+            return (keys.length ? keys : trackedNutrients().map(([k]) => k)).slice(0, MAX_CHART).sort((a, b) => r(a) - r(b));
         }
         // A chart's shown lines, limited to what's offered (at least one).
         function shown(sel) { const keys = chartKeys(), v = keys.filter((k) => sel.includes(k)); return v.length ? v : keys.slice(0, 1); }
@@ -1626,19 +1637,20 @@
             }).join('');
 
             // Targets: every nutrient that can be tracked (oxalate only with its module).
-            const trackable = NUTRIENTS.filter(([k]) => (doc.trackable || []).includes(k) && (k !== 'oxalate_mg' || stones()));
+            const trackable = orderedNutrients().filter(([k]) => (doc.trackable || []).includes(k) && (k !== 'oxalate_mg' || stones()));
             const rows = trackable.map(([k, label]) => {
                 const on = isTracked(k), t = doc.targets[k], pre = doc.preset_targets?.[k], mine = k in (doc.own?.targets || {});
                 const r = on ? rangeText(k) : '';
                 const perLbNote = on && perWeight(t) ? ` <span class="text-gray-500">(${rangeOf(k, t)})</span>` : '';
                 const head = `<div class="flex items-center gap-3">
+                    <button type="button" class="drag shrink-0 -ml-1 px-1 text-gray-400 hover:text-gray-700" data-drag="${k}" title="Drag to reorder" aria-label="Move ${esc(label)}: up and down arrow keys">⠿</button>
                     <input type="checkbox" class="w-5 h-5 accent-blue-600 shrink-0" data-track="${k}" ${on ? 'checked' : ''} aria-label="Track ${esc(label)}">
                     <span class="font-medium flex-1 min-w-0 ${on ? '' : 'text-gray-500'}">${esc(label)}${mine ? ' <span class="text-xs font-normal text-blue-700">yours</span>' : ''}</span>
                     ${on ? `<span class="text-right">${r ? esc(r) + (r.startsWith('set') ? '' : ' ' + unitOf(k)) : '<span class="text-gray-500">no target</span>'}${perLbNote}</span>
                         <button type="button" class="text-blue-600 hover:underline shrink-0" data-edit="${k}" aria-expanded="${editingTarget === k}">Edit</button>` : '<span class="text-xs text-gray-500">not tracked</span>'}</div>`;
-                if (!on) return `<div class="p-3">${head}</div>`;
+                if (!on) return `<div class="p-3" data-row="${k}">${head}</div>`;
                 const edit = editingTarget === k ? targetForm(k) : '';
-                return `<div class="p-3">${head}${edit}${t?.notes ? `<div class="text-xs text-gray-500 mt-1 ml-8">${esc(t.notes)}</div>` : ''}</div>`;
+                return `<div class="p-3" data-row="${k}">${head}${edit}${t?.notes ? `<div class="text-xs text-gray-500 mt-1 ml-14">${esc(t.notes)}</div>` : ''}</div>`;
             });
             if (stones() && doc.targets.ca_ox_ratio) rows.push(`<div class="p-3"><div class="flex justify-between gap-3 ml-8"><span class="font-medium">Ca : Ox ratio</span><span class="text-gray-500">shown, no target</span></div>
                 ${doc.targets.ca_ox_ratio.notes ? `<div class="text-xs text-gray-500 mt-1 ml-8">${esc(doc.targets.ca_ox_ratio.notes)}</div>` : ''}</div>`);
@@ -1704,6 +1716,46 @@
             saveSettings({ tracking: { [k]: on === dflt ? null : on } }, `${meta[k].label} ${on ? 'tracked' : 'not tracked'}`);
         });
         $('targets-list').addEventListener('click', (e) => targetClick(e, renderPlan));
+        // Reorder Daily targets: drag the ⠿ (mouse or touch), or focus it and
+        // use the up/down arrow keys. Rows move as you drag; it saves on release.
+        const rowKeys = () => [...$('targets-list').querySelectorAll(':scope > [data-row]')].map((r) => r.dataset.row);
+        const saveOrder = (keys) => saveUi({ order: keys }, 'Order saved');
+        let dragging = null;
+        $('targets-list').addEventListener('pointerdown', (e) => {
+            const h = e.target.closest('[data-drag]');
+            if (!h || (e.pointerType === 'mouse' && e.button !== 0)) return;
+            e.preventDefault();
+            dragging = { row: h.closest('[data-row]'), id: e.pointerId, moved: false };
+            dragging.row.classList.add('dragging');
+        });
+        window.addEventListener('pointermove', (e) => {
+            if (!dragging || e.pointerId !== dragging.id) return;
+            e.preventDefault();
+            if (e.clientY < 60) window.scrollBy(0, -12); else if (e.clientY > window.innerHeight - 60) window.scrollBy(0, 12);
+            const list = $('targets-list'), rows = [...list.querySelectorAll(':scope > [data-row]')];
+            const over = rows.find((r) => { const b = r.getBoundingClientRect(); return r !== dragging.row && e.clientY >= b.top && e.clientY < b.bottom; });
+            if (!over) return;
+            list.insertBefore(dragging.row, rows.indexOf(over) > rows.indexOf(dragging.row) ? over.nextSibling : over);
+            dragging.moved = true;
+        }, { passive: false });
+        const endDrag = (e) => {
+            if (!dragging || e.pointerId !== dragging.id) return;
+            const d = dragging;
+            dragging = null;
+            d.row.classList.remove('dragging');
+            if (d.moved) saveOrder(rowKeys());
+        };
+        window.addEventListener('pointerup', endDrag);
+        window.addEventListener('pointercancel', endDrag);
+        $('targets-list').addEventListener('keydown', (e) => {
+            const h = e.target.closest('[data-drag]');
+            if (!h || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+            e.preventDefault();
+            const keys = rowKeys(), i = keys.indexOf(h.dataset.drag), j = i + (e.key === 'ArrowUp' ? -1 : 1);
+            if (j < 0 || j >= keys.length) return;
+            [keys[i], keys[j]] = [keys[j], keys[i]];
+            saveOrder(keys);
+        });
         $('targets-list').addEventListener('submit', (e) => targetSubmit(e, renderPlan));
         $('save-weight').addEventListener('click', () => {
             const v = $('weight').value;
@@ -2113,7 +2165,7 @@
         // a ticked food moves into "Today"); after, focus its new copy.
         const FOCUS_BOXES = ['su-targets', 'checklist', 'meals', 'hp', 'tl-chips', 'chart-chips', 'set-base', 'set-goals', 'set-modules', 'set-chart', 'targets-list', 'plan-list', 'meal-items', 'history-body', 'su-foods'];
         const FOCUS_CLASSES = ['check', 'dec', 'inc', 'qty', 'qty-custom', 'fav', 'info-btn', 'chip'];
-        const FOCUS_ATTRS = ['data-m', 'data-k', 'data-base', 'data-goal', 'data-module', 'data-track', 'data-edit', 'data-preset', 'data-day', 'data-edit-food'];
+        const FOCUS_ATTRS = ['data-drag', 'data-m', 'data-k', 'data-base', 'data-goal', 'data-module', 'data-track', 'data-edit', 'data-preset', 'data-day', 'data-edit-food'];
         function focusKey(el) {
             if (!el || el === document.body || !el.closest) return null;
             if (el.id) return '#' + CSS.escape(el.id);

@@ -395,6 +395,14 @@ class PresetTest(Base):
         self.assertEqual(v['ui'], {'weight_unit': 'kg', 'fluid_unit': 'ml', 'wake': '06:30', 'sleep': '22:00', 'sitting_min': 30})
         self.assertEqual(self.settings(SAM, ui={'sleep': '06:30'})[0], 400)            # same as the saved wake time
 
+    def test_nutrient_order_is_saved_next_to_the_chart(self):
+        self.settings(SAM, ui={'chart': ['protein_g']})
+        code, v = self.settings(SAM, ui={'order': ['sodium_mg', 'protein_g', 'sodium_mg', 'new_one_g']})
+        self.assertEqual(code, 200)
+        self.assertEqual(v['ui'], {'chart': ['protein_g'], 'order': ['sodium_mg', 'protein_g', 'new_one_g']})   # duplicates dropped
+        for bad in ('protein_g', [1], ['Bad Key'], ['k'] * 41):
+            self.assertEqual(self.settings(SAM, ui={'order': bad})[0], 400)
+
     def notes(self, user):
         r = lf.handle_nutrition({'httpMethod': 'GET', 'queryStringParameters': {'notes': '1'}}, {}, user)
         return r['statusCode'], json.loads(r['body'])
