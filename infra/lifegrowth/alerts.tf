@@ -1,5 +1,5 @@
 # Alerts, emailed to var.alert_email (hello@setsunaya.com forwards to the
-# owner's inbox, infra/mail). Two kinds:
+# owner's inbox, infra/site/mail.tf). Two kinds:
 #   - errors: the tools and talks lambdas failing, or their APIs answering
 #     5xx, so a breakage shows up as an email instead of a person's report.
 #   - cost: a monthly AWS budget for the whole account (#242), so a jump

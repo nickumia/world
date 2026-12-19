@@ -110,7 +110,7 @@ variable "owner_notify" {
 }
 
 variable "mail_domain" {
-  description = "SES domain identity that the emails are sent from (verified in infra/mail)"
+  description = "SES domain identity that the emails are sent from (verified in infra/site, mail.tf)"
   type        = string
   default     = "setsunaya.com"
 }

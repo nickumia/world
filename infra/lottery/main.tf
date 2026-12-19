@@ -42,13 +42,13 @@ resource "aws_s3_bucket_lifecycle_configuration" "data" {
 
 # ------------------------------------------------------------------ email (SES)
 # Sending as the domain (the SES domain identity, DKIM, MAIL FROM, DMARC) is
-# set up in infra/mail, which owns the domain's email. This stack only sends
+# set up in infra/site (mail.tf), which owns the domain's email. This stack only sends
 # from numbers@. While the account is in the SES sandbox, every recipient
 # must also be verified (AWS emails each one a link to click once). That
 # happens outside Terraform; see the removed block below and README.md.
 
-# These moved to infra/mail (December 2026). `removed` with destroy = false
-# lets go of them without deleting anything; infra/mail imports them.
+# These moved to infra/mail (December 2026), and from there to infra/site.
+# `removed` with destroy = false let go of them without deleting anything.
 removed {
   from = aws_sesv2_email_identity.domain
   lifecycle {

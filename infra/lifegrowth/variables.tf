@@ -62,7 +62,7 @@ variable "person_burst" {
 }
 
 variable "alert_email" {
-  description = "Where error alarms and budget emails go (alerts.tf). Public already, and forwarded to the owner's inbox by infra/mail."
+  description = "Where error alarms and budget emails go (alerts.tf). Public already, and forwarded to the owner's inbox by infra/site (mail.tf)."
   type        = string
   default     = "hello@setsunaya.com"
 }

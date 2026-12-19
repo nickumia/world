@@ -8,7 +8,7 @@ export const site = {
     'in themselves and with each other, and use their sparks as reference points for what comes next.',
   // Public contact for Setsuna (shown on /commons and in the footer). Left
   // empty, the contact lines are simply not rendered. The address is
-  // received and forwarded by infra/mail.
+  // received and forwarded by infra/site (mail.tf).
   contactEmail: 'hello@setsunaya.com',
 };
 
