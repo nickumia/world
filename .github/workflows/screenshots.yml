@@ -27,8 +27,10 @@ on:
 permissions:
   contents: write   # to commit the refreshed pictures to the PR branch
 
+# The bot's own picture or video commits start runs that skip at once;
+# they get their own group so they never cancel a real run.
 concurrency:
-  group: screenshots-${{ github.head_ref || github.ref }}
+  group: screenshots-${{ github.head_ref || github.ref }}-${{ github.actor == 'github-actions[bot]' && 'bot' || 'build' }}
   cancel-in-progress: true
 
 jobs:
