@@ -1,5 +1,6 @@
 // Sample data for the guide screenshots: the checklist and talks of Mia,
-// Setsuna's made-up example person, written into a throwaway data folder
+// Setsuna's guide (named after Mia Townsend, who shows you around the city
+// in Need for Speed: Most Wanted), written into a throwaway data folder
 // for scripts/dev-api.py. Every date counts from NOW, the clock the
 // screenshots run at, so the pictures come out the same on every run. Nothing here is anyone's real data.
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -61,11 +62,11 @@ function talks() {
   });
   return {
     talks: {
-      'tools-that-respect-your-time-k3m9p': talk('tools-that-respect-your-time-k3m9p', 'Tools that respect your time', 1, 6, 4),
+      'setsuna-tools-tour-k3m9p': talk('setsuna-tools-tour-k3m9p', 'A tour of the Setsuna tools', 1, 6, 4),
       'a-year-on-the-road-x7q2d': talk('a-year-on-the-road-x7q2d', 'Notes from a year on the road', 40, -33, 6),
     },
     signups: {
-      'tools-that-respect-your-time-k3m9p': signups(4, now - 20 * 3600e3),
+      'setsuna-tools-tour-k3m9p': signups(4, now - 20 * 3600e3),
       'a-year-on-the-road-x7q2d': signups(6, now - 40 * DAY + 3600e3),
     },
   };

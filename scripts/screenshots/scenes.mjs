@@ -55,14 +55,14 @@ export const scenes = [
     setup: async (page) => {
       await page.waitForSelector('#talks .talk-row');
       await page.evaluate(() => [...document.querySelectorAll('#talks .talk-row')]
-        .find((r) => r.textContent.includes('Tools that respect your time')).click());
+        .find((r) => r.textContent.includes('A tour of the Setsuna tools')).click());
       await page.waitForFunction(() => !document.getElementById('detail-view').hidden
         && document.getElementById('d-qr').childElementCount > 0);
     },
   },
   {
-    tool: 'talks', name: 'sign-up', size: 'phone', path: '/talk?t=tools-that-respect-your-time-k3m9p',
+    tool: 'talks', name: 'sign-up', size: 'phone', path: '/talk?t=setsuna-tools-tour-k3m9p',
     note: 'What your audience sees after scanning the code.',
-    setup: async (page) => { await page.waitForFunction(() => document.body.innerText.includes('Tools that respect your time')); },
+    setup: async (page) => { await page.waitForFunction(() => document.body.innerText.includes('A tour of the Setsuna tools')); },
   },
 ];
