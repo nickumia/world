@@ -11,11 +11,15 @@
 #          set archived: true to retire one), name, kind (food | habit), unit,
 #          default_servings (what one tap adds), section (heading it's listed
 #          under; sections show in the order of their first item), order
-#          (position in the list), nutrients per serving, notes (the "why").
+#          (position in the list), nutrients per serving, unknown (nutrients
+#          there's no number for, shown as "no data" rather than 0), notes
+#          (the "why").
 # nutrients: protein_g, calcium_mg, sodium_mg, potassium_mg, oxalate_mg,
 #          omega3_mg, vitamin_c_mg, b12_mcg, sugar_g, added_sugar_g (the part
 #          of sugar_g that's added; leave out when 0), magnesium_mg, fiber_g,
-#          calories_kcal, fluid_oz
+#          fat_g (total), saturated_fat_g, unsaturated_fat_g (mono +
+#          poly), trans_fat_g, calories_kcal, fluid_oz. A food with no fat_g
+#          shows "no data" for the fats (not 0); give fat_g: 0 when it has none.
 # targets, modules, presets, untracked: see the bottom of this file (layers:
 #          general targets -> base -> modules -> goals -> the person's own).
 
@@ -29,7 +33,8 @@ items:
     default_servings: 2
     section: Protein
     order: 10
-    nutrients: { protein_g: 11, calcium_mg: 260, sodium_mg: 20, potassium_mg: 190, oxalate_mg: 16, oxalate_max_mg: 100, calories_kcal: 110, magnesium_mg: 40, fiber_g: 3 }
+    # fat from the label per piece: 7 g (1 g saturated, 4 g poly + 2 g mono, 0 g trans)
+    nutrients: { protein_g: 11, calcium_mg: 260, sodium_mg: 20, potassium_mg: 190, oxalate_mg: 16, oxalate_max_mg: 100, calories_kcal: 110, magnesium_mg: 40, fiber_g: 3, fat_g: 7, saturated_fat_g: 1, unsaturated_fat_g: 6, trans_fat_g: 0 }
     notes: |-
       House Foods Premium Firm (calcium sulfate set), 1 piece = 135 g (4 per 538 g pack). Label per piece: 110 kcal, 11 g protein, 20 mg sodium, 3 g fiber, 0 g sugar, calcium 20% DV (260 mg), potassium 4% DV (~190 mg; the % rounds, so ~165-210), iron 15% DV (not tracked).
       Plan is 2 pieces a day (cut from 4: at 4 pieces, tofu alone is ~64 mg oxalate and ~1,040 mg calcium, which pushes the day over both targets). The other 2 pieces' protein comes from the Beyond Burger / Sausage rotation.
@@ -46,7 +51,8 @@ items:
     default_servings: 1
     section: Protein
     order: 20
-    nutrients: { protein_g: 7, calcium_mg: 194, sodium_mg: 200, potassium_mg: 22, b12_mcg: 0.3, calories_kcal: 110, magnesium_mg: 8 }
+    # fat from the Cabot label per oz: 9 g (6 g saturated, 0 g trans); unsaturated is the rest
+    nutrients: { protein_g: 7, calcium_mg: 194, sodium_mg: 200, potassium_mg: 22, b12_mcg: 0.3, calories_kcal: 110, magnesium_mg: 8, fat_g: 9, saturated_fat_g: 6, unsaturated_fat_g: 3, trans_fat_g: 0 }
     notes: |-
       Cabot white cheddar (no animal rennet), 1 oz = 1-inch cube; label: 194 mg calcium, 200 mg sodium, 7 g protein. Potassium and B12 from USDA cheddar.
       Eat right before or within 15-30 min after tofu so both are in the stomach together: the calcium binds soy oxalate in the gut so it leaves in stool, not urine.
@@ -60,7 +66,8 @@ items:
     default_servings: 2
     section: Protein
     order: 21
-    nutrients: { protein_g: 5, calcium_mg: 105, sodium_mg: 85, potassium_mg: 22, calories_kcal: 70, magnesium_mg: 6 }
+    # fat is an estimate: a whole-milk fresh mozzarella (85 kcal/oz: 6 g fat, 4 g saturated) scaled to 70 kcal; check your package
+    nutrients: { protein_g: 5, calcium_mg: 105, sodium_mg: 85, potassium_mg: 22, calories_kcal: 70, magnesium_mg: 6, fat_g: 5, saturated_fat_g: 3.3, unsaturated_fat_g: 1.7, trans_fat_g: 0 }
     notes: |-
       Fresh mozzarella (balls / pearls in water), per oz: ~5 g protein, ~85 mg sodium, calcium ~8% DV (~100-110 mg). Update to your package.
       About half the calcium of cheddar per oz, so ~2 oz does the oxalate-binding job of 1 oz cheddar, at less sodium than 1 oz cheddar.
@@ -74,7 +81,8 @@ items:
     default_servings: 1
     section: Protein
     order: 22
-    nutrients: { protein_g: 7, calcium_mg: 205, sodium_mg: 150, potassium_mg: 27, b12_mcg: 0.6, calories_kcal: 85, magnesium_mg: 7 }
+    # fat from a part-skim label per oz: 6 g (3 g saturated, 0 g trans); unsaturated is ~30% of dairy fat (USDA cheese)
+    nutrients: { protein_g: 7, calcium_mg: 205, sodium_mg: 150, potassium_mg: 27, b12_mcg: 0.6, calories_kcal: 85, magnesium_mg: 7, fat_g: 6, saturated_fat_g: 3, unsaturated_fat_g: 1.8, trans_fat_g: 0 }
     notes: |-
       Low-moisture part-skim (shredded / string / pizza style), per oz: ~7 g protein, ~205 mg calcium, ~27 mg potassium.
       Sodium varies by brand: ~150 mg (USDA-style data) up to ~210 mg on some store labels; update to your package. B12 is an estimate.
@@ -110,7 +118,8 @@ items:
     default_servings: 1
     section: Protein
     order: 40
-    nutrients: { protein_g: 17, calcium_mg: 70, sodium_mg: 460, potassium_mg: 240, calories_kcal: 210, fiber_g: 1 }
+    # fat from the Beyond Sausage IV label per link: 13 g (2 g saturated, 7 g mono + 2 g poly, 0 g trans)
+    nutrients: { protein_g: 17, calcium_mg: 70, sodium_mg: 460, potassium_mg: 240, calories_kcal: 210, fiber_g: 1, fat_g: 13, saturated_fat_g: 2, unsaturated_fat_g: 9, trans_fat_g: 0 }
     notes: &sausage |-
       Beyond Sausage IV, 1 link (100 g), from the labels:
       - Brat Original: 210 kcal, 17 g protein, 460 mg sodium, 70 mg calcium, 240 mg potassium, 1 g fiber, <1 g sugar.
@@ -127,7 +136,8 @@ items:
     default_servings: 1
     section: Protein
     order: 41
-    nutrients: { protein_g: 17, calcium_mg: 100, sodium_mg: 480, potassium_mg: 300, calories_kcal: 210, fiber_g: 1 }
+    # fat from the Hot Italian label per link: 13 g (2 g saturated, 7 g mono + 2 g poly, 0 g trans)
+    nutrients: { protein_g: 17, calcium_mg: 100, sodium_mg: 480, potassium_mg: 300, calories_kcal: 210, fiber_g: 1, fat_g: 13, saturated_fat_g: 2, unsaturated_fat_g: 9, trans_fat_g: 0 }
     notes: *sausage
 
   # ---- carbs & fruit
@@ -139,7 +149,8 @@ items:
     default_servings: 2
     section: Protein
     order: 42
-    nutrients: { protein_g: 2.5, calcium_mg: 5, sodium_mg: 145, potassium_mg: 50, oxalate_mg: 1, calories_kcal: 20 }
+    # fat from the label (per 2 slices: 2 g, 0 g saturated, 0 g trans), halved
+    nutrients: { protein_g: 2.5, calcium_mg: 5, sodium_mg: 145, potassium_mg: 50, oxalate_mg: 1, calories_kcal: 20, fat_g: 1, saturated_fat_g: 0, unsaturated_fat_g: 1, trans_fat_g: 0 }
     notes: |-
       Lightlife Smart Bacon, per slice (10 g); the label is per 2 slices (20 g): 40 kcal, 5 g protein, 2 g fat, 290 mg sodium, <1 g carbs, 0 g fiber/sugar, 10 mg calcium, 100 mg potassium, 0.5 mg iron.
       Wheat gluten + soy protein isolate base. Oxalate is an estimate (~1 mg/slice): protein isolates and gluten keep little of the bean or grain's oxalate.
@@ -156,7 +167,8 @@ items:
     default_servings: 1
     section: Protein
     order: 42
-    nutrients: { protein_g: 5, calcium_mg: 10, sodium_mg: 290, potassium_mg: 100, oxalate_mg: 2, calories_kcal: 40 }
+    # fat from the label: 2 g (0 g saturated, 0 g trans); unsaturated is the rest
+    nutrients: { protein_g: 5, calcium_mg: 10, sodium_mg: 290, potassium_mg: 100, oxalate_mg: 2, calories_kcal: 40, fat_g: 2, saturated_fat_g: 0, unsaturated_fat_g: 2, trans_fat_g: 0 }
     notes: |-
       Lightlife Smart Bacon, 2 slices (20 g), from the label: 40 kcal, 5 g protein, 2 g fat, 290 mg sodium, <1 g carbs, 0 g fiber/sugar, 10 mg calcium, 100 mg potassium, 0.5 mg iron.
       Wheat gluten + soy protein isolate base. Oxalate is an estimate (~2 mg): protein isolates and gluten keep little of the bean or grain's oxalate.
@@ -170,7 +182,8 @@ items:
     default_servings: 1
     section: Protein
     order: 43
-    nutrients: { protein_g: 21, calcium_mg: 120, sodium_mg: 310, potassium_mg: 370, oxalate_mg: 3, fiber_g: 2, calories_kcal: 230 }
+    # fat from the avocado-oil label: 14 g (2 g saturated, 8 g mono + 2.5 g poly, 0 g trans)
+    nutrients: { protein_g: 21, calcium_mg: 120, sodium_mg: 310, potassium_mg: 370, oxalate_mg: 3, fiber_g: 2, calories_kcal: 230, fat_g: 14, saturated_fat_g: 2, unsaturated_fat_g: 10.5, trans_fat_g: 0 }
     notes: |-
       Beyond Burger (avocado oil), 1 patty (113 g / 4 oz raw), from the label: 230 kcal, 21 g protein, 14 g fat (2 g sat), 310 mg sodium, 8 g carbs, 2 g fiber, 0 g sugar, 120 mg calcium, 370 mg potassium, 4 mg iron.
       Same pea + brown rice protein base as the sausages (plus red lentil and faba protein), soy- and gluten-free. Oxalate is an estimate (~3 mg): protein isolates keep little of the legume's oxalate; the beet juice is only for color.
@@ -185,7 +198,8 @@ items:
     default_servings: 1
     section: Carbs
     order: 50
-    nutrients: { protein_g: 4, potassium_mg: 55, calories_kcal: 205, magnesium_mg: 19, fiber_g: 0.6 }
+    # fat from USDA white rice, 1 cup cooked: 0.4 g (0.1 g saturated)
+    nutrients: { protein_g: 4, potassium_mg: 55, calories_kcal: 205, magnesium_mg: 19, fiber_g: 0.6, fat_g: 0.4, saturated_fat_g: 0.1, unsaturated_fat_g: 0.3, trans_fat_g: 0 }
     notes: Simple low-oxalate carb (white > brown for oxalate). In bulk mode, an extra scoop is the easy calorie bump.
 
   - id: bread-roll
@@ -196,7 +210,8 @@ items:
     default_servings: 1
     section: Carbs
     order: 51
-    nutrients: { protein_g: 6, calcium_mg: 1, sodium_mg: 330, potassium_mg: 65, oxalate_mg: 5, fiber_g: 1, sugar_g: 1, added_sugar_g: 1, calories_kcal: 150 }
+    # fat from the reference bun: 1.5 g; kinds from the Cristal sandwich roll label (2 g fat, 0 g saturated, 0 g trans per 85 g roll; olive oil)
+    nutrients: { protein_g: 6, calcium_mg: 1, sodium_mg: 330, potassium_mg: 65, oxalate_mg: 5, fiber_g: 1, sugar_g: 1, added_sugar_g: 1, calories_kcal: 150, fat_g: 1.5, saturated_fat_g: 0, unsaturated_fat_g: 1.5, trans_fat_g: 0 }
     notes: |-
       Reference: EuroClassic Cristal burger bun, 65 g: 150 kcal, 6 g protein, 330 mg sodium, 1 g fiber, ~1 g sugar, 1.5 g fat. Potassium (~65 mg) is a USDA estimate for a plain bun that size.
       Mom's homemade roll uses fewer ingredients; a plain roll of similar size should be close on everything except sodium, which depends on the salt she uses. Update this when the recipe is known.
@@ -210,7 +225,8 @@ items:
     default_servings: 1
     section: Carbs
     order: 51
-    nutrients: { protein_g: 0.5, calcium_mg: 43, sodium_mg: 1, potassium_mg: 22, oxalate_mg: 45, sugar_g: 0.1, fiber_g: 0.6, calories_kcal: 16, magnesium_mg: 10 }
+    # fat from USDA poppy seed per tsp: 1.2 g (0.13 g saturated, 0.8 g poly + 0.17 g mono)
+    nutrients: { protein_g: 0.5, calcium_mg: 43, sodium_mg: 1, potassium_mg: 22, oxalate_mg: 45, sugar_g: 0.1, fiber_g: 0.6, calories_kcal: 16, magnesium_mg: 10, fat_g: 1.2, saturated_fat_g: 0.13, unsaturated_fat_g: 1, trans_fat_g: 0 }
     notes: |-
       Poppy seeds on bread, per level teaspoon (~3 g). USDA per tsp: ~16 kcal, 0.5 g protein, 0.6 g fiber, ~43 mg calcium, ~10 mg magnesium, ~22 mg potassium.
       Oxalate is the reason to log them: ~1,620 mg per 100 g (Oxalate Health Foundation table, McCormick poppy seeds), so ~45 mg per teaspoon: about the whole 50 mg daily cap. A tablespoon is ~135 mg.
@@ -225,7 +241,8 @@ items:
     default_servings: 1
     section: Carbs
     order: 52
-    nutrients: { protein_g: 1, potassium_mg: 270, calcium_mg: 0, magnesium_mg: 15, oxalate_mg: 30, fiber_g: 2, sugar_g: 1, added_sugar_g: 0.5, calories_kcal: 70 }
+    # fat from the 365 label: 0 g
+    nutrients: { protein_g: 1, potassium_mg: 270, calcium_mg: 0, magnesium_mg: 15, oxalate_mg: 30, fiber_g: 2, sugar_g: 1, added_sugar_g: 0.5, calories_kcal: 70, fat_g: 0 }
     notes: |-
       365 shredded hash browns, no salt added, 1 cup (84 g): 70 kcal, 0 mg sodium, 270 mg potassium, 0 mg calcium, 2 g fiber, 1 g sugar (a trace of dextrose for browning), 1 g protein.
       Magnesium is a USDA-based estimate for plain frozen hash browns (not on the label).
@@ -240,10 +257,11 @@ items:
     default_servings: 1
     section: Carbs
     order: 53
-    nutrients: { protein_g: 2, sodium_mg: 95, potassium_mg: 73, oxalate_mg: 8, sugar_g: 13, added_sugar_g: 12, fiber_g: 3, calories_kcal: 140 }
+    # fat from the box label: 3 g (0 g saturated, 0 g trans; canola oil); unsaturated is the rest
+    nutrients: { protein_g: 2, calcium_mg: 20, sodium_mg: 105, potassium_mg: 80, oxalate_mg: 8, sugar_g: 13, added_sugar_g: 12, fiber_g: 3, calories_kcal: 150, fat_g: 3, saturated_fat_g: 0, unsaturated_fat_g: 3, trans_fat_g: 0 }
     notes: |-
-      Nature's Bakery Strawberry Oatmeal Crumble, 1 bar (1.41 oz / 40 g): ~140 kcal, 2 g protein, 3 g fiber, 13 g sugar (12 g of it added), ~73 mg potassium.
-      Sodium is listed anywhere from ~85 to 105 mg per bar, logged as 95: check your box. Calcium and magnesium aren't on the listings; small either way, not counted.
+      Nature's Bakery Strawberry Oatmeal Crumble, 1 bar (1.41 oz / 40 g), from the box label: 150 kcal, 2 g protein, 3 g fat (0 g saturated), 3 g fiber, 13 g sugar (12 g of it added), 105 mg sodium, 20 mg calcium, 80 mg potassium.
+      Magnesium isn't on the label; small either way, not counted.
       Oxalate is an estimate (~8 mg): whole grains (oats, wheat) and strawberry are low-moderate. Fine as a snack, better alongside dairy.
       Mostly added sugar, so it eats into the sugar cap quickly; one bar is a treat, not a staple.
 
@@ -255,7 +273,8 @@ items:
     default_servings: 1
     section: Carbs
     order: 54
-    nutrients: { protein_g: 10, calcium_mg: 65, sodium_mg: 465, potassium_mg: 290, oxalate_mg: 8, sugar_g: 2, fiber_g: 7.5, calories_kcal: 310, magnesium_mg: 37 }
+    # fat is an estimate from the recipe: ~2 tsp vegetable oil per roti (~9 g) plus ~1 g from flour and peas
+    nutrients: { protein_g: 10, calcium_mg: 65, sodium_mg: 465, potassium_mg: 290, oxalate_mg: 8, sugar_g: 2, fiber_g: 7.5, calories_kcal: 310, magnesium_mg: 37, fat_g: 10, saturated_fat_g: 1, unsaturated_fat_g: 8.5, trans_fat_g: 0 }
     notes: |-
       Homemade Trinidadian dhal puri, estimated from the usual recipe at home proportions: 4 cups flour makes ~12, packed with as much split-pea filling as the dough holds (assumed ~1½ cups dry yellow split peas for the batch, ground with cumin/geera and garlic).
       Per roti (~1/12 batch): ~42 g flour, ~25 g dry split peas, ~2 tsp oil brushed while cooking, and the batch's salt (~1 tsp dough + ~1 tsp filling) and baking powder (~2 tsp) split 12 ways.
@@ -273,7 +292,8 @@ items:
     default_servings: 1
     section: Carbs
     order: 55
-    nutrients: { protein_g: 8.5, calcium_mg: 35, sodium_mg: 650, potassium_mg: 230, oxalate_mg: 15, sugar_g: 4, added_sugar_g: 3, fiber_g: 4, calories_kcal: 300, magnesium_mg: 35 }
+    # fat is an estimate: ~6.5 g oil soaked up by the bara, ~2 g in the channa curry, ~1.5 g from the chickpeas (vegetable oil)
+    nutrients: { protein_g: 8.5, calcium_mg: 35, sodium_mg: 650, potassium_mg: 230, oxalate_mg: 15, sugar_g: 4, added_sugar_g: 3, fiber_g: 4, calories_kcal: 300, magnesium_mg: 35, fat_g: 10, saturated_fat_g: 1.2, unsaturated_fat_g: 8.3, trans_fat_g: 0 }
     notes: |-
       Trinidadian doubles, 1 double (2 small bara + curried channa + chutneys). Estimate: published recipes range ~220-560 kcal and ~630-1,000 mg sodium per double depending on size, so this is a middle, street-sized one:
       - Bara (~30 g flour, fried): ~170 kcal with the oil it soaks up, ~3 g protein.
@@ -290,7 +310,9 @@ items:
     default_servings: 4
     section: Carbs
     order: 56
-    nutrients: { protein_g: 1, sodium_mg: 100, potassium_mg: 25, oxalate_mg: 2, fiber_g: 1.1, calories_kcal: 55, magnesium_mg: 12 }
+    # fat from USDA oil-popped salted popcorn per cup: 3.1 g (0.5 g saturated); unsaturated is the rest; no trans number (coconut-oil cart popcorn is more saturated)
+    nutrients: { protein_g: 1, sodium_mg: 100, potassium_mg: 25, oxalate_mg: 2, fiber_g: 1.1, calories_kcal: 55, magnesium_mg: 12, fat_g: 3.1, saturated_fat_g: 0.5, unsaturated_fat_g: 2.6 }
+    unknown: [trans_fat_g]
     notes: |-
       Oil-popped, salted, "movie theater" popcorn (what the theme-park carts sell plain), per cup popped (~11 g): ~55 kcal, ~1 g protein, ~1.1 g fiber, ~100 mg sodium (USDA oil-popped salted; cart popcorn with popcorn salt can run higher).
       A park "cup" or souvenir bucket holds roughly 8-16 cups, so tap + to match. Butter topping adds ~30-40 kcal per cup; flavored kinds (caramel, kettle corn) add sugar, cheese kinds add sodium.
@@ -304,7 +326,8 @@ items:
     default_servings: 4
     section: Carbs
     order: 57
-    nutrients: { protein_g: 1, calcium_mg: 5, sodium_mg: 60, potassium_mg: 165, oxalate_mg: 12, vitamin_c_mg: 1.3, sugar_g: 0.1, fiber_g: 1.1, calories_kcal: 88, magnesium_mg: 10 }
+    # fat from USDA fast-food fries in vegetable oil, per oz: 4.2 g (0.7 g saturated, 3.2 g mono + poly, 0.02 g trans)
+    nutrients: { protein_g: 1, calcium_mg: 5, sodium_mg: 60, potassium_mg: 165, oxalate_mg: 12, vitamin_c_mg: 1.3, sugar_g: 0.1, fiber_g: 1.1, calories_kcal: 88, magnesium_mg: 10, fat_g: 4.2, saturated_fat_g: 0.7, unsaturated_fat_g: 3.2, trans_fat_g: 0.02 }
     notes: |-
       Per ounce (28 g) so + / − match the portion you get. Ticking it adds 4 oz (a typical medium).
       Portion guide (fast food): small ~2.5-3 oz, medium ~4 oz, large ~5.5 oz; a restaurant side ~4-6 oz; a loose handful ~1 oz.
@@ -321,7 +344,8 @@ items:
     default_servings: 1
     section: Carbs
     order: 58
-    nutrients: { calories_kcal: 730, protein_g: 8, sodium_mg: 600, sugar_g: 50, added_sugar_g: 48, fiber_g: 2, potassium_mg: 150, calcium_mg: 30, magnesium_mg: 20, oxalate_mg: 25, oxalate_max_mg: 45 }
+    # fat from Cinnaholic's table (roll with vanilla frosting): 28 g; the kinds aren't published, so split evenly between saturated and unsaturated (an estimate)
+    nutrients: { calories_kcal: 730, protein_g: 8, sodium_mg: 600, sugar_g: 50, added_sugar_g: 48, fiber_g: 2, potassium_mg: 150, calcium_mg: 30, magnesium_mg: 20, oxalate_mg: 25, oxalate_max_mg: 45, fat_g: 28, saturated_fat_g: 14, unsaturated_fat_g: 14, trans_fat_g: 0 }
     notes: |-
       Cinnaholic (100% plant-based, so no dairy or eggs). Their published nutrition table has no "Old Skool" row; the closest is "Cinnamon roll w/vanilla frosting": 730 kcal, 28 g fat, 600 mg sodium, 109 g carbs, 8 g protein (cinnaholic.com/ingredients). For comparison: plain roll, no frosting, 470 kcal / 410 mg sodium / 78 g carbs / 7 g protein; a 2 oz side of frosting 260 kcal / 190 mg sodium / 31 g carbs.
       Estimates (not published): sugar ~50 g (frosting is nearly all sugar, plus the sweetened dough and cinnamon-sugar filling; scaled from similar rolls), almost all added (48 g). Fiber, potassium, calcium and magnesium are small estimates for ~100 g of white flour.
@@ -335,7 +359,8 @@ items:
     default_servings: 1
     section: Fruits
     order: 70
-    nutrients: { fluid_oz: 4.5, protein_g: 1, potassium_mg: 275, oxalate_mg: 1, vitamin_c_mg: 60, sugar_g: 22, calories_kcal: 99, magnesium_mg: 16, fiber_g: 2.6 }
+    # fat: a trace (~0.6 g per cup in USDA mango); counted as 0
+    nutrients: { fluid_oz: 4.5, protein_g: 1, potassium_mg: 275, oxalate_mg: 1, vitamin_c_mg: 60, sugar_g: 22, calories_kcal: 99, magnesium_mg: 16, fiber_g: 2.6, fat_g: 0 }
     notes: |-
       Potassium + citrate with almost no oxalate (~1 mg). 1 cup ≈ 250-300 mg potassium, ~60 mg food vitamin C (collagen support for joints). Natural fruit sugar, no added sugar.
       Frozen = picked ripe, same nutrients, always sweet. Plain mango only, no syrup.
@@ -350,7 +375,8 @@ items:
     default_servings: 1
     section: Fruits
     order: 71
-    nutrients: { fluid_oz: 2.1, potassium_mg: 57, oxalate_mg: 3, vitamin_c_mg: 7, sugar_g: 7, calories_kcal: 42, magnesium_mg: 4, fiber_g: 1.8 }
+    # fat: a trace; counted as 0 (FDA's raw fruit labels list 0 g for common fruit)
+    nutrients: { fluid_oz: 2.1, potassium_mg: 57, oxalate_mg: 3, vitamin_c_mg: 7, sugar_g: 7, calories_kcal: 42, magnesium_mg: 4, fiber_g: 1.8, fat_g: 0 }
     notes: Low oxalate (~2-4 mg per ½ cup, logged as 3), modest potassium. Easy to have daily.
 
   - id: strawberries
@@ -361,7 +387,8 @@ items:
     default_servings: 1
     section: Fruits
     order: 72
-    nutrients: { fluid_oz: 2.3, potassium_mg: 116, oxalate_mg: 6, vitamin_c_mg: 45, sugar_g: 4, calories_kcal: 24, magnesium_mg: 10, fiber_g: 1.5 }
+    # fat: 0 g on FDA's raw fruit label
+    nutrients: { fluid_oz: 2.3, potassium_mg: 116, oxalate_mg: 6, vitamin_c_mg: 45, sugar_g: 4, calories_kcal: 24, magnesium_mg: 10, fiber_g: 1.5, fat_g: 0 }
     notes: More potassium than blueberries but moderate oxalate (~2-10+ mg per ½ cup depending on the test, logged as 6). Keep to a small handful, ideally alongside dairy.
 
   - id: apple
@@ -372,7 +399,8 @@ items:
     default_servings: 1
     section: Fruits
     order: 73
-    nutrients: { fluid_oz: 5.3, protein_g: 0.5, calcium_mg: 11, potassium_mg: 195, oxalate_mg: 1, vitamin_c_mg: 8, sugar_g: 19, calories_kcal: 95, magnesium_mg: 9, fiber_g: 4.4 }
+    # fat: 0 g on FDA's raw fruit label
+    nutrients: { fluid_oz: 5.3, protein_g: 0.5, calcium_mg: 11, potassium_mg: 195, oxalate_mg: 1, vitamin_c_mg: 8, sugar_g: 19, calories_kcal: 95, magnesium_mg: 9, fiber_g: 4.4, fat_g: 0 }
     notes: |-
       USDA raw apple with skin, 1 medium (~182 g): ~95 kcal, ~195 mg potassium, 4.4 g fiber, ~19 g natural sugar, ~8 mg vitamin C.
       Very low oxalate (~1-2 mg). Keep the skin on: most of the fiber is there.
@@ -386,7 +414,8 @@ items:
     default_servings: 1
     section: Fruits
     order: 74
-    nutrients: { fluid_oz: 3.9, protein_g: 1.2, calcium_mg: 52, potassium_mg: 237, oxalate_mg: 10, vitamin_c_mg: 70, sugar_g: 12, calories_kcal: 62, magnesium_mg: 13, fiber_g: 3.1 }
+    # fat: 0 g on FDA's raw fruit label
+    nutrients: { fluid_oz: 3.9, protein_g: 1.2, calcium_mg: 52, potassium_mg: 237, oxalate_mg: 10, vitamin_c_mg: 70, sugar_g: 12, calories_kcal: 62, magnesium_mg: 13, fiber_g: 3.1, fat_g: 0 }
     notes: |-
       USDA raw orange, 1 medium (~131 g): ~62 kcal, ~237 mg potassium, ~70 mg vitamin C, ~12 g natural sugar, 3.1 g fiber, ~52 mg calcium.
       Citrate (a stone inhibitor) like OJ, plus the fiber OJ loses. Oxalate is an estimate: published values for a whole orange run from a few mg to ~25 mg (most of it in the pith and membranes), logged as 10. Lower than that if you leave the white pith.
@@ -401,7 +430,8 @@ items:
     default_servings: 1
     section: Fruits
     order: 75
-    nutrients: { fluid_oz: 4.9, protein_g: 1.3, calcium_mg: 14, potassium_mg: 430, oxalate_mg: 1, vitamin_c_mg: 59, sugar_g: 13, calories_kcal: 54, magnesium_mg: 19, fiber_g: 1.4 }
+    # fat: 0 g on FDA's raw fruit label
+    nutrients: { fluid_oz: 4.9, protein_g: 1.3, calcium_mg: 14, potassium_mg: 430, oxalate_mg: 1, vitamin_c_mg: 59, sugar_g: 13, calories_kcal: 54, magnesium_mg: 19, fiber_g: 1.4, fat_g: 0 }
     notes: |-
       USDA raw cantaloupe, 1 cup cubed (160 g): ~54 kcal, ~430 mg potassium, ~59 mg vitamin C, ~13 g natural sugar, 1.4 g fiber.
       The best potassium per calorie on the list: ~1.5× mango's potassium for about half the calories and sugar, with ~1 mg oxalate. About 90% water, so a cup counts ~4.9 oz toward fluids.
@@ -414,7 +444,8 @@ items:
     default_servings: 1
     section: Fruits
     order: 76
-    nutrients: { fluid_oz: 4.1, protein_g: 1.1, calcium_mg: 15, potassium_mg: 290, oxalate_mg: 2, vitamin_c_mg: 5, sugar_g: 23, calories_kcal: 104, magnesium_mg: 11, fiber_g: 1.4 }
+    # fat: 0 g on FDA's raw fruit label
+    nutrients: { fluid_oz: 4.1, protein_g: 1.1, calcium_mg: 15, potassium_mg: 290, oxalate_mg: 2, vitamin_c_mg: 5, sugar_g: 23, calories_kcal: 104, magnesium_mg: 11, fiber_g: 1.4, fat_g: 0 }
     notes: |-
       USDA red or green grapes, 1 cup (~151 g): ~104 kcal, ~290 mg potassium, ~23 g natural sugar, 1.4 g fiber.
       Low oxalate (~1-3 mg), decent potassium, but the most sugar per cup of the fruits here, so it adds up with mango and OJ.
@@ -427,7 +458,7 @@ items:
     default_servings: 1
     section: Drinks
     order: 60
-    nutrients: { fluid_oz: 12 }
+    nutrients: { fluid_oz: 12, fat_g: 0 }
     notes: &fluids |-
       Target ~100-120 oz fluid/day so urine output is ≥ 2.5 L and stays pale. Every drink counts toward Fluids.
       Have a good amount with the tofu meals; the more front-loaded the day's drinking is, the more time to flush before bed.
@@ -440,7 +471,7 @@ items:
     default_servings: 1
     section: Drinks
     order: 61
-    nutrients: { fluid_oz: 8 }
+    nutrients: { fluid_oz: 8, fat_g: 0 }
     notes: *fluids
 
   - id: orange-juice
@@ -451,7 +482,8 @@ items:
     default_servings: 1
     section: Start the day
     order: 1
-    nutrients: { fluid_oz: 4, potassium_mg: 250, vitamin_c_mg: 62, sugar_g: 10, calories_kcal: 56, magnesium_mg: 14, fiber_g: 0.2 }
+    # fat: a trace (~0.1 g per 4 oz); counted as 0
+    nutrients: { fluid_oz: 4, potassium_mg: 250, vitamin_c_mg: 62, sugar_g: 10, calories_kcal: 56, magnesium_mg: 14, fiber_g: 0.2, fat_g: 0 }
     notes: |-
       A usual pour is ~3-4 oz; tap + for more.
       Real OJ has potassium citrate (a natural stone inhibitor) but also sugar and vitamin C, so keep it small.
@@ -465,7 +497,8 @@ items:
     default_servings: 1
     section: Drinks
     order: 62
-    nutrients: { fluid_oz: 8, protein_g: 8, calcium_mg: 300, sodium_mg: 105, potassium_mg: 366, b12_mcg: 1.1, sugar_g: 12, calories_kcal: 122, magnesium_mg: 27 }
+    # fat from USDA 2% milk per cup: 4.9 g (3.1 g saturated, 1.4 g mono + 0.2 g poly, 0.2 g natural trans)
+    nutrients: { fluid_oz: 8, protein_g: 8, calcium_mg: 300, sodium_mg: 105, potassium_mg: 366, b12_mcg: 1.1, sugar_g: 12, calories_kcal: 122, magnesium_mg: 27, fat_g: 4.9, saturated_fat_g: 3.1, unsaturated_fat_g: 1.6, trans_fat_g: 0.2 }
     notes: |-
       A glass with tofu does the same oxalate-binding job as cheese.
       Also the simple bulk-mode calorie bump, and dairy glycine/proline helps joints. Numbers are typical for 2% cow's milk; adjust to your carton.
@@ -479,7 +512,7 @@ items:
     default_servings: 1
     section: Start the day
     order: 2
-    nutrients: { calcium_mg: 50, magnesium_mg: 20, vitamin_c_mg: 75, b12_mcg: 50 }
+    nutrients: { calcium_mg: 50, magnesium_mg: 20, vitamin_c_mg: 75, b12_mcg: 50, fat_g: 0 }
     notes: |-
       Half a tablet daily beats a whole one every other day: 75 mg vitamin C instead of a 150 mg spike, gentler on the bladder, steadier B12.
       Covers B12 (~50 mcg) and iodine. Take with food, never alone with juice on an empty stomach, and not with tofu (vitamin C → oxalate, vitamin D raises calcium absorption).
@@ -494,7 +527,9 @@ items:
     default_servings: 2
     section: Supplements
     order: 80
-    nutrients: { omega3_mg: 510, calories_kcal: 10 }
+    # fat is an estimate (~10 kcal per softgel is ~1 g of algal oil); the kinds aren't on the label
+    nutrients: { omega3_mg: 510, calories_kcal: 10, fat_g: 1 }
+    unknown: [saturated_fat_g, unsaturated_fat_g, trans_fat_g]
     notes: |-
       Sports Research Vegan Omega-3 (blue "Algae Oil" badge): 2 softgels = 1,020 mg (700 DHA + 280 EPA). NOT the DHA-700 or Omega + D3 versions.
       Fills the EPA/DHA gap (no fish/eggs): joint/tendon support. Chia/flax/walnuts are high oxalate, so algae it is.
@@ -508,7 +543,8 @@ items:
     default_servings: 1
     section: Supplements
     order: 81
-    nutrients: { sodium_mg: 120, sugar_g: 0.2, added_sugar_g: 0.2, calories_kcal: 4 }
+    # fat: none in the blend (spices, salts, sugar, fillers)
+    nutrients: { sodium_mg: 120, sugar_g: 0.2, added_sugar_g: 0.2, calories_kcal: 4, fat_g: 0 }
     notes: |-
       The biggest game changer for digestion: keeps dense plant protein moving and the stomach flat; keep them in bulk mode too.
       Label: 1,000 mg proprietary blend per 2 tablets, 2 tablets twice daily (tap + for the second dose), let them dissolve in the mouth.
@@ -527,7 +563,7 @@ items:
     default_servings: 1
     section: Supplements
     order: 82
-    nutrients: { magnesium_mg: 500 }
+    nutrients: { magnesium_mg: 500, fat_g: 0 }
     notes: |-
       Nobi Nutrition magnesium, per capsule: 500 mg magnesium (as magnesium oxide and magnesium citrate), 119% DV. Other ingredients: hypromellose (plant-based capsule), magnesium stearate, silicon dioxide, microcrystalline cellulose. Free of gluten, dairy and soy.
       The label doesn't split oxide vs citrate. Oxide packs the most magnesium per capsule but is the least absorbed form, so the body takes up much less than 500 mg; logged at the label amount.
@@ -543,7 +579,8 @@ items:
     default_servings: 1
     section: Protein
     order: 42
-    nutrients: { protein_g: 11.5, calcium_mg: 140, sodium_mg: 600, potassium_mg: 205, oxalate_mg: 10, sugar_g: 4, added_sugar_g: 2, fiber_g: 2, calories_kcal: 265, magnesium_mg: 25 }
+    # fat is an estimate: crust + sauce ~4.3 g (0.8 g saturated), plus 0.6 oz low-moisture mozzarella at 6 g fat (3 g saturated) per oz
+    nutrients: { protein_g: 11.5, calcium_mg: 140, sodium_mg: 600, potassium_mg: 205, oxalate_mg: 10, sugar_g: 4, added_sugar_g: 2, fiber_g: 2, calories_kcal: 265, magnesium_mg: 25, fat_g: 7.9, saturated_fat_g: 2.6, unsaturated_fat_g: 4.4, trans_fat_g: 0 }
     notes: &pizza |-
       How to tell the cheese level on a baked slice:
       - Light (~0.5-0.75 oz / 15-20 g): red sauce peeks through, thin blistered patches, little oil on top.
@@ -564,7 +601,8 @@ items:
     default_servings: 1
     section: Protein
     order: 43
-    nutrients: { protein_g: 16.5, calcium_mg: 270, sodium_mg: 700, potassium_mg: 225, oxalate_mg: 10, sugar_g: 4, added_sugar_g: 2, fiber_g: 2, calories_kcal: 320, magnesium_mg: 30 }
+    # fat is an estimate: crust + sauce ~4.3 g (0.8 g saturated), plus 1.3 oz low-moisture mozzarella at 6 g fat (3 g saturated) per oz
+    nutrients: { protein_g: 16.5, calcium_mg: 270, sodium_mg: 700, potassium_mg: 225, oxalate_mg: 10, sugar_g: 4, added_sugar_g: 2, fiber_g: 2, calories_kcal: 320, magnesium_mg: 30, fat_g: 12.1, saturated_fat_g: 4.7, unsaturated_fat_g: 5.6, trans_fat_g: 0 }
     notes: *pizza
 
   - id: pizza-heavy
@@ -575,7 +613,8 @@ items:
     default_servings: 1
     section: Protein
     order: 44
-    nutrients: { protein_g: 25.5, calcium_mg: 525, sodium_mg: 885, potassium_mg: 260, oxalate_mg: 10, sugar_g: 4, added_sugar_g: 2, fiber_g: 2, calories_kcal: 430, magnesium_mg: 39 }
+    # fat is an estimate: crust + sauce ~4.3 g (0.8 g saturated), plus 2.6 oz low-moisture mozzarella at 6 g fat (3 g saturated) per oz
+    nutrients: { protein_g: 25.5, calcium_mg: 525, sodium_mg: 885, potassium_mg: 260, oxalate_mg: 10, sugar_g: 4, added_sugar_g: 2, fiber_g: 2, calories_kcal: 430, magnesium_mg: 39, fat_g: 19.9, saturated_fat_g: 8.6, unsaturated_fat_g: 8, trans_fat_g: 0 }
     notes: *pizza
 
   # ---- alcohol (NOT counted toward fluids: alcohol makes the kidneys dump water)
@@ -587,7 +626,7 @@ items:
     default_servings: 1
     section: Drinks
     order: 100
-    nutrients: { sugar_g: 1, added_sugar_g: 1, calories_kcal: 115 }
+    nutrients: { sugar_g: 1, added_sugar_g: 1, calories_kcal: 115, fat_g: 0 }
     notes: |-
       Plain soju, 4 oz at ~16.5% ABV: ~115 kcal, almost all from the alcohol; a trace of sweetener (logged 1 g sugar). Flavored soju (fruit) runs ~10+ g sugar per 4 oz.
       Not the same as sake (see Sake). ~1 standard drink (~14 g alcohol).
@@ -602,7 +641,7 @@ items:
     default_servings: 1
     section: Drinks
     order: 101
-    nutrients: { protein_g: 0.6, calcium_mg: 6, sodium_mg: 2, potassium_mg: 29, magnesium_mg: 7, calories_kcal: 157 }
+    nutrients: { protein_g: 0.6, calcium_mg: 6, sodium_mg: 2, potassium_mg: 29, magnesium_mg: 7, calories_kcal: 157, fat_g: 0 }
     notes: |-
       Not the same as soju: sake is brewed rice wine (~15% ABV, Japanese); soju is a distilled, diluted spirit (~16-17% ABV for plain bottles, Korean).
       USDA rice wine (sake), 4 fl oz ≈ 117 g: ~157 kcal, ~6 g carbs (residual starch/sugar, not counted as sugar), traces of potassium and magnesium.
@@ -616,7 +655,7 @@ items:
     default_servings: 1
     section: Drinks
     order: 102
-    nutrients: { protein_g: 0.9, calcium_mg: 14, sodium_mg: 14, potassium_mg: 74, magnesium_mg: 18, oxalate_mg: 2, sugar_g: 0.3, calories_kcal: 103 }
+    nutrients: { protein_g: 0.9, calcium_mg: 14, sodium_mg: 14, potassium_mg: 74, magnesium_mg: 18, oxalate_mg: 2, sugar_g: 0.3, calories_kcal: 103, fat_g: 0 }
     notes: |-
       USDA light beer, 12 oz: ~103 kcal, ~6 g carbs, 74 mg potassium, 18 mg magnesium. Oxalate is low for light lagers (~1-3 mg, logged 2); dark beers run higher.
       Beer has the most purines of these drinks (uric acid), the one to keep most occasional.
@@ -630,7 +669,7 @@ items:
     default_servings: 1
     section: Drinks
     order: 103
-    nutrients: { sodium_mg: 14, potassium_mg: 192, sugar_g: 21, added_sugar_g: 21, calories_kcal: 199 }
+    nutrients: { sodium_mg: 14, potassium_mg: 192, sugar_g: 21, added_sugar_g: 21, calories_kcal: 199, fat_g: 0 }
     notes: |-
       USDA hard cider (amber), 12 oz: ~199 kcal, 21 g sugar, 192 mg potassium, 14 mg sodium. Brands range ~140-200 kcal; dry ciders have much less sugar.
       Low oxalate, low purines, but the sugar counts toward the cap like juice.
@@ -644,7 +683,7 @@ items:
     default_servings: 1
     section: Drinks
     order: 104
-    nutrients: { calories_kcal: 97 }
+    nutrients: { calories_kcal: 97, fat_g: 0 }
     notes: |-
       A standard pour of an 80-proof spirit (rum, gin, vodka, whiskey) is 1.5 oz: ~97 kcal, essentially nothing else. A typical mixed drink has one shot (1 standard drink); strong pours or doubles are two.
       Not counted toward Fluids: have a glass of water with it.
@@ -698,6 +737,21 @@ targets:
   fiber_g:
     min: 30
     notes: Adequate intake is 38 g for men and 25 for women (pick a base on My Plan). Fruit, vegetables, beans and whole grains; most people get about half.
+  # Fats: grams for a 2,000 kcal day (the Adult man base scales them to
+  # ~2,500 kcal). Percent-of-calories advice turned into grams at 9 kcal/g.
+  fat_g:
+    min: 44
+    max: 78
+    notes: Total fat, 20-35% of calories (Dietary Guidelines for Americans), which is 44-78 g at 2,000 kcal; 78 g is also the Daily Value on US labels. The top of the range isn't harmful; what kind of fat matters more than how much.
+  saturated_fat_g:
+    max: 22
+    notes: Under 10% of calories (Dietary Guidelines for Americans, WHO), 22 g at 2,000 kcal; US labels use 20 g as the Daily Value. Mostly from butter, cheese, fatty meat, coconut and palm oil. Swapping it for unsaturated fat, not for sugar or refined carbs, is what lowers LDL cholesterol.
+  unsaturated_fat_g:
+    min: 30
+    notes: Mono + poly (olive and canola oil, nuts, seeds, avocado, fish). This is the fat to get most of yours from; 30 g is about half of a mid-range day's fat at 2,000 kcal. Labels often skip it, so a food you add works it out as total − saturated − trans when you leave it blank.
+  trans_fat_g:
+    max: 2
+    notes: As low as possible (Dietary Guidelines for Americans); the WHO limit is under 1% of calories, about 2 g at 2,000 kcal. Artificial trans fat (partially hydrogenated oil) is banned in the US, so what's left is the small natural amount in dairy and beef, plus some imported or older packaged foods.
   calories_kcal:
     notes: No target on purpose; shown so changes are visible (a +250-300 kcal/day surplus for building muscle, a small deficit for losing fat).
   fluid_oz:
@@ -740,6 +794,10 @@ presets:
         magnesium_mg: { min: 420 }
         fiber_g: { min: 38 }
         fluid_oz: { min: 100 }
+        # fats at ~2,500 kcal (the general numbers are for 2,000)
+        fat_g: { min: 56, max: 97, notes: "Total fat, 20-35% of calories (Dietary Guidelines for Americans): 56-97 g at ~2,500 kcal, a typical day for an active man. Eat more or less than that and the range moves with it; change it under Daily targets if so." }
+        saturated_fat_g: { max: 28, notes: "Under 10% of calories (Dietary Guidelines for Americans, WHO): 28 g at ~2,500 kcal. Mostly from butter, cheese, fatty meat, coconut and palm oil; swapping it for unsaturated fat lowers LDL cholesterol." }
+        unsaturated_fat_g: { min: 38, notes: "Mono + poly (olive and canola oil, nuts, seeds, avocado, fish), the fat to get most of yours from: 38 g is about half of a mid-range day's fat at ~2,500 kcal." }
     woman:
       label: Adult woman
       targets:
@@ -800,6 +858,9 @@ presets:
         calcium_mg:
           min: 1250
           notes: DASH's 1,250 mg at 2,000 kcal, mostly from low-fat dairy (or fortified plant milks).
+        saturated_fat_g:
+          max: 13
+          notes: DASH and the American Heart Association aim for 5-6% of calories from saturated fat, about 13 g at 2,000 kcal. Low-fat dairy, plant oils instead of butter, and less fatty meat do most of it.
     low_sodium:
       label: Lower sodium
       about: Sodium capped at 1,500 mg, the lower limit for blood pressure.
@@ -836,4 +897,6 @@ presets:
           notes: The biggest single lever against stones (dilute urine can't crystallize). Enough for ≥ 2.5 L urine/day; pale urine is the check.
 
 # Nutrients that start switched off (each person can turn them on).
-untracked: [omega3_mg]
+# The fats start off so pages that don't use them stay as they were; turn
+# them on in setup or on My Plan.
+untracked: [omega3_mg, fat_g, saturated_fat_g, unsaturated_fat_g, trans_fat_g]

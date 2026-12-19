@@ -620,5 +620,39 @@ class FoodsTest(Base):
         self.assertEqual(self.saved_foods(SAM), {'favorites': [], 'custom': {}})
 
 
+    # -- fats: total fat and its kinds
+    def test_fats_save_on_a_food_and_are_logged(self):
+        fats = {'fat_g': 10, 'saturated_fat_g': 3, 'unsaturated_fat_g': 6.5, 'trans_fat_g': 0.5}
+        v = self.ok(SAM, {'action': 'save_food', 'food': {'name': 'Trail mix', 'unit': 'handful', 'nutrients': fats}})
+        food_id = v['favorites'][0]
+        v = self.ok(SAM, {'action': 'log', 'date': '2026-12-10', 'item_id': food_id, 'servings': 2})
+        self.assertEqual(v['days']['2026-12-10']['entries'][food_id]['per'], fats)
+        for k in fats:
+            self.assertIn(k, v['trackable'])
+
+    def test_a_kind_of_fat_cant_be_more_than_the_total(self):
+        self.assertIn('saturated', self.bad(SAM, {'action': 'save_food', 'food': {'name': 'X', 'nutrients': {'fat_g': 2, 'saturated_fat_g': 3.5}}}))
+        self.bad(SAM, {'action': 'save_food', 'food': {'name': 'X', 'nutrients': {'fat_g': 0, 'trans_fat_g': 2}}})
+        # labels round, so up to 1 g over is fine; with no total there's nothing to check
+        self.ok(SAM, {'action': 'save_food', 'food': {'name': 'Y', 'nutrients': {'fat_g': 4.5, 'saturated_fat_g': 2, 'unsaturated_fat_g': 5}}})
+        self.ok(SAM, {'action': 'save_food', 'food': {'name': 'Z', 'nutrients': {'saturated_fat_g': 3}}})
+
+    def test_catalog_food_keeps_its_unknown_fats(self):
+        food = dict(self.APPLE, nutrients={'fat_g': 5, 'saturated_fat_g': 1}, unknown=['oxalate_mg', 'unsaturated_fat_g', 'trans_fat_g'])
+        v = self.ok(SAM, {'action': 'favorite', 'item_id': 'fdc-171688', 'on': True, 'food': food})
+        item = next(i for i in v['items'] if i['id'] == 'fdc-171688')
+        self.assertEqual(item['unknown'], ['oxalate_mg', 'unsaturated_fat_g', 'trans_fat_g'])
+
+    def test_days_and_foods_from_before_fats_still_load(self):
+        self.put(SAM, {'version': 5, 'days': {'2026-12-01': {'entries': {'tofu': {'servings': 2, 'per': {'protein_g': 11}, 'name': 'Tofu'}}, 'note': ''}},
+                       'profile': {}, 'settings': {'tracking': {'fat_g': True}},
+                       'foods': {'favorites': ['my-oats-1'], 'custom': {'my-oats-1': {'name': 'Oats', 'nutrients': {'fiber_g': 4}}}}})
+        status, v = self.get(SAM)
+        self.assertEqual(status, 200)
+        self.assertEqual(v['days']['2026-12-01']['entries']['tofu']['per'], {'protein_g': 11})
+        self.assertIn('fat_g', v['tracked'])
+        self.ok(SAM, {'action': 'log', 'date': '2026-12-02', 'item_id': 'my-oats-1', 'servings': 1})
+
+
 if __name__ == '__main__':
     unittest.main()

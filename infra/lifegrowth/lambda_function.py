@@ -462,7 +462,8 @@ def _get_json(key, default):
 # Every nutrient a person can track (the build sends its own list; this is
 # the fallback for an older knowledge file).
 TRACKABLE = ('protein_g', 'calcium_mg', 'sodium_mg', 'potassium_mg', 'oxalate_mg', 'omega3_mg', 'vitamin_c_mg',
-             'b12_mcg', 'sugar_g', 'magnesium_mg', 'fiber_g', 'calories_kcal', 'fluid_oz')
+             'b12_mcg', 'sugar_g', 'magnesium_mg', 'fiber_g', 'fat_g', 'saturated_fat_g', 'unsaturated_fat_g', 'trans_fat_g',
+             'calories_kcal', 'fluid_oz')
 
 
 def get_knowledge():
@@ -622,6 +623,10 @@ def _clean_food(knowledge, raw, food_id):
         raise ValueError('added sugar can\'t be more than sugar')
     if 'oxalate_max_mg' in n and n['oxalate_max_mg'] < n.get('oxalate_mg', 0):
         raise ValueError('worst-case oxalate can\'t be below oxalate')
+    # Each kind of fat is part of the total fat (labels round, so allow 1 g).
+    for k, what in (('saturated_fat_g', 'saturated'), ('unsaturated_fat_g', 'unsaturated'), ('trans_fat_g', 'trans')):
+        if k in n and 'fat_g' in n and n[k] > n['fat_g'] + 1:
+            raise ValueError(f'{what} fat can\'t be more than total fat')
     # Nutrients the source has no number for (USDA has no oxalate): shown as
     # unknown, not as 0. A value given for one makes it known.
     unknown = raw.get('unknown')
