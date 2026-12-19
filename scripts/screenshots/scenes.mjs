@@ -66,3 +66,68 @@ export const scenes = [
     setup: async (page) => { await page.waitForFunction(() => document.body.innerText.includes('A tour of the Setsuna tools')); },
   },
 ];
+
+// Stills for the guide videos (scripts/videos.mjs, scripts/videos/<tool>.json
+// names them by `name`). Taken in a 960x540 window at 2x, so the tool fills
+// a 1920x1080 video frame, into build/video/frames/<tool>/<name>.png, never
+// committed. They read the sample data and change nothing.
+const rowId = (page, name) => page.$$eval('.row[data-id]', (rows, n) =>
+  rows.find((r) => r.textContent.includes(n))?.dataset.id, name);
+const center = (page, sel) => page.$eval(sel, (e) => e.scrollIntoView({ block: 'center' }));
+const listReady = (page) => page.waitForSelector('#list .row');
+
+export const videoFrames = [
+  { tool: 'checklist', name: 'list', size: 'video', path: '/checklist', setup: listReady },
+  {
+    tool: 'checklist', name: 'add', size: 'video', path: '/checklist',
+    setup: async (page) => {
+      await listReady(page);
+      await page.click('#add');
+      await page.waitForSelector('#editor[open]');
+      await page.type('#f-name', 'Change the fridge water filter');
+      await page.$eval('#f-days', (e) => { e.value = '180'; });
+      await page.$eval('#f-name', (e) => e.blur());
+    },
+  },
+  {
+    tool: 'checklist', name: 'overdue', size: 'video', path: '/checklist',
+    setup: async (page) => {
+      await listReady(page);
+      await center(page, `.row[data-id="${await rowId(page, 'Pay the water bill')}"]`);
+    },
+  },
+  {
+    tool: 'checklist', name: 'obe', size: 'video', path: '/checklist',
+    setup: async (page) => {
+      await listReady(page);
+      const id = await rowId(page, 'Return the library books');
+      await center(page, `.row[data-id="${id}"]`);
+      await page.hover(`[data-obe="${id}"]`);
+    },
+  },
+  {
+    tool: 'checklist', name: 'space', size: 'video', path: '/checklist',
+    setup: async (page) => {
+      await page.waitForSelector('[data-space]');
+      await page.click('[data-space]');
+      await page.waitForFunction(() => !document.querySelector('[data-space]'));
+    },
+  },
+  {
+    tool: 'checklist', name: 'share', size: 'video', path: '/checklist',
+    setup: async (page) => {
+      await listReady(page);
+      await page.click(`[data-edit="${await rowId(page, 'Call Grandma')}"]`);
+      await page.waitForSelector('#editor[open]');
+      await page.$eval('#f-share-wrap', (e) => e.scrollIntoView({ block: 'center' }));
+    },
+  },
+  {
+    // Taken out this morning: ticked, and quiet until it comes around again.
+    tool: 'checklist', name: 'ticked', size: 'video', path: '/checklist',
+    setup: async (page) => {
+      await listReady(page);
+      await center(page, `.row[data-id="${await rowId(page, 'Take out the recycling')}"]`);
+    },
+  },
+];

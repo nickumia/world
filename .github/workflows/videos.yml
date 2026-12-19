@@ -1,0 +1,100 @@
+---
+name: Guide videos
+
+# Builds the tools' narrated guide videos (npm run videos) with Kokoro, a
+# free, open-source voice that runs on GitHub's own machines: no account or
+# key. On a pull request that changes a video's scenes, its builder, or the
+# guides' screenshot scenes, it commits the rebuilt videos to that branch.
+# Every run also offers the videos and one short sample per voice as a
+# download (the "guide-videos" artifact), to pick a voice by ear: put its
+# name in "voice" in scripts/videos/<tool>.json.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - scripts/videos.mjs
+      - scripts/videos/**
+      - scripts/screenshots/**
+      - .github/workflows/videos.yml
+
+permissions:
+  contents: write   # to commit the rebuilt videos to the PR branch
+
+concurrency:
+  group: videos-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  videos:
+    name: Build guide videos
+    # Its own commits don't start it again.
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref || github.ref }}
+
+      - name: setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: setup python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'   # Kokoro doesn't support newer yet
+
+      - name: install
+        run: npm ci
+
+      - name: tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg espeak-ng fonts-inter
+          # Pictures in a phone-like font, as in the screenshots job.
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <alias><family>sans-serif</family><prefer><family>Inter</family></prefer></alias>
+            <alias><family>system-ui</family><prefer><family>Inter</family></prefer></alias>
+          </fontconfig>
+          XML
+          # CPU-only torch keeps the download small; then the voice.
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r scripts/videos/requirements.txt
+
+      - name: build videos
+        run: |
+          for spec in scripts/videos/*.json; do
+            npm run videos -- "$(basename "$spec" .json)"
+          done
+
+      - name: voice samples
+        run: npm run videos -- --samples
+
+      - name: keep a copy
+        uses: actions/upload-artifact@v7
+        with:
+          name: guide-videos
+          path: |
+            public/static/video/guides/
+            build/video/voices/*.mp3
+
+      - name: commit changed videos
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          git add public/static/video/guides
+          if git diff --cached --quiet; then
+            echo "The videos are up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(guides): rebuild the guide videos" -m "Refs #234"
+          git push

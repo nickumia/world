@@ -50,4 +50,7 @@ const { Content } = await render(guide);
   .guide-body :global(img) { display: block; max-width: 100%; height: auto; margin: 1.25rem 0;
                              border: 1px solid #e7e0d4; border-radius: .6rem; box-shadow: 0 1px 3px rgb(0 0 0 / .06); }
   .guide-body :global(img.phone) { width: 300px; }
+  /* The narrated walkthrough (npm run videos). */
+  .guide-body :global(video.guide-video) { display: block; width: 100%; height: auto; margin: 1.25rem 0;
+                                           border: 1px solid #e7e0d4; border-radius: .6rem; background: #faf7f2; }
 </style>
