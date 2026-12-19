@@ -1,7 +1,7 @@
-// Sample data for the guide screenshots: a made-up person's checklist and
-// talks, written into a throwaway data folder for scripts/dev-api.py. Every
-// date counts from NOW, the clock the screenshots run at, so the pictures
-// come out the same on every run. Nothing here is anyone's real data.
+// Sample data for the guide screenshots: the checklist and talks of Mia,
+// Setsuna's made-up example person, written into a throwaway data folder
+// for scripts/dev-api.py. Every date counts from NOW, the clock the
+// screenshots run at, so the pictures come out the same on every run. Nothing here is anyone's real data.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 

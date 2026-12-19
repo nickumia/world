@@ -65,7 +65,7 @@ const tidy = () => {
   };
   const go = () => {
     const note = document.querySelector('#auth-bar > span:first-child');
-    if (note) note.textContent = 'Signed in as sam@example.com';
+    if (note) note.textContent = 'Signed in as mia@example.com';
     if (document.getElementById('shot-tidy')) return;
     const st = document.createElement('style');
     st.id = 'shot-tidy';
