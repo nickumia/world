@@ -122,6 +122,16 @@ Add `content/maps/<name>.json` and embed `<iframe src="/map/<name>">`:
   geocoded once and cached in `one-year-later.geocache.json`; fix a wrong
   point in the script's `OVERRIDES`.
 
+## Tool guides
+
+Each tool's guide is `content/guides/<id>.md` (markdown with `title`,
+`tagline` and `tool` in its front matter), shown at `/tools/<id>`.
+`/tools/phone` is the shared "put a tool on your phone" guide every tool
+guide links to. Once a guide is written, set `guide: true` for that tool
+in `web/data/tools.ts`: its Guide link and its `/tools` entry then open
+the guide instead of the tool's spot on `/tools`. `draft: true` keeps a
+guide out of the build.
+
 ## Life hacks
 
 `/hacks` (`web/pages/hacks.astro`) is a public, read-only list of small life

@@ -1,4 +1,5 @@
 import { defineCollection } from 'astro:content';
+import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
 import { readFile } from 'node:fs/promises';
 import { glob as fsGlob } from 'node:fs/promises';
@@ -108,4 +109,22 @@ const hacks = defineCollection({
     .strict(),
 });
 
-export const collections = { posts, hacks };
+// Tool guides: content/guides/<id>.md (markdown), shown at /tools/<id>.
+// A guide whose id matches a tool in web/data/tools.ts (with guide: true)
+// is what that tool's Guide link opens; "phone" is the shared guide to
+// putting a tool on a phone's home screen, which every tool guide links to.
+const guides = defineCollection({
+  loader: glob({ pattern: '*.md', base: './content/guides' }),
+  schema: z
+    .object({
+      title: z.string().min(1),
+      // One line under the title.
+      tagline: z.string().min(1),
+      // The tool's id (its page, /<tool>), for the sign-in and invite links.
+      tool: z.string().optional(),
+      draft: z.boolean().default(false),
+    })
+    .strict(),
+});
+
+export const collections = { posts, hacks, guides };

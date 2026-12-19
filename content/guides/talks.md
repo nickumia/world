@@ -1,0 +1,52 @@
+---
+title: Talks
+tagline: Share your talk's materials with the room, without handing anyone your data.
+tool: talks
+---
+
+<!-- video: short narrated walkthrough (script in the tool guides doc) -->
+
+## Why it exists
+
+You give a talk to a room of strangers, and you want to share material that doesn't have a home anywhere. Collecting everyone's contact details at the end is a drag.
+
+Most ways to share mean uploading your material somewhere and leaving it stored there, short or long term. Most ways to collect emails turn the list into a mailing list that sends on its own.
+
+Talks started as a different idea: a fully offline system on a local network, over Bluetooth, with nothing stored anywhere. That turned out too advanced for real, practical use, so Talks makes two honest compromises.
+
+- A small middle system collects the emails for one talk, and nothing else.
+- The sending stays with you. Nothing goes out automatically.
+
+## What it feels like
+
+The room gets exactly what it asked for, and you keep control of the rest. For people who care where their data lives, it's the best of all worlds.
+
+## Three ideas that make it different
+
+- **One talk, one list.** Each talk gets its own link and QR code, and its list closes by itself after 7 days unless you choose otherwise.
+- **You send it.** Talks never emails anyone. You copy the addresses into your own email, or download them, and send the materials yourself.
+- **Nothing lingers.** Once the materials have gone out, you delete the list. Nobody is added to a mailing list, and the form tells people so.
+
+## Your first five minutes
+
+1. Sign in with your Google account and open Talks.
+2. Create a talk with the title people will see.
+3. Show its QR code full screen, or put it on your last slide.
+4. Scan it from your phone and sign up, to see what your audience sees.
+5. After the talk, copy the emails for Bcc or download them as a CSV file.
+6. Send the materials from your own email.
+7. Close sign-ups, then delete the list.
+
+<!-- screenshots: Talks with no talks yet, the new talk form, the QR code, the sign-up form on a phone -->
+
+## Put it on your phone
+
+Keep Talks one tap away for the end of your next talk. [Put it on your home screen](/tools/phone) so it opens like an app.
+
+## Your data
+
+Only you can see your talks and their lists. The people who sign up give only an email and, if they like, a name. Delete a list and it's gone. The [privacy policy](/privacy#tools) says more.
+
+## Get it
+
+Talks is invite only for now. [Request an invite](/request) with your Google account and a word on why it fits you. Once you're approved, it's $1 a month or $10 a year, and you can change or cancel it from Manage my plan. The people at your talk need no account at all. The code is open source under the MIT license, [on GitHub](https://github.com/nickumia/world).
