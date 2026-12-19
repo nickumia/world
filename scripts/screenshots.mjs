@@ -8,7 +8,8 @@
 // the sample data's date, so nothing changes between runs unless the pages
 // do. The pages load as https://setsunaya.com (answered from the local
 // servers, never the real site), so links and QR codes read as they will for
-// people; anything else outside is refused, analytics included. GitHub runs this on pull requests that touch the tools or the guides
+// people; anything else outside but the site's Google Fonts is refused,
+// analytics included. GitHub runs this on pull requests that touch the tools or the guides
 // (.github/workflows/screenshots.yml).
 //
 //   npm run screenshots                  every scene
@@ -76,11 +77,16 @@ const tidy = () => {
 };
 
 // https://setsunaya.com/... comes from astro dev, /__api/... from dev-api.py.
-// Everything else stays offline.
+// The site's Google Fonts load as they do for people. Everything else stays
+// offline (analytics included).
+const FONTS = ['https://fonts.googleapis.com/', 'https://fonts.gstatic.com/'];
 const DROP = new Set(['content-encoding', 'content-length', 'transfer-encoding', 'connection']);
 async function answer(req) {
   const url = req.url();
-  if (!url.startsWith(SITE + '/')) return url.startsWith('data:') || url.startsWith('blob:') ? req.continue() : req.abort();
+  if (!url.startsWith(SITE + '/')) {
+    const ok = url.startsWith('data:') || url.startsWith('blob:') || FONTS.some((f) => url.startsWith(f));
+    return ok ? req.continue() : req.abort();
+  }
   const path = url.slice(SITE.length);
   const to = path.startsWith('/__api/') || path.startsWith('/__api?') ? LOCAL_API + path.slice(6) : LOCAL_SITE + path;
   const headers = { ...req.headers() };
@@ -127,10 +133,13 @@ try {
     throw e;
   }
 
+  // A proxy the machine needs (HTTPS_PROXY) has to stay reachable too.
+  const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
+  const reachable = ['localhost', 'fonts.googleapis.com', 'fonts.gstatic.com', ...(proxy ? [new URL(proxy).hostname] : [])];
   // Anything the interception below misses (the browser's own background
   // fetches) goes nowhere instead of to the real site.
   browser = await puppeteer.launch({ args: ['--no-sandbox', '--lang=en-US', '--font-render-hinting=none',
-    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'] });
+    `--host-resolver-rules=MAP * ~NOTFOUND, ${reachable.map((h) => `EXCLUDE ${h}`).join(', ')}`] });
   const start0 = Date.parse(NOW);
   for (const s of wanted) {
     const page = await browser.newPage();
