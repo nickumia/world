@@ -1,26 +1,30 @@
 ---
 // Index of the private tools. Not in the main navigation; reached from the
-// footer's Tools column and from each tool's Guide link (which lands on the
-// tool's entry here, #<id>, until it has a guide page of its own). Each tool requires Google sign-in on its own page;
-// /request is where someone asks to be invited, and /manage is where a
-// member changes their plan (infra/billing).
+// footer's Tools column and from each tool's Guide link (a tool with a guide
+// links to /tools/<id>; one without lands on its card here, #<id>). Each tool
+// requires Google sign-in on its own page; /request is where someone asks to
+// be invited, and /manage is where a member changes their plan (infra/billing).
 import Base from '../layouts/Base.astro';
 import { tools, guideHref } from '../data/tools';
 ---
 <Base title="Tools" comments={false}>
   <meta slot="head" name="robots" content="noindex" />
-  <main class="container tools ui">
+  <main class="tools ui">
     <h1>Tools</h1>
     <p class="tools-sub">Small tools for everyday life, private to you. Want to use one? <a href="/request">Get invited</a>. Already a member? <a href="/manage">Manage your plan</a>.</p>
     <p class="tools-sub">On a phone? <a href="/tools/phone">Put a tool on your home screen</a> so it opens like an app.</p>
-    <ul class="tools-list">
+    <ul class="tool-grid">
       {tools.map((t) => (
-        <li id={t.id}>
-          <a href={t.link}>{t.name}</a>
-          <span>{t.description}</span>
-          {t.guide
-            ? <a class="tools-guide" href={guideHref(t)}>Read the guide</a>
-            : <span class="tools-guide-soon">A guide is on its way.</span>}
+        <li class="tool-card" id={t.id}>
+          <div class="tool-head">
+            <img class="tool-icon" src={`/icons/${t.id}.svg`} alt="" width="44" height="44" />
+            <h2><a href={t.link}>{t.name}</a></h2>
+            {t.guide
+              ? <a class="tool-guide" href={guideHref(t)} aria-label={`${t.name} guide`}>Guide</a>
+              : <span class="tool-guide is-soon" title="A guide is on its way">Guide soon</span>}
+          </div>
+          <p class="tool-desc">{t.description}</p>
+          <a class="tool-open" href={t.link}>Open {t.name} <span aria-hidden="true">→</span></a>
         </li>
       ))}
     </ul>
@@ -28,13 +32,41 @@ import { tools, guideHref } from '../data/tools';
 </Base>
 
 <style>
-  .tools { max-width: 40rem; padding: 2rem 1rem 3rem; }
-  .tools-sub { color: var(--muted, #6b7280); }
-  .tools-list { list-style: none; padding: 0; margin: 1.5rem 0 0; }
-  .tools-list li { display: flex; flex-direction: column; padding: 0.85rem 0; border-bottom: 1px solid var(--divider, #e5e7eb); }
-  .tools-list a { font-weight: 600; font-size: 1.1rem; }
-  .tools-list span { color: var(--muted, #6b7280); font-size: 0.95rem; }
-  .tools-list li:target { background: #fdf8ee; border-radius: 0.5rem; padding-left: 0.75rem; padding-right: 0.75rem; }
-  .tools-list .tools-guide { font-weight: 400; font-size: 0.95rem; margin-top: 0.25rem; }
-  .tools-list .tools-guide-soon { font-style: italic; font-size: 0.85rem; margin-top: 0.25rem; }
+  .tools { max-width: 960px; margin: 0 auto; padding: 2rem 1rem 3rem; }
+  @media (min-width: 600px) { .tools { padding-inline: 24px; } }
+  .tools-sub { color: var(--text-secondary); }
+
+  .tool-grid { list-style: none; padding: 0; margin: 2rem 0 0; display: grid; grid-template-columns: 1fr; gap: 16px; }
+  @media (min-width: 640px) { .tool-grid { grid-template-columns: repeat(2, 1fr); } }
+
+  .tool-card {
+    display: flex; flex-direction: column; gap: 10px; padding: 20px;
+    border: 1px solid var(--divider); border-radius: 12px; background: var(--card-bg);
+    transition: transform 200ms, box-shadow 200ms, border-color 200ms;
+    scroll-margin-top: 24px;
+  }
+  .tool-card:hover {
+    transform: translateY(-3px); border-color: var(--primary-light);
+    box-shadow: 0 3px 3px -2px rgba(0, 0, 0, 0.2), 0 3px 4px 0 rgba(0, 0, 0, 0.14), 0 1px 8px 0 rgba(0, 0, 0, 0.12);
+  }
+  /* Arriving from a tool without a guide (/tools#<id>): its card stands out. */
+  .tool-card:target { border-color: var(--primary); background: var(--shade); }
+
+  .tool-head { display: flex; align-items: center; gap: 12px; }
+  .tool-icon { width: 44px; height: 44px; border-radius: 10px; flex: none; }
+  .tool-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.2rem; font-weight: 700; line-height: 1.3; }
+  .tool-head h2 a { color: var(--text); text-decoration: none; }
+  .tool-head h2 a:hover { color: var(--primary); background: none; }
+
+  .tool-guide {
+    flex: none; display: inline-flex; align-items: center; line-height: 1.3; padding: 5px 14px; border: 1px solid var(--primary-light); border-radius: 999px;
+    color: var(--primary); font-size: 0.9rem; font-weight: 600; text-decoration: none;
+    transition: background 150ms, color 150ms;
+  }
+  a.tool-guide:hover { background: var(--primary); color: #fff; }
+  .tool-guide.is-soon { border-style: dashed; border-color: var(--divider); color: var(--text-secondary); font-weight: 500; }
+
+  .tool-desc { margin: 0; color: var(--text-secondary); flex: 1; }
+  .tool-open { align-self: flex-start; font-weight: 600; color: var(--primary); text-decoration: none; }
+  .tool-open:hover { text-decoration: underline; background: none; }
 </style>
