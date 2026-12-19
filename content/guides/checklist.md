@@ -20,6 +20,8 @@ Checklist gives a to-do list the best part of a calendar. It remembers when you 
 
 One glance tells you what's due. That glance gives you peace of mind that the things you often forget haven't actually been missed, and ticking one off gives you a small, satisfying "I did this thing."
 
+![A checklist with three items open on top, the rest waiting with how many days until each comes around](/static/img/guides/checklist/list.png)
+
 ## Three ideas that make it different
 
 - **What's due, at a glance.** Things that repeat come back on their own, every 60 days or by the 25th of each month. A missed one waits in calm amber.
@@ -38,11 +40,17 @@ When someone else needs to know, share an item with them view-only. They see whe
 6. Make a space for a bigger effort, such as "Moving apartments."
 7. Share an item with someone you trust.
 
-<!-- screenshots: the empty checklist, the add form, a ticked item, a space -->
+<img class="shot phone" src="/static/img/guides/checklist/add-item.png" alt="The add-item form: a name and how often it comes around, with everything else folded under More options">
+
+A space keeps a bigger effort, like a move, apart from the everyday list:
+
+![A space called Move to the new apartment, with its own one-offs and a daily item](/static/img/guides/checklist/space.png)
 
 ## Put it on your phone
 
 Checklist works best one tap away. [Put it on your home screen](/tools/phone) so it opens like an app.
+
+<img class="shot phone" src="/static/img/guides/checklist/list-phone.png" alt="Checklist on a phone">
 
 ## Your data
 
