@@ -22,8 +22,8 @@ One glance tells you what's due. That glance gives you peace of mind that the th
 
 ## Three ideas that make it different
 
-- **What's due, at a glance.** Things that repeat come back on their own, every 60 days or by the 25th of each month. A missed one waits in calm amber, never red.
-- **Let things go.** When something no longer needs doing, mark it OBE, "overcome by events." It leaves your list without counting as a failure.
+- **What's due, at a glance.** Things that repeat come back on their own, every 60 days or by the 25th of each month. A missed one waits in calm amber.
+- **Let things go.** When something no longer needs doing, archive it or mark it OBE ("overcome by events"). It leaves your list without counting as a failure.
 - **Room for bigger efforts.** A move or a project gets its own space: one row on your main list that opens into its own checklist.
 
 When someone else needs to know, share an item with them view-only. They see when it was last done; only you check it off.
@@ -31,7 +31,7 @@ When someone else needs to know, share an item with them view-only. They see whe
 ## Your first five minutes
 
 1. Sign in with your Google account.
-2. Tap **+ Add** and add something that repeats, such as "Change the water filter, every 60 days."
+2. Tap **+ Add** and add something that repeats, such as "Change the water filter, every 180 days."
 3. Add a monthly one, such as "Pay the credit card, due the 25th, show 7 days before."
 4. Tick one off and watch it go quiet until it comes around again.
 5. Add a one-off, let it go as OBE, and find it under History.
