@@ -34,6 +34,8 @@ concurrency:
 jobs:
   screenshots:
     name: Retake guide screenshots
+    # Its own picture commits don't start it again.
+    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: checkout

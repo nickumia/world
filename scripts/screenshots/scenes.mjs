@@ -46,6 +46,7 @@ export const scenes = [
     setup: async (page) => {
       await page.waitForSelector('#talks .talk-row');
       await page.type('#new-title', 'How I plan a week without a calendar');
+      await page.$eval('#new-title', (e) => e.blur());   // no focus ring or caret mid-frame
     },
   },
   {
