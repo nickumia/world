@@ -75,6 +75,17 @@ function cardHtml(card) {
       <div class="s">${esc(card.when || '')}</div></div><div class="swipe">← swiped away</div>`,
     todo: () => `<div class="todo"><div class="h">To do</div>${card.items.map((it, i) =>
       `<div class="it ${i < 3 ? 'done' : 'again'}"><span class="box">${i < 3 ? '✓' : ''}</span>${esc(it)}${i >= 3 ? '<em>again</em>' : ''}</div>`).join('')}</div>`,
+    // Talks: the end of a talk, and someone asking for the slides.
+    slide: () => `<div class="slide"><div class="st">${esc(card.title)}</div><div class="ss">${esc(card.sub || '')}</div></div>
+      <div class="ask">${esc(card.ask)}</div>`,
+    // Talks: a crumpled sign-up sheet beside an upload screen.
+    sheet: () => `<div class="paper"><div class="ph">${esc(card.heading || 'Sign up')}</div>${(card.rows || []).map((r) =>
+      `<div class="pr">${esc(r)}</div>`).join('')}<div class="pr"></div><div class="pr"></div></div>
+      <div class="upload"><div class="uh">Upload</div><div class="ub">${esc(card.file || 'slides.pdf')}</div>
+      <div class="bar"><span></span></div><div class="us">Stored on someone else's server</div></div>`,
+    // Talks: phones passing a file over Bluetooth, sketched.
+    phones: () => `<div class="phones">${[0, 1, 2].map((i) => `<div class="phone${i === 1 ? ' mid' : ''}"><div class="scr"></div></div>`).join(
+      '<div class="link">· · ·</div>')}</div><div class="cap">${esc(card.caption || '')}</div>`,
     end: () => `<div class="end"><div class="icon">${icon}</div><div class="name">${esc(spec.title)}</div>
       <div class="by">A Setsuna tool</div><div class="url">${esc(spec.url)}</div></div>`,
   }[card.type]();
@@ -95,6 +106,26 @@ function cardHtml(card) {
     .box { width: 28px; height: 28px; border: 2px solid #d6d3d1; border-radius: 7px; display: grid; place-items: center; font-size: 18px; color: #fff; }
     .done { color: #a8a29e; text-decoration: line-through; } .done .box { background: #c7a97b; border-color: #c7a97b; }
     .again em { margin-left: auto; font-size: 16px; font-style: normal; color: #b45309; background: #fef3c7; padding: 3px 10px; border-radius: 99px; }
+    .slide { width: 760px; height: 428px; background: #fff; border-radius: 14px; box-shadow: 0 10px 34px rgba(0,0,0,.10);
+             display: grid; place-content: center; text-align: center; transform: translateY(-30px); }
+    .st { font-size: 64px; font-weight: 700; } .ss { font-size: 24px; color: #78716c; margin-top: 10px; }
+    .ask { position: absolute; bottom: 70px; right: 170px; background: #8a6500; color: #fff; font-size: 26px; font-weight: 700;
+           padding: 16px 24px; border-radius: 22px 22px 4px 22px; box-shadow: 0 8px 24px rgba(0,0,0,.15); }
+    .paper { position: absolute; left: 190px; top: 150px; width: 380px; background: #fffdf6; padding: 26px 30px; border-radius: 6px;
+             box-shadow: 0 10px 30px rgba(0,0,0,.12); transform: rotate(-5deg); }
+    .ph { font-size: 28px; font-weight: 700; margin-bottom: 10px; }
+    .pr { height: 46px; border-bottom: 2px solid #e7e5e4; font-size: 22px; padding-top: 12px; color: #57534e; font-style: italic; }
+    .upload { position: absolute; right: 170px; top: 230px; width: 400px; background: #fff; border-radius: 16px; padding: 26px 30px;
+              box-shadow: 0 10px 30px rgba(0,0,0,.10); }
+    .uh { font-size: 16px; color: #78716c; } .ub { font-size: 26px; font-weight: 700; margin-top: 6px; }
+    .bar { height: 10px; background: #f5f5f4; border-radius: 99px; margin-top: 16px; overflow: hidden; }
+    .bar span { display: block; width: 70%; height: 100%; background: #c7a97b; }
+    .us { font-size: 18px; color: #b45309; margin-top: 12px; }
+    .phones { display: flex; align-items: center; gap: 26px; transform: translateY(-30px); }
+    .phone { width: 150px; height: 290px; border: 4px solid #57534e; border-radius: 28px; padding: 14px 10px; background: #fff; }
+    .phone.mid { transform: translateY(-20px); } .scr { height: 100%; border-radius: 14px; background: #f5efe4; }
+    .link { font-size: 40px; color: #8a6500; letter-spacing: 6px; }
+    .cap { position: absolute; bottom: 110px; font-size: 26px; color: #78716c; }
     .end { text-align: center; } .icon svg { width: 120px; height: 120px; }
     .name { font-size: 64px; font-weight: 700; margin-top: 18px; } .by { font-size: 24px; color: #78716c; margin-top: 4px; }
     .url { font-size: 26px; color: #8a6500; margin-top: 28px; font-weight: 700; }
@@ -153,6 +184,6 @@ ffmpeg(['-i', join(segs, 'joined.mp4'), '-c:v', 'copy', '-af', 'loudnorm=I=-16:T
 const ts = (x) => { const ms = Math.round(x * 1000); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60;
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms % 1000).padStart(3, '0')}`; };
 writeFileSync(join(OUT, `${tool}.vtt`), 'WEBVTT\n\n' + cues.map(([a, b, c], n) => `${n + 1}\n${ts(a)} --> ${ts(b)}\n${c}\n`).join('\n'));
-const poster = spec.scenes.find((s) => s.frame)?.frame;
+const poster = spec.poster || spec.scenes.find((s) => s.frame)?.frame;
 if (poster) ffmpeg(['-i', join(frames, `${poster}.png`), '-vf', 'scale=1280:-2', '-q:v', '4', join(OUT, `${tool}-poster.jpg`)]);
 console.log(`${tool}.mp4: ${t.toFixed(1)}s, voice ${voice}`);

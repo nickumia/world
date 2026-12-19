@@ -4,7 +4,10 @@ tagline: Share your talk's materials with the room, without handing anyone your 
 tool: talks
 ---
 
-<!-- video: short narrated walkthrough (script in the tool guides doc) -->
+<video class="guide-video" controls preload="metadata" poster="/static/video/guides/talks-poster.jpg">
+  <source src="/static/video/guides/talks.mp4" type="video/mp4">
+  <track kind="captions" src="/static/video/guides/talks.vtt" srclang="en" label="English">
+</video>
 
 ## Why it exists
 

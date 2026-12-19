@@ -76,6 +76,17 @@ const rowId = (page, name) => page.$$eval('.row[data-id]', (rows, n) =>
   rows.find((r) => r.textContent.includes(n))?.dataset.id, name);
 const center = (page, sel) => page.$eval(sel, (e) => e.scrollIntoView({ block: 'center' }));
 const listReady = (page) => page.waitForSelector('#list .row');
+const ring = (page, sel) => page.$$eval(sel, (els) => els.forEach((e) => {
+  e.style.outline = '3px solid #c9a227'; e.style.outlineOffset = '3px';
+}));
+const talksReady = (page) => page.waitForSelector('#talks .talk-row');
+async function openTour(page) {   // the sample talk's own page
+  await talksReady(page);
+  await page.evaluate(() => [...document.querySelectorAll('#talks .talk-row')]
+    .find((r) => r.textContent.includes('A tour of the Setsuna tools')).click());
+  await page.waitForFunction(() => !document.getElementById('detail-view').hidden
+    && document.getElementById('d-qr').childElementCount > 0);
+}
 
 export const videoFrames = [
   { tool: 'checklist', name: 'list', size: 'video', path: '/checklist', setup: listReady },
@@ -135,6 +146,49 @@ export const videoFrames = [
       await page.$eval('#f-share-wrap', (e) => e.scrollIntoView({ block: 'center' }));
     },
   },
+  {
+    // Talks: starting a talk is just a title.
+    tool: 'talks', name: 'new', size: 'video', path: '/talks',
+    setup: async (page) => {
+      await talksReady(page);
+      await page.type('#new-title', 'How I plan a week without a calendar');
+      await page.$eval('#new-title', (e) => e.blur());
+      await ring(page, '#create-form');
+    },
+  },
+  {
+    // The QR code full screen, ready for the last slide.
+    tool: 'talks', name: 'qr', size: 'video', path: '/talks',
+    setup: async (page) => {
+      await openTour(page);
+      await page.click('#d-present');
+      await page.waitForFunction(() => document.getElementById('p-qr').childElementCount > 0);
+    },
+  },
+  {
+    // What people see after they scan it, drawn as a phone in the frame.
+    tool: 'talks', name: 'sign-up', size: 'phone', path: '/talk?t=setsuna-tools-tour-k3m9p',
+    setup: async (page) => { await page.waitForFunction(() => document.body.innerText.includes('A tour of the Setsuna tools')); },
+  },
+  {
+    // Who signed up, and the button that copies their emails.
+    tool: 'talks', name: 'emails', size: 'video', path: '/talks',
+    setup: async (page) => {
+      await openTour(page);
+      await ring(page, '#d-copy-emails');
+      await page.$eval('#d-signups', (e) => e.scrollIntoView({ block: 'center' }));
+    },
+  },
+  {
+    // Closing sign-ups, and deleting the talk with its list.
+    tool: 'talks', name: 'close', size: 'video', path: '/talks',
+    setup: async (page) => {
+      await openTour(page);
+      await ring(page, '#d-toggle, #d-delete');
+      await page.$eval('#d-delete', (e) => e.scrollIntoView({ block: 'end' }));
+    },
+  },
+  { tool: 'talks', name: 'talk', size: 'video', path: '/talks', setup: openTour },
   {
     // Taken out this morning: ticked, and quiet until it comes around again.
     tool: 'checklist', name: 'ticked', size: 'video', path: '/checklist',
