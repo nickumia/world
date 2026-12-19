@@ -353,8 +353,13 @@
             ['potassium_mg', 'Potassium', 'mg', 'potassium'], ['oxalate_mg', 'Oxalate (est.)', 'mg', 'oxalate'],
             ['omega3_mg', 'Omega-3 (EPA+DHA)', 'mg', 'omega-3'], ['vitamin_c_mg', 'Vitamin C', 'mg', 'vit C'],
             ['b12_mcg', 'B12', 'mcg', 'B12'], ['sugar_g', 'Sugar', 'g', 'sugar'], ['magnesium_mg', 'Magnesium', 'mg', 'Mg'],
-            ['fiber_g', 'Fiber', 'g', 'fiber'], ['calories_kcal', 'Calories', 'kcal', 'kcal'], ['fluid_oz', 'Fluids', 'oz', 'fluids'],
+            ['fiber_g', 'Fiber', 'g', 'fiber'],
+            ['fat_g', 'Total fat', 'g', 'fat'], ['saturated_fat_g', 'Saturated fat', 'g', 'sat. fat'],
+            ['unsaturated_fat_g', 'Unsaturated fat', 'g', 'unsat. fat'], ['trans_fat_g', 'Trans fat', 'g', 'trans fat'],
+            ['calories_kcal', 'Calories', 'kcal', 'kcal'], ['fluid_oz', 'Fluids', 'oz', 'fluids'],
         ];
+        // Total fat, then its kinds: saturated, unsaturated (mono + poly), trans.
+        const FAT_KEYS = ['fat_g', 'saturated_fat_g', 'unsaturated_fat_g', 'trans_fat_g'];
         const $ = (id) => document.getElementById(id);
         const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const fmt = (n) => (Math.round(n * 10) / 10).toLocaleString();
@@ -722,6 +727,8 @@
             // rougher still; only charted if picked on My Plan
             vitamin_c_mg: { lag: 0.25, dur: 2 }, calories_kcal: { lag: 0.25, dur: 3 }, fiber_g: { lag: 1, dur: 6 },
             omega3_mg: { lag: 2, dur: 6 }, b12_mcg: { lag: 1, dur: 4 },
+            // fat empties from the stomach slowly and is absorbed over hours
+            fat_g: { lag: 0.5, dur: 4 }, saturated_fat_g: { lag: 0.5, dur: 4 }, unsaturated_fat_g: { lag: 0.5, dur: 4 }, trans_fat_g: { lag: 0.5, dur: 4 },
         };
         const NEXT_PROTEIN_H = 3.5;        // spacing between protein sittings
         const PROTEIN_SITTING_MIN_G = 10;  // smaller isn't a protein "meal"
@@ -1181,18 +1188,18 @@
             const sittings = sittingsOf(timed);
             const hints = dayHints(sittings);
 
-            const oxUnknown = Object.keys(dayData.entries).filter((id) => findItem(id)?.unknown?.includes('oxalate_mg')).length;
+            const unknownCount = (k) => Object.keys(dayData.entries).filter((id) => unknownOf(findItem(id)).includes(k)).length;
             const cells = trackedNutrients().filter(([k]) => totals[k] > 0 || doc.targets[k]).map(([k, label]) => {
                 const unit = unitOf(k);
                 const st = targetState(k, totals[k], totals);
-                const tgt = doc.targets[k];
+                const tgt = doc.targets[k], nUnknown = unknownCount(k);
                 const on = doc.targets[k]?.max_on;
                 const sub = on ? `${fmt(totals[on])} ${unit} added · cap ${fmt(effTarget(k).max)}`
                     : st === 'covered' ? `covered by calcium · target ${rangeText(k)} ${unit}` : rangeText(k) ? 'target ' + rangeText(k) + ' ' + unit : '&nbsp;';
                 return `<div title="${esc(tgt?.notes || '')}"><div class="text-stone-500">${esc(label)}</div>
                     <div class="font-semibold ${STATE_CLASS[st]}">${amount(k, totals[k])}${stateSr(st)}</div>
                     <div class="text-xs text-stone-500">${sub}</div>${hints[k] ? `<div class="text-xs text-[#8a6500]">${esc(hints[k])}</div>` : ''}
-                    ${k === 'oxalate_mg' && oxUnknown ? `<div class="text-xs text-amber-700">+ ${oxUnknown} food${oxUnknown > 1 ? 's' : ''} with no oxalate data</div>` : ''}</div>`;
+                    ${nUnknown ? `<div class="text-xs text-amber-700">+ ${nUnknown} food${nUnknown > 1 ? 's' : ''} with no ${esc(meta[k].label.toLowerCase())} data</div>` : ''}</div>`;
             });
             if (stones() && (totals.oxalate_mg > 0 || doc.targets.ca_ox_ratio)) {
                 const ratio = totals.oxalate_mg > 0 ? totals.calcium_mg / totals.oxalate_mg : null;
@@ -1220,7 +1227,10 @@
         // file (~270 KB gzipped) downloaded the first time the search box is
         // used, searched here in the browser. A USDA food becomes your own copy
         // when you star or log it (the record goes with that save).
-        const CATALOG_URL = '/data/usda-foods-v1.json';
+        // v2 adds the fats. Until it's built (scripts/build-food-catalog.py)
+        // and deployed, the request for it fails and v1 loads instead; v1
+        // foods show the fats as unknown.
+        const CATALOG_URLS = ['/data/usda-foods-v2.json', '/data/usda-foods-v1.json'];
         // USDA lists many drinks per fl oz: one tap should be a drink, not a
         // sip (a cup; an espresso or a shot of spirits less).
         function tapAmount(r) {
@@ -1234,15 +1244,22 @@
         function loadCatalog() {
             if (catalogState === 'loading' || catalogState === 'ready') return;
             catalogState = 'loading';
-            fetch(CATALOG_URL).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((d) => {
+            const get = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+            CATALOG_URLS.slice(1).reduce((p, url) => p.catch(() => get(url)), get(CATALOG_URLS[0])).then((d) => {
                 const at = d.fields.indexOf(d.keys[0]);   // [fdc_id, name, section, unit, default_servings, serving, ...keys]
+                const fatAt = d.keys.indexOf('fat_g');
                 const foods = d.foods.map((r) => {
-                    const nutrients = {};
+                    const nutrients = {}, unknown = ['oxalate_mg'];
                     d.keys.forEach((k, j) => { if (r[at + j]) nutrients[k] = r[at + j]; });
+                    // A food with 0 fat has 0 of each kind; one with fat but no
+                    // number for a kind (SR Legacy often has no trans) is unknown.
+                    // No total fat at all: unknownOf marks every fat.
+                    if (fatAt >= 0 && r[at + fatAt] === 0) nutrients.fat_g = 0;
+                    else if (fatAt >= 0 && r[at + fatAt]) d.keys.forEach((k, j) => { if (FAT_KEYS.includes(k) && r[at + j] == null) unknown.push(k); });
                     // Alcohol doesn't count toward fluids (as with the shared drinks)
                     if (/^alcoholic beverage/i.test(r[1])) delete nutrients.fluid_oz;
                     return { id: 'fdc-' + r[0], name: r[1], section: r[2], unit: r[3], default_servings: tapAmount(r), serving: r[5], nutrients,
-                        unknown: ['oxalate_mg'], kind: 'food', order: OWN_ORDER, catalog: true, source: 'fdc:' + r[0], hay: r[1].toLowerCase() };
+                        unknown, kind: 'food', order: OWN_ORDER, catalog: true, source: 'fdc:' + r[0], hay: r[1].toLowerCase() };
                 });
                 catalog = { foods, byId: new Map(foods.map((f) => [f.id, f])) };
                 catalogState = 'ready';
@@ -1343,7 +1360,15 @@
             return trackedNutrients().filter(([k]) => n[k]).map(([k, , u, short]) => `${fmtU(k, n[k])}${unitOf(k)}${short === u ? '' : ' ' + short}${k === 'sugar_g' && n.added_sugar_g ? ` (${fmt(n.added_sugar_g)} added)` : ''}`).join(' · ');
         }
         // Nutrients a food has no number for (USDA has no oxalate): they count as 0.
-        const unknownText = (item) => (item.unknown || []).filter((k) => isTracked(k)).map((k) => meta[k]?.label || k).join(', ');
+        // A food with no total fat at all (shared foods from before fats were
+        // tracked, and foods added before then) has no number for any of them.
+        function unknownOf(item) {
+            if (!item) return [];
+            const out = [...(item.unknown || [])];
+            if (item.kind !== 'habit' && item.nutrients?.fat_g == null) out.push(...FAT_KEYS.filter((k) => !out.includes(k)));
+            return out;
+        }
+        const unknownText = (item) => unknownOf(item).filter((k) => isTracked(k)).map((k) => meta[k]?.label || k).join(', ');
         const starBtn = (item) => { const on = isFavorite(item.id); return `<button type="button" class="fav" aria-pressed="${on}" aria-label="${on ? 'Take ' + esc(item.name) + ' off Today' : 'Keep ' + esc(item.name) + ' on Today'}" title="${on ? 'On Today (tap to remove)' : 'Keep on Today'}">${on ? '★' : '☆'}</button>`; };
         const sourceTag = (item) => (item.catalog || item.source ? ' <span class="text-xs font-normal text-stone-500">USDA</span>' : item.own ? ' <span class="text-xs font-normal text-[#8a6500]">yours</span>' : '');
         function itemRow(item, entry, { star = false } = {}) {
@@ -1817,12 +1842,12 @@
             form.elements.default_servings.value = f?.default_servings ?? 1;
             $('food-per-unit').textContent = f?.unit || 'serving';
             $('food-sections').innerHTML = [...new Set(doc.items.map(sectionOf))].map((x) => `<option value="${esc(x)}">`).join('');
-            const n = f?.nutrients || {}, unknown = new Set(f?.unknown || []);
+            const n = f?.nutrients || {}, unknown = new Set(f ? unknownOf(f) : []);
             $('food-nutrients').innerHTML = foodNutrientKeys().map((k) => {
                 const label = k === 'added_sugar_g' ? 'Added sugar' : meta[k].label, unit = k === 'added_sugar_g' ? 'g' : unitOf(k);
                 const v = n[k] == null ? '' : Math.round(toShown(k, n[k]) * 1000) / 1000;
                 return `<label class="text-xs text-stone-600">${esc(label)} <span class="text-stone-500">(${esc(unit)})</span>
-                    <input type="number" min="0" step="any" data-n="${k}" value="${v}" placeholder="${unknown.has(k) ? 'unknown' : ''}" class="w-full border rounded-md p-2 text-base sm:text-sm text-stone-900"></label>`;
+                    <input type="number" min="0" step="any" data-n="${k}" value="${v}" placeholder="${k === 'unsaturated_fat_g' ? 'total − sat − trans' : unknown.has(k) ? 'unknown' : ''}" class="w-full border rounded-md p-2 text-base sm:text-sm text-stone-900"></label>`;
             }).join('');
             $('food-save').disabled = false;
             $('food-dialog').showModal();
@@ -1839,6 +1864,15 @@
                 if (raw === '') { delete nutrients[k]; continue; }
                 if (!(+raw >= 0)) { status('Nutrients are numbers of 0 or more'); return; }
                 nutrients[k] = Math.round(fromShown(k, +raw) * 10000) / 10000;
+            }
+            // Labels list total, saturated and trans fat but often not the
+            // rest: left blank, unsaturated is what's left of the total.
+            const unsat = form.querySelector('[data-n="unsaturated_fat_g"]');
+            if (unsat && unsat.value.trim() === '' && nutrients.fat_g != null && nutrients.saturated_fat_g != null) {
+                nutrients.unsaturated_fat_g = Math.round(Math.max(0, nutrients.fat_g - nutrients.saturated_fat_g - (nutrients.trans_fat_g ?? 0)) * 10000) / 10000;
+            }
+            for (const k of ['saturated_fat_g', 'unsaturated_fat_g', 'trans_fat_g']) {
+                if (nutrients[k] != null && nutrients.fat_g != null && nutrients[k] > nutrients.fat_g + 1) { status(`${meta[k].label} can't be more than total fat`); return; }
             }
             const text = (k) => form.elements[k].value.trim();
             const food = { name: text('name'), unit: text('unit'), default_servings: +form.elements.default_servings.value, section: text('section'),

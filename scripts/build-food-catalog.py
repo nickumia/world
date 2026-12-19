@@ -8,7 +8,7 @@ https://fdc.nal.usda.gov/download-datasets and unzip it into an empty folder
 first. The data is public domain, and SR Legacy is frozen, so this only needs
 to run again when the rules below change. The output is committed:
 
-    public/data/usda-foods-v1.json
+    public/data/usda-foods-v2.json
 
 The page downloads it the first time someone searches beyond their own foods
 and searches it in the browser: no database or extra lambda calls. The lambda
@@ -18,7 +18,12 @@ that food's record and it becomes the person's own copy, which they can edit.
 Each food gets one everyday serving unit (cup, slice, medium, ...; bulk sizes
 like lb, package or can are skipped; oz is the fallback) with nutrients per
 1 of that unit. Oxalate isn't in USDA data: catalog foods carry no oxalate,
-and the page marks it as unknown rather than 0.
+and the page marks it as unknown rather than 0. The same goes for any nutrient
+a food has no number for (null in the file): SR Legacy lists trans fat for
+only some foods, so the page shows those as unknown too.
+
+Fats: fat_g is total fat; unsaturated_fat_g is mono + poly (only when both
+are listed); saturated_fat_g and trans_fat_g are as listed.
 
 Rename the output (v2, ...) when its format changes, so cached copies of the
 old file are never read as the new one.
@@ -29,16 +34,19 @@ import os
 import re
 import sys
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'data', 'usda-foods-v1.json')
+# v2 adds fat_g, saturated_fat_g, unsaturated_fat_g, trans_fat_g.
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'data', 'usda-foods-v2.json')
 
 # Our nutrient key -> FDC nutrient ids, first one present wins.
 NUTRIENTS = {
     'protein_g': ['1003'], 'calcium_mg': ['1087'], 'sodium_mg': ['1093'], 'potassium_mg': ['1092'],
     'vitamin_c_mg': ['1162'], 'b12_mcg': ['1178'], 'sugar_g': ['2000', '1063'], 'magnesium_mg': ['1090'],
-    'fiber_g': ['1079'], 'calories_kcal': ['1008', '2048', '2047'],
+    'fiber_g': ['1079'], 'fat_g': ['1004'], 'saturated_fat_g': ['1258'], 'trans_fat_g': ['1257'],
+    'calories_kcal': ['1008', '2048', '2047'],
 }
 EPA, DHA, WATER = '1278', '1272', '1051'   # omega-3 here is EPA + DHA (g -> mg); water -> fluid_oz for drinks
-KEYS = list(NUTRIENTS) + ['omega3_mg', 'fluid_oz']
+MONO, POLY = '1292', '1293'                 # unsaturated fat = mono + poly
+KEYS = list(NUTRIENTS) + ['unsaturated_fat_g', 'omega3_mg', 'fluid_oz']
 ML_PER_OZ, G_PER_OZ = 29.5735, 28.3495
 
 # FDC food category -> the section a food is listed under once it's yours.
@@ -135,6 +143,8 @@ def main(folder):
             v = next((n[i] for i in ids if i in n), None)
             if v is not None:
                 vals[key] = v * scale
+        if MONO in n and POLY in n:
+            vals['unsaturated_fat_g'] = (n[MONO] + n[POLY]) * scale
         if EPA in n or DHA in n:
             vals['omega3_mg'] = (n.get(EPA, 0) + n.get(DHA, 0)) * 1000 * scale
         section = SECTIONS.get(category, 'Other')
@@ -143,7 +153,7 @@ def main(folder):
         out.append([int(fdc), name, section, unit, sig(default), serving, *[sig(vals[k]) if k in vals else None for k in KEYS]])
 
     out.sort(key=lambda r: r[1].lower())
-    doc = {'v': 1, 'source': 'USDA FoodData Central, SR Legacy (April 2018), public domain',
+    doc = {'v': 2, 'source': 'USDA FoodData Central, SR Legacy (April 2018), public domain',
            'keys': KEYS, 'fields': ['fdc_id', 'name', 'section', 'unit', 'default_servings', 'serving', *KEYS], 'foods': out}
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, 'w', encoding='utf-8') as fh:

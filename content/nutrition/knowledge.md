@@ -12,6 +12,10 @@ General background for the tracker, for anyone using it. Informational, not medi
 - **Sugar:** natural sugar (fruit, milk) comes with fiber, potassium or calcium; **added** sugar is what the cap is about.
 - **Magnesium:** muscles, nerves, blood sugar; nuts, seeds, whole grains, beans, tofu, greens.
 - **Fiber:** digestion and steady blood sugar; fruit, vegetables, beans, whole grains.
+- **Total fat:** energy, cell walls, and absorbing vitamins A, D, E and K. The fats are off by default; turn them on under **Daily targets**. Their gram targets are for about 2,000 kcal a day (Adult man: about 2,500). Foods with no fat numbers yet (some shared and older foods) count as 0 and are flagged "no data".
+- **Saturated fat:** butter, cheese, fatty meat, coconut and palm oil. It raises LDL cholesterol, so it has a cap.
+- **Unsaturated fat** (mono + poly): olive and canola oil, nuts, seeds, avocado, fish. The kind to get most of your fat from, so it has a minimum. Labels often leave it out; a food you add works it out as total − saturated − trans if you leave it blank.
+- **Trans fat:** a little occurs naturally in dairy and beef; artificial trans fat is banned in the US. As low as possible.
 - **Fluids:** everything runs on water; pale urine is the easy check. Alcohol doesn't count (it makes the kidneys pass more water).
 
 # Starting point and your own targets
@@ -23,7 +27,7 @@ General background for the tracker, for anyone using it. Informational, not medi
 # Status bar (HP)
 - **HP** scores the last 24 h against your daily targets (not since midnight, so eating late and the date change don't matter), out of 100. Past days score that day. Full HP = every minimum met and no cap broken. Fluids aren't part of HP.
 - **H₂O bar** (the thin blue bar under HP, like an EXP bar): fluids in the same window against the daily target.
-- **Only real caps cost HP:** sodium, added sugar (and oxalate, with the Kidney stones checks). Going past the top of a range (protein) costs nothing and shows amber in the details, not red.
+- **Only real caps cost HP:** sodium, added sugar, saturated and trans fat when you track them (and oxalate, with the Kidney stones checks). Going past the top of a range (protein, total fat) costs nothing and shows amber in the details, not red.
 - **Statuses**, one color each: **DRY** fluids under 75% of the target, **SALTY** sodium over its cap, **SUGAR** added sugar over its cap.
 - **The 24 h window can briefly run high** right after a meal when yesterday's meal at that hour was later than today's (both are in the window), and low just before one. It evens out over the day.
 
