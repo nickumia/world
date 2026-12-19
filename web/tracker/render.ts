@@ -99,42 +99,23 @@ const authBar = (title: string, blurb = '') =>
   `<p class="text-xs text-stone-500">What's stored, who can see it and how long it's kept: <a href="/privacy#tools" class="underline">privacy policy</a>.</p>` +
   `</div>`;
 
-// The site footer, the same columns as Base.astro's (from the same data, so
-// they stay in step), in Tailwind since these pages don't load global.css.
-// Colours are global.css's: --shade/--shade-strong, --shade-line, --primary.
-// It shows signed in or out, so the rest of the site is one click away.
+// A slim footer for the tool pages: one line, so it never becomes the
+// biggest thing on screen while a tool loads (the site's full footer, with
+// its columns, stays on the rest of the site). The header already links
+// Commons, Notebook and Tools; this keeps the privacy and source links.
 const fa = 'hover:text-[#8a6500] hover:underline';
-const footerCol = (head: { name: string; link: string }, blurb: string, items: { name: string; link: string }[]) =>
-  `<div><h2 class="mb-1 text-xs font-bold uppercase tracking-[0.12em] text-[#212529]"><a href="${head.link}" class="${fa}">${head.name}</a></h2>` +
-  `<p class="mb-3 text-sm">${blurb}</p><ul>` +
-  items.map((i) => `<li class="mb-1.5"><a href="${i.link}" class="${fa}">${i.name}</a></li>`).join('') +
-  `</ul></div>`;
-
 function toolFooter() {
   const year = new Date().getFullYear();
   return (
-    `<footer class="mt-16 px-4 pt-11 pb-7 border-t border-[rgba(138,101,0,0.18)] bg-gradient-to-b from-[#f1e7d2] to-[#f8f2e5] text-[0.95rem] text-black/60">` +
-    `<div class="grid gap-7 max-w-[1200px] mx-auto md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-2">` +
-    `<div><p class="mb-1 text-xl font-bold"><a href="/" class="text-[#8a6500] hover:underline">${site.name}</a></p>` +
-    `<p class="mb-1.5">${site.tagline}</p>` +
-    (site.contactEmail
-      ? `<p>Say hello: <a href="mailto:${site.contactEmail}" class="font-semibold text-[#8a6500] hover:underline">${site.contactEmail}</a></p>`
-      : '') +
-    `</div>` +
-    footerCol(commons, 'The research, shared freely.', commons.pages.filter((p) => p.link !== commons.link)) +
-    footerCol(personal, 'nickumia’s own writing and travel.', [
-      ...personal.pages.filter((p) => p.link !== personal.link),
-      { name: 'YouTube', link: 'https://www.youtube.com/@nickumia' },
-    ]) +
-    footerCol({ name: 'Tools', link: '/tools' }, 'Small tools for everyday life, private to you.', [
-      { name: 'See the tools', link: '/tools' },
-      { name: 'Request access', link: '/request' },
-    ]) +
-    `</div>` +
-    `<div class="flex flex-wrap justify-between gap-x-4 gap-y-1.5 max-w-[1200px] mx-auto mt-7 pt-4 px-2 border-t border-[rgba(138,101,0,0.18)] text-sm">` +
-    `<p>© ${year} nickumia. Your data in these tools is private to you.</p>` +
-    `<p class="flex flex-wrap gap-x-3.5 gap-y-1"><a href="/privacy#tools" class="${fa}">Privacy</a>` +
-    `<a href="https://github.com/nickumia/world" class="${fa}">Source on GitHub</a></p>` +
+    `<footer class="mt-12 px-4 py-4 border-t border-[rgba(138,101,0,0.18)] bg-[#f8f2e5] text-sm text-black/60">` +
+    `<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 max-w-[1200px] mx-auto px-2">` +
+    `<p><a href="/" class="font-semibold text-[#8a6500] hover:underline">${site.name}</a> · ${site.tagline}</p>` +
+    `<p class="flex flex-wrap gap-x-3.5 gap-y-1">` +
+    `<a href="/request" class="${fa}">Request access</a>` +
+    `<a href="/privacy#tools" class="${fa}">Privacy</a>` +
+    `<a href="https://github.com/nickumia/world" class="${fa}">Source on GitHub</a>` +
+    (site.contactEmail ? `<a href="mailto:${site.contactEmail}" class="${fa}">${site.contactEmail}</a>` : '') +
+    `<span>© ${year} nickumia</span></p>` +
     `</div></footer>`
   );
 }
@@ -160,17 +141,34 @@ const noAccessPanel = (title: string, ownerOnly: boolean) =>
   `</div>`;
 // The tool stays hidden (tool-checking) until the API's first answer says
 // this account may use it, so someone without access never sees the forms.
-// A cap of 10 s shows it anyway if the API never answers, so the page can
-// say why.
+// Meanwhile a quiet "Opening <tool>…" line holds its place. A cap of 10 s
+// shows it anyway if the API never answers, so the page can say why.
+// Someone whose device already holds their own copy of this tool's data
+// (localStorage "tool_cache:<page>", for the signed-in email) has used it
+// before, so the tool shows at once from that copy while the API warms up.
+const loadingPanel = (title: string) =>
+  `<p id="tool-loading" class="px-6 py-16 text-center text-stone-500" role="status">Opening ${title}…</p>`;
 const noAccessScript = `<style>
   html:not(.no-access) #no-access { display: none; }
   html.no-access body > .container, html.tool-checking body > .container { display: none; }
+  html:not(.tool-checking) #tool-loading, html.signed-out #tool-loading, html.no-access #tool-loading { display: none; }
 </style>
 <script>
 (() => {
   const root = document.documentElement;
-  root.classList.add('tool-checking');
   const done = () => root.classList.remove('tool-checking');
+  const page = location.pathname.replace(/^\\/+|\\.html$/g, '');
+  function hasOwnCopy() {
+    try {
+      const t = sessionStorage.getItem('tracker_id_token');
+      if (!t) return false;
+      const me = String(JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email || '').toLowerCase();
+      const c = JSON.parse(localStorage.getItem('tool_cache:' + page) || 'null');
+      return !!(me && c && String(c.me || '').toLowerCase() === me);
+    } catch { return false; }
+  }
+  if (!hasOwnCopy()) root.classList.add('tool-checking');
+  window.addEventListener('tracker-signin', () => { if (hasOwnCopy()) done(); });
   setTimeout(done, 10000);
   window.toolNoAccess = async (res) => {
     if (res.status === 403) {
@@ -363,7 +361,7 @@ export function renderTool(raw: string, title: string, blurb = '', otherApis: st
   const billing = process.env.BILLING_ENDPOINT || '';
   const intro = blurb || toolByName(title)?.description || '';
   const html = raw
-    .replace('<!--NAVBAR-->', navbar() + (dev ? devBar(title) : authBar(title, intro)) + noAccessPanel(title, ownerOnly))
+    .replace('<!--NAVBAR-->', navbar() + (dev ? devBar(title) : authBar(title, intro)) + noAccessPanel(title, ownerOnly) + loadingPanel(title))
     .replace('</head>', noAccessScript + '\n' + (dev ? devScript : authScript(clientId, title)) + '\n' + (billing ? planScript(billing) + '\n' : '') + toolsCss() + '\n</head>')
     .replace('</body>', toolFooter() + '\n</body>')
     .replaceAll('{{API_ENDPOINT}}', endpoint);
