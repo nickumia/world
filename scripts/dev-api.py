@@ -19,9 +19,12 @@ with two swaps:
 Each person's files sit under .dev-data/users/<id>/, as in the bucket.
 Nothing here touches AWS. Usually started by `npm run dev:local`
 (arguments pass through: npm run dev:local -- --as mom@local).
-    python3 scripts/dev-api.py [--port 5000] [--data .dev-data] [--as EMAIL]
+    python3 scripts/dev-api.py [--port 5000] [--data .dev-data] [--as EMAIL] [--now ISO]
+--now sets the talks API's clock (it runs on from there), so sample talks
+stay open or closed the same way on every run; scripts/screenshots.mjs uses it.
 """
 import argparse
+import datetime
 import hashlib
 import json
 import os
@@ -182,7 +185,16 @@ def main():
     ap.add_argument('--data', default=str(ROOT / '.dev-data'))
     ap.add_argument('--as', dest='as_email', metavar='EMAIL',
                     help='act as this invited person (from members.json) instead of the owner')
+    ap.add_argument('--now', metavar='ISO',
+                    help="start the talks API's clock here, e.g. 2027-03-15T14:00:00Z")
     args = ap.parse_args()
+    clock_shift = 0.0
+    if args.now:
+        import time as _time
+        start = datetime.datetime.fromisoformat(args.now.replace('Z', '+00:00'))
+        if start.tzinfo is None:
+            sys.exit('[dev-api] --now needs a time zone, e.g. 2027-03-15T14:00:00Z')
+        clock_shift = start.timestamp() - _time.time()
 
     os.environ.setdefault('S3_BUCKET_NAME', 'local')
     os.environ.setdefault('OWNER_EMAILS', 'owner@local')
@@ -238,6 +250,11 @@ def main():
             import email_query
             eq = importlib.reload(email_query) if talk_loaded['module'] else email_query
             eq.store = talk_store
+            if clock_shift:
+                import time as _time
+                eq.time = types.SimpleNamespace(time=lambda: _time.time() + clock_shift, sleep=_time.sleep,
+                                                gmtime=lambda: _time.gmtime(_time.time() + clock_shift),
+                                                strftime=_time.strftime)
             # The same person as the tools; a member needs "talks" in their tools (#229).
             talk_user = {'email': dev_user['email'], 'sub': dev_user['sub'], 'role': dev_user['role']}
             def talk_auth(event):

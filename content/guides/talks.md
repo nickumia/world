@@ -21,6 +21,8 @@ Talks started as a different idea: a fully offline system on a local network, ov
 
 The room gets exactly what it asked for, and you keep control of the rest. For people who care where their data lives, it's the best of all worlds.
 
+![One talk open: its link, its QR code, and the four people who signed up](/static/img/guides/talks/talk.png)
+
 ## Three ideas that make it different
 
 - **One talk, one list.** Each talk gets its own link and QR code, and its list closes by itself after 7 days unless you choose otherwise.
@@ -37,7 +39,11 @@ The room gets exactly what it asked for, and you keep control of the rest. For p
 6. Send the materials from your own email.
 7. Close sign-ups, then delete the list.
 
-<!-- screenshots: Talks with no talks yet, the new talk form, the QR code, the sign-up form on a phone -->
+![The list of talks, with a new one being started from just its title](/static/img/guides/talks/list.png)
+
+What your audience sees after they scan the code:
+
+<img class="shot phone" src="/static/img/guides/talks/sign-up.png" alt="The sign-up form on a phone: the talk's title, an email box, an optional name, and Send me the materials">
 
 ## Put it on your phone
 

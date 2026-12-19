@@ -132,6 +132,17 @@ in `web/data/tools.ts`: its Guide link and its `/tools` entry then open
 the guide instead of the tool's spot on `/tools`. `draft: true` keeps a
 guide out of the build.
 
+The guides' pictures are never taken by hand. `npm run screenshots`
+starts the local preview with made-up sample data
+(`scripts/screenshots/fixtures.mjs`), opens each scene in
+`scripts/screenshots/scenes.mjs` in a headless browser with its clock
+pinned to the sample data's date, and saves the pictures to
+`public/static/img/guides/<tool>/<name>.png`; `npm run screenshots --
+checklist` takes one tool's. On a pull request that changes the tools or
+the scenes, GitHub runs it too (`.github/workflows/screenshots.yml`) and
+commits any picture that changed to that branch. To add a picture, add a
+scene and link the file from the guide.
+
 ## Life hacks
 
 `/hacks` (`web/pages/hacks.astro`) is a public, read-only list of small life

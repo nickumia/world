@@ -46,4 +46,8 @@ const { Content } = await render(guide);
   .guide-quiet:hover { background: #fdf8ee; color: #735400; }
   .guide-body :global(h2) { margin-top: 2rem; }
   .guide-body :global(li) { margin: .35rem 0; }
+  /* Screenshots (npm run screenshots); phone ones at phone size. */
+  .guide-body :global(img) { display: block; max-width: 100%; height: auto; margin: 1.25rem 0;
+                             border: 1px solid #e7e0d4; border-radius: .6rem; box-shadow: 0 1px 3px rgb(0 0 0 / .06); }
+  .guide-body :global(img.phone) { width: 300px; }
 </style>

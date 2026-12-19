@@ -1,0 +1,98 @@
+---
+name: Guide screenshots
+
+# Retakes the tool guides' pictures (npm run screenshots, from sample data)
+# when a pull request changes the tools or the scenes, and commits any
+# picture that changed back to the pull request's branch, so the guides
+# always show the tools as they are. Run by hand, or on a pull request from a
+# fork, it only offers the pictures as a download.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - web/tracker/**
+      - web/pages/talk.astro
+      - web/pages/checklist.html.ts
+      - web/pages/talks.html.ts
+      - web/data/tools.ts
+      - tailwind.tools.config.cjs
+      - infra/lifegrowth/lambda_function.py
+      - infra/email-query/email_query.py
+      - scripts/dev-api.py
+      - scripts/screenshots.mjs
+      - scripts/screenshots/**
+      - .github/workflows/screenshots.yml
+
+permissions:
+  contents: write   # to commit the refreshed pictures to the PR branch
+
+concurrency:
+  group: screenshots-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    name: Retake guide screenshots
+    # Its own picture commits don't start it again.
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref || github.ref }}
+
+      - name: setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: setup python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'   # same as the lambdas' runtime
+
+      - name: install
+        run: npm ci
+
+      # The pictures should look like a phone or laptop, not a server: Inter
+      # stands in for the system font (San Francisco, Roboto, Segoe), where
+      # the runner's default would be DejaVu Sans, which is much wider.
+      - name: fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-inter
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <alias><family>sans-serif</family><prefer><family>Inter</family></prefer></alias>
+            <alias><family>system-ui</family><prefer><family>Inter</family></prefer></alias>
+          </fontconfig>
+          XML
+          fc-match sans-serif
+
+      - name: take screenshots
+        run: npm run screenshots
+
+      - name: keep a copy
+        uses: actions/upload-artifact@v7
+        with:
+          name: guide-screenshots
+          path: public/static/img/guides/
+
+      - name: commit changed pictures
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          git add public/static/img/guides
+          if git diff --cached --quiet; then
+            echo "The pictures are up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(guides): retake the guide screenshots" -m "Refs #234"
+          git push
