@@ -51,3 +51,21 @@ Only you can see your checklist, unless you share an item. **Download my checkli
 ## Get it
 
 Checklist is invite only for now. [Request an invite](/request) with your Google account and a word on why it fits you. Once you're approved, it's $1 a month or $10 a year, and you can change or cancel it from Manage my plan. The code is open source under the MIT license, [on GitHub](https://github.com/nickumia/world).
+
+## What an item can hold
+
+**One-offs**, for things you do once:
+
+- A name.
+- Notes, if you want them.
+- A due date, if it has one. It waits out of the way under Later until a few days before.
+- A status, if it helps: in progress, or waiting on someone.
+- It ends as done, or as OBE when it's overcome by events.
+
+**Recurring items**, for things that come back:
+
+- A name.
+- Notes, if you want them.
+- How it repeats: every so many days after you last did it, every day (no streaks), or by a set day each month, showing up a few days before.
+
+**Both kinds** can also have an area to group by, a short code, links, and a space for a bigger effort, and both can be shared view-only with someone you trust.
