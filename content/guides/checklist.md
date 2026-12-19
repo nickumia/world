@@ -50,7 +50,9 @@ Only you can see your checklist, unless you share an item. **Download my checkli
 
 ## Get it
 
-Checklist is invite only for now. [Request an invite](/request) with your Google account and a word on why it fits you. Once you're approved, it's $1 a month or $10 a year, and you can change or cancel it from Manage my plan. The code is open source under the MIT license, [on GitHub](https://github.com/nickumia/world).
+Checklist is invite only for now. [Request an invite](/request) with your Google account and a word on why it fits you. Once you're approved, it's $1 a month or $10 a year, and you can change or cancel it from Manage my plan.
+
+Rather run it yourself? Checklist's code is open source under the MIT license, so anyone can copy it [from GitHub](https://github.com/nickumia/world) and run their own, free, if they're comfortable setting up the hosting.
 
 ## What an item can hold
 

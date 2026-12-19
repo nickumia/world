@@ -49,4 +49,6 @@ Only you can see your talks and their lists. The people who sign up give only an
 
 ## Get it
 
-Talks is invite only for now. [Request an invite](/request) with your Google account and a word on why it fits you. Once you're approved, it's $1 a month or $10 a year, and you can change or cancel it from Manage my plan. The people at your talk need no account at all. The code is open source under the MIT license, [on GitHub](https://github.com/nickumia/world).
+Talks is invite only for now. [Request an invite](/request) with your Google account and a word on why it fits you. Once you're approved, it's $1 a month or $10 a year, and you can change or cancel it from Manage my plan. The people at your talk need no account at all.
+
+Rather run it yourself? Talks's code is open source under the MIT license, so anyone can copy it [from GitHub](https://github.com/nickumia/world) and run their own, free, if they're comfortable setting up the hosting.
