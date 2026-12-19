@@ -257,10 +257,11 @@ items:
     default_servings: 1
     section: Carbs
     order: 53
-    nutrients: { protein_g: 2, sodium_mg: 95, potassium_mg: 73, oxalate_mg: 8, sugar_g: 13, added_sugar_g: 12, fiber_g: 3, calories_kcal: 140 }
+    # fat from the box label: 3 g (0 g saturated, 0 g trans; canola oil); unsaturated is the rest
+    nutrients: { protein_g: 2, calcium_mg: 20, sodium_mg: 105, potassium_mg: 80, oxalate_mg: 8, sugar_g: 13, added_sugar_g: 12, fiber_g: 3, calories_kcal: 150, fat_g: 3, saturated_fat_g: 0, unsaturated_fat_g: 3, trans_fat_g: 0 }
     notes: |-
-      Nature's Bakery Strawberry Oatmeal Crumble, 1 bar (1.41 oz / 40 g): ~140 kcal, 2 g protein, 3 g fiber, 13 g sugar (12 g of it added), ~73 mg potassium.
-      Sodium is listed anywhere from ~85 to 105 mg per bar, logged as 95: check your box. Calcium and magnesium aren't on the listings; small either way, not counted.
+      Nature's Bakery Strawberry Oatmeal Crumble, 1 bar (1.41 oz / 40 g), from the box label: 150 kcal, 2 g protein, 3 g fat (0 g saturated), 3 g fiber, 13 g sugar (12 g of it added), 105 mg sodium, 20 mg calcium, 80 mg potassium.
+      Magnesium isn't on the label; small either way, not counted.
       Oxalate is an estimate (~8 mg): whole grains (oats, wheat) and strawberry are low-moderate. Fine as a snack, better alongside dairy.
       Mostly added sugar, so it eats into the sugar cap quickly; one bar is a treat, not a staple.
 
