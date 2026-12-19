@@ -70,6 +70,11 @@ jobs:
           # CPU-only torch keeps the download small; then the voice.
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r scripts/videos/requirements.txt
+          # Kokoro's text helper brings spaCy's transformer add-on, which
+          # imports torch.jit.script at load time and breaks on current
+          # torch. Only the small English model is used, which doesn't need it.
+          pip uninstall -y -q spacy-curated-transformers curated-transformers curated-tokenizers || true
+          pip list 2>/dev/null | grep -iE '^(torch|kokoro|misaki|spacy) '
 
       - name: build videos
         run: |
