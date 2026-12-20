@@ -15,7 +15,7 @@ You give a talk to a room of strangers, and you want to share material that does
 
 Most ways to share mean uploading your material somewhere and leaving it stored there, short or long term. Most ways to collect emails turn the list into a mailing list that sends on its own.
 
-Talks started as a different idea: a fully offline system on a local network, over Bluetooth, with nothing stored anywhere. That turned out too advanced for real, practical use, so Talks makes two honest compromises.
+Talks started as a different idea: a fully offline system on a local network, over Bluetooth, with nothing stored anywhere. When everything works, that's the perfect solution. But setting it up and keeping it working aren't guaranteed: every phone in the room adds more ways for it to fail, for little extra benefit, and it takes a fairly advanced user to get it going. So Talks makes two honest compromises.
 
 - A small middle system collects the emails for one talk, and nothing else.
 - The sending stays with you. Nothing goes out automatically.
