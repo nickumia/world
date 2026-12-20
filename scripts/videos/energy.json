@@ -3,17 +3,31 @@
   "url": "setsunaya.com/tools/energy",
   "voice": "af_heart",
   "poster": "timeline",
+  "pronounce": {
+    "nickumia": "nɪkˈumiə"
+  },
   "scenes": [
     {
-      "card": { "type": "words", "kicker": "Energy", "text": "The strength of my spiritual connection to my source of power." },
-      "say": "For nickumia, energy is the strength of her spiritual connection to her source of power. It's different every day, and it can shift within hours."
+      "card": {
+        "type": "words",
+        "kicker": "Energy",
+        "text": "The strength of my spiritual connection to my source of power."
+      },
+      "say": "Energy, for nickumia, is the strength of her spiritual connection to her source of power. It's different every day, and it can shift within hours."
     },
     {
-      "card": { "type": "words", "text": "Interactions and deep sharing spend it. Flow brings it back." },
+      "card": {
+        "type": "words",
+        "text": "Interactions and deep sharing spend it. Flow brings it back."
+      },
       "say": "Interactions and deep sharing spend it. Flow brings it back."
     },
     {
-      "card": { "type": "words", "kicker": "Where it came from", "text": "From the old life tracker, one question stayed." },
+      "card": {
+        "type": "words",
+        "kicker": "Where it came from",
+        "text": "From the old life tracker, one question stayed."
+      },
       "say": "Energy grew out of her life tracker, an experiment in compounding growth. Its form was too complex, and that mindset stopped fitting her life. She kept the question about energy, and let the rest go."
     },
     {
@@ -30,13 +44,25 @@
       "say": "Her energy turned out to be cyclical, and the graph shows it. She worried that watching it would become a self-fulfilling prophecy, or pull her down. It hasn't."
     },
     {
-      "card": { "type": "words", "text": "Tap first. Look at the total after." },
+      "card": {
+        "type": "words",
+        "text": "Tap first. Look at the total after."
+      },
       "say": "Most days, she taps a step before the total even loads, so the number can't sway her."
     },
     {
-      "card": { "type": "words", "kicker": "Free to borrow", "text": "Relative steps. A running total. Flow as its own signal." },
+      "card": {
+        "type": "words",
+        "kicker": "Free to borrow",
+        "text": "Relative steps. A running total. Flow as its own signal."
+      },
       "say": "Energy isn't open to others, but the idea is free to borrow: relative steps, a running total, and flow as its own signal."
     },
-    { "card": { "type": "end" }, "hold": 3 }
+    {
+      "card": {
+        "type": "end"
+      },
+      "hold": 3
+    }
   ]
 }

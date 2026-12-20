@@ -155,8 +155,12 @@ if (cards.length) {
 }
 
 // 3. The voice, one file per spoken scene.
+// `pronounce` in the JSON spells a word the voice gets wrong, in Kokoro's
+// phonemes ({ "nickumia": "nɪkˈumiə" }); captions keep the word as written.
 const spoken = spec.scenes.filter((s) => s.say);
-writeFileSync(join(audio, 'lines.json'), JSON.stringify(spoken.map((s) => s.say)));
+const voiced = (text) => Object.entries(spec.pronounce || {}).reduce((t, [word, ph]) =>
+  t.replace(new RegExp(`\\b${word}\\b`, 'gi'), (w) => `[${w}](/${ph}/)`), text);
+writeFileSync(join(audio, 'lines.json'), JSON.stringify(spoken.map((s) => voiced(s.say))));
 run('python3', ['scripts/videos/tts.py', join(audio, 'lines.json'), audio, '--voice', voice]);
 const lengths = JSON.parse(readFileSync(join(audio, 'durations.json'), 'utf8'));
 
