@@ -12,7 +12,7 @@ closed: true
 
 ## Why it exists
 
-I experience energy as the strength of my spiritual connection to my source of power. It's different from day to day, and it can shift within a few hours depending on what happens. Interactions and deep sharing spend it. Flow states bring it back.
+I experience energy as the strength of my spiritual connection to my source of power. It's different from day to day, and it can shift within a few hours depending on what happens. Interactions and deep sharing spend it. I don't actually know yet what brings it back, but in a flow state it stops being an issue.
 
 Energy grew out of an earlier tool, my life tracker. That one was inspired by financial compounding: I wanted to compound growth in my own life, understand my relationship to the things around me, and see what added or drained energy, with a 30-day goal each month. Its form was too complex, since coming up with keywords for every entry was hard, and the compounding mindset stopped fitting my life. I kept the question about energy and let the rest go.
 
