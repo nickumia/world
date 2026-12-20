@@ -75,37 +75,46 @@ function talks() {
   };
 }
 
-// A month of energy check-ins, three or four a day, rising and falling in a
-// loose cycle, with some stretches in flow. The first one is the 0 anchor.
+// Two weeks of energy check-ins, six to eight a day, shaped like nickumia's
+// own first weeks (made up, not her data): a quick climb with lots of flow,
+// a slide into a low stretch, then a slow climb back. The first one is the
+// 0 anchor. Each step heads for the curve below, with a little noise.
 function energy() {
-  const checkins = [];
-  let total = 0;
-  const start = now - 30 * DAY;
-  const hours = [8.5, 12.5, 17, 21.5];
-  const notes = { 3: 'Long call with an old friend.', 11: 'Slow morning, then a good walk.', 19: 'Deep work on the garden plan.',
-                  27: 'Big family dinner.', 40: 'Quiet day off.', 58: 'Wrote for two hours without noticing.' };
-  const textures = { 19: 'Like the first warm day of spring.', 58: 'Like reading by a window as a kid.' };
-  let seed = 7;   // a fixed seed, so every run draws the same month
+  const shape = [[0, 0], [1, 4], [2.5, 9], [3.2, 12], [4, 8], [5, 5], [5.8, 2], [6.6, -3], [7.4, -6],
+                 [8.4, -5], [9.4, -3], [10.2, 0], [11, -1], [12, -1], [13, 1], [13.8, 3], [14, 2]];
+  const target = (t) => {
+    const k = shape.findIndex(([d]) => d >= t);
+    if (k <= 0) return shape[Math.max(k, 0)][1];
+    const [[d0, v0], [d1, v1]] = [shape[k - 1], shape[k]];
+    return v0 + ((v1 - v0) * (t - d0)) / (d1 - d0);
+  };
+  let seed = 7;   // a fixed seed, so every run draws the same weeks
   const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-  let k = 0;
-  for (let d = 0; d <= 30; d++) {
-    for (const [j, h] of hours.entries()) {
-      if (d === 30 && h > 10) break;                 // today: one check-in so far
-      if ((d * 7 + j) % 5 === 4) continue;           // some check-ins skipped
-      const at = new Date(start + d * DAY);
-      at.setUTCHours(Math.floor(h) + 5, (h % 1) * 60, 0, 0); // New York hours
-      const t = d + j / 4;
-      const phase = Math.sin((t / 8.5) * 2 * Math.PI) * (0.7 + 0.3 * Math.sin(t / 5));
-      const step = k === 0 ? 0 : Math.max(-2, Math.min(2, Math.round(phase * 1.5 + (rand() - 0.5) * 1.8)));
+  const notes = { 2: 'Long call with an old friend.', 14: 'Deep work on the garden plan.', 40: 'Big family dinner.',
+                  52: 'Slow morning, then a good walk.', 77: 'Quiet day off.', 92: 'Wrote for two hours without noticing.' };
+  const textures = { 14: 'Like the first warm day of spring.', 92: 'Like reading by a window as a kid.' };
+  const checkins = [];
+  const start = now - 14 * DAY;
+  let total = 0, k = 0;
+  for (let d = 0; d <= 14; d++) {
+    const count = 6 + Math.floor(rand() * 3);
+    for (let j = 0; j < count; j++) {
+      const hour = 8 + (j * 15) / count + rand();          // between 8 AM and 11 PM
+      const at = start + d * DAY + (hour + 5) * 3600e3;   // New York hours
+      if (at > now - 1800e3) break;                       // nothing after half an hour ago
+      const t = d + hour / 24;
+      const step = k === 0 ? 0 : Math.max(-2, Math.min(2, Math.round(target(t) - total + (rand() - 0.5) * 1.6)));
       total += step;
-      const c = { id: 'e' + k.toString(16).padStart(11, '0'), at: iso(+at), step, flow: phase > 0.55 && j === 1,
+      const rising = target(t + 0.3) > target(t);
+      const flow = k > 0 && ((rising && total > 0 && rand() < 0.6) || (total >= 9 && rand() < 0.5));
+      const c = { id: 'e' + k.toString(16).padStart(11, '0'), at: iso(Math.round(at / 60e3) * 60e3), step, flow,
                   note: notes[k] || '', texture: textures[k] || '', total };
       if (k === 0) c.anchor = true;
       checkins.push(c);
       k++;
     }
   }
-  return { version: 1, checkins, total, metadata: { created_at: daysAgo(30) } };
+  return { version: 1, checkins, total, metadata: { created_at: daysAgo(14) } };
 }
 
 // Writes the sample data into dir, laid out the way dev-api.py reads it.

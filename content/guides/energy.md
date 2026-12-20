@@ -30,9 +30,9 @@ A check-in takes one tap. You ask yourself one thing: compared to the last time 
 
 ## What I've noticed
 
-![A month of check-ins as a running total: it rises and falls in loose waves, with the stretches in flow shaded](/static/img/guides/energy/timeline.png)
+![Two weeks of check-ins as a running total: a quick climb with lots of flow, a slide into a low stretch, then a slow climb back](/static/img/guides/energy/timeline.png)
 
-*The pictures and the video use made-up sample check-ins, not mine.*
+*The pictures and the video use made-up sample check-ins, shaped like my own first two weeks.*
 
 I already knew my energy is very cyclical, and I've actually seen that on the graph. I worried that tracking it would turn into a self-fulfilling prophecy, but I don't think it has. I also thought it would reinforce negative feelings and cascade downward, and that hasn't happened either.
 

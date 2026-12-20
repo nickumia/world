@@ -12,10 +12,10 @@
 
 // The energy page, once its running total has loaded.
 const energyReady = (page) => page.waitForFunction(() => /\d/.test(document.getElementById('total')?.textContent || ''));
-async function energyTimeline(page) {   // the last 30 days of check-ins
+async function energyTimeline(page) {   // every check-in so far
   await energyReady(page);
   await page.click('[data-tab="timeline"]');
-  await page.click('[data-range="30"]');
+  await page.click('[data-range="0"]');
   await page.waitForSelector('#chart circle');
 }
 
@@ -82,7 +82,7 @@ export const scenes = [
   },
   {
     tool: 'energy', name: 'timeline', size: 'desktop', path: '/energy',
-    note: 'A month of check-ins as a running total, with the stretches in flow shaded.',
+    note: 'Two weeks of check-ins as a running total, with the stretches in flow shaded.',
     setup: energyTimeline,
   },
 ];
