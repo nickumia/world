@@ -1,0 +1,13 @@
+/* Shared look for the pictures in the letters (web/components/letters).
+   Site gold and Karla, light or dark with the page. */
+.letter-fig { margin: 24px 0 8px; }
+.letter-fig svg { display: block; width: 100%; height: auto; font-family: var(--ui-font); }
+.letter-fig figcaption { margin-top: 8px; font-size: 0.9rem; color: var(--text-secondary); font-family: var(--ui-font); }
+.letter-fig .ink { fill: var(--text); }
+.letter-fig .quiet { fill: var(--text-secondary); }
+.letter-fig .gold { fill: var(--primary); }
+.letter-fig .frame { fill: none; stroke: var(--divider); stroke-width: 1.25; }
+.letter-fig .panel { fill: var(--card-bg); stroke: var(--divider); stroke-width: 1.25; }
+.letter-fig .tint { fill: var(--shade); stroke: var(--shade-line); stroke-width: 1.25; }
+.letter-fig .line { fill: none; stroke: var(--text-secondary); stroke-width: 1.25; }
+.letter-fig .grid { stroke: var(--divider); }

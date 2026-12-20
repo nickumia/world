@@ -1,0 +1,355 @@
+---
+// Letters from the Edge, Letter 1: where the SpiritualTech work is going,
+// as four steps a reader can try on their own. Listed in web/data/letters.ts.
+import Commons from '../../../layouts/Commons.astro';
+import ValueAction from '../../../components/letters/ValueAction.astro';
+import LayersMap from '../../../components/letters/LayersMap.astro';
+import TrustRings from '../../../components/letters/TrustRings.astro';
+import LifeAreas from '../../../components/letters/LifeAreas.astro';
+import { site } from '../../../data/site';
+import { letters, letterList } from '../../../data/letters';
+
+const letter = letterList.find((l) => l.number === 1)!;
+const yt = (id: string) => `https://www.youtube.com/watch?v=${id}`;
+const steps = [
+  { id: 'step-1', title: 'Connect what you value to what you do' },
+  { id: 'step-2', title: 'See every piece that reaches you, and set its loudness' },
+  { id: 'step-3', title: 'Trust your own judgment, then grow with the people who trust you' },
+  { id: 'step-4', title: 'Make one change' },
+];
+// APA 7. Video IDs come from content/data/one-year-later.json; the Austin
+// video isn't a numbered trip day there.
+const sources = [
+  { date: '2024, October 11', title: 'Sharing energy through values based technology', id: '3c9W5nHp5Qk' },
+  { date: '2024, October 18', title: 'Day 67: Overcoming the distractions of technology', id: 'x8OfVKoS3zc' },
+  { date: '2024, October 20', title: 'Day 69: Small towns, big cities, connecting people to value', id: 'rZlrQbbSUfo' },
+  { date: '2024, October 21', title: 'Day 70: The two sides of applying technology', id: '9VzF7RwNp6A' },
+  { date: '2024, October 30', title: 'Day 79: Cities.. jobs.. mental health.. reality.. being over the BS', id: 'k8H_84GNGVY' },
+  { date: '2024, November 2', title: 'Day 82: Inspiring and changing your life proactively', id: 'X63LJyOPSds' },
+  { date: '2024, November 28', title: 'Day 108: The technological disconnect between money and value', id: '2eBFXiX4zsk' },
+];
+---
+<Commons title={`${letters.name}, Letter ${letter.number}`}>
+  <article class="letter">
+    <p class="letter-series"><a href={letters.link}>{letters.name}</a> · Letter {letter.number}</p>
+    <h1>{letter.title}</h1>
+    <p class="quiet letter-meta">nickumia · {letter.date}</p>
+
+    <p class="letter-salutation">To my dearest fellow soul,</p>
+
+    <section aria-labelledby="what-this-is">
+      <h2 id="what-this-is">What this is</h2>
+      <p>
+        SpiritualTech began as a 330-day road trip through 49 states between 2024 and 2025, to open a
+        conversation about how people live with technology. Read the full story of the trip here:{' '}
+        <a href="/spiritual-tech">SpiritualTech: the road trip</a>. This letter is four steps you can read
+        and try on your own. You don’t need to have seen any of the other work to get value out of this.
+      </p>
+      <p>Nothing here is behind a paywall, and it never will be. Knowledge is always free in my book.</p>
+    </section>
+
+    <nav class="step-index" aria-label="The four steps">
+      {steps.map((s, i) => (
+        <a class="step-index-card" href={`#${s.id}`}>
+          <span class="step-num">Step {i + 1}</span>
+          <span>{s.title}</span>
+        </a>
+      ))}
+    </nav>
+
+    <section class="step-card" id="step-1" aria-labelledby="step-1-title">
+      <p class="step-num">Step 1</p>
+      <h2 id="step-1-title">{steps[0].title}</h2>
+      <p>
+        I fully believe that technology augments value. But when that value isn’t well defined up front,
+        technology has nothing clear to augment, and it ends up serving whatever else is pulling at you. So the
+        first step is getting clear on your value and what you want. The second is using technology to augment it.
+      </p>
+      <p>
+        Through my experience, most people aren’t in the frame of mind to talk about value directly. Value is
+        abstract, but it backs essentially everything we do in life. Listening to people, three kinds of it
+        naturally surfaced:
+      </p>
+      <ul>
+        <li><strong>The value they had</strong> showed in what they actually did and decided, day to day.</li>
+        <li><strong>What they wanted</strong> showed up where those actions and decisions pulled against each other.</li>
+        <li><strong>What they thought they had</strong> was the ideas they held about themselves, which often weren’t the ones steering their choices.</li>
+      </ul>
+      <p>
+        Those ideas aren’t fake, and they aren’t somewhere else. Both the ideas and the actions live inside the
+        person. What I kept seeing is that something outside, often influence from technology, was more tightly
+        tied to people’s choices than their own ideas were. So they weren’t living as true to themselves as they
+        meant to, and it was rarely obvious to them.
+      </p>
+      <ValueAction />
+      <p>
+        One example was very common: parents worried about a child’s screen time. What that parent really wants
+        is a deeper connection with their kids, and to make sure they’re growing well and building positive
+        habits. Screen time alone says nothing about whether technology protects that value, which is why I call
+        it the wrong measure.
+      </p>
+      <div class="try-this">
+        <p class="try-label">Try this</p>
+        <p>
+          Pick one thing you spent real time on yesterday. It could be scrolling before bed, an hour of email, a
+          show you half watched, or a long call with a friend. Ask yourself why you did it, and whether you
+          actually wanted to. Was it something you value pulling you there, or something outside you?
+        </p>
+      </div>
+    </section>
+
+    <section class="step-card" id="step-2" aria-labelledby="step-2-title">
+      <p class="step-num">Step 2</p>
+      <h2 id="step-2-title">{steps[1].title}</h2>
+      <p>
+        Technology is not supposed to be made for everyone. When people know their value and what they want,
+        every technology is made for a specific context and a specific user. I put it as four questions: when to
+        use it, where, who specifically is using it, and for what.
+      </p>
+      <p>
+        Context helps. Context turned into bias hurts. The difference is who it comes from. Context is defined by
+        the receiver; bias is defined by the giver. Context that comes in as feedback from the people a technology
+        is made for can’t really be called bias. It becomes bias when someone builds something in isolation and
+        applies it to others, assuming things about them.
+      </p>
+      <p>
+        None of us control our outside environment, and most of what reaches us we never asked for. Screen time
+        became the stand-in for awareness because most information reaches us through a screen, but that isn’t
+        the whole picture. What we take in keeps working on us long after the screen goes down, and{' '}
+        <strong>a lot reaches us with no screen at all: <em>a headline you can’t shake, a message you know is
+        waiting, a conversation that changed your mood for the rest of the day.</em> So the real skill isn’t
+        counting minutes. It’s making consistent choices about the environment you’re drawn to, revisiting them,
+        and getting good at filtering and processing what reaches you</strong>. That’s awareness: knowing what’s
+        reaching you and what it’s doing to you, wherever it comes from.
+      </p>
+      <blockquote class="pull-quote">
+        <p>“If you’re in control of your awareness, you wouldn’t necessarily be stuck in the problem of trying to figure out how to balance technology.”</p>
+        <cite>From <a href={yt('k8H_84GNGVY')}>Day 79</a> of the road trip</cite>
+      </blockquote>
+      <p>
+        I don’t have a complete answer, but imagine you have a map of your entire digital life: every piece in one
+        place, showing how they relate, and you say how switched on the routes between pieces is. The points and
+        routes aren’t set in advance. A very social person might think in social channels: which groups they talk
+        to, how often, and what flows over each one. Someone else might think in tasks and responsibilities.
+        Whether people’s layers fall into a few common kinds or are unique to each person is an open research
+        question of this project.
+      </p>
+      <LayersMap />
+      <div class="try-this">
+        <p class="try-label">Try this</p>
+        <p>
+          Picture the three places on your map you visit most on a normal day. Which would you like to travel to
+          more often, which less, and is there a road between two of them you’d close for a while?
+        </p>
+      </div>
+    </section>
+
+    <section class="step-card" id="step-3" aria-labelledby="step-3-title">
+      <p class="step-num">Step 3</p>
+      <h2 id="step-3-title">{steps[2].title}</h2>
+      <p>
+        It starts with trusting yourself: your own judgment about what’s true and what matters to you. When you
+        trust your own judgment, the people around you have something steady to lean on, so they can trust you
+        too. Learning from your example, they grow their own judgment. Then the people who trust <em>them</em> get
+        the same, and so on outward. Each person who grows makes the next circle a little stronger.
+      </p>
+      <p>
+        Building trust isn’t easy, and it isn’t about siphoning trust from anywhere. Teachers, coaches, faith
+        leaders and librarians are the most generic examples of trusted people, but on a personal level, only you
+        know who you trust. So the aim isn’t to define trusted roles. It’s to help the people who are already
+        trusted grow what they know. As they take these ideas in and put them to use, the ideas change and improve
+        through them too.
+      </p>
+      <TrustRings />
+      <p>
+        Everyone is constantly trying to grow in their own way, and where you are in that growth shapes what you
+        need from the people around you. A lot of what helps share growth is locked in other people’s heads,
+        often without them knowing they have it. When they do share it, what comes out tends to be a dump of
+        their whole life, and working out which parts matter is left to you.
+      </p>
+      <p>
+        That was my experience growing up. The teachers, presenters and parents guiding my education rarely
+        understood their own logic well enough to share the meaningful parts. Clarifying that even slightly helps
+        anyone who is growing, and it helps a young person most of all.
+      </p>
+      <div class="try-this">
+        <p class="try-label">Try this</p>
+        <p>
+          Name one person whose judgment you trust about technology, and one person who comes to you for yours.
+          What do you know that you’ve never put into words for them?
+        </p>
+      </div>
+    </section>
+
+    <section class="step-card" id="step-4" aria-labelledby="step-4-title">
+      <p class="step-num">Step 4</p>
+      <h2 id="step-4-title">{steps[3].title}</h2>
+      <p>
+        You have to work on yourself before you can work on others. That’s what the trip turned out to be about
+        for me. Going in, I anticipated it would change a lot in the world, and that others would be as excited
+        about all of it as I was. That isn’t what happened. What the trip was about stayed the same, but it showed
+        up as personal growth. It’s also why <a href="/story">Setsuna’s mission</a> starts with catching the
+        moments that define you in yourself, and then with each other.
+      </p>
+      <p>
+        The fix is getting back to basics: declutter, take inventory of what you have, and take an iterative
+        approach, because 1% a day truly does compound. If you’d rather work in bigger steps, pick the time period
+        you resonate with, a month, a quarter or a year. That’s the frequency at which you can revamp your life.
+        If you’re proactive, you don’t have to wait for anything to happen.
+      </p>
+      <LifeAreas />
+      <div class="try-this">
+        <p class="try-label">Try this</p>
+        <p>
+          Choose one change that would make what you do a little more true to what you value. If a tool would help
+          you see it, use one. If a tool isn’t helping, work out why, so you don’t fall into the same trap with the
+          next one, or so you can learn to use it differently.
+        </p>
+      </div>
+    </section>
+
+    <section aria-labelledby="holds">
+      <h2 id="holds">What holds this work together</h2>
+      <ul>
+        <li><strong>Knowledge should be free.</strong> No paywalls, ever. If you want to give back, give what you feel like giving.</li>
+        <li><strong>Not all growth and knowledge needs to evolve into a business.</strong> It needs to support all applications.</li>
+        <li><strong>Value comes before money.</strong> I care about understanding the truer stores of value and exchanging them naturally, instead of being forced through money, an interim tool far removed from the value it translates.</li>
+        <li><strong>Use what already exists.</strong> A lot has already been built. Setsuna’s work is helping people apply it to their lives and connect the pieces, rather than adding more for its own sake.</li>
+        <li><strong>Yourself first, then others.</strong> Each step starts with the person, then the people they trust, then their communities.</li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="next">
+      <h2 id="next">Where this goes next</h2>
+      <p>This letter is the foundation; each of the four steps opens into much more.</p>
+      <div class="table-wrap">
+        <table class="next-table">
+          <thead><tr><th>What</th><th>When</th><th>What it is</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><a href="/commons/research">Interviews from the trip</a></td>
+              <td>One a month, from January 2027</td>
+              <td>Conversations I recorded with people I met on the road, released one at a time</td>
+            </tr>
+            <tr>
+              <td>Walk-throughs</td>
+              <td>When you ask</td>
+              <td>This same letter talked through one-on-one, or with a small group of about 2 to 10 people (15 to 20 at most)</td>
+            </tr>
+            <tr>
+              <td><a href="/commons/research">Research</a></td>
+              <td>Ongoing</td>
+              <td>The open questions below</td>
+            </tr>
+            <tr>
+              <td><a href={letters.link}>More letters</a></td>
+              <td>Later</td>
+              <td>Bonding and bridging, culture and AI, communities that coexist, the next generation, and awareness as an area of its own</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Groups larger than about 15 aren’t part of this yet. There’s no experience yet walking through it that
+        way, and nothing yet shows how it would scale to that size.
+      </p>
+      <p>The questions I’m working on:</p>
+      <ul>
+        <li>Does awareness of how you use technology say more about wellbeing than screen time does, and how would you measure awareness?</li>
+        <li>When outside factors shape what people do more than their own sense of value, are they okay with that? What balance do people actually want?</li>
+        <li>Do people’s layers fall into a few common kinds, or stay unique to each person?</li>
+        <li>How do we keep context from turning into bias?</li>
+        <li>How much individualism, and how much community? There’s probably no solved answer; everyone answers it for themselves.</li>
+      </ul>
+      <div class="commons-callout">
+        <p>
+          To walk through this with me one-on-one or in a small group, reach out to me at{' '}
+          <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>.
+        </p>
+      </div>
+    </section>
+
+    <div class="letter-signoff">
+      <p>See you down the road,</p>
+      <p>nickumia</p>
+    </div>
+
+    <section aria-labelledby="from-the-road">
+      <h2 id="from-the-road">More from the road</h2>
+      <ul>
+        <li><a href="/spiritual-tech">SpiritualTech: the road trip</a>, with every update since</li>
+        <li><a href="/map/road-trip">The trip on a map</a>, day by day</li>
+        <li><a href="/spiritualtech/one-year-later">One year later, day by day</a></li>
+        <li><a href="/keep-notes">Notes taken during the trip</a></li>
+        <li><a href="/story">The Setsuna story</a></li>
+        <li><a href="/commons/research">The research the Commons is doing</a></li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="sources" class="letter-sources">
+      <h2 id="sources">Sources</h2>
+      <p class="quiet">References follow APA style (7th edition). Dates are when each video was recorded.</p>
+      <ul>
+        {sources.map((s) => (
+          <li>nickumia. ({s.date}). <a href={yt(s.id)}><em>{s.title}</em></a> [Video]. YouTube.</li>
+        ))}
+        <li>nickumia. (2026, December 20). <em>Answers to ten open questions from the SpiritualTech trip</em> [Unpublished manuscript].</li>
+      </ul>
+      <p>Where each part draws from:</p>
+      <ul>
+        <li><strong>Step 1:</strong> the Austin video, Days 69 and 108, and the written answers.</li>
+        <li><strong>Step 2:</strong> Days 70 and 79, and the written answers.</li>
+        <li><strong>Step 3:</strong> the written answers.</li>
+        <li><strong>Step 4:</strong> Days 67 and 82, and the written answers.</li>
+        <li><strong>What holds this work together:</strong> Day 108 and the written answers.</li>
+      </ul>
+      <p class="quiet">
+        This letter is shared under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> by nickumia.
+        You’re welcome to use and build on it with credit.
+      </p>
+    </section>
+  </article>
+</Commons>
+
+<style>
+  .letter-series { font-family: var(--ui-font); font-size: 0.95rem; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 4px; }
+  .letter h1 { margin-bottom: 4px; }
+  .letter-meta { font-family: var(--ui-font); margin-bottom: 32px; }
+  .letter-salutation, .letter-signoff p { font-style: italic; font-size: 1.15rem; }
+  .letter-signoff { margin: 40px 0 8px; }
+  .letter-signoff p { margin: 0; }
+
+  .step-index { display: grid; gap: 12px; grid-template-columns: 1fr; margin: 32px 0 8px; }
+  @media (min-width: 640px) { .step-index { grid-template-columns: repeat(2, 1fr); } }
+  .letter .step-index-card {
+    display: flex; flex-direction: column; gap: 4px; padding: 14px 16px;
+    border: 1px solid var(--divider); border-radius: 10px; background: var(--card-bg);
+    color: var(--text); font-weight: 600; line-height: 1.35;
+  }
+  .letter .step-index-card:hover { border-color: var(--gold); text-decoration: none; }
+
+  .step-num { font-family: var(--ui-font); font-size: 0.85rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--primary); margin: 0; }
+  .step-card {
+    margin-top: 32px; padding: 24px 24px 8px; border: 1px solid var(--divider); border-radius: 10px;
+    background: var(--card-bg); scroll-margin-top: 24px;
+  }
+  .step-card h2 { margin-top: 4px; }
+
+  .try-this {
+    margin: 24px 0 16px; padding: 16px 20px; border-left: 4px solid var(--gold);
+    background: var(--shade); border-radius: 0 10px 10px 0;
+  }
+  .try-this p:last-child { margin-bottom: 0; }
+  .try-label { font-family: var(--ui-font); font-weight: 700; color: var(--primary); margin-bottom: 4px; }
+
+  .pull-quote { margin: 24px 0; padding: 0 0 0 20px; border-left: 2px solid var(--gold); }
+  .pull-quote p { font-size: 1.2rem; font-style: italic; margin-bottom: 4px; }
+  .pull-quote cite { font-style: normal; font-size: 0.9rem; color: var(--text-secondary); font-family: var(--ui-font); }
+
+  .table-wrap { overflow-x: auto; margin: 16px 0; }
+  .next-table { width: 100%; border-collapse: collapse; font-size: 0.98rem; }
+  .next-table th, .next-table td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--divider); }
+  .next-table th { font-family: var(--ui-font); color: var(--text-secondary); font-weight: 700; }
+
+  .letter-sources { font-size: 0.95rem; }
+</style>
