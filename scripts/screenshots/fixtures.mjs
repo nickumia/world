@@ -1,4 +1,4 @@
-// Sample data for the guide screenshots: the checklist and talks of Mia,
+// Sample data for the guide screenshots: the checklist, talks and energy of Mia,
 // Setsuna's guide (named after Mia Townsend, who shows you around the city
 // in Need for Speed: Most Wanted), written into a throwaway data folder
 // for scripts/dev-api.py. Every date counts from NOW, the clock the
@@ -75,9 +75,52 @@ function talks() {
   };
 }
 
+// Two weeks of energy check-ins, six to eight a day, shaped like nickumia's
+// own first weeks (made up, not her data): a quick climb with lots of flow,
+// a slide into a low stretch, then a slow climb back. The first one is the
+// 0 anchor. Each step heads for the curve below, with a little noise.
+function energy() {
+  const shape = [[0, 0], [1, 4], [2.5, 9], [3.2, 12], [4, 8], [5, 5], [5.8, 2], [6.6, -3], [7.4, -6],
+                 [8.4, -5], [9.4, -3], [10.2, 0], [11, -1], [12, -1], [13, 1], [13.8, 3], [14, 2]];
+  const target = (t) => {
+    const k = shape.findIndex(([d]) => d >= t);
+    if (k <= 0) return shape[Math.max(k, 0)][1];
+    const [[d0, v0], [d1, v1]] = [shape[k - 1], shape[k]];
+    return v0 + ((v1 - v0) * (t - d0)) / (d1 - d0);
+  };
+  let seed = 7;   // a fixed seed, so every run draws the same weeks
+  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  const notes = { 2: 'Long call with an old friend.', 14: 'Deep work on the garden plan.', 40: 'Big family dinner.',
+                  52: 'Slow morning, then a good walk.', 77: 'Quiet day off.', 92: 'Wrote for two hours without noticing.' };
+  const textures = { 14: 'Like the first warm day of spring.', 92: 'Like reading by a window as a kid.' };
+  const checkins = [];
+  const start = now - 14 * DAY;
+  let total = 0, k = 0;
+  for (let d = 0; d <= 14; d++) {
+    const count = 6 + Math.floor(rand() * 3);
+    for (let j = 0; j < count; j++) {
+      const hour = 8 + (j * 15) / count + rand();          // between 8 AM and 11 PM
+      const at = start + d * DAY + (hour + 5) * 3600e3;   // New York hours
+      if (at > now - 1800e3) break;                       // nothing after half an hour ago
+      const t = d + hour / 24;
+      const step = k === 0 ? 0 : Math.max(-2, Math.min(2, Math.round(target(t) - total + (rand() - 0.5) * 1.6)));
+      total += step;
+      const rising = target(t + 0.3) > target(t);
+      const flow = k > 0 && ((rising && total > 0 && rand() < 0.6) || (total >= 9 && rand() < 0.5));
+      const c = { id: 'e' + k.toString(16).padStart(11, '0'), at: iso(Math.round(at / 60e3) * 60e3), step, flow,
+                  note: notes[k] || '', texture: textures[k] || '', total };
+      if (k === 0) c.anchor = true;
+      checkins.push(c);
+      k++;
+    }
+  }
+  return { version: 1, checkins, total, metadata: { created_at: daysAgo(14) } };
+}
+
 // Writes the sample data into dir, laid out the way dev-api.py reads it.
 export function writeFixtures(dir) {
   mkdirSync(join(dir, 'users', 'dev'), { recursive: true });
   writeFileSync(join(dir, 'users', 'dev', 'checklist.json'), JSON.stringify(checklist(), null, 1));
   writeFileSync(join(dir, 'email-query.json'), JSON.stringify(talks(), null, 1));
+  writeFileSync(join(dir, 'energy_data.json'), JSON.stringify(energy(), null, 1));
 }

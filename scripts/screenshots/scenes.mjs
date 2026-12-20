@@ -10,6 +10,15 @@
 // fullPage: the whole page, not just the first screenful.
 // setup(page): clicks and waits that get the page ready.
 
+// The energy page, once its running total has loaded.
+const energyReady = (page) => page.waitForFunction(() => /\d/.test(document.getElementById('total')?.textContent || ''));
+async function energyTimeline(page) {   // every check-in so far
+  await energyReady(page);
+  await page.click('[data-tab="timeline"]');
+  await page.click('[data-range="0"]');
+  await page.waitForSelector('#chart circle');
+}
+
 export const scenes = [
   {
     tool: 'checklist', name: 'list', size: 'desktop', path: '/checklist', fullPage: true,
@@ -65,6 +74,16 @@ export const scenes = [
     tool: 'talks', name: 'sign-up', size: 'phone', path: '/talk?t=setsuna-tools-tour-k3m9p',
     note: 'What your audience sees after scanning the code.',
     setup: async (page) => { await page.waitForFunction(() => document.body.innerText.includes('A tour of the Setsuna tools')); },
+  },
+  {
+    tool: 'energy', name: 'check-in', size: 'phone', path: '/energy',
+    note: 'A check-in: one tap, compared to the last one, with flow marked on its own.',
+    setup: energyReady,
+  },
+  {
+    tool: 'energy', name: 'timeline', size: 'desktop', path: '/energy',
+    note: 'Two weeks of check-ins as a running total, with the stretches in flow shaded.',
+    setup: energyTimeline,
   },
 ];
 
@@ -189,6 +208,15 @@ export const videoFrames = [
     },
   },
   { tool: 'talks', name: 'talk', size: 'video', path: '/talks', setup: openTour },
+  {
+    // The question and the five steps, with the total just above.
+    tool: 'energy', name: 'check-in', size: 'video', path: '/energy',
+    setup: async (page) => {
+      await energyReady(page);
+      await page.$eval('#logger', (e) => e.scrollIntoView({ block: 'end' }));
+    },
+  },
+  { tool: 'energy', name: 'timeline', size: 'video', path: '/energy', setup: energyTimeline },
   {
     // Taken out this morning: ticked, and quiet until it comes around again.
     tool: 'checklist', name: 'ticked', size: 'video', path: '/checklist',
