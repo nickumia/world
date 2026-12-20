@@ -27,7 +27,8 @@ export const commons = {
   giveLink: '',
   giveText:
     'Knowledge here is free, and it always will be. If something here helped you and you’d like ' +
-    'to give back, give whatever feels right. Gifts aren’t tax-deductible.',
+    'to give back, give whatever feels right. Gifts aren’t tax-deductible yet, and the Commons is ' +
+    'working on that.',
   pages: [
     { name: 'Overview', link: '/commons' },
     { name: 'Research', link: '/commons/research' },
