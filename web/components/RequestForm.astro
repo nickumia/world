@@ -1,0 +1,150 @@
+---
+// The form to ask for an invite to the tools (#232), shared by /request and
+// /manage. /request opens it at once (autoload). /manage opens it only for
+// someone who signs in and has no plan, so a new person who clicked "sign
+// in" first still has a way to ask, with their Google email filled in:
+//   window.setsunaRequestForm.open({ email })
+// A request waits for the owner's approval on /requests; approval emails a
+// link to /join to pick and pay. API: infra/billing (/request).
+interface Props {
+  endpoint: string;
+  autoload?: boolean;
+}
+const { endpoint, autoload = false } = Astro.props;
+---
+<div class="reqf">
+  <p id="req-loading" class="reqf-loading" role="status" hidden>Loading the form…</p>
+
+  <form id="req-form" hidden novalidate>
+    <label for="req-name">Name</label>
+    <input id="req-name" name="name" type="text" autocomplete="name" maxlength="100" required />
+
+    <label for="req-email">Google email</label>
+    <input id="req-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" required />
+    <p class="reqf-hint">The Google account you'll sign in to the tools with.</p>
+
+    <fieldset id="req-tools">
+      <legend>Which tools?</legend>
+    </fieldset>
+
+    <label for="req-reason">Why these tools?</label>
+    <select id="req-reason" name="reason" required>
+      <option value="">Pick the one that fits best</option>
+    </select>
+
+    <label for="req-note">Anything else? <span class="reqf-optional">(optional)</span></label>
+    <textarea id="req-note" name="note" maxlength="500" rows="3"></textarea>
+
+    <!-- Honeypot: hidden from people, filled in by bots. -->
+    <div class="reqf-hp" aria-hidden="true">
+      <label for="req-website">Website</label>
+      <input id="req-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+    </div>
+
+    <button id="req-submit" type="submit">Send my request</button>
+    <p class="reqf-fine">I use your name and email only to answer this request and, if you join, to run your account and billing. Payments go through Stripe; I never see your card. Nothing is shared or added to a mailing list. More in the <a href="/privacy#paying">privacy policy</a>.</p>
+  </form>
+
+  <p id="req-msg" class="reqf-msg" role="status" aria-live="polite"></p>
+</div>
+
+<script is:inline define:vars={{ endpoint, autoload }}>
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    const form = $('req-form'), msg = $('req-msg'), btn = $('req-submit'), loading = $('req-loading');
+    let ticket = '', ticketAt = 0, opened = false;
+
+    const say = (text, kind) => { msg.textContent = text; msg.dataset.kind = kind || ''; };
+
+    async function load() {
+      loading.hidden = false;
+      try {
+        const res = await fetch(endpoint + '/request');
+        const data = await res.json();
+        if (!res.ok) { say(data.error || 'Something went wrong.', 'error'); return; }
+        const box = $('req-tools');
+        for (const t of data.tools) {
+          const label = document.createElement('label'); label.className = 'reqf-check';
+          const input = document.createElement('input'); input.type = 'checkbox'; input.value = t.id; input.name = 'tools';
+          label.append(input, ' ' + t.name);
+          if (t.closed) {
+            input.disabled = true; label.classList.add('reqf-closed');
+            const note = document.createElement('span'); note.className = 'reqf-closed-note';
+            note.textContent = 'Not taking new people right now'; label.append(note);
+          }
+          box.append(label);
+        }
+        for (const r of data.reasons) {
+          const o = document.createElement('option'); o.value = r; o.textContent = r; $('req-reason').append(o);
+        }
+        ticket = data.ticket; ticketAt = Date.now();
+        form.hidden = false;
+      } catch {
+        say('Could not reach the server. Check your connection and reload.', 'error');
+      } finally {
+        loading.hidden = true;
+      }
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = $('req-name').value.trim();
+      const email = $('req-email').value.trim();
+      const tools = [...form.querySelectorAll('input[name=tools]:checked')].map((i) => i.value);
+      const reason = $('req-reason').value;
+      if (!name) { say('Add your name.', 'error'); $('req-name').focus(); return; }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) { say('That email address doesn\'t look right.', 'error'); $('req-email').focus(); return; }
+      if (!tools.length) { say('Pick at least one tool.', 'error'); return; }
+      if (!reason) { say('Pick the reason that fits best.', 'error'); $('req-reason').focus(); return; }
+      btn.disabled = true; say('Sending…');
+      // The server refuses forms sent within 3s of loading (bot check).
+      const wait = ticketAt + 3500 - Date.now();
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      const body = JSON.stringify({ ticket, name, email, tools, reason, note: $('req-note').value, website: $('req-website').value });
+      try {
+        const res = await fetch(endpoint + '/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+        const data = await res.json();
+        if (res.ok) { form.hidden = true; say('Thanks! I\u2019ve got your request and sent you an email. I\u2019ll be in touch soon.', 'ok'); return; }
+        say(data.error || 'Something went wrong.', 'error');
+      } catch {
+        say('Could not reach the server. Wait a moment and press the button again.', 'error');
+      }
+      btn.disabled = false;
+    });
+
+    // email: fills in the Google email (a signed-in visitor's own), still editable.
+    window.setsunaRequestForm = {
+      open({ email } = {}) {
+        if (email && !$('req-email').value) $('req-email').value = email;
+        if (opened) return;
+        opened = true;
+        load();
+      },
+    };
+    if (autoload) window.setsunaRequestForm.open();
+  })();
+</script>
+
+<!-- Global (every selector starts with .reqf): the tool checkboxes are made
+     by the script, and scoped styles don't reach those. -->
+<style is:global>
+  .reqf [hidden] { display: none !important; }
+  .reqf-loading { color: var(--text-secondary); }
+  .reqf form label, .reqf legend { display: block; font-weight: 600; margin: .9rem 0 .3rem; }
+  .reqf fieldset { border: 0; padding: 0; margin: 0; }
+  .reqf form .reqf-check { font-weight: 400; margin: .35rem 0; }
+  .reqf form .reqf-closed { color: var(--text-secondary); }
+  .reqf-closed-note { margin-left: .5rem; font-size: .85rem; font-style: italic; }
+  .reqf-optional { font-weight: 400; color: var(--text-secondary); }
+  .reqf-hint { margin: .3rem 0 0; font-size: .85rem; color: var(--text-secondary); }
+  .reqf form input[type=text], .reqf form input[type=email], .reqf form select, .reqf form textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 1.05rem; padding: .65rem .75rem; border: 1px solid var(--divider); border-radius: .5rem; background: #fff; }
+  .reqf form input:focus, .reqf form select:focus, .reqf form textarea:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
+  .reqf-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+  .reqf button { margin-top: 1.4rem; width: 100%; padding: .8rem; font-size: 1.05rem; font-weight: 600; color: #fff; background: var(--primary); border: 0; border-radius: .5rem; cursor: pointer; }
+  .reqf button:hover { background: #b8986a; }
+  .reqf button:disabled { opacity: .6; cursor: wait; }
+  .reqf-fine { margin-top: 1rem; font-size: .85rem; color: var(--text-secondary); }
+  .reqf-msg { margin-top: 1rem; font-weight: 600; }
+  .reqf-msg[data-kind="ok"] { color: #2f7a3e; }
+  .reqf-msg[data-kind="error"] { color: #a33a2a; }
+</style>

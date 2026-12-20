@@ -8,7 +8,10 @@
 // what's left, no refund), undo that, or swap a tool for another one the
 // owner approved (same price, nothing charged). Cancelling a whole plan,
 // receipts and the card are in Stripe's portal. API: infra/billing (/plan).
+// Someone who signs in here without a plan (often a new visitor who clicked
+// "sign in" on /request before asking) gets the request form right here.
 import Base from '../layouts/Base.astro';
+import RequestForm from '../components/RequestForm.astro';
 
 const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
 const clientId = process.env.GOOGLE_CLIENT_ID || '';
@@ -26,7 +29,12 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
       <button id="manage-dev" type="button" hidden>Continue as the preview account</button>
     </div>
     <div id="manage-plans"></div>
-    <p class="manage-fine">Dropping a tool keeps it open until your plan renews, then your plan costs less. Nothing is refunded. Your data stays either way, and you can still download it after a tool closes. <span id="manage-portal"></span></p>
+    <section id="manage-request" class="manage-request" hidden>
+      <h2>New here? Ask for an invite</h2>
+      <p>The tools are small and private, so I add people one at a time. Tell me a little about yourself and I'll email you. If I say yes, the email has a link to pick and pay ($1 a month or $10 a year per tool, less when you take more than one), and the tools open as soon as you've paid.</p>
+      <RequestForm endpoint={endpoint} />
+    </section>
+    <p id="manage-fine" class="manage-fine">Dropping a tool keeps it open until your plan renews, then your plan costs less. Nothing is refunded. Your data stays either way, and you can still download it after a tool closes. <span id="manage-portal"></span></p>
     <p id="manage-msg" class="manage-msg-line" role="status" aria-live="polite"></p>
   </main>
 </Base>
@@ -55,6 +63,8 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
   .manage-row button:disabled { opacity: .5; cursor: default; }
   .manage-add { font-size: .9rem; padding: .35rem .75rem; border-radius: .45rem; background: var(--primary); color: #fff; text-decoration: none; }
   .manage-add:hover { opacity: .9; }
+  .manage-request { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--divider); }
+  .manage-request h2 { font-size: 1.25rem; margin: 0 0 .5rem; }
 </style>
 
 <script is:inline define:vars={{ endpoint, clientId, dev }}>
@@ -180,6 +190,12 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
       }
     }
 
+    // The email in a Google ID token, to fill in the request form.
+    function tokenEmail(token) {
+      try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email || ''; }
+      catch { return ''; }
+    }
+
     // No link: sign in and ask the server for this account's own link.
     async function findPlan(token) {
       say('One moment…');
@@ -189,9 +205,15 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
         if (!res.ok) { say(data.error || 'Something went wrong, try again.', 'error'); return; }
         if (data.url) { location.replace(data.url); return; }
         say('');
+        // No plan: a new visitor who signed in before asking, or someone with
+        // free access. Say both, and give the new visitor the form.
         const s = $('manage-state');
-        s.textContent = 'This Google account doesn’t pay for any tools, so there’s no plan to change. If you were given access for free, there’s nothing to do here.';
+        s.textContent = 'This Google account doesn’t pay for any tools yet. If you were given access for free, you’re all set and there’s nothing to do here.';
         s.hidden = false;
+        $('manage-signin').hidden = true;
+        $('manage-fine').hidden = true;
+        $('manage-request').hidden = false;
+        window.setsunaRequestForm.open({ email: token ? tokenEmail(token) : '' });
       } catch {
         say('Could not reach the server. Try again in a moment.', 'error');
       }
