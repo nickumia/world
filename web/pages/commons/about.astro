@@ -21,9 +21,12 @@ import { site, commons } from '../../data/site';
   <h2>Funding</h2>
   <p>
     The Commons is funded by research grants awarded to nickumia, and by gifts from people who
-    want to support the work. It isn’t a nonprofit, so gifts aren’t tax-deductible. A way to give
-    will be added to this page soon.
+    want to support the work. It isn’t a nonprofit, so gifts aren’t tax-deductible.
+    {!commons.giveLink && ' A way to give will be added to this page soon.'}
   </p>
+  {commons.giveLink && (
+    <p>{commons.giveText} <a href={commons.giveLink}>Give to the Commons →</a></p>
+  )}
 
   <h2>Kept separate</h2>
   <p>

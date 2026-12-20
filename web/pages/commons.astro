@@ -54,6 +54,9 @@ import { site, commons } from '../data/site';
       Setsuna Commons is funded by research grants and by gifts from people who want to support it.{' '}
       <a href={`${commons.link}/about`}>How the Commons is run →</a>
     </p>
+    {commons.giveLink && (
+      <p>{commons.giveText} <a href={commons.giveLink}>Give to the Commons →</a></p>
+    )}
     {site.contactEmail && (
       <p>Get in touch: <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a></p>
     )}
