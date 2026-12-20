@@ -37,7 +37,7 @@ variable "tools" {
   default = {
     checklist = "Checklist"
     nutrition = "Nutrition"
-    talks     = "Talks"
+    talks     = "Handout"
   }
 }
 

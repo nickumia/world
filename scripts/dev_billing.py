@@ -29,7 +29,7 @@ DEFAULT_CONFIG = {
     # Same tools and prices as infra/billing/variables.tf. Add tier prices
     # (US cents, keyed by tool count) to try "any two" and "all three":
     #   "tiers": {"2": {"month_cents": ..., "year_cents": ...}}
-    'tools': {'checklist': 'Checklist', 'nutrition': 'Nutrition', 'talks': 'Talks'},
+    'tools': {'checklist': 'Checklist', 'nutrition': 'Nutrition', 'talks': 'Handout'},
     'month_cents': 100,
     'year_cents': 1000,
     'tiers': {},

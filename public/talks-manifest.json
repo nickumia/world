@@ -1,6 +1,6 @@
 {
-  "name": "Talks",
-  "short_name": "Talks",
+  "name": "Handout",
+  "short_name": "Handout",
   "description": "Email lists for talk materials: one link and QR code per talk.",
   "id": "/talks",
   "start_url": "/talks",
