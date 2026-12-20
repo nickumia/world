@@ -21,7 +21,10 @@ const { Content } = await render(guide);
     <p class="guide-kicker"><a href="/tools">Setsuna tools</a></p>
     <h1>{data.title}</h1>
     <p class="guide-tagline">{data.tagline}</p>
-    {tool && (
+    {tool && data.closed && (
+      <p class="guide-closed">{tool.name} isn't open to others. This guide shares the idea, free to borrow.</p>
+    )}
+    {tool && !data.closed && (
       <p class="guide-actions">
         <a class="guide-btn" href="/request">Request an invite</a>
         <a class="guide-btn guide-quiet" href={tool.link}>Open {tool.name}</a>
@@ -40,6 +43,7 @@ const { Content } = await render(guide);
   .guide h1 { margin: 0; }
   .guide-tagline { font-size: 1.2rem; color: var(--muted, #57534e); margin: .5rem 0 1.25rem; }
   .guide-actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 0 0 2rem; }
+  .guide-closed { color: var(--muted, #57534e); font-style: italic; margin: 0 0 2rem; }
   .guide-btn { display: inline-block; padding: .55rem 1.1rem; border-radius: .5rem; background: #8a6500; color: #fff; font-weight: 600; text-decoration: none; }
   .guide-btn:hover { background: #735400; color: #fff; }
   .guide-quiet { background: transparent; color: #8a6500; border: 1px solid #c7a97b; }

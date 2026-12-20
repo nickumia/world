@@ -122,6 +122,9 @@ const guides = defineCollection({
       tagline: z.string().min(1),
       // The tool's id (its page, /<tool>), for the sign-in and invite links.
       tool: z.string().optional(),
+      // A tool that isn't open to others: the guide shares the idea, with no
+      // invite or open buttons.
+      closed: z.boolean().default(false),
       draft: z.boolean().default(false),
     })
     .strict(),

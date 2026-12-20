@@ -1,4 +1,4 @@
-// Sample data for the guide screenshots: the checklist and talks of Mia,
+// Sample data for the guide screenshots: the checklist, talks and energy of Mia,
 // Setsuna's guide (named after Mia Townsend, who shows you around the city
 // in Need for Speed: Most Wanted), written into a throwaway data folder
 // for scripts/dev-api.py. Every date counts from NOW, the clock the
@@ -75,9 +75,43 @@ function talks() {
   };
 }
 
+// A month of energy check-ins, three or four a day, rising and falling in a
+// loose cycle, with some stretches in flow. The first one is the 0 anchor.
+function energy() {
+  const checkins = [];
+  let total = 0;
+  const start = now - 30 * DAY;
+  const hours = [8.5, 12.5, 17, 21.5];
+  const notes = { 3: 'Long call with an old friend.', 11: 'Slow morning, then a good walk.', 19: 'Deep work on the garden plan.',
+                  27: 'Big family dinner.', 40: 'Quiet day off.', 58: 'Wrote for two hours without noticing.' };
+  const textures = { 19: 'Like the first warm day of spring.', 58: 'Like reading by a window as a kid.' };
+  let seed = 7;   // a fixed seed, so every run draws the same month
+  const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+  let k = 0;
+  for (let d = 0; d <= 30; d++) {
+    for (const [j, h] of hours.entries()) {
+      if (d === 30 && h > 10) break;                 // today: one check-in so far
+      if ((d * 7 + j) % 5 === 4) continue;           // some check-ins skipped
+      const at = new Date(start + d * DAY);
+      at.setUTCHours(Math.floor(h) + 5, (h % 1) * 60, 0, 0); // New York hours
+      const t = d + j / 4;
+      const phase = Math.sin((t / 8.5) * 2 * Math.PI) * (0.7 + 0.3 * Math.sin(t / 5));
+      const step = k === 0 ? 0 : Math.max(-2, Math.min(2, Math.round(phase * 1.5 + (rand() - 0.5) * 1.8)));
+      total += step;
+      const c = { id: 'e' + k.toString(16).padStart(11, '0'), at: iso(+at), step, flow: phase > 0.55 && j === 1,
+                  note: notes[k] || '', texture: textures[k] || '', total };
+      if (k === 0) c.anchor = true;
+      checkins.push(c);
+      k++;
+    }
+  }
+  return { version: 1, checkins, total, metadata: { created_at: daysAgo(30) } };
+}
+
 // Writes the sample data into dir, laid out the way dev-api.py reads it.
 export function writeFixtures(dir) {
   mkdirSync(join(dir, 'users', 'dev'), { recursive: true });
   writeFileSync(join(dir, 'users', 'dev', 'checklist.json'), JSON.stringify(checklist(), null, 1));
   writeFileSync(join(dir, 'email-query.json'), JSON.stringify(talks(), null, 1));
+  writeFileSync(join(dir, 'energy_data.json'), JSON.stringify(energy(), null, 1));
 }

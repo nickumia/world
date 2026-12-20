@@ -86,6 +86,8 @@ function cardHtml(card) {
     // Talks: phones passing a file over Bluetooth, sketched.
     phones: () => `<div class="phones">${[0, 1, 2].map((i) => `<div class="phone${i === 1 ? ' mid' : ''}"><div class="scr"></div></div>`).join(
       '<div class="link">· · ·</div>')}</div><div class="cap">${esc(card.caption || '')}</div>`,
+    // A line of the story in large type, with an optional small heading above.
+    words: () => `<div class="words">${card.kicker ? `<div class="wk">${esc(card.kicker)}</div>` : ''}<div class="wt">${esc(card.text)}</div></div>`,
     end: () => `<div class="end"><div class="icon">${icon}</div><div class="name">${esc(spec.title)}</div>
       <div class="by">A Setsuna tool</div><div class="url">${esc(spec.url)}</div></div>`,
   }[card.type]();
@@ -126,6 +128,9 @@ function cardHtml(card) {
     .phone.mid { transform: translateY(-20px); } .scr { height: 100%; border-radius: 14px; background: #f5efe4; }
     .link { font-size: 40px; color: #8a6500; letter-spacing: 6px; }
     .cap { position: absolute; bottom: 110px; font-size: 26px; color: #78716c; }
+    .words { max-width: 940px; text-align: center; padding: 0 40px; }
+    .wk { font-size: 22px; letter-spacing: .12em; text-transform: uppercase; color: #8a6500; font-weight: 700; margin-bottom: 22px; }
+    .wt { font-size: 52px; line-height: 1.2; font-weight: 700; color: #292524; }
     .end { text-align: center; } .icon svg { width: 120px; height: 120px; }
     .name { font-size: 64px; font-weight: 700; margin-top: 18px; } .by { font-size: 24px; color: #78716c; margin-top: 4px; }
     .url { font-size: 26px; color: #8a6500; margin-top: 28px; font-weight: 700; }
