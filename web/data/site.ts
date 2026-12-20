@@ -26,6 +26,7 @@ export const commons = {
     { name: 'Overview', link: '/commons' },
     { name: 'Research', link: '/commons/research' },
     { name: 'Letters', link: '/commons/letters' },
+    { name: 'Work with me', link: '/commons/work-with-me' },
     { name: 'About', link: '/commons/about' },
   ],
 };

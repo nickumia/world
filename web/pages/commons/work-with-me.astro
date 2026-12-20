@@ -1,0 +1,90 @@
+---
+// Work with me: free tech help for nonprofits, small businesses and
+// community groups, as part of Setsuna Commons, with a pointer to paid
+// one-on-one sessions for personal tech. Replaces /spiritualtech-collab
+// (redirected in astro.config.mjs).
+import Commons from '../../layouts/Commons.astro';
+import { site } from '../../data/site';
+const mail = `mailto:${site.contactEmail}?subject=${encodeURIComponent('Working together')}`;
+const areas = [
+  { title: 'Simplifying messy setups', text: 'Going through the software and hardware you have, to see what you can safely cut or combine.' },
+  { title: 'Systems and automation', text: 'Building clean workflows that run in the background, so your team spends less time fighting spreadsheets and more time with people.' },
+  { title: 'Websites and strategy', text: 'Practical digital spaces that serve what you’re actually trying to do, not just the look of the moment.' },
+  { title: 'AI tools and literacy', text: 'What AI can and can’t do for your organization, without the marketing hype.' },
+];
+---
+<Commons title="Work with me">
+  <h1>Work with me</h1>
+  <p class="lead">
+    Technology should serve people, not the other way around. If you run a nonprofit, a small business or a
+    community group, I’ll help you work through a tech problem for free.
+  </p>
+  <p>
+    Over a year on the <a href="/spiritual-tech">SpiritualTech road trip</a>, across 49 states, I kept seeing
+    the same thing: organizations drowning in software, worn down by tech hype, and losing touch with the
+    human side of their work. If I can help you simplify or solve a problem, I will. If not, I’ll point you to
+    someone who can.
+  </p>
+  <p class="quiet">No fees. No obligation. Just honest collaboration.</p>
+
+  <h2>What we can work on</h2>
+  <p>
+    I don’t believe in digital transformation for its own sake. Sometimes the best answer is a better
+    workflow, a simpler tool, or less technology altogether.
+  </p>
+  <div class="work-cards">
+    {areas.map((a) => (
+      <div class="commons-card">
+        <h3>{a.title}</h3>
+        <p>{a.text}</p>
+      </div>
+    ))}
+  </div>
+
+  <h2>How it works</h2>
+  <ol>
+    <li><strong>Say hello.</strong> Send a short note about what you’re dealing with.</li>
+    <li><strong>Talk it through.</strong> We go over the problem together, with no jargon and no sales pitch.</li>
+    <li><strong>Decide together.</strong> If there’s a clear way I can help, we agree on one small, defined step and go from there.</li>
+  </ol>
+
+  <h2>A few simple expectations</h2>
+  <ul>
+    <li><strong>No long-term dependency.</strong> The aim is to build up your team, or systems that don’t need me forever.</li>
+    <li><strong>Where I can really help.</strong> I take on work where I believe my skills will make a real, positive difference.</li>
+    <li><strong>Confidential.</strong> What you share about your operations, data or struggles stays private.</li>
+    <li><strong>Yours to keep.</strong> Any ideas, plans or processes we make together belong to you. Take them and run with them.</li>
+  </ul>
+
+  <h2>Why I do this</h2>
+  <p>
+    This is part of <a href="/commons">Setsuna Commons</a>, so it doesn’t need to earn money. It grows from the
+    idea at the heart of SpiritualTech: technology should support people’s spirit, connection and quality of
+    life, instead of making people serve an algorithm. What I get out of it is simple:
+  </p>
+  <ul>
+    <li><strong>Insight</strong> from real, local challenges, which feeds the <a href="/commons/research">research</a>.</li>
+    <li><strong>Relationships</strong> with people doing good work.</li>
+    <li><strong>Impact:</strong> leaving organizations healthier and more self-sufficient than I found them.</li>
+  </ul>
+  <p>
+    If you’re new here, <a href="/commons/letters/where-this-is-going">Letter 1: Where this is going</a> is a
+    good place to see how I think about technology and value. My background is on my{' '}
+    <a href="/kumia">profile</a>.
+  </p>
+
+  <div class="commons-callout">
+    <p><a href={mail}>Start a conversation → {site.contactEmail}</a></p>
+    <p class="quiet">
+      Looking for one-on-one help with your own tech, rather than for an organization? Those sessions are
+      $25 each, and they’re separate from the Commons. Email the same address and say it’s for a personal session.
+    </p>
+  </div>
+</Commons>
+
+<style>
+  .work-cards { display: grid; gap: 16px; grid-template-columns: 1fr; margin-top: 16px; }
+  @media (min-width: 640px) { .work-cards { grid-template-columns: repeat(2, 1fr); } }
+  .commons-main ol { padding-left: 1.25rem; }
+  .commons-main ol li { margin-bottom: 8px; }
+</style>
