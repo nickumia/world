@@ -1,0 +1,67 @@
+{
+  "title": "Handout",
+  "url": "setsunaya.com/tools/talks",
+  "voice": "af_heart",
+  "poster": "talk",
+  "scenes": [
+    {
+      "card": {
+        "type": "slide",
+        "title": "Thank you!",
+        "sub": "Questions?",
+        "ask": "Can I get the slides?"
+      },
+      "say": "At the end of a talk, someone always asks: can I get the slides?"
+    },
+    {
+      "card": {
+        "type": "sheet",
+        "heading": "Sign up for the slides",
+        "rows": [
+          "jo@…",
+          "sam.k@…",
+          "illegible…"
+        ],
+        "file": "my-talk-slides.pdf"
+      },
+      "say": "Collecting contact details is a drag. And most ways to share mean uploading your work somewhere, and leaving it there."
+    },
+    {
+      "card": {
+        "type": "phones",
+        "caption": "The first idea: fully offline, over Bluetooth"
+      },
+      "say": "Handout started as a fully offline idea, over Bluetooth, with nothing stored anywhere. When it works, it's perfect. But it's hard to set up, easy to break, and asks a lot of everyone in the room. So Handout makes two honest compromises."
+    },
+    {
+      "frame": "new",
+      "say": "A small system collects the emails for one talk, and nothing else."
+    },
+    {
+      "frame": "qr",
+      "say": "Put its QR code on your last slide."
+    },
+    {
+      "frame": "sign-up",
+      "say": "People scan it and leave their email. The form tells them it's only for this talk's materials."
+    },
+    {
+      "frame": "emails",
+      "say": "Afterwards, you copy the emails and send the materials yourself. Handout never sends anything on its own."
+    },
+    {
+      "frame": "close",
+      "say": "Then close it, and delete the list. Nothing lingers."
+    },
+    {
+      "frame": "talk",
+      "say": "The room gets what it asked for, and you keep control of the rest. That's Handout."
+    },
+    {
+      "card": {
+        "type": "end"
+      },
+      "hold": 3
+    }
+  ]
+}
