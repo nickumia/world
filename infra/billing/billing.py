@@ -228,6 +228,16 @@ class DynamoStore:
         except self.Conflict:
             return False
 
+    def replace_customer(self, rid, old, new):
+        """Swap a stored Stripe customer that no longer exists for a new one. True if this call did it."""
+        try:
+            self.db.update_item(
+                TableName=REQUESTS_TABLE, Key={'id': _s(rid)}, UpdateExpression='SET customer = :new',
+                ConditionExpression='customer = :old', ExpressionAttributeValues={':new': _s(new), ':old': _s(old)})
+            return True
+        except self.Conflict:
+            return False
+
     def set_checkout(self, rid, key, session_id, gen, sel=''):
         self.db.update_item(
             TableName=REQUESTS_TABLE, Key={'id': _s(rid)},
@@ -848,21 +858,44 @@ def public_request(r):
 # ---------------------------------------------------------------- Stripe flows
 
 
+def stripe_missing(e):
+    """True for Stripe's "No such ..." error: an ID from the other mode (test
+    vs live), or deleted."""
+    return getattr(e, 'code', None) == 'resource_missing' or getattr(e, 'http_status', None) == 404
+
+
+def customer_exists(cid):
+    """A stored customer may be from test mode (requests made before going
+    live) or deleted in the Dashboard; Stripe refuses those."""
+    try:
+        return not plain(stripe_client().v1.customers.retrieve(cid)).get('deleted')
+    except Exception as e:
+        if stripe_missing(e):
+            return False
+        raise
+
+
 def ensure_customer(req):
-    """The request's Stripe customer, made on first payment click (idempotent)."""
-    if req.get('customer'):
-        return req['customer']
-    # One customer per person: reuse one an earlier request made.
-    for r in get_store().requests_for_email(req['email']):
-        if r.get('customer'):
-            get_store().set_once(req['id'], 'customer', r['customer'])
-            return get_store().get_request(req['id'])['customer']
+    """The request's Stripe customer, made on first payment click (idempotent).
+    One customer per person: an earlier request's is reused if Stripe still has it."""
+    db, own = get_store(), req.get('customer')
+    if own and customer_exists(own):
+        return own
+    found = own is None and next((r['customer'] for r in db.requests_for_email(req['email'])
+                                  if r.get('customer') and customer_exists(r['customer'])), None)
+    if found:
+        db.set_once(req['id'], 'customer', found)
+        return db.get_request(req['id'])['customer']
+    key = f'customer-{req["id"]}' + (f'-{own[-8:]}' if own else '')
     cust = plain(stripe_client().v1.customers.create(
         params={'email': req['email'], 'name': req['name'], 'metadata': {'request_id': req['id']}},
-        options={'idempotency_key': f'customer-{req["id"]}'}))
-    if not get_store().set_once(req['id'], 'customer', cust['id']):
-        return get_store().get_request(req['id'])['customer']
-    return cust['id']
+        options={'idempotency_key': key}))
+    if own:
+        db.replace_customer(req['id'], own, cust['id'])
+        print('Replaced a customer that Stripe no longer has')
+    elif not db.set_once(req['id'], 'customer', cust['id']):
+        return db.get_request(req['id'])['customer']
+    return db.get_request(req['id'])['customer']
 
 
 def expire_session(session_id):
@@ -1347,7 +1380,12 @@ def start_payment(req, k, plan, tools, data, now):
     sel = plan + ':' + ','.join(sorted(tools))
     cur, gen = (req.get('checkout') or {}).get('current'), 1
     if cur:
-        s = plain(sc.v1.checkout.sessions.retrieve(cur['id']))
+        try:
+            s = plain(sc.v1.checkout.sessions.retrieve(cur['id']))
+        except Exception as e:
+            if not stripe_missing(e):
+                raise
+            s = {'status': 'gone'}   # from test mode, before going live
         if s['status'] == 'open' and cur.get('sel') == sel:
             return reply(200, {'url': s['url']})
         if s['status'] == 'open':
@@ -1866,5 +1904,10 @@ def lambda_handler(event, context):
     except Exception as e:
         # Type only: requests hold names and email addresses. A 500 on the
         # webhook makes Stripe retry it later, which is what we want.
-        print(f'Unhandled error: {type(e).__name__}')
+        # Stripe's error code (like resource_missing) says which call failed, without anyone's details.
+        # Our own RuntimeErrors (stripe_client, google_keys, remove_tool) say
+        # what's misconfigured and hold no one's details, so they're logged whole.
+        code = getattr(e, 'code', None)
+        detail = f': {e}' if type(e) is RuntimeError else (f' ({code})' if isinstance(code, str) else '')
+        print(f'Unhandled error: {type(e).__name__}{detail}')
         return reply(500, {'error': 'Something went wrong, try again'})
