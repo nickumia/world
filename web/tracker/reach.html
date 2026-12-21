@@ -448,20 +448,24 @@
                 out.push({ day: dayOf(t), name: (v.subtitles && v.subtitles[0] && v.subtitles[0].name) || '(no channel listed)' });
             }
         }
+        // Takeout's HTML history is read as text, never parsed as HTML: each
+        // entry is an "outer-cell" whose content cell holds the video link,
+        // the channel link and the time, separated by <br>.
+        const HTML_ENTITY = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+        const htmlText = (s) => s.replace(/<[^>]*>/g, '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) =>
+            e[0] === '#' ? String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : (HTML_ENTITY[e.toLowerCase()] ?? m));
         function ytFromHtml(html, out) {
-            const page = new DOMParser().parseFromString(html, 'text/html');
             let skipped = 0;
-            for (const cell of page.querySelectorAll('.outer-cell')) {
-                const text = cell.textContent.replace(/[\u202f\u00a0]/g, ' ');
-                if (/From Google Ads/i.test(text)) continue;
-                const body = cell.querySelector('.content-cell');
+            for (const cell of html.split(/class="outer-cell/).slice(1)) {
+                if (/From Google Ads/i.test(cell)) continue;
+                const body = /class="content-cell[^"]*"[^>]*>([\s\S]*?)<\/div>/.exec(cell);
                 if (!body) continue;
-                const links = body.querySelectorAll('a');
-                const lines = body.innerText ? body.innerText.split('\n') : [...body.childNodes].map((x) => x.textContent);
-                const when = lines.map((l) => l.replace(/[\u202f\u00a0]/g, ' ').trim()).filter(Boolean).pop() || '';
+                const links = [...body[1].matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)].map((m) => htmlText(m[1]).trim());
+                const lines = body[1].split(/<br\s*\/?>/i).map((l) => htmlText(l).replace(/[\u202f\u00a0]/g, ' ').trim()).filter(Boolean);
+                const when = lines.pop() || '';
                 const t = new Date(when.replace(/\s+[A-Z]{2,5}$/, ''));
                 if (isNaN(t)) { skipped++; continue; }
-                out.push({ day: dayOf(t), name: (links[1] && links[1].textContent.trim()) || '(no channel listed)' });
+                out.push({ day: dayOf(t), name: links[1] || '(no channel listed)' });
             }
             return skipped;
         }
