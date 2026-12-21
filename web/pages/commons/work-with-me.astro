@@ -1,8 +1,11 @@
 ---
-// Work with me: free tech help for nonprofits, small businesses and
-// community groups, as part of Setsuna Commons, with a pointer to paid
-// one-on-one sessions for personal tech. Replaces /spiritualtech-collab
-// (redirected in astro.config.mjs).
+// Work with me: two sides of one coin. Free tech help for nonprofits, small
+// businesses and community groups met on the road trip (part of Setsuna
+// Commons), and an invitation for organizations that see a fit to reach out
+// about community projects, paid or free (kept separate from the Commons).
+// Every project goes through nickumia. Also points to paid one-on-one
+// sessions for personal tech. Replaces /spiritualtech-collab (redirected in
+// astro.config.mjs).
 import Commons from '../../layouts/Commons.astro';
 import { site } from '../../data/site';
 const mail = `mailto:${site.contactEmail}?subject=${encodeURIComponent('Working together')}`;
@@ -16,16 +19,32 @@ const areas = [
 <Commons title="Work with me">
   <h1>Work with me</h1>
   <p class="lead">
-    Technology should serve people, not the other way around. If you run a nonprofit, a small business or a
-    community group, I’ll help you work through a tech problem for free.
+    Technology should serve people, not the other way around. There are two ways we might end up working
+    together. They’re two sides of the same coin, and both come to me directly.
   </p>
+
+  <h2>If we met in person</h2>
   <p>
     Over a year on the <a href="/spiritual-tech">SpiritualTech road trip</a>, across 49 states, I kept seeing
     the same thing: organizations drowning in software, worn down by tech hype, and losing touch with the
-    human side of their work. If I can help you simplify or solve a problem, I will. If not, I’ll point you to
-    someone who can.
+    human side of their work. If we met along the way and you run a nonprofit, a small business or a
+    community group, I’ll help you work through a tech problem for free. If I can help you simplify or solve
+    it, I will. If not, I’ll point you to someone who can.
   </p>
   <p class="quiet">No fees. No obligation. Just honest collaboration.</p>
+
+  <h2>If your organization sees a fit</h2>
+  <p>
+    If your organization sees me as a fit to help with a transformation, reach out directly. I’d love to
+    collaborate on community projects, paid or free.
+  </p>
+
+  <h2>How I decide</h2>
+  <p>
+    Every project goes through me, and I decide each one in a way that looks out for everyone involved: you,
+    the people you serve, and the Commons. The free help is part of the Commons. Paid projects are kept
+    separate from it, and Commons funding never pays for them.
+  </p>
 
   <h2>What we can work on</h2>
   <p>
@@ -58,7 +77,7 @@ const areas = [
 
   <h2>Why I do this</h2>
   <p>
-    This is part of <a href="/commons">Setsuna Commons</a>, so it doesn’t need to earn money. It grows from the
+    The free help is part of <a href="/commons">Setsuna Commons</a>, so it doesn’t need to earn money. It grows from the
     idea at the heart of SpiritualTech: technology should support people’s spirit, connection and quality of
     life, instead of making people serve an algorithm. What I get out of it is simple:
   </p>
