@@ -229,8 +229,13 @@ function build(scenes, short) {
     const fit = short && !s.card
       ? `scale=${W}:${SHORT.STAGE}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:${SHORT.TOP}+(${SHORT.STAGE}-ih)/2:color=#faf7f2`
       : `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=#faf7f2`;
+    // In the short, each still drifts in slowly (4% over the scene), drawn at
+    // twice the size first so the move stays smooth.
+    const frames30 = Math.round(dur * 30);
+    const drift = short ? `,scale=${W * 2}:${H * 2},zoompan=z='1+0.04*on/${frames30}':` +
+      `x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${W}x${H}:fps=30` : '';
     ffmpeg(['-loop', '1', '-framerate', '30', '-i', img, ...audioIn, '-filter_complex',
-      `[0:v]${fit},format=yuv420p,` +
+      `[0:v]${fit}${drift},format=yuv420p,` +
       `fade=t=in:st=0:d=${FADE},fade=t=out:st=${(dur - FADE).toFixed(3)}:d=${FADE}[v];` +
       `[1:a]adelay=${LEAD * 1000}:all=1,apad[a]`,
       '-map', '[v]', '-map', '[a]', '-t', dur.toFixed(3), '-r', '30', '-c:v', 'libx264', '-preset', 'medium', '-crf', '24',
@@ -242,9 +247,10 @@ function build(scenes, short) {
   writeFileSync(join(dir, 'list.txt'), list.join('\n') + '\n');
   ffmpeg(['-f', 'concat', '-safe', '0', '-i', join(dir, 'list.txt'), '-c', 'copy', join(dir, 'joined.mp4')]);
 
-  // The voice at a steady, comfortable loudness (-16 LUFS, usual for the web),
-  // and the music quietly under it, dipping a little more while she speaks.
-  const norm = 'loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000';
+  // The voice at a steady, comfortable loudness (-16 LUFS, usual for the web;
+  // -14 in the short, as Instagram and YouTube play it), and the music quietly
+  // under it, dipping a little more while she speaks.
+  const norm = `loudnorm=I=${short ? -14 : -16}:TP=-1.5:LRA=11,aresample=48000`;
   let audioArgs = ['-af', norm], inputs = ['-i', join(dir, 'joined.mp4')], amap = ['-map', '0:a'];
   if (spec.music && !noMusic) {
     const wav = join(dir, 'music.wav');
