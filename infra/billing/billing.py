@@ -1905,6 +1905,9 @@ def lambda_handler(event, context):
         # Type only: requests hold names and email addresses. A 500 on the
         # webhook makes Stripe retry it later, which is what we want.
         # Stripe's error code (like resource_missing) says which call failed, without anyone's details.
+        # Our own RuntimeErrors (stripe_client, google_keys, remove_tool) say
+        # what's misconfigured and hold no one's details, so they're logged whole.
         code = getattr(e, 'code', None)
-        print(f'Unhandled error: {type(e).__name__}' + (f' ({code})' if isinstance(code, str) else ''))
+        detail = f': {e}' if type(e) is RuntimeError else (f' ({code})' if isinstance(code, str) else '')
+        print(f'Unhandled error: {type(e).__name__}{detail}')
         return reply(500, {'error': 'Something went wrong, try again'})
