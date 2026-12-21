@@ -452,8 +452,10 @@
         // entry is an "outer-cell" whose content cell holds the video link,
         // the channel link and the time, separated by <br>.
         const HTML_ENTITY = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-        const htmlText = (s) => s.replace(/<[^>]*>/g, '').replace(/[<>]/g, '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) =>
-            e[0] === '#' ? String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : (HTML_ENTITY[e.toLowerCase()] ?? m));
+        // The text between tags, joined (a tag's own text never gets in).
+        const htmlText = (s) => Array.from(s.matchAll(/(?:^|>)([^<>]*)/g), (m) => m[1]).join('').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) =>
+            e[0] === '#' ? codePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10), m) : (HTML_ENTITY[e.toLowerCase()] ?? m));
+        const codePoint = (n, m) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m);
         function ytFromHtml(html, out) {
             let skipped = 0;
             for (const cell of html.split(/class="outer-cell/).slice(1)) {
