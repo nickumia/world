@@ -452,7 +452,7 @@
         // entry is an "outer-cell" whose content cell holds the video link,
         // the channel link and the time, separated by <br>.
         const HTML_ENTITY = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-        const htmlText = (s) => s.replace(/<[^>]*>/g, '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) =>
+        const htmlText = (s) => s.replace(/<[^>]*>/g, '').replace(/[<>]/g, '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) =>
             e[0] === '#' ? String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : (HTML_ENTITY[e.toLowerCase()] ?? m));
         function ytFromHtml(html, out) {
             let skipped = 0;
