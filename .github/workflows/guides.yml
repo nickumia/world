@@ -61,10 +61,11 @@ jobs:
 
       - name: deploy role
         if: inputs.upload
-        uses: ./.github/actions/deploy-role
+        uses: aws-actions/configure-aws-credentials@v6
         with:
-          account-id: ${{ secrets.AWS_ACCOUNT_ID }}
-          session-name: guide-screenshots-${{ github.run_id }}
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/setsuna-site-deploy
+          role-session-name: guide-screenshots-${{ github.run_id }}
+          aws-region: us-east-1
 
       - name: upload
         if: inputs.upload
@@ -142,10 +143,11 @@ jobs:
 
       - name: deploy role
         if: inputs.upload
-        uses: ./.github/actions/deploy-role
+        uses: aws-actions/configure-aws-credentials@v6
         with:
-          account-id: ${{ secrets.AWS_ACCOUNT_ID }}
-          session-name: guide-videos-${{ matrix.tool }}-${{ github.run_id }}
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/setsuna-site-deploy
+          role-session-name: guide-videos-${{ matrix.tool }}-${{ github.run_id }}
+          aws-region: us-east-1
 
       - name: upload
         if: inputs.upload

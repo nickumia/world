@@ -14,24 +14,11 @@ name: CI
 # or the pull request has the "videos" label (adding it starts a new run).
 # On main, a tool change rebuilds them too.
 #
-# A manual run (Actions -> CI -> Run workflow) runs every check, and on main
-# whichever of site, guides and Terraform you tick.
+# A manual run (Actions -> CI -> Run workflow) runs the checks and the site
+# (deployed, on main).
 
 on:
   workflow_dispatch:
-    inputs:
-      site:
-        description: Build and deploy the site
-        type: boolean
-        default: true
-      guides:
-        description: Rebuild and upload the guide screenshots and videos
-        type: boolean
-        default: false
-      infra:
-        description: Apply every Terraform stack (each waits for approval)
-        type: boolean
-        default: false
   pull_request:
     types: [opened, synchronize, reopened, labeled]
   push:
@@ -74,9 +61,6 @@ jobs:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-          INPUT_SITE: ${{ inputs.site }}
-          INPUT_GUIDES: ${{ inputs.guides }}
-          INPUT_INFRA: ${{ inputs.infra }}
         run: python3 .github/scripts/changes.py
 
   checks:

@@ -43,10 +43,11 @@ jobs:
 
       - name: deploy role
         if: inputs.deploy
-        uses: ./.github/actions/deploy-role
+        uses: aws-actions/configure-aws-credentials@v6
         with:
-          account-id: ${{ secrets.AWS_ACCOUNT_ID }}
-          session-name: site-deploy-${{ github.run_id }}
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/setsuna-site-deploy
+          role-session-name: site-deploy-${{ github.run_id }}
+          aws-region: us-east-1
 
       - name: upload
         if: inputs.deploy
