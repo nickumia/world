@@ -21,6 +21,7 @@ const doors = [
       <h1>{site.tagline}</h1>
       <p class="front-mission">{site.mission}</p>
       <p class="front-story"><a href="/story">Read the story <span aria-hidden="true">→</span></a></p>
+      <p class="front-tools">Looking for tools? <a href="/tools">See the tools <span aria-hidden="true">→</span></a></p>
     </section>
 
     <section class="front-doors" aria-label="Where to start">
@@ -54,7 +55,8 @@ const doors = [
   .front-hero h1 { color: var(--primary); font-weight: 700; line-height: 1.15; margin-bottom: 20px; }
   .front-mission { font-size: 1.2rem; line-height: 1.6; color: var(--text); margin: 0; text-align: center; }
   .front-story { margin: 18px 0 0; text-align: center; }
-  .front-story a { color: var(--primary); font-weight: 700; text-decoration: none; }
+  .front-tools { margin: 10px 0 0; text-align: center; color: var(--text); }
+  .front-story a, .front-tools a { color: var(--primary); font-weight: 700; text-decoration: none; }
 
   .front-doors {
     display: grid; gap: 48px 56px; grid-template-columns: 1fr;
