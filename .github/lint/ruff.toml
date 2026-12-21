@@ -1,4 +1,4 @@
-# Ruff for the tools' Python (.github/workflows/lint.yml): the lambdas under
+# Ruff for the tools' Python (.github/workflows/checks.yml): the lambdas under
 # infra/, scripts/ and .github/scripts. Bug-catching rules only, no style:
 #   F   pyflakes: undefined names, unused imports, broken f-strings
 #   E9  syntax errors

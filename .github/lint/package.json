@@ -1,7 +1,7 @@
 {
   "name": "setsuna-lint",
   "private": true,
-  "description": "Lint and type-check tools for CI only (.github/workflows/lint.yml). Kept apart from the site's package.json so the site build doesn't install them.",
+  "description": "Lint and type-check tools for CI only (.github/workflows/checks.yml). Kept apart from the site's package.json so the site build doesn't install them.",
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "22.20.8",

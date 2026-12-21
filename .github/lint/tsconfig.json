@@ -1,4 +1,4 @@
-// Type check for the tools' build code (.github/workflows/lint.yml):
+// Type check for the tools' build code (.github/workflows/checks.yml):
 // web/tracker/*.ts and the web/pages/*.html.ts routes, plus what they import.
 // The tools' own pages are plain HTML and are linted by ESLint instead.
 // Run it locally from the repo root:

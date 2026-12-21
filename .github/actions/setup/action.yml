@@ -1,0 +1,74 @@
+name: Setup
+description: >
+  Node 22 with the site's packages (npm ci, cached), and, when asked, Python,
+  extra apt packages and the phone-like font for pictures. Used by the site
+  and guide jobs (.github/workflows/site.yml, guides.yml).
+
+inputs:
+  python-version:
+    description: Python to install; empty for none.
+    default: ''
+  pip-cache:
+    description: A requirements file to key pip's cache on; empty for no cache.
+    default: ''
+  apt:
+    description: Extra apt packages, space-separated.
+    default: ''
+  fonts:
+    description: "'true' to make pictures use Inter, like a phone or laptop."
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: setup node
+      uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: npm
+
+    - name: setup python
+      if: inputs.python-version != '' && inputs.pip-cache == ''
+      uses: actions/setup-python@v7
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    # pip's cache brings back big packages (torch, kokoro) in seconds.
+    - name: setup python (pip cache)
+      if: inputs.python-version != '' && inputs.pip-cache != ''
+      uses: actions/setup-python@v7
+      with:
+        python-version: ${{ inputs.python-version }}
+        cache: pip
+        cache-dependency-path: ${{ inputs.pip-cache }}
+
+    - name: npm ci
+      shell: bash
+      run: npm ci
+
+    # Inter stands in for the system font (San Francisco, Roboto, Segoe),
+    # where the runner's default would be DejaVu Sans, which is much wider.
+    - name: apt packages and fonts
+      if: inputs.apt != '' || inputs.fonts == 'true'
+      shell: bash
+      env:
+        APT: ${{ inputs.apt }}
+        FONTS: ${{ inputs.fonts }}
+      run: |
+        packages="$APT"
+        if [ "$FONTS" = true ]; then packages="$packages fonts-inter"; fi
+        sudo apt-get update -qq
+        # shellcheck disable=SC2086  # a list of package names
+        sudo apt-get install -y -qq $packages
+        if [ "$FONTS" = true ]; then
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'XML'
+        <?xml version="1.0"?>
+        <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+        <fontconfig>
+          <alias><family>sans-serif</family><prefer><family>Inter</family></prefer></alias>
+          <alias><family>system-ui</family><prefer><family>Inter</family></prefer></alias>
+        </fontconfig>
+        XML
+          fc-match sans-serif
+        fi

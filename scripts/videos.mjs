@@ -31,7 +31,7 @@
 // the same voice and music, upright stills (screenshots.mjs --portrait) and
 // the captions drawn on, since many people watch those muted.
 // Needs ffmpeg, espeak-ng and `pip install kokoro soundfile` (GitHub does
-// this: .github/workflows/videos.yml). VIDEO_FAKE_VOICE=1 uses silence in
+// this: .github/workflows/guides.yml). VIDEO_FAKE_VOICE=1 uses silence in
 // place of the voice, to try the rest without the model.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';

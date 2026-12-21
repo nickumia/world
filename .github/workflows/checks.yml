@@ -1,39 +1,37 @@
-name: Lint (tools)
+name: Checks
 
-# Fast, deterministic checks on the tools' code, on every pull request that
-# touches it. They add to CodeQL (on in the repo's settings, default setup),
-# which looks for security issues; these look for plain bugs.
+# Fast, deterministic checks, called by ci.yml (which decides what runs).
+# They add to CodeQL (on in the repo's settings, default setup), which looks
+# for security issues; these look for plain bugs.
 #   python      ruff: undefined names, unused imports, likely bugs
-#                (rules in .github/lint/ruff.toml)
+#               (rules in .github/lint/ruff.toml)
 #   javascript  ESLint on the tools' pages (web/tracker/*.html) and the
 #               TypeScript that builds them, then a TypeScript type check
 #               (.github/lint/eslint.config.mjs, tsconfig.json)
-# Findings show as notes on the pull request's changed lines. Errors fail the
-# check; warnings (leftover variables) don't.
-# Nothing here needs secrets or AWS, so it also runs on pull requests from
-# forks.
+#   tests       each infra stack's test_*.py (e.g. lifegrowth's access
+#               rules). On main, Terraform applies wait for these.
+# Findings show as notes on the pull request's changed lines.
+# Nothing here needs secrets or AWS.
 
 on:
-  workflow_dispatch:
-  pull_request:
-    paths:
-      - 'web/**'
-      - 'infra/**/*.py'
-      - 'scripts/**/*.py'
-      - '.github/scripts/**'
-      - '.github/lint/**'
-      - '.github/workflows/lint.yml'
+  workflow_call:
+    inputs:
+      lint:
+        description: Run ruff, ESLint and tsc.
+        type: boolean
+        default: true
+      test-stacks:
+        description: JSON list of infra stacks whose unit tests run.
+        type: string
+        default: '[]'
 
 permissions:
   contents: read
 
-concurrency:
-  group: lint-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   python:
     name: Python (ruff)
+    if: inputs.lint
     runs-on: ubuntu-latest
     steps:
       - name: checkout
@@ -53,6 +51,7 @@ jobs:
 
   javascript:
     name: JavaScript and TypeScript (ESLint, tsc)
+    if: inputs.lint
     runs-on: ubuntu-latest
     steps:
       - name: checkout
@@ -78,3 +77,31 @@ jobs:
       - name: type check
         if: always() && steps.install.outcome == 'success'
         run: .github/lint/node_modules/.bin/tsc -p .github/lint/tsconfig.json
+
+  tests:
+    name: ${{ matrix.stack }} tests
+    if: inputs.test-stacks != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: ${{ fromJSON(inputs.test-stacks) }}
+    defaults:
+      run:
+        working-directory: infra/${{ matrix.stack }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: setup python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'   # same as the lambdas' runtime
+
+      - name: unit tests
+        run: |
+          pip install --quiet boto3
+          if [ -f requirements.txt ]; then pip install --quiet -r requirements.txt; fi
+          python -m unittest discover -p 'test_*.py' -v
