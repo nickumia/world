@@ -252,7 +252,7 @@ function build(scenes, short) {
   // The voice at a steady, comfortable loudness (-16 LUFS, usual for the web;
   // -14 in the short, as Instagram and YouTube play it), and the music quietly
   // under it, dipping a little more while she speaks.
-  const norm = `loudnorm=I=${short ? -14 : -16}:TP=-1.5:LRA=11,aresample=48000`;
+  const norm = `asetpts=PTS-STARTPTS,loudnorm=I=${short ? -14 : -16}:TP=-1.5:LRA=11,aresample=48000`;
   let audioArgs = ['-af', norm], inputs = ['-i', join(dir, 'joined.mp4')], amap = ['-map', '0:a'];
   if (spec.music && !noMusic) {
     const wav = join(dir, 'music.wav');
@@ -263,15 +263,19 @@ function build(scenes, short) {
       '[voice][md]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89[a]'];
     amap = ['-map', '[a]'];
   }
-  // The short has its captions drawn on.
-  let video = ['-c:v', 'copy'];
-  if (short) {
-    const ass = join(dir, 'captions.ass');
-    writeFileSync(ass, assCaptions(cues));
-    video = ['-vf', `subtitles=${ass}`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-pix_fmt', 'yuv420p'];
-  }
+  // One clean encode of the whole video, never a stitched copy: the joined
+  // clips carry shifted start times and a gap at the start, which Chrome
+  // shrugs off but iPhones may not; timestamps restart at zero here. Main profile, a keyframe every two
+  // seconds and stereo sound, the safest mix for iPhones and social apps.
+  // The short also has its captions drawn on.
+  const ass = join(dir, 'captions.ass');
+  if (short) writeFileSync(ass, assCaptions(cues));
+  const video = ['-vf', `setpts=PTS-STARTPTS${short ? `,subtitles=${ass}` : ''}`, '-c:v', 'libx264', '-preset', 'medium',
+    '-crf', short ? '22' : '24', '-profile:v', 'main', '-level:v', '4.0', '-pix_fmt', 'yuv420p', '-g', '60',
+    '-tag:v', 'avc1'];
   ffmpeg([...inputs, ...audioArgs, '-map', '0:v', ...amap, ...video,
-    '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-ac', '1', '-movflags', '+faststart', join(OUT, `${name}.mp4`)]);
+    '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-ac', '2',
+    '-movflags', '+faststart', join(OUT, `${name}.mp4`)]);
   if (!short) writeFileSync(join(OUT, `${tool}.vtt`), 'WEBVTT\n\n' + cues.map(([a, b, c], n) => `${n + 1}\n${ts(a)} --> ${ts(b)}\n${c}\n`).join('\n'));
   console.log(`${name}.mp4: ${t.toFixed(1)}s, voice ${voice}${spec.music && !noMusic ? `, music ${spec.music}` : ''}`);
   if (short && t > 59) console.warn(`  ${name}.mp4 runs ${t.toFixed(1)}s; Shorts and Reels are best under 60s. Take a scene out of the short.`);
