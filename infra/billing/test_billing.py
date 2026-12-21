@@ -608,6 +608,17 @@ class BillingTest(unittest.TestCase):
         res = b.lambda_handler(http('GET', '/plan', params={'r': rid, 'k': b.sign('offer', rid)}), None)
         self.assertEqual(res['statusCode'], 404)
 
+    def test_welcome_email_links_each_tool_that_opened(self):
+        self.paid()
+        text = self.mail.sent[-1][2]
+        self.assertIn('open now:\nhttps://setsunaya.com/checklist\n', text)
+        self.assertNotIn('https://setsunaya.com/nutrition', text)
+
+    def test_welcome_email_names_each_link_when_several_open(self):
+        self.paid(picks=('checklist', 'nutrition'), tools=('checklist', 'nutrition'))
+        self.assertIn('Checklist: https://setsunaya.com/checklist\nNutrition: https://setsunaya.com/nutrition\n',
+                      self.mail.sent[-1][2])
+
     def test_drop_keeps_the_tool_until_renewal_then_bills_less(self):
         rid, sub, _ = self.paid(picks=('checklist', 'nutrition'), tools=('checklist', 'nutrition'))
         status, view = self.manage(rid)

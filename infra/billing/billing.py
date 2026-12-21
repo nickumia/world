@@ -465,6 +465,11 @@ def manage_link(rid):
     return f'{SITE_URL}/manage?r={rid}&k={sign("manage", rid)}'
 
 
+def tool_link(tool):
+    """The tool's own page: its id is its path on the site (web/data/tools.ts)."""
+    return f'{SITE_URL}/{tool}'
+
+
 def tool_name(tool):
     return TOOLS.get(tool, {}).get('name', tool)
 
@@ -528,8 +533,8 @@ def email_approved(req):
                 f"Hi {first_name(req)},\n\n"
                 f"You're invited to {tool_list(req['tools'])}.{each} Pick what you'd like, monthly or yearly, "
                 f"and pay here:\n{join_link(req['id'])}\n\n"
-                f"The link works until {deadline(req)}. Once you've paid, sign in at {SITE_URL} with the Google "
-                f"account for {req['email']}.\n\n"
+                f"The link works until {deadline(req)}. Once you've paid, I'll email you a link to each "
+                f"tool. Sign in there with the Google account for {req['email']}.\n\n"
                 "Setsuna\n")
 
 
@@ -552,10 +557,11 @@ def email_declined(req):
 
 def email_welcome(req, tools):
     names = tool_list(tools)
+    links = '\n'.join(tool_link(t) if len(tools) == 1 else f'{tool_name(t)}: {tool_link(t)}' for t in tools)
     mail(req['email'], f"{names} {'is' if len(tools) == 1 else 'are'} open",
          f"Hi {first_name(req)},\n\n"
-         f"Thanks for subscribing. {names} {'is' if len(tools) == 1 else 'are'} open now: sign in at {SITE_URL} "
-         f"with the Google account for {req['email']}.\n\n"
+         f"Thanks for subscribing. {names} {'is' if len(tools) == 1 else 'are'} open now:\n{links}\n\n"
+         f"Sign in there with the Google account for {req['email']}.\n\n"
          f"To drop a tool or swap one for another, use this link:\n{manage_link(req['id'])}\n\n"
          f"To see your receipts, change your card or cancel, use this link:\n{portal_link(req['id'])}\n\n"
          "Setsuna\n")

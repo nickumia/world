@@ -30,6 +30,8 @@ const endpoint = (process.env.EMAIL_QUERY_ENDPOINT || 'http://localhost:5000').r
     </form>
 
     <p id="talk-msg" class="talk-msg" role="status" aria-live="polite"></p>
+
+    <p class="talk-tools">Looking for tools? <a href="/tools">See the Setsuna tools →</a></p>
   </main>
 </Base>
 
@@ -103,6 +105,8 @@ const endpoint = (process.env.EMAIL_QUERY_ENDPOINT || 'http://localhost:5000').r
   .talk button:hover { background: #b8986a; }
   .talk button:disabled { opacity: .6; cursor: wait; }
   .talk-fine { margin-top: 1rem; font-size: .85rem; color: var(--text-secondary); }
+  .talk-tools { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--divider); }
+  .talk-tools a { font-weight: 600; }
   .talk-msg { margin-top: 1rem; font-weight: 600; }
   .talk-msg[data-kind="ok"] { color: #2f7a3e; }
   .talk-msg[data-kind="error"] { color: #a33a2a; }
