@@ -91,6 +91,14 @@ jobs:
             if [ -n "$value" ]; then echo "::add-mask::$value"; fi
           done <<< "$LOG_MASKS"
 
+      # The same Python (and so the same pip) as the lambdas' runtime builds
+      # the layer, so an unchanged layer zips the same and isn't replaced.
+      - name: setup python
+        if: hashFiles(format('infra/{0}/build_layer.sh', matrix.stack)) != ''
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+
       # A stack whose lambda needs packages builds its layer before the plan
       # zips it (e.g. lifegrowth: PyJWT + cryptography, #189).
       - name: build lambda layer
