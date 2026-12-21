@@ -1,7 +1,8 @@
 ---
 // Setsuna Commons: who runs it, how it's funded and kept separate, licenses
-// and contact. The Commons has no fiscal sponsor yet, so the Funding section
-// must not say gifts are tax-deductible. Name the sponsor here once there is one.
+// and contact. The Commons runs on grants and public funding and doesn't ask
+// individuals for gifts; that waits until a fiscal sponsor is in place. Name
+// the sponsor here once there is one.
 import Commons from '../../layouts/Commons.astro';
 import { site, commons } from '../../data/site';
 ---
@@ -20,19 +21,30 @@ import { site, commons } from '../../data/site';
 
   <h2>Funding</h2>
   <p>
-    The Commons is funded by research grants awarded to nickumia, and by gifts from people who
-    want to support the work. It isn’t a nonprofit, so gifts aren’t tax-deductible yet. The Commons
-    is working toward a nonprofit fiscal sponsor so that they can be.
-    {!commons.giveLink && ' A way to give will be added to this page soon.'}
+    The Commons is funded through research grants and public funding awarded to nickumia for its
+    research. It isn’t crowdfunded, and it isn’t asking individuals for gifts. The Commons is working
+    toward a nonprofit fiscal sponsor, so that it can receive grants from foundations and public funders.
   </p>
-  {commons.giveLink && (
-    <p>{commons.giveText} <a href={commons.giveLink}>Give to the Commons →</a></p>
-  )}
 
   <h2>Kept separate</h2>
   <p>
-    Money raised for the Commons goes only to its research and public work. Any paid work under
-    the Setsuna name is kept separate from the Commons.
+    Grants and public funding for the Commons go only to its research and public work. Any paid
+    work under the Setsuna name is kept separate from the Commons.
+  </p>
+
+  <h2>Working together</h2>
+  <p>
+    There are two sides to working with nickumia. People nickumia met in person on the road trip can
+    get free help with a tech problem for their nonprofit, small business or community group, as part
+    of the Commons. And organizations that see nickumia as a fit to help with a transformation are
+    invited to reach out directly{site.contactEmail && (
+      <> at <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a></>
+    )}, for community projects, paid or free.
+  </p>
+  <p>
+    Every project goes through nickumia, who decides each one in a way that looks out for everyone
+    involved. Paid projects are kept separate from the Commons, as above.{' '}
+    <a href="/spiritualtech-collab">Work with me →</a>
   </p>
 
   <h2>Open licenses</h2>
