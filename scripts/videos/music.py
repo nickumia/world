@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Original retro game-style background music for the guide videos.
 
-Every note is made here, in code: square and pulse waves, a triangle bass,
-noise drums and a little echo, like a game console's sound chip. Nothing is
+Every note is made here, in code: simple waves (sine, triangle, square) with
+their own envelopes, a triangle bass, noise drums and a little echo, like a
+game console's sound chip. Nothing is
 sampled, and no tune is borrowed; each theme's melody comes from its own
 chords, rhythm and seed below.
 
@@ -14,9 +15,9 @@ then mixes it quietly under the voice. The file comes out at a set level;
 videos.mjs sets how far below the voice it sits.
 
 Themes, one per tool, matched to its story:
-  tidy   Checklist: bright and steady, peace of mind, a small "I did this thing"
-  share  Handout: warm and easygoing, friendly with strangers
-  tide   Energy: slow and rising and falling, like the cycles on its graph
+  tidy   Checklist: clean, glassy chimes; peace of mind, a small "I did this thing"
+  share  Handout: palace plucks, crisp hits that fade cleanly, friendly with strangers
+  tide   Energy: calm and soothing, to settle into your own natural rhythm
 """
 import sys
 import wave
@@ -35,26 +36,32 @@ THEMES = {
         'bpm': 104, 'key': 60, 'scale': MAJOR,
         # Chords as scale degrees (0 = I): I, V, vi, IV, then I, iii, IV, V.
         'chords': [0, 4, 5, 3, 0, 2, 3, 4],
-        'lead': 0.25, 'arp': 0.125, 'arp_shape': 'up', 'swing': 0.0,
+        # Clean, glassy chimes: a clear ring that fades, nothing squeaky.
+        'lead': 'chime', 'arp': 'chime-soft', 'arp_step': 0.5, 'arp_shape': 'up', 'swing': 0.0,
         # Melody rhythm per bar, in eighth notes (each bar adds up to 8).
         'rhythm': [[2, 1, 1, 2, 2], [1, 1, 2, 3, 1], [2, 2, 1, 1, 2], [3, 1, 4]],
-        'drums': 'steady', 'bass': 'root-fifth', 'seed': 11, 'echo': 0.25,
+        'drums': 'steady', 'bass': 'root-fifth', 'seed': 11, 'echo': 0.15, 'bright': 5000,
+        'levels': [0.55, 0.24, 0.30, 0.24],
     },
     'share': {
         'bpm': 94, 'key': 65, 'scale': MAJOR,
         # I, vi, IV, V, then I, ii, IV, V.
         'chords': [0, 5, 3, 4, 0, 1, 3, 4],
-        'lead': 0.5, 'arp': 0.25, 'arp_shape': 'updown', 'swing': 0.16,
+        # Palace plucks: a crisp hit, then a clean fade before the next one.
+        'lead': 'pluck', 'arp': 'pluck-soft', 'arp_step': 0.5, 'arp_shape': 'updown', 'swing': 0.16,
         'rhythm': [[3, 1, 2, 2], [1, 1, 1, 1, 4], [2, 1, 1, 3, 1], [2, 2, 4]],
-        'drums': 'bounce', 'bass': 'walk', 'seed': 23, 'echo': 0.3,
+        'drums': 'bounce', 'bass': 'walk', 'seed': 23, 'echo': 0.1, 'bright': 2600,
+        'levels': [0.55, 0.24, 0.28, 0.22],
     },
     'tide': {
         'bpm': 76, 'key': 62, 'scale': DORIAN,
         # i, VII, VI, VII, then i, IV, VI, VII: a slow rise and fall.
         'chords': [0, 6, 5, 6, 0, 3, 5, 6],
-        'lead': 0.5, 'arp': 0.25, 'arp_shape': 'wave', 'swing': 0.0,
+        # Calm and soothing: a soft flute-like tone, slow glassy steps, a warm pad.
+        'lead': 'flute', 'arp': 'glass', 'arp_step': 1, 'arp_shape': 'up', 'swing': 0.0,
         'rhythm': [[4, 4], [3, 1, 4], [2, 2, 4], [8]],
-        'drums': 'breath', 'bass': 'long', 'seed': 37, 'echo': 0.4,
+        'drums': 'breath', 'bass': 'long', 'seed': 37, 'echo': 0.15, 'bright': 2200,
+        'levels': [0.30, 0.18, 0.30, 0.24],
     },
 }
 
@@ -101,6 +108,31 @@ def echo(x, delay_s, feedback, mix):
             break
         y[shift:] += x[:-shift] * (feedback ** k) * mix
     return y
+
+
+def sine(f, t):
+    return np.sin(2 * np.pi * f * t)
+
+
+def tone(kind, f, n):
+    """One note of a voice, with its own shape: how it starts and how it fades."""
+    t = np.arange(n) / RATE
+    if kind == 'chime':        # bright and clean: a ring that fades away
+        sig = sine(f, t) + 0.25 * sine(2 * f, t) + 0.06 * sine(4 * f, t)
+        return sig * env(n, attack=0.003, decay=0.45, sustain=0.0, release=0.03)
+    if kind == 'chime-soft':
+        return (sine(f, t) + 0.15 * sine(2 * f, t)) * env(n, attack=0.002, decay=0.09, sustain=0.0, release=0.01)
+    if kind == 'pluck':        # a crisp hit, then a clean fade
+        sig = 0.55 * pulse(f, t, 0.5) + 0.45 * triangle(f, t)
+        return sig * env(n, attack=0.002, decay=0.3, sustain=0.0, release=0.03)
+    if kind == 'pluck-soft':
+        return triangle(f, t) * env(n, attack=0.002, decay=0.08, sustain=0.0, release=0.01)
+    if kind == 'flute':        # soft in, steady, soft out; no wobble
+        sig = sine(f, t) + 0.12 * triangle(f, t)
+        return sig * env(n, attack=0.09, decay=0.8, sustain=0.75, release=0.3)
+    if kind == 'glass':
+        return sine(f, t) * env(n, attack=0.01, decay=0.5, sustain=0.0, release=0.05)
+    raise ValueError(kind)
 
 
 def chord_notes(theme, degree):
@@ -163,15 +195,12 @@ def render(name, seconds):
         if start < loop_n:
             buf[start:end] += sig[:end - start]
 
-    # Lead melody: a pulse wave with a little vibrato.
+    # Lead melody.
     for bar, pos, length, note in melody(theme, rng):
-        n = int(length * eighth * RATE * 0.92)
-        t = np.arange(n) / RATE
-        vib = 1 + 0.004 * np.sin(2 * np.pi * 5.5 * t) * np.clip(t / 0.25, 0, 1)
-        sig = pulse(midi_hz(note) * vib, t, theme['lead']) * env(n, decay=0.25, sustain=0.55, release=0.06)
-        add(lead, at(bar, pos), sig)
+        n = int(length * eighth * RATE * 0.95)
+        add(lead, at(bar, pos), tone(theme['lead'], midi_hz(note), n))
 
-    # Arpeggio: sixteenth notes over the chord, quiet and short.
+    # Arpeggio over the chord, quiet and short.
     for bar, deg in enumerate(theme['chords']):
         tones = chord_notes(theme, deg)
         tones = tones + [tones[0] + 12]
@@ -182,12 +211,11 @@ def render(name, seconds):
             seq = tones + tones[-2:0:-1]
         else:   # 'wave': up for a bar, down the next, like a tide
             seq = tones if bar % 2 == 0 else tones[::-1]
-        for k in range(16):
+        step = theme['arp_step']
+        for k in range(int(8 / step)):
             note = seq[k % len(seq)]
-            n = int(eighth / 2 * RATE)
-            t = np.arange(n) / RATE
-            sig = pulse(midi_hz(note), t, theme['arp']) * env(n, decay=0.05, sustain=0.2, release=0.02)
-            add(arp, at(bar, k / 2), sig)
+            n = int(eighth * step * RATE)
+            add(arp, at(bar, k * step), tone(theme['arp'], midi_hz(note), n))
 
     # Bass: a triangle wave, two octaves down.
     for bar, deg in enumerate(theme['chords']):
@@ -230,7 +258,7 @@ def render(name, seconds):
             for b in (2, 6):
                 add(drums, at(bar, b), noise(0.14, 30, 'snare') * 0.35)
             for b in range(8):
-                add(drums, at(bar, b), noise(0.04, 120, 'hat') * (0.22 if b % 2 else 0.12))
+                add(drums, at(bar, b), noise(0.04, 120, 'hat') * (0.13 if b % 2 else 0.07))
         elif style == 'bounce':
             for b in (0, 3, 4):
                 add(drums, at(bar, b), kick() * 0.8)
@@ -242,19 +270,20 @@ def render(name, seconds):
             for b in range(0, 8, 2):
                 add(drums, at(bar, b), noise(0.09, 40, 'hat') * (0.06 + 0.03 * (b // 2)))
 
-    lead = echo(lowpass(lead, 3200), eighth * 1.5, 0.45, theme['echo'])
-    arp = echo(lowpass(arp, 2600), eighth * 3, 0.35, theme['echo'])
+    lead = echo(lowpass(lead, theme['bright']), eighth * 1.5, 0.3, theme['echo'])
+    arp = echo(lowpass(arp, theme['bright']), eighth * 3, 0.25, theme['echo'])
     bass = lowpass(bass, 900)
-    mix = 0.32 * lead + 0.16 * arp + 0.30 * bass + 0.24 * drums
+    g = theme['levels']   # lead, arpeggio, bass, drums
+    mix = g[0] * lead + g[1] * arp + g[2] * bass + g[3] * drums
     if name == 'tide':
-        # A soft triangle pad under it all, holding each chord.
+        # A warm, soft pad under it all, holding each chord.
         pad = np.zeros(loop_n)
         for bar, deg in enumerate(theme['chords']):
             n = int(bar_len * RATE)
             t = np.arange(n) / RATE
-            sig = sum(triangle(midi_hz(x - 12), t) for x in chord_notes(theme, deg)) / 3
-            add(pad, at(bar, 0), sig * env(n, attack=0.6, decay=1.0, sustain=0.8, release=0.5))
-        mix += 0.22 * lowpass(pad, 1200)
+            sig = sum(sine(midi_hz(x - 12), t) for x in chord_notes(theme, deg)) / 3
+            add(pad, at(bar, 0), sig * env(n, attack=0.8, decay=1.5, sustain=0.85, release=0.7))
+        mix += 0.26 * lowpass(pad, 1200)
 
     # Loop to the length asked, fade in and out.
     total = int(seconds * RATE)
