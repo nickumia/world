@@ -68,6 +68,13 @@ class FakeStore:
         r[field] = value
         return True
 
+    def replace_customer(self, rid, old, new):
+        r = self.reqs.get(rid)
+        if not r or r.get('customer') != old:
+            return False
+        r['customer'] = new
+        return True
+
     def set_checkout(self, rid, key, session_id, gen, sel=''):
         self.reqs[rid]['checkout'][key] = {'id': session_id, 'gen': gen, 'sel': sel}
 
@@ -149,7 +156,8 @@ class FakeStripe:
         v1 = mock.Mock()
         v1.customers.create = self._creator('cus', lambda p: dict(p))
         v1.checkout.sessions.create = self._creator('cs', self._session)
-        v1.checkout.sessions.retrieve = lambda i: Obj(self.objects[i])
+        v1.customers.retrieve = self._get
+        v1.checkout.sessions.retrieve = self._get
         v1.checkout.sessions.expire = self._expire
         v1.subscriptions.retrieve = lambda i: Obj(self.objects[i])
         v1.subscriptions.cancel = self._cancel
@@ -182,6 +190,12 @@ class FakeStripe:
                 self.by_key[key] = obj['id']
             return Obj(obj)
         return create
+
+    def _get(self, i):
+        if i not in self.objects:   # Stripe's "No such ..." (another mode, or deleted)
+            import stripe
+            raise stripe.InvalidRequestError(f'No such object: {i}', 'id', code='resource_missing', http_status=404)
+        return Obj(self.objects[i])
 
     def _session(self, p):
         return dict(p, status='open', url=f'https://checkout.stripe.com/c/{self.n}', subscription=None)
@@ -941,6 +955,24 @@ class BillingTest(unittest.TestCase):
         self.assertEqual(self.offer(rid)[1]['current']['month']['tools'][0]['id'], 'checklist')
         # On the other billing period there's nothing to join: straight to Stripe.
         self.assertTrue(self.use(code['id'], plan='year')[1]['url'].startswith('https://checkout.stripe.com/'))
+
+    def test_a_customer_or_page_left_from_test_mode_is_replaced(self):
+        """Requests made in the sandbox keep test-mode IDs that live Stripe refuses."""
+        self.ask(email='pat@example.com')
+        old = self.only_request()
+        self.db.reqs[old].update(customer='cus_fromtestmode', status='expired',
+                                 checkout={'current': {'id': 'cs_fromtestmode', 'gen': 1, 'sel': 'x'}})
+        code = self.make(tool='nutrition')
+        status, body = self.use(code['id'])
+        self.assertEqual(status, 200, body)
+        new = next(r for r in self.db.reqs.values() if r['id'] != old)
+        self.assertNotEqual(new['customer'], 'cus_fromtestmode')
+        self.assertIn(new['customer'], self.sc.objects)
+        # A request that already stored the old customer gets a new one too.
+        self.db.reqs[old].update(status='approved', expires_at=NOW + DAY)
+        self.assertEqual(self.checkout(old, ('checklist',))[0], 200)
+        self.assertIn(self.db.reqs[old]['customer'], self.sc.objects)
+        self.assertEqual(self.db.reqs[old]['checkout']['current']['gen'], 2)
 
     # ------------------------------------------------------------ keys and sign-in
 

@@ -89,6 +89,16 @@ class Store:
             self._save(reqs)
             return True
 
+    def replace_customer(self, rid, old, new):
+        with self.lock:
+            reqs = self._load()
+            r = reqs.get(rid)
+            if not r or r.get('customer') != old:
+                return False
+            r['customer'] = new
+            self._save(reqs)
+            return True
+
     def set_checkout(self, rid, key, session_id, gen, sel=''):
         with self.lock:
             reqs = self._load()
