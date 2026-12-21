@@ -11,7 +11,7 @@
 // servers, never the real site), so links and QR codes read as they will for
 // people; anything else outside but the site's Google Fonts is refused,
 // analytics included. GitHub runs this on pull requests that touch the tools or the guides
-// (.github/workflows/screenshots.yml).
+// (.github/workflows/guides.yml).
 //
 //   npm run screenshots                  every scene
 //   npm run screenshots -- checklist     one tool's scenes

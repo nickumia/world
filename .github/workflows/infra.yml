@@ -1,17 +1,18 @@
 name: Infra (Terraform)
 
-# Every folder under infra/ with a versions.tf is a stack with its own state
-# in the S3 bucket below (see infra/README.md). infra/bootstrap is skipped:
-# it holds CI's own roles and is applied by hand.
-#   pull request  -> plan (read-only role, no lock) for each changed stack
-#   push to main  -> apply each changed stack, once approved
-#   manual run    -> apply every stack (on main), once approved
+# Terraform for every folder under infra/ with a versions.tf (each a stack
+# with its own state in the S3 bucket below; see infra/README.md), called by
+# ci.yml, which picks the stacks (.github/scripts/changes.py: a stack's own
+# files, or this file or the plan comment script for all of them).
+# infra/bootstrap is never run here: it holds CI's own roles and is applied
+# by hand.
+#   pull request  -> plan (read-only role, no lock), posted as a comment
+#   main          -> apply, once approved, after the stacks' unit tests
+#                    pass (ci.yml runs those in checks.yml)
 # Applies run in the "production" environment, which waits for a reviewer
 # to approve the run (Actions -> the run -> Review deployments). Only jobs in
 # that environment can assume the apply role (infra/bootstrap), so a push to
 # main alone can't change AWS.
-# A change to this file (or the plan comment script) counts as a change to
-# every stack. Pull requests also get each stack's plan as a comment.
 # AWS access is a one-hour OIDC role session (#179); no keys are stored.
 # Needs secrets: AWS_ACCOUNT_ID, and TFVARS_<STACK> for stacks with variables.
 # The billing stack also needs STRIPE_API_KEY: a read-only key as a repository
@@ -19,18 +20,15 @@ name: Infra (Terraform)
 # same name (applies); the environment's value wins there.
 
 on:
-  workflow_dispatch:
-  pull_request:
-    paths:
-      - 'infra/**'
-      - '.github/workflows/infra.yml'
-      - '.github/scripts/plan_comment.py'
-  push:
-    branches:
-      - main
-    paths:
-      - 'infra/**'
-      - '.github/workflows/infra.yml'
+  workflow_call:
+    inputs:
+      stacks:
+        description: JSON list of stacks.
+        type: string
+      apply:
+        description: Apply (main) instead of plan (pull request).
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -42,56 +40,23 @@ env:
   AWS_REGION: us-east-1
 
 jobs:
-  stacks:
-    name: Find changed stacks
-    runs-on: ubuntu-latest
-    outputs:
-      stacks: ${{ steps.find.outputs.stacks }}
-    steps:
-      - name: checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: find
-        id: find
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
-        run: |
-          all=$(for f in infra/*/versions.tf; do s=$(basename "$(dirname "$f")"); [ "$s" = bootstrap ] || echo "$s"; done)
-          if [ "$EVENT" = workflow_dispatch ] || [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ] \
-             || ! changed=$(git diff --name-only "$BASE" "$HEAD" 2>/dev/null); then
-            picked="$all"            # manual run, new branch, or unknown base
-          elif grep -qxE '.github/(workflows/infra.yml|scripts/plan_comment.py)' <<<"$changed"; then
-            picked="$all"
-          else
-            picked=$(for s in $all; do if grep -q "^infra/$s/" <<<"$changed"; then echo "$s"; fi; done)
-          fi
-          json=$(printf '%s\n' $picked | jq -Rnc '[inputs | select(length > 0)]')
-          echo "stacks: $json"
-          echo "stacks=$json" >> "$GITHUB_OUTPUT"
-
   terraform:
     name: ${{ matrix.stack }}
-    needs: stacks
-    if: needs.stacks.outputs.stacks != '[]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        stack: ${{ fromJSON(needs.stacks.outputs.stacks) }}
+        stack: ${{ fromJSON(inputs.stacks) }}
     # Applies wait here for approval; plans run in no environment ('').
-    environment: ${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && 'production' || '' }}
+    environment: ${{ inputs.apply && 'production' || '' }}
     # Pull requests: a new push cancels that PR's older plans (speculative
     # plans hold no lock, so cancelling one is harmless).
     # Applies get their own queue per stack and are never cancelled midway.
     # Separate queues also stop a waiting PR plan from replacing a waiting
     # apply (GitHub keeps only one waiting job per group).
     concurrency:
-      group: terraform-${{ matrix.stack }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'apply' }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+      group: terraform-${{ matrix.stack }}-${{ inputs.apply && 'apply' || format('pr-{0}', github.event.pull_request.number) }}
+      cancel-in-progress: ${{ !inputs.apply }}
     defaults:
       run:
         working-directory: infra/${{ matrix.stack }}
@@ -125,21 +90,6 @@ jobs:
             value="${value%$'\r'}"
             if [ -n "$value" ]; then echo "::add-mask::$value"; fi
           done <<< "$LOG_MASKS"
-
-      # A stack with test_*.py files next to its lambda runs them first; a
-      # failure stops the plan/apply (e.g. lifegrowth's access rules).
-      - name: setup python
-        if: hashFiles(format('infra/{0}/test_*.py', matrix.stack)) != ''
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.15'   # same as the lambdas' runtime
-
-      - name: unit tests
-        if: hashFiles(format('infra/{0}/test_*.py', matrix.stack)) != ''
-        run: |
-          pip install --quiet boto3
-          if [ -f requirements.txt ]; then pip install --quiet -r requirements.txt; fi
-          python -m unittest discover -p 'test_*.py' -v
 
       # A stack whose lambda needs packages builds its layer before the plan
       # zips it (e.g. lifegrowth: PyJWT + cryptography, #189).
@@ -184,7 +134,7 @@ jobs:
       - name: aws credentials
         uses: aws-actions/configure-aws-credentials@v6
         with:
-          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/${{ (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') && 'setsuna-terraform-apply' || 'setsuna-terraform-plan' }}
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/${{ inputs.apply && 'setsuna-terraform-apply' || 'setsuna-terraform-plan' }}
           role-session-name: tf-${{ matrix.stack }}-${{ github.run_id }}
           aws-region: ${{ env.AWS_REGION }}
 
@@ -222,29 +172,67 @@ jobs:
 
       - name: plan
         id: plan
-        if: github.event_name == 'pull_request'
+        if: ${{ !inputs.apply }}
         run: terraform plan -input=false -no-color -lock=false 2>&1 | tee "$RUNNER_TEMP/plan.txt"
 
-      # The plan as one comment per stack, updated on every push. Comments
-      # aren't masked like logs, so the script redacts the same values (and
-      # anything shaped like an account ID or email). Fork PRs can't comment;
-      # that's fine.
-      - name: comment plan
-        if: always() && github.event_name == 'pull_request' && steps.plan.outcome != 'skipped'
+      # The plan, redacted, for the one plan comment (the comment job below).
+      # Comments aren't masked like logs, so the script redacts the same
+      # values (and anything shaped like an account ID or email) before the
+      # plan leaves this job.
+      - name: save plan
+        if: always() && !inputs.apply && steps.plan.outcome != 'skipped'
         continue-on-error: true
         env:
           STACK: ${{ matrix.stack }}
           PLAN_FILE: ${{ runner.temp }}/plan.txt
           PLAN_OUTCOME: ${{ steps.plan.outcome }}
+          OUT_DIR: ${{ runner.temp }}/plan-comment
+          MASKS_FILE: ${{ runner.temp }}/masks.txt
+          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
+          LOG_MASKS: ${{ secrets.LOG_MASKS }}
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/plan_comment.py" save
+
+      - name: keep the plan
+        if: always() && !inputs.apply && steps.plan.outcome != 'skipped'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: terraform-plan-${{ matrix.stack }}
+          path: ${{ runner.temp }}/plan-comment/
+          retention-days: 1
+
+      - name: apply
+        if: inputs.apply
+        run: terraform apply -input=false -auto-approve -no-color
+
+  # Every stack's plan in one comment, updated on every push. Fork pull
+  # requests can't comment; that's fine.
+  comment:
+    name: Plan comment
+    needs: terraform
+    if: always() && !inputs.apply && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: plans
+        uses: actions/download-artifact@v7
+        with:
+          pattern: terraform-plan-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/plans
+
+      - name: comment
+        env:
+          STACKS: ${{ inputs.stacks }}
+          PLANS_DIR: ${{ runner.temp }}/plans
           PR_NUMBER: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           GITHUB_TOKEN: ${{ github.token }}
-          MASKS_FILE: ${{ runner.temp }}/masks.txt
-          AWS_ACCOUNT_ID: ${{ secrets.AWS_ACCOUNT_ID }}
-          LOG_MASKS: ${{ secrets.LOG_MASKS }}
-        run: python3 "$GITHUB_WORKSPACE/.github/scripts/plan_comment.py"
-
-      - name: apply
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        run: terraform apply -input=false -auto-approve -no-color
+        run: python3 .github/scripts/plan_comment.py post

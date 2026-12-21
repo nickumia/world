@@ -1,0 +1,164 @@
+name: CI
+
+# The one pipeline: every pull request and every push to main is one run.
+# The first job (.github/scripts/changes.py, the one list of which files
+# belong to which part) decides what this change needs; the rest run side by
+# side, each from its own file:
+#   checks.yml  ruff, ESLint, tsc, and the infra stacks' unit tests
+#   site.yml    build the site; on main, deploy it
+#   guides.yml  the guides' screenshots and videos; on main, upload them
+#   infra.yml   Terraform: plan on pull requests, apply on main (approved)
+# "All checks" at the end is green only if everything that ran passed.
+#
+# Pull requests build the guide videos only when a video's own files change
+# or the pull request has the "videos" label (adding it starts a new run).
+# On main, a tool change rebuilds them too.
+#
+# A manual run (Actions -> CI -> Run workflow) runs every check, and on main
+# whichever of site, guides and Terraform you tick.
+
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: Build and deploy the site
+        type: boolean
+        default: true
+      guides:
+        description: Rebuild and upload the guide screenshots and videos
+        type: boolean
+        default: false
+      infra:
+        description: Apply every Terraform stack (each waits for approval)
+        type: boolean
+        default: false
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  push:
+    branches: [main]
+
+permissions: {}   # each job asks for what it needs
+
+# A new push to a pull request cancels its older run. Runs on main never
+# cancel each other (an apply is never stopped midway); site deploys and
+# applies queue per branch and per stack in their own files.
+concurrency:
+  group: ci-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      checks: ${{ steps.find.outputs.checks }}
+      tests: ${{ steps.find.outputs.tests }}
+      site: ${{ steps.find.outputs.site }}
+      screenshots: ${{ steps.find.outputs.screenshots }}
+      videos: ${{ steps.find.outputs.videos }}
+      stacks: ${{ steps.find.outputs.stacks }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: find
+        id: find
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+          INPUT_SITE: ${{ inputs.site }}
+          INPUT_GUIDES: ${{ inputs.guides }}
+          INPUT_INFRA: ${{ inputs.infra }}
+        run: python3 .github/scripts/changes.py
+
+  checks:
+    name: Checks
+    needs: changes
+    if: needs.changes.outputs.checks == 'true' || needs.changes.outputs.tests != '[]'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/checks.yml
+    with:
+      lint: ${{ needs.changes.outputs.checks == 'true' }}
+      test-stacks: ${{ needs.changes.outputs.tests }}
+
+  site:
+    name: Site
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/site.yml
+    secrets: inherit
+    with:
+      deploy: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+
+  guides:
+    name: Guides
+    needs: changes
+    if: needs.changes.outputs.screenshots == 'true' || needs.changes.outputs.videos == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/guides.yml
+    secrets: inherit
+    with:
+      screenshots: ${{ needs.changes.outputs.screenshots == 'true' }}
+      videos: ${{ needs.changes.outputs.videos == 'true' }}
+      upload: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+
+  # Pull requests: plan right away, alongside the checks.
+  plan:
+    name: Terraform plan
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.stacks != '[]'
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    uses: ./.github/workflows/infra.yml
+    secrets: inherit
+    with:
+      stacks: ${{ needs.changes.outputs.stacks }}
+      apply: false
+
+  # Main: apply only after the checks (the stacks' unit tests) passed.
+  apply:
+    name: Terraform apply
+    needs: [changes, checks]
+    if: >-
+      !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      && needs.changes.result == 'success' && needs.changes.outputs.stacks != '[]'
+      && contains(fromJSON('["success", "skipped"]'), needs.checks.result)
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write   # asked for by infra.yml's plan comment job, which doesn't run here
+    uses: ./.github/workflows/infra.yml
+    secrets: inherit
+    with:
+      stacks: ${{ needs.changes.outputs.stacks }}
+      apply: true
+
+  all:
+    name: All checks
+    if: always()
+    needs: [changes, checks, site, guides, plan, apply]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: results
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e '[.[].result] | all(. == "success" or . == "skipped")' > /dev/null

@@ -1,4 +1,4 @@
-// ESLint for the tools (.github/workflows/lint.yml).
+// ESLint for the tools (.github/workflows/checks.yml).
 //   web/tracker/*.html  the tools themselves: the JavaScript in their <script>
 //                       tags, checked against ESLint's recommended rules
 //   web/**/*.ts         the build code that serves them (render.ts, csp.ts,
