@@ -13,10 +13,11 @@ import { letters, letterList, letter1Sources } from '../../../data/letters';
 const letter = letterList.find((l) => l.number === 1)!;
 const yt = (id: string) => `https://www.youtube.com/watch?v=${id}`;
 const steps = [
-  { id: 'step-1', title: 'Connect what you value to what you do' },
-  { id: 'step-2', title: 'See every piece that reaches you, and set its loudness' },
-  { id: 'step-3', title: 'Trust your own judgment, then grow with the people who trust you' },
-  { id: 'step-4', title: 'Make one change' },
+  // Not numbered: the steps can be taken in any order. Each has a one-word theme.
+  { id: 'value', theme: 'Value', title: 'Connect what you value to what you do' },
+  { id: 'awareness', theme: 'Awareness', title: 'See every piece that reaches you, and set its loudness' },
+  { id: 'trust', theme: 'Trust', title: 'Trust your own judgment, then grow with the people who trust you' },
+  { id: 'change', theme: 'Change', title: 'Make one change' },
 ];
 ---
 <Commons title={`${letters.name}, Letter ${letter.number}`}>
@@ -30,8 +31,8 @@ const steps = [
     <section class="letter-opening">
       <p>
         SpiritualTech began as a 330-day road trip through 49 states between 2024 and 2025, to open a
-        conversation about how people live with technology. Read the full story of the trip here:{' '}
-        <a href="/spiritual-tech">SpiritualTech: the road trip</a>. This letter is four steps you can read
+        conversation about how people live with technology. Read the full story of the trip{' '}
+        <a href="/spiritual-tech">here</a>. This letter is four steps you can read
         and try on your own. You don’t need to have seen any of the other work to get value out of this.
       </p>
       <p>
@@ -43,18 +44,19 @@ const steps = [
       <p>Nothing here is behind a paywall, and it never will be. Knowledge is always free in my book.</p>
     </section>
 
+    <p class="quiet step-index-note">Four steps, in any order.</p>
     <nav class="step-index" aria-label="The four steps">
-      {steps.map((s, i) => (
+      {steps.map((s) => (
         <a class="step-index-card" href={`#${s.id}`}>
-          <span class="step-num">Step {i + 1}</span>
+          <span class="step-num">{s.theme}</span>
           <span>{s.title}</span>
         </a>
       ))}
     </nav>
 
-    <section class="step-card" id="step-1" aria-labelledby="step-1-title">
-      <p class="step-num">Step 1</p>
-      <h2 id="step-1-title">{steps[0].title}</h2>
+    <section class="step-card" id="value" aria-labelledby="value-title">
+      <p class="step-num">{steps[0].theme}</p>
+      <h2 id="value-title">{steps[0].title}</h2>
       <p>
         I fully believe that technology augments value. But when that value isn’t well defined up front,
         it’s unclear what gets augmented, and that results in it serving whatever else is pulling at you. So the
@@ -73,7 +75,7 @@ const steps = [
       <p>
         The ideas people hold about themselves aren’t fake, and they aren’t somewhere else. Both those ideas and their actions live inside the
         person. What I kept seeing is that something outside, often influence from technology, was more tightly
-        tied to people’s choices than their own ideas were. So they weren’t living as true to themselves as they
+        tied to people’s choices than their own ideas. So they weren’t living as true to themselves as they
         meant to, and it was rarely obvious to them.
       </p>
       <ValueAction />
@@ -93,9 +95,9 @@ const steps = [
       </div>
     </section>
 
-    <section class="step-card" id="step-2" aria-labelledby="step-2-title">
-      <p class="step-num">Step 2</p>
-      <h2 id="step-2-title">{steps[1].title}</h2>
+    <section class="step-card" id="awareness" aria-labelledby="awareness-title">
+      <p class="step-num">{steps[1].theme}</p>
+      <h2 id="awareness-title">{steps[1].title}</h2>
       <p>
         Technology is not supposed to be made for everyone. When people know their value and what they want,
         every technology is made for a specific context and a specific user. I put it as four questions: when to
@@ -140,9 +142,9 @@ const steps = [
       </div>
     </section>
 
-    <section class="step-card" id="step-3" aria-labelledby="step-3-title">
-      <p class="step-num">Step 3</p>
-      <h2 id="step-3-title">{steps[2].title}</h2>
+    <section class="step-card" id="trust" aria-labelledby="trust-title">
+      <p class="step-num">{steps[2].theme}</p>
+      <h2 id="trust-title">{steps[2].title}</h2>
       <p>
         It starts with trusting yourself: your own judgment about what’s true and what matters to you. When you
         trust your own judgment, the people around you have something steady to lean on, so they can trust you
@@ -177,9 +179,9 @@ const steps = [
       </div>
     </section>
 
-    <section class="step-card" id="step-4" aria-labelledby="step-4-title">
-      <p class="step-num">Step 4</p>
-      <h2 id="step-4-title">{steps[3].title}</h2>
+    <section class="step-card" id="change" aria-labelledby="change-title">
+      <p class="step-num">{steps[3].theme}</p>
+      <h2 id="change-title">{steps[3].title}</h2>
       <p>
         You have to work on yourself before you can work on others. That’s what the trip turned out to be about
         for me. Going in, I anticipated it would change a lot in the world, and that others would be as excited
@@ -208,9 +210,10 @@ const steps = [
       <h2 id="next">Where this goes next</h2>
       <p>
         This letter is the foundation, and each of the four steps opens into much more. Conversations from the
-        trip come out one a month from January 2027, more letters will follow, and the questions this work is
-        chasing live on the <a href="/commons/research">Research</a> page, where they’ll grow as it does. The
-        principles behind all of it are on the <a href="/commons/about#principles">About</a> page.
+        trip come out one a month from January 2027, more letters will follow, and the open research questions
+        can be found on the <a href="/commons/research">Research</a> page, where they’ll grow as the work does.
+        Don’t forget to read the <a href="/story">story</a>, which has Setsuna’s core principles, in case you
+        missed it!
       </p>
       <p>
         That’s the road so far. Take whichever step speaks to you and try it; you don’t need to do all four, or
@@ -267,7 +270,8 @@ const steps = [
   .letter-signoff { margin: 40px 0 8px; }
   .letter-signoff p { margin: 0; }
 
-  .step-index { display: grid; gap: 12px; grid-template-columns: 1fr; margin: 32px 0 8px; }
+  .step-index-note { margin: 32px 0 0; font-family: var(--ui-font); }
+  .step-index { display: grid; gap: 12px; grid-template-columns: 1fr; margin: 12px 0 8px; }
   @media (min-width: 640px) { .step-index { grid-template-columns: repeat(2, 1fr); } }
   .letter .step-index-card {
     display: flex; flex-direction: column; gap: 4px; padding: 14px 16px;
