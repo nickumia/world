@@ -3,7 +3,6 @@
 //                       tags, checked against ESLint's recommended rules
 //   web/**/*.ts         the build code that serves them (render.ts, csp.ts,
 //                       the *.html.ts pages, web/data)
-// Errors fail the check; warnings only show on the pull request.
 // Run it locally from the repo root:
 //   npm ci --prefix .github/lint
 //   .github/lint/node_modules/.bin/eslint -c .github/lint/eslint.config.mjs
@@ -37,18 +36,6 @@ export default [
         qrcode: 'readonly',
       },
     },
-    rules: {
-      // `catch {}` is used on purpose where storage may be full or blocked.
-      'no-empty': ['error', { allowEmptyCatch: true }],
-      // Leftovers, not bugs: shown on the pull request without failing it.
-      'no-unused-vars': 'warn',
-      'no-useless-assignment': 'warn',
-    },
-  },
-  {
-    // Nutrition wraps its render functions with keepFocus() on purpose.
-    files: ['web/tracker/nutrition.html'],
-    rules: { 'no-func-assign': 'off' },
   },
   ...tseslint.configs.recommended.map((config) => ({ ...config, files: ['web/**/*.ts'] })),
 ];

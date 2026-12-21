@@ -529,7 +529,7 @@
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
             fresh = true;
-            try { localStorage.setItem(CACHE, JSON.stringify({ me: data.me, data })); } catch {}   // full or blocked: just no copy
+            try { localStorage.setItem(CACHE, JSON.stringify({ me: data.me, data })); } catch { /* storage full or blocked: just no copy */ }
             return use(data);
         }
         // The last list this person loaded, kept on the device and shown at once
@@ -542,7 +542,7 @@
             try {
                 const c = JSON.parse(localStorage.getItem(CACHE) || 'null'), me = window.trackerEmail?.();
                 if (c && me && c.me === me) { use(c.data); render(); }
-            } catch {}
+            } catch { /* no usable copy: wait for the server */ }
         }
         function use(data) {
             items = data.items || [];
