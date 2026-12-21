@@ -167,36 +167,20 @@ const links = [
     <br/>
 
     <h2 class="t-h4">
-      Maps
+      Map
     </h2>
     <div class="t-sub2">
-      There are two maps that outline (1) the points of interest that will define the trip and (2) the
-      rough path that I'll take across America.  The points of interest range from state capitals to
-      amusement parks (specifically rollercoaster) to nature pockets (state parks, geographical
-      wonders and more) to major tourism spots to historical landmarks (specifically technological ones) to
-      spiritual centers and more.  The map is subject to updates (both before the start and during the trip).
-      It seems like the path is pretty robust, but it is also subject to change as weather, cultural
-      interactions or other events highlight important considerations that affect maneuverability or safety.
-    </div>
-    <br/>
-    <div class="t-sub2">
-      Feel free to add the map to your favorite map viewer.  It can be exported as KML/KMZ or directly
-      imported into google maps.  Sorry Apple users 😣 I don't have a direct solution for you.
+      The trip is done, so the planning maps have been retired. In their place is the route I actually
+      drove, one stop per day, with the side quests marked in teal. Drag the slider or click a stop to
+      follow along. For the full day-by-day story, with each day's notes and videos next to this same
+      map, head to <a href="/spiritualtech/one-year-later">One year later</a>.
     </div>
     <br/>
 
-    <div class="trailer-box">
-      <iframe 
-        class="trailer" 
-        src="https://www.google.com/maps/d/u/0/embed?mid=1oWfaNPsgA3cwiXu2pXvIBZT81r2FEnQ&ehbc=2E312F" 
-        frameborder="0" 
-        allowfullscreen></iframe>
-      <iframe 
-        class="trailer" 
-        src="https://www.google.com/maps/d/u/0/embed?mid=1qRUtINRkfm8DJ-hUngADUpqztMpWRF0&ehbc=2E312F" 
-        frameborder="0" 
-        allowfullscreen></iframe>
+    <div class="st-map">
+      <iframe src="/map/road-trip" title="Road trip route map" loading="lazy"></iframe>
     </div>
+    <br/>
     <h2 class="t-h4">Timeline</h2>
     <ol class="timeline">
       {roadtrip.map((stop) => (
@@ -293,6 +277,8 @@ const links = [
 </Base>
 
 <style>
+  .st-map { border: 1px solid #e6dfd2; border-radius: 12px; overflow: hidden; }
+  .st-map iframe { display: block; width: 100%; height: 480px; border: 0; }
   .st-paper {
     margin-top: 10px; padding-block: 32px; border-radius: 4px; background: #fff; /* sx "amber.50" never resolved in MUI, so it was white */
     box-shadow: 0 2px 1px -1px rgba(0, 0, 0, 0.2), 0 1px 1px 0 rgba(0, 0, 0, 0.14), 0 1px 3px 0 rgba(0, 0, 0, 0.12);
