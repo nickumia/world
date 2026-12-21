@@ -9,14 +9,3 @@
 
 [lint]
 select = ["F", "E9", "B"]
-ignore = [
-  "F541",  # f-string with no placeholders: harmless
-  "B007",  # unused loop variable: style
-  "B904",  # `raise ... from err`: style
-  "B905",  # zip() without strict=: lottery's zips are of equal lengths
-]
-
-[lint.per-file-ignores]
-# column() is called inside the loop that sets `starts`, so it sees the
-# right value.
-"infra/lottery/sources.py" = ["B023"]

@@ -78,7 +78,7 @@ class Season:
             self.by_team[team] = [gid for _, gid in sorted(self.by_team[team])]
         self.allowed = {}  # team -> passing yards allowed per game
         self.allowed_tds = {}  # team -> passing touchdowns allowed per game
-        for (team, _), g in self.games.items():
+        for g in self.games.values():
             self.allowed.setdefault(g["opp"], []).append(g["pass_yds"])
             self.allowed_tds.setdefault(g["opp"], []).append(g["pass_tds"])
         totals = [g["pass_yds"] for g in self.games.values()]
@@ -132,7 +132,7 @@ class Season:
         guess = round(base * factor / 5) * 5
         if lines and QB_MODEL:
             x = self.qb_features(mine, opp, *lines)
-            guess = round((QB_MODEL["intercept"] + sum(w * v for w, v in zip(QB_MODEL["weights"], x))) / 5) * 5
+            guess = round((QB_MODEL["intercept"] + sum(w * v for w, v in zip(QB_MODEL["weights"], x, strict=True))) / 5) * 5
         # Passing touchdowns: same blend and pull, times how many the opponent allows.
         tds = [_num(r, "passing_tds") for r in mine]
         td_base = 0.6 * statistics.mean(tds) + 0.4 * statistics.mean(tds[-3:])
@@ -198,7 +198,7 @@ def predict_total(scores, game):
     home field. Leans over/under only when we differ from Vegas by LEAN_MIN."""
     scored, allowed = {}, {}
     for g in scores:
-        for team, opp, pts, opp_pts in ((g["home"], g["away"], g["home_score"], g["away_score"]),
+        for team, _opp, pts, opp_pts in ((g["home"], g["away"], g["home_score"], g["away_score"]),
                                         (g["away"], g["home"], g["away_score"], g["home_score"])):
             scored.setdefault(team, []).append(pts)
             allowed.setdefault(team, []).append(opp_pts)
