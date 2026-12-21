@@ -1,0 +1,80 @@
+name: Lint (tools)
+
+# Fast, deterministic checks on the tools' code, on every pull request that
+# touches it. They add to CodeQL (on in the repo's settings, default setup),
+# which looks for security issues; these look for plain bugs.
+#   python      ruff: undefined names, unused imports, likely bugs
+#                (rules in .github/lint/ruff.toml)
+#   javascript  ESLint on the tools' pages (web/tracker/*.html) and the
+#               TypeScript that builds them, then a TypeScript type check
+#               (.github/lint/eslint.config.mjs, tsconfig.json)
+# Findings show as notes on the pull request's changed lines. Errors fail the
+# check; warnings (leftover variables) don't.
+# Nothing here needs secrets or AWS, so it also runs on pull requests from
+# forks.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'web/**'
+      - 'infra/**/*.py'
+      - 'scripts/**/*.py'
+      - '.github/scripts/**'
+      - '.github/lint/**'
+      - '.github/workflows/lint.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python (ruff)
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: setup python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: ruff
+        run: |
+          pip install --quiet ruff==0.16.9
+          ruff check --config .github/lint/ruff.toml --output-format github infra scripts .github/scripts
+
+  javascript:
+    name: JavaScript and TypeScript (ESLint, tsc)
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Also turns ESLint's and tsc's output into notes on the pull request.
+      - name: setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: .github/lint/package-lock.json
+
+      - name: install
+        id: install
+        run: npm ci --prefix .github/lint --ignore-scripts --no-audit --no-fund
+
+      - name: eslint
+        run: .github/lint/node_modules/.bin/eslint -c .github/lint/eslint.config.mjs web
+
+      - name: type check
+        if: always() && steps.install.outcome == 'success'
+        run: .github/lint/node_modules/.bin/tsc -p .github/lint/tsconfig.json
