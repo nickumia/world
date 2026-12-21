@@ -65,7 +65,8 @@ THEMES = {
         'lead': 'flute', 'arp': 'glass', 'arp_step': 1, 'arp_shape': 'up', 'swing': 0.0,
         'rhythm': [[4, 4], [3, 1, 4], [2, 2, 4], [8]],
         'drums': 'breath', 'bass': 'long', 'seed': 37, 'echo': 0.15, 'bright': 2800,
-        'levels': [0.30, 0.18, 0.30, 0.24],
+        # The melody well forward, so its lower second half isn't buried.
+        'levels': [0.44, 0.12, 0.30, 0.22], 'pad': 0.18,
     },
 }
 
@@ -132,7 +133,7 @@ def tone(kind, f, n):
     if kind == 'pluck-soft':
         return triangle(f, t) * env(n, attack=0.002, decay=0.08, sustain=0.0, release=0.01)
     if kind == 'flute':        # soft in, steady, soft out; no wobble
-        sig = sine(f, t) + 0.12 * triangle(f, t)
+        sig = sine(f, t) + 0.22 * triangle(f, t)   # a touch of edge, to carry
         return sig * env(n, attack=0.09, decay=0.8, sustain=0.75, release=0.3)
     if kind == 'glass':
         return sine(f, t) * env(n, attack=0.01, decay=0.5, sustain=0.0, release=0.05)
@@ -292,7 +293,7 @@ def render(name, seconds):
                 notes = [notes[0], notes[2]]
             sig = sum(sine(midi_hz(x - 12), t) for x in notes) / len(notes)
             add(pad, at(bar, 0), sig * env(n, attack=0.8, decay=1.5, sustain=0.85, release=0.7))
-        mix += 0.26 * lowpass(pad, 1200)
+        mix += theme.get('pad', 0.26) * lowpass(pad, 1200)
 
     # Loop to the length asked, fade in and out.
     total = int(seconds * RATE)
