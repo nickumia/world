@@ -76,7 +76,7 @@ def _label(text, help_text=None, muted=False):
 def _numbers_text(numbers, marks, digits):
     """Numbers as text, the ones we got right in bold green."""
     out = []
-    for n, m in zip(numbers, marks or [False] * len(numbers)):
+    for n, m in zip(numbers, marks or [False] * len(numbers), strict=False):
         s = e(str(n) if digits else f"{n:02d}")
         out.append(f'<b style="color:{GREEN}">{s}</b>' if m else s)
     return " ".join(out)
@@ -113,7 +113,7 @@ def _html_block(b, muted=False):
                 f'{e(b["title"])}</div>{sub}{inner}</div>')
     if t == "draw":
         marks = b.get("marks") or [False] * len(b["numbers"])
-        cells = [ball(n, digits=b.get("digits"), hit=m, pick=b.get("pick")) for n, m in zip(b["numbers"], marks)]
+        cells = [ball(n, digits=b.get("digits"), hit=m, pick=b.get("pick")) for n, m in zip(b["numbers"], marks, strict=False)]
         if b.get("special") and b["special"][1] is not None:
             name, n, colour = b["special"]
             cells += [f'<td style="padding:0 5px 5px 6px;color:{MUTED};font-size:12px">{e(name)}</td>',
@@ -122,7 +122,7 @@ def _html_block(b, muted=False):
         return (_label(b["label"]) if b.get("label") else "") + _row(cells) + extra
     if t == "result":
         cells = [ball(n, digits=b.get("digits"), size=26, hit=m)
-                 for n, m in zip(b["numbers"], b.get("marks") or [False] * len(b["numbers"]))]
+                 for n, m in zip(b["numbers"], b.get("marks") or [False] * len(b["numbers"]), strict=False)]
         if b.get("special") and b["special"][1] is not None:
             name, n, colour = b["special"]
             cells += [f'<td style="padding:0 4px 5px 4px;color:{MUTED};font-size:11px">{e(name)}</td>',
@@ -229,7 +229,7 @@ def render_html(subject, headline, parts, footer, signoff):
 
 def _plain_numbers(numbers, marks, digits):
     w = (lambda n: str(n)) if digits else (lambda n: f"{n:02d}")
-    return " ".join(w(n) + ("*" if m else "") for n, m in zip(numbers, marks or [False] * len(numbers)))
+    return " ".join(w(n) + ("*" if m else "") for n, m in zip(numbers, marks or [False] * len(numbers), strict=False))
 
 
 def _text_block(b, indent=""):

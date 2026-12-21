@@ -47,6 +47,29 @@ resource "aws_dynamodb_table" "requests" {
   deletion_protection_enabled = true
 }
 
+# Invite links and group codes (/codes, /invite): made on the requests
+# page; each one opens one tool for the people it lets in.
+resource "aws_dynamodb_table" "codes" {
+  name         = "setsuna-access-codes"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "id"
+
+  attribute {
+    name = "id"
+    type = "S"
+  }
+
+  server_side_encryption {
+    enabled = false
+  }
+
+  point_in_time_recovery {
+    enabled = true
+  }
+
+  deletion_protection_enabled = true
+}
+
 # Signs the form tickets and the links in emails (payment, portal).
 resource "random_password" "ticket_secret" {
   length  = 48
@@ -61,7 +84,8 @@ resource "random_password" "link_secret" {
 # ------------------------------------------------------------------ lambda
 
 locals {
-  stripe_key_arn = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${trimprefix(var.stripe_key_parameter, "/")}"
+  stripe_key_arn     = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${trimprefix(var.stripe_key_parameter, "/")}"
+  session_secret_arn = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${trimprefix(var.session_secret_parameter, "/")}"
   tools_config = {
     for tool, name in var.tools : tool => {
       name        = name
@@ -113,6 +137,11 @@ resource "aws_iam_role_policy" "billing" {
         Resource = [aws_dynamodb_table.requests.arn, "${aws_dynamodb_table.requests.arn}/index/email"]
       },
       {
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Scan"]
+        Resource = aws_dynamodb_table.codes.arn
+      },
+      {
         # Add or remove a paid tool on someone's invite; nothing else there.
         Effect   = "Allow"
         Action   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
@@ -124,6 +153,13 @@ resource "aws_iam_role_policy" "billing" {
         Effect   = "Allow"
         Action   = "ssm:GetParameter"
         Resource = local.stripe_key_arn
+      },
+      {
+        # The tools' session secret (a SecureString under the AWS-managed
+        # aws/ssm key, which already lets this account decrypt through SSM).
+        Effect   = "Allow"
+        Action   = "ssm:GetParameter"
+        Resource = local.session_secret_arn
       },
       {
         Effect   = "Allow"
@@ -179,6 +215,7 @@ resource "aws_lambda_function" "billing" {
   environment {
     variables = {
       REQUESTS_TABLE   = aws_dynamodb_table.requests.name
+      CODES_TABLE      = aws_dynamodb_table.codes.name
       USERS_TABLE      = data.aws_dynamodb_table.users.name
       TICKET_SECRET    = random_password.ticket_secret.result
       LINK_SECRET      = random_password.link_secret.result
@@ -186,6 +223,8 @@ resource "aws_lambda_function" "billing" {
       ALLOWED_EMAILS   = join(",", var.allowed_emails)
       STRIPE_MODE      = var.stripe_mode
       STRIPE_KEY_PARAM = var.stripe_key_parameter
+      # The tools' 30-day sign-in (infra/lifegrowth/README_TRACKER.md).
+      SESSION_SECRET_PARAM = var.session_secret_parameter
       # Stripe gives the signing secret only when the endpoint is created;
       # Terraform keeps it in the (encrypted, private) state. A forged event
       # couldn't open anything anyway: the lambda re-reads every object from
@@ -199,6 +238,7 @@ resource "aws_lambda_function" "billing" {
       OWNER_NOTIFY          = var.owner_notify
       PAY_LINK_DAYS         = tostring(var.pay_link_days)
       REMINDER_DAYS         = tostring(var.reminder_days)
+      INVITE_LINK_DAYS      = tostring(var.invite_link_days)
       TOOLS                 = jsonencode(local.tools_config)
       TIERS                 = jsonencode(local.tiers_config)
       CLOSED_TOOLS          = jsonencode(var.closed_tools)
@@ -217,10 +257,11 @@ resource "aws_apigatewayv2_api" "billing" {
   protocol_type = "HTTP"
 
   cors_configuration {
-    allow_origins = var.cors_origins
-    allow_methods = ["GET", "POST", "OPTIONS"]
-    allow_headers = ["content-type", "authorization"]
-    max_age       = 3600
+    allow_origins  = var.cors_origins
+    allow_methods  = ["GET", "POST", "OPTIONS"]
+    allow_headers  = ["content-type", "authorization"]
+    expose_headers = ["x-setsuna-session"] # the tools' 30-day sign-in
+    max_age        = 3600
   }
 }
 
@@ -232,7 +273,7 @@ resource "aws_apigatewayv2_integration" "billing" {
 }
 
 locals {
-  routes = ["GET /request", "POST /request", "GET /requests", "POST /requests", "GET /offer", "POST /checkout", "GET /portal", "GET /plan", "POST /plan", "GET /my-plan", "POST /stripe/webhook"]
+  routes = ["GET /request", "POST /request", "GET /requests", "POST /requests", "GET /offer", "POST /checkout", "GET /portal", "GET /plan", "POST /plan", "GET /my-plan", "POST /stripe/webhook", "GET /codes", "POST /codes", "GET /invite", "POST /invite"]
 }
 
 resource "aws_apigatewayv2_route" "billing" {
@@ -257,6 +298,20 @@ resource "aws_apigatewayv2_stage" "billing" {
     route_key              = "POST /request"
     throttling_rate_limit  = 1
     throttling_burst_limit = 5
+  }
+
+  # Invite links and codes: kept small too, so nobody can try codes quickly,
+  # with room for a group opening one link at about the same time.
+  route_settings {
+    route_key              = "GET /invite"
+    throttling_rate_limit  = 2
+    throttling_burst_limit = 10
+  }
+
+  route_settings {
+    route_key              = "POST /invite"
+    throttling_rate_limit  = 2
+    throttling_burst_limit = 10
   }
 
   depends_on = [aws_apigatewayv2_route.billing]

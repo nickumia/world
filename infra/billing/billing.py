@@ -72,6 +72,7 @@ except ImportError:
     stripe = None
 
 REQUESTS_TABLE = os.environ.get('REQUESTS_TABLE', '')
+CODES_TABLE = os.environ.get('CODES_TABLE', '')   # invite links and group codes
 USERS_TABLE = os.environ.get('USERS_TABLE', '')
 TICKET_SECRET = os.environ.get('TICKET_SECRET', '').encode()
 LINK_SECRET = os.environ.get('LINK_SECRET', '').encode()
@@ -86,6 +87,7 @@ REPLY_TO = os.environ.get('REPLY_TO', 'hello@setsunaya.com')
 OWNER_NOTIFY = os.environ.get('OWNER_NOTIFY', '')   # gets a short note per new request; empty = none
 PAY_LINK_DAYS = int(os.environ.get('PAY_LINK_DAYS', '7'))
 REMINDER_DAYS = int(os.environ.get('REMINDER_DAYS', '4'))
+INVITE_LINK_DAYS = int(os.environ.get('INVITE_LINK_DAYS', '30'))   # a personal link unused this long stops working
 # {"checklist": {"name": "Checklist", "month": "price_...", "year": "price_...",
 #                "month_cents": 100, "year_cents": 1000}, ...}
 TOOLS = json.loads(os.environ.get('TOOLS') or '{}')
@@ -312,6 +314,66 @@ class DynamoStore:
                 continue   # the invite changed under us; read again
         raise RuntimeError('could not remove tool')
 
+    def invite(self, email):
+        """Someone's invite as {tools, disabled} (tools paid or given by hand), or None."""
+        res = self.db.get_item(TableName=USERS_TABLE, Key={'email': _s(email)}, ConsistentRead=True)
+        if 'Item' not in res:
+            return None
+        item = res['Item']
+        return {'tools': [t.get('S') for t in item.get('tools', {}).get('L', [])],
+                'disabled': bool(item.get('disabled', {}).get('BOOL'))}
+
+    # ---- invite links and group codes (codes table, pk id)
+
+    def put_code(self, code):
+        item = {'id': _s(code['id']), 'kind': _s(code['kind']), 'tool': _s(code['tool']), 'label': _s(code['label']),
+                'max_uses': _n(code['max_uses']), 'uses': _n(0), 'claims': {'M': {}}, 'status': _s('on'),
+                'created_at': _n(code['created_at']), 'expires_at': _n(code['expires_at'])}
+        try:
+            self.db.put_item(TableName=CODES_TABLE, Item=item, ConditionExpression='attribute_not_exists(#id)',
+                             ExpressionAttributeNames={'#id': 'id'})
+            return True
+        except self.Conflict:
+            return False   # that code is taken
+
+    def get_code(self, cid):
+        res = self.db.get_item(TableName=CODES_TABLE, Key={'id': _s(cid)}, ConsistentRead=True)
+        return _from_item(res['Item']) if 'Item' in res else None
+
+    def list_codes(self):
+        out, kwargs = [], {'TableName': CODES_TABLE}
+        while True:
+            res = self.db.scan(**kwargs)
+            out += [_from_item(i) for i in res.get('Items', [])]
+            if 'LastEvaluatedKey' not in res:
+                return out
+            kwargs['ExclusiveStartKey'] = res['LastEvaluatedKey']
+
+    def claim_code(self, cid, email, rid, now):
+        """Use one of the code's places for this email, only while it's on,
+        not past its end date, not full and not already used by them. True if
+        this call used it."""
+        try:
+            self.db.update_item(
+                TableName=CODES_TABLE, Key={'id': _s(cid)},
+                UpdateExpression='SET claims.#e = :rid ADD uses :one',
+                ConditionExpression='#st = :on AND uses < max_uses AND expires_at > :now AND attribute_not_exists(claims.#e)',
+                ExpressionAttributeNames={'#e': email, '#st': 'status'},
+                ExpressionAttributeValues={':rid': _s(rid), ':one': _n(1), ':on': _s('on'), ':now': _n(now)})
+            return True
+        except self.Conflict:
+            return False
+
+    def set_code_status(self, cid, status):
+        try:
+            self.db.update_item(
+                TableName=CODES_TABLE, Key={'id': _s(cid)}, UpdateExpression='SET #st = :s',
+                ConditionExpression='attribute_exists(#id)', ExpressionAttributeNames={'#st': 'status', '#id': 'id'},
+                ExpressionAttributeValues={':s': _s(status)})
+            return True
+        except self.Conflict:
+            return False
+
 
 store = None
 
@@ -437,6 +499,15 @@ def email_owner(req):
              f"A new request for {tool_list(req['tools'])} is waiting on the requests page:\n{SITE_URL}/requests\n")
 
 
+def email_owner_claim(req, code):
+    if OWNER_NOTIFY:
+        what = 'personal invite link' if code['kind'] == 'link' else f"group code {code['id']}"
+        mail(OWNER_NOTIFY, 'Invite used',
+             f"{req['name']} ({req['email']}) used your {what} for {tool_name(code['tool'])} "
+             f"(\"{code['label']}\"). The tool opens when they pay. You can see them on the requests page:\n"
+             f"{SITE_URL}/requests\n")
+
+
 def deadline(req):
     return time.strftime('%B %-d', time.gmtime(req['expires_at']))
 
@@ -523,11 +594,133 @@ def verify_google_token(token):
         return None
     if claims.get('email_verified') not in (True, 'true') or not isinstance(claims.get('email'), str):
         return None
-    return {'email': claims['email'].lower(), 'exp': int(claims['exp'])}
+    if not isinstance(claims.get('sub'), str) or not claims['sub']:
+        return None
+    return {'email': claims['email'].lower(), 'sub': claims['sub'], 'name': str(claims.get('name') or ''),
+            'exp': int(claims['exp']), 'iat': int(claims['iat'])}
+
+
+# ---------------------------------------------------------------- tool session (shared block)
+# The same in infra/lifegrowth/lambda_function.py, infra/email-query/
+# email_query.py and infra/billing/billing.py, from this line to the end
+# marker (infra/lifegrowth/test_session.py checks they match).
+#
+# Google's ID token lasts an hour and the pages kept it per tab, so every new
+# tab asked to sign in again. Once a lambda has accepted a Google sign-in
+# under its own access rules, it hands the page a session token of its own
+# (response header X-Setsuna-Session, HS256 with the secret below). The page
+# keeps it in localStorage, so every tab and every reopen uses it instead of
+# asking Google. Nothing else changes: each request still runs the same
+# access checks (invite, disabled, tokens_after), so a removed or signed-out
+# person is refused within the member cache (~60 s), as before.
+#   - auth_time is when they signed in with Google. Renewals keep it, and the
+#     tokens_after check compares against it, so `manage_users.py signout`
+#     still ends every session at once, whichever lambda issued it.
+#   - Lasts SESSION_DAYS; renewed at most once a day while in use, never
+#     past SESSION_MAX_DAYS after the Google sign-in (then Google again).
+#   - The secret is an SSM SecureString made by hand (never by Terraform, so
+#     it stays out of state), read once per container and every 10 minutes.
+#     Overwriting it signs everyone out (owners too). Unset or unreadable:
+#     sessions are neither issued nor accepted, Google tokens work as before.
+SESSION_SECRET_PARAM = os.environ.get('SESSION_SECRET_PARAM', '').strip()
+SESSION_ISSUER = 'https://setsunaya.com/tools'
+SESSION_AUDIENCE = 'setsuna-tools'
+SESSION_HEADER = 'X-Setsuna-Session'
+SESSION_DAYS = 30
+SESSION_MAX_DAYS = 90
+SESSION_RENEW_S = 86400
+SESSION_SECRET_TTL_S = 600
+SESSION_SECRET_RETRY_S = 60
+_session_secret = {'value': None, 'next': 0.0}
+
+
+def session_secret(now=None):
+    """The shared session secret, or None if sessions are off."""
+    now = time.time() if now is None else now
+    if now < _session_secret['next']:
+        return _session_secret['value']
+    value, wait = None, SESSION_SECRET_TTL_S
+    if SESSION_SECRET_PARAM and jwt is not None:
+        try:
+            import boto3
+            value = boto3.client('ssm').get_parameter(
+                Name=SESSION_SECRET_PARAM, WithDecryption=True)['Parameter']['Value'].strip()
+        except Exception as e:
+            code = getattr(e, 'response', {}).get('Error', {}).get('Code', '')
+            print(f'Session secret unavailable: {type(e).__name__} {code}'.strip())
+            if code != 'ParameterNotFound':   # a blip: keep the last good one, try again soon
+                value, wait = _session_secret['value'], SESSION_SECRET_RETRY_S
+        if value is not None and len(value) < 32:
+            print('Session secret shorter than 32 characters: sessions off')
+            value = None
+    _session_secret.update(value=value, next=now + wait)
+    return value
+
+
+def is_session_token(token):
+    """True for one of our session tokens (HS256); Google's are RS256."""
+    try:
+        return jwt is not None and jwt.get_unverified_header(token).get('alg') == 'HS256'
+    except Exception:
+        return False
+
+
+def verify_session(token):
+    """{email, sub, name, exp, iat, issued, session} for a valid session token, else None.
+    iat is auth_time (the Google sign-in), so access checks treat it as before."""
+    secret = session_secret()
+    if not secret:
+        return None
+    try:
+        c = jwt.decode(token, secret, algorithms=['HS256'], audience=SESSION_AUDIENCE, issuer=SESSION_ISSUER,
+                       leeway=CLOCK_SKEW_S, options={'require': ['exp', 'iat', 'iss', 'aud', 'sub', 'auth_time']})
+        auth_time, issued = int(c['auth_time']), int(c['iat'])
+    except (jwt.PyJWTError, TypeError, ValueError):
+        return None
+    email, sub = c.get('email'), c.get('sub')
+    if not isinstance(email, str) or not email or not isinstance(sub, str) or not sub:
+        return None
+    if time.time() > auth_time + SESSION_MAX_DAYS * 86400:
+        return None
+    return {'email': email.lower(), 'sub': sub, 'name': str(c.get('name') or ''), 'exp': int(c['exp']),
+            'iat': auth_time, 'issued': issued, 'session': True}
+
+
+def session_to_send(identity, now=None):
+    """The session token to hand back with this response, or None: a new one after a
+    Google sign-in, a renewed one at most once a day, none if sessions are off."""
+    now = int(time.time() if now is None else now)
+    if identity.get('session') and now - identity.get('issued', 0) < SESSION_RENEW_S:
+        return None
+    secret = session_secret()
+    if not secret:
+        return None
+    auth_time = int(identity['iat'])
+    exp = min(now + SESSION_DAYS * 86400, auth_time + SESSION_MAX_DAYS * 86400)
+    if exp <= now + 3600 or (identity.get('session') and exp <= identity['exp']):
+        return None   # at the cap: nothing to gain, Google signs them in again
+    claims = {'iss': SESSION_ISSUER, 'aud': SESSION_AUDIENCE, 'sub': identity['sub'], 'email': identity['email'],
+              'name': identity.get('name') or '', 'iat': now, 'exp': exp, 'auth_time': auth_time}
+    return jwt.encode(claims, secret, algorithm='HS256')
+
+
+def with_session(response, event):
+    """Add the session token that authenticate() left on the event, if any."""
+    token = event.get('_session_out')
+    if token and isinstance(response, dict):
+        response['headers'] = {**(response.get('headers') or {}), SESSION_HEADER: token}
+    return response
+# ---------------------------------------------------------------- end tool session (shared block)
 
 
 def signed_in_email(event):
-    """(email, None) for a valid Google sign-in, else (None, (status, message))."""
+    """(email, None) for a valid sign-in, else (None, (status, message))."""
+    identity, denied = signed_in(event)
+    return (identity['email'], None) if identity else (None, denied)
+
+
+def signed_in(event):
+    """(identity, None) for a valid Google sign-in or session token, else (None, (status, message))."""
     if not GOOGLE_CLIENT_ID:
         print('Auth not configured: set GOOGLE_CLIENT_ID')
         return None, (500, 'Sign-in is not configured')
@@ -536,20 +729,25 @@ def signed_in_email(event):
         return None, (401, 'Sign in required')
     token = auth[7:].strip()
     now = time.time()
-    identity = _verified_tokens.get(token)
-    if not identity or identity['exp'] <= now:
-        try:
-            identity = verify_google_token(token)
-        except Exception as e:
-            print(f'Token verification failed: {type(e).__name__}')
-            return None, (503, 'Could not verify sign-in, try again')
+    if is_session_token(token):
+        identity = verify_session(token)   # our own session token (see "tool session")
         if not identity:
             return None, (401, 'Sign-in expired or invalid')
-        for t, ident in list(_verified_tokens.items()):
-            if ident['exp'] <= now:
-                del _verified_tokens[t]
-        _verified_tokens[token] = identity
-    return identity['email'], None
+    else:
+        identity = _verified_tokens.get(token)
+        if not identity or identity['exp'] <= now:
+            try:
+                identity = verify_google_token(token)
+            except Exception as e:
+                print(f'Token verification failed: {type(e).__name__}')
+                return None, (503, 'Could not verify sign-in, try again')
+            if not identity:
+                return None, (401, 'Sign-in expired or invalid')
+            for t, ident in list(_verified_tokens.items()):
+                if ident['exp'] <= now:
+                    del _verified_tokens[t]
+            _verified_tokens[token] = identity
+    return identity, None
 
 
 def authenticate_owner(event):
@@ -557,11 +755,17 @@ def authenticate_owner(event):
     if not ALLOWED_EMAILS:
         print('Auth not configured: set ALLOWED_EMAILS')
         return 500, 'Sign-in is not configured'
-    email, denied = signed_in_email(event)
+    identity, denied = signed_in(event)
     if denied:
         return denied
-    if email not in ALLOWED_EMAILS:
+    if identity['email'] not in ALLOWED_EMAILS:
         return 403, 'This account is not allowed'
+    # Only an owner gets a session from here; /my-plan accepts one but
+    # issues none, since it answers anyone with a Google account.
+    try:
+        event['_session_out'] = session_to_send(identity)
+    except Exception as e:   # never fails the request: the page just keeps what it has
+        print(f'Session not issued: {type(e).__name__}')
     return None
 
 # ---------------------------------------------------------------- helpers
@@ -635,7 +839,7 @@ def held_tools(reqs):
 
 def public_request(r):
     keys = ('id', 'email', 'name', 'tools', 'reason', 'note', 'status', 'created_at', 'decided_at', 'expires_at',
-            'reminded_at', 'refunded', 'allowed_again_at')
+            'reminded_at', 'refunded', 'allowed_again_at', 'via')
     out = {k: r[k] for k in keys if k in r}
     out['subs'] = {t: {k: s[k] for k in ('plan', 'status', 'ends_at', 'since', 'until') if k in s}
                    for t, s in (r.get('subs') or {}).items()}
@@ -1125,6 +1329,14 @@ def handle_checkout(event):
     if any(t in paid for t in tools) or any(has_tool_elsewhere(req['email'], t, '') for t in tools):
         return reply(409, {'error': 'You already have one of those. Reload the page to see what\'s left.'})
 
+    return start_payment(req, k, plan, tools, data, now)
+
+
+def start_payment(req, k, plan, tools, data, now):
+    """Added to a plan they already pay for on this billing period (when
+    data allows), or else one Stripe Checkout page for exactly these tools,
+    reusing an open page for the same picks."""
+    rid = req['id']
     base = plan_to_join(req['email'], plan)
     if base and not data.get('separate'):
         res = add_to_plan(req, base, tools, plan, data.get('confirm') is True, now)
@@ -1152,9 +1364,256 @@ def handle_checkout(event):
             'cancel_url': f'{SITE_URL}/join?r={rid}&k={k}',
         },
         options={'idempotency_key': f'checkout-{rid}-{gen}'}))
-    db.set_checkout(rid, 'current', s['id'], gen, sel)
+    get_store().set_checkout(rid, 'current', s['id'], gen, sel)
     return reply(200, {'url': s['url']})
 
+
+# ---------------------------------------------------------------- invite links and group codes
+# A faster way in for people the owner already said yes to. Making a link or
+# a code is the approval, done ahead of time, so it skips the request form
+# and the wait on /requests:
+#   link   one person: the first Google account that uses it gets it, and
+#          nobody else can. Works for INVITE_LINK_DAYS unless turned off.
+#   group  one code for a group (say, a team): up to max_uses people, each
+#          with their own subscription on their own Google account, until an
+#          end date. The owner can turn either off at any time.
+# Both open /invite?c=<code>, which signs them in with Google and sends them
+# straight to Stripe Checkout for that one tool (or to /join when it would
+# join a plan they already pay for, so they see the new price first). Using
+# one makes an approved request like any other, so payment, reminders,
+# expiry, /manage, revoke and refunds all work as before.
+#
+#   /codes    owners only
+#     GET                                   -> {codes: [...], tools, now}
+#     POST {action: create, kind: link|group, tool, label, uses?, until?, code?}
+#     POST {action: off|on, id}
+#   /invite   public
+#     GET ?c=<code>                         -> {state, kind, tool}
+#     POST {c, plan} with Google sign-in    -> {url} (Stripe or /join), or {state: have, tool}
+# A tool closed to new invites can't get a new link or code, and a group code
+# stops working while its tool is closed. A personal link made before closing
+# still works, like a request approved before closing.
+
+GROUP_CODE_RE = re.compile(r'^[A-Z0-9-]{6,20}$')
+CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'   # no 0/O or 1/I, for reading aloud
+MAX_CODE_USES = 500
+MAX_CODE_DAYS = 366
+
+CODE_ERRORS = {
+    'invalid': ('That invite doesn\u2019t work. Check you have the whole link or code.', 404),
+    'off': ('This invite has been turned off. Ask the person who sent it for a new one.', 409),
+    'ended': ('This invite has ended. Ask the person who sent it for a new one.', 409),
+    'used': ('This link was already used by another Google account. Each link is for one person, so ask for your own.', 409),
+    'full': ('Everyone this code was meant for has already signed up. Ask the person who sent it about another way in.', 409),
+    'closed': ('{tool} isn\u2019t taking new people right now.', 409),
+    'blocked': ('This invite can\u2019t be used with this Google account. If that seems wrong, email hello@setsunaya.com.', 403),
+}
+
+
+def invite_link(cid):
+    return f'{SITE_URL}/invite?c={cid}'
+
+
+def find_code(c):
+    """The link or code someone typed or tapped, or None."""
+    if not isinstance(c, str):
+        return None
+    c = c.strip()
+    if not (ID_RE.match(c) or GROUP_CODE_RE.match(c.upper())):
+        return None
+    db = get_store()
+    return db.get_code(c) or (db.get_code(c.upper()) if c != c.upper() else None)
+
+
+def code_live(code, now):
+    return code['status'] == 'on' and now < code['expires_at']
+
+
+def code_state(code, now, email=None):
+    """open, yours (this email already used it), or why it can't be used."""
+    if not code or code['tool'] not in TOOLS:
+        return 'invalid'
+    if email and email in (code.get('claims') or {}):
+        return 'yours'
+    if code['status'] != 'on':
+        return 'off'
+    if now >= code['expires_at']:
+        return 'ended'
+    if code['uses'] >= code['max_uses']:
+        return 'used' if code['kind'] == 'link' else 'full'
+    if code['kind'] == 'group' and code['tool'] in CLOSED_TOOLS:
+        return 'closed'
+    return 'open'
+
+
+def code_error(state, code=None):
+    text, status = CODE_ERRORS[state]
+    return reply(status, {'state': state, 'error': text.format(tool=tool_name(code['tool']) if code else 'This tool')})
+
+
+def public_code(c):
+    return {'id': c['id'], 'kind': c['kind'], 'tool': c['tool'], 'label': c['label'], 'uses': c['uses'],
+            'max_uses': c['max_uses'], 'status': c['status'], 'created_at': c['created_at'],
+            'expires_at': c['expires_at'], 'url': invite_link(c['id']),
+            'claims': [{'email': e, 'request': rid} for e, rid in sorted((c.get('claims') or {}).items())]}
+
+
+def new_code_id(kind):
+    if kind == 'link':
+        return secrets.token_urlsafe(16)
+    return ''.join(secrets.choice(CODE_ALPHABET) for _ in range(8))
+
+
+def create_code(data, now):
+    """Make a personal link or a group code. Returns (reply status, body)."""
+    kind, tool = data.get('kind'), data.get('tool')
+    label = clean_text(data.get('label'), 80)
+    if kind not in ('link', 'group'):
+        return 400, {'error': 'Pick a personal link or a group code.'}
+    if tool not in TOOLS:
+        return 400, {'error': 'Pick a tool.'}
+    if tool in CLOSED_TOOLS:
+        return 400, {'error': f"{tool_name(tool)} is closed to new people. Open it to new invites first."}
+    if not label:
+        return 400, {'error': 'Add who it\u2019s for, so you can tell who used it.'}
+    custom = ''
+    if kind == 'link':
+        uses, until = 1, now + INVITE_LINK_DAYS * DAY
+    else:
+        uses, until = data.get('uses'), data.get('until')
+        if not isinstance(uses, int) or isinstance(uses, bool) or not 1 <= uses <= MAX_CODE_USES:
+            return 400, {'error': f'Set how many people can use it (1 to {MAX_CODE_USES}).'}
+        if not isinstance(until, int) or isinstance(until, bool) or not now < until <= now + MAX_CODE_DAYS * DAY:
+            return 400, {'error': 'Pick a last day between tomorrow and a year from now.'}
+        custom = (data.get('code') or '').strip().upper() if isinstance(data.get('code'), str) else ''
+        if custom and not GROUP_CODE_RE.match(custom):
+            return 400, {'error': 'A code is 6 to 20 letters, numbers or dashes.'}
+    for _ in range(1 if custom else 5):
+        code = {'id': custom or new_code_id(kind), 'kind': kind, 'tool': tool, 'label': label,
+                'max_uses': uses, 'created_at': now, 'expires_at': until}
+        if get_store().put_code(code):
+            return 200, {'code': public_code(dict(code, uses=0, claims={}, status='on'))}
+    return 409, {'error': 'That code is already taken. Try another.'}
+
+
+def handle_codes(event, method):
+    denied = authenticate_owner(event)
+    if denied:
+        body = {'error': denied[1], 'no_access': True} if denied[0] == 403 else {'error': denied[1]}
+        return reply(denied[0], body)
+    db = get_store()
+    now = int(time.time())
+    if method == 'GET':
+        codes = sorted(db.list_codes(), key=lambda c: c['created_at'], reverse=True)
+        return reply(200, {'codes': [public_code(c) for c in codes], 'now': now,
+                           'tools': [{'id': t, 'name': tool_name(t), 'closed': t in CLOSED_TOOLS} for t in TOOLS]})
+    if method != 'POST':
+        return reply(405, {'error': 'Method not allowed'})
+    data = read_json(event)
+    if data is None:
+        return reply(400, {'error': 'Bad request'})
+    action = data.get('action')
+    if action == 'create':
+        return reply(*create_code(data, now))
+    if action in ('off', 'on'):
+        cid = data.get('id')
+        if not isinstance(cid, str) or not db.get_code(cid):
+            return reply(404, {'error': 'That link or code wasn\u2019t found. Reload the page.'})
+        db.set_code_status(cid, action)
+        return reply(200, {'ok': True})
+    return reply(400, {'error': 'Unknown action'})
+
+
+def has_paid_tool(reqs, tool):
+    return any(((r.get('subs') or {}).get(tool) or {}).get('status') == 'active' for r in reqs)
+
+
+def request_from_code(code, rid, email, name, now):
+    """The approved request a link or code makes: one tool, ready to pay."""
+    db = get_store()
+    req = {'id': rid, 'email': email, 'name': name, 'tools': [code['tool']],
+           'reason': 'Personal invite link' if code['kind'] == 'link' else 'Group code',
+           'note': code['label'], 'status': 'pending', 'created_at': now}
+    try:
+        db.put_request(req)
+    except Exception as e:
+        if db.get_request(rid) is None:
+            raise
+        print(f'Request already saved: {type(e).__name__}')
+    db.set_status(rid, 'approved', ('pending',), now, decided_at=now, expires_at=now + PAY_LINK_DAYS * DAY,
+                  via=code['id'])
+    return db.get_request(rid)
+
+
+def use_code(code, email, name, plan, now):
+    """Someone signed in with Google uses a link or code: an approved request
+    for its tool (made once, or reused), then straight to payment."""
+    state = code_state(code, now, email)
+    if state not in ('open', 'yours'):
+        return code_error(state, code)
+    tool, db = code['tool'], get_store()
+    reqs = db.requests_for_email(email)
+    inv = db.invite(email)
+    if any(blocks(r) for r in reqs) or (inv and inv['disabled']):
+        return code_error('blocked')
+    if email in ALLOWED_EMAILS or has_paid_tool(reqs, tool) or (inv and tool in inv['tools']):
+        return reply(200, {'state': 'have', 'tool': tool})   # nothing to pay; the code stays unused
+
+    req, fresh = None, False
+    rid = (code.get('claims') or {}).get(email)
+    if not rid:
+        # Already approved for this tool from the form: use that, not a place on the code.
+        req = next((r for r in sorted(reqs, key=lambda r: -r['created_at'])
+                    if tool in r['tools'] and can_pay(r, now)), None)
+    if not req and not rid:
+        rid = secrets.token_urlsafe(16)
+        if not db.claim_code(code['id'], email, rid, now):
+            code = db.get_code(code['id'])   # it just filled up or ended, or they used it in another tab
+            rid = (code.get('claims') or {}).get(email) if code else None
+            if not rid:
+                return code_error(code_state(code, now, email), code)
+        else:
+            fresh = True
+    if not req:
+        req = db.get_request(rid) or request_from_code(code, rid, email, name, now)
+    if not can_pay(req, now):
+        # Their earlier try lapsed unpaid (or they cancelled): open it again
+        # while the code itself still works.
+        if req['status'] not in ('approved', 'expired', 'ended') or not code_live(code, now) \
+                or not db.set_status(req['id'], 'approved', ('approved', 'expired', 'ended'), now,
+                                     decided_at=now, expires_at=now + PAY_LINK_DAYS * DAY):
+            return code_error('ended')
+        req = db.get_request(req['id'])
+    if fresh:
+        email_owner_claim(req, code)
+    if plan_to_join(email, plan):
+        return reply(200, {'url': join_link(req['id'])})   # joins a plan they have: /join shows the new price first
+    return start_payment(req, sign('offer', req['id']), plan, [tool], {}, now)
+
+
+def handle_invite(event, method, params):
+    now = int(time.time())
+    if method == 'GET':
+        code = find_code(params.get('c'))
+        state = code_state(code, now)
+        if state == 'invalid':
+            return reply(404, {'state': state})
+        t = TOOLS[code['tool']]
+        return reply(200, {'state': state, 'kind': code['kind'],
+                           'tool': {'id': code['tool'], 'name': tool_name(code['tool']),
+                                    'price': {'month': t.get('month_cents'), 'year': t.get('year_cents')}}})
+    if method != 'POST':
+        return reply(405, {'error': 'Method not allowed'})
+    data = read_json(event)
+    if data is None:
+        return reply(400, {'error': 'Bad request'})
+    identity, denied = signed_in(event)
+    if denied:
+        return reply(denied[0], {'error': denied[1]})
+    email = identity['email']
+    name = clean_text(identity.get('name'), 100) or email.split('@')[0]
+    plan = data.get('plan') if data.get('plan') in PLANS else 'month'
+    return use_code(find_code(data.get('c')), email, name, plan, now)
 
 # ---------------------------------------------------------------- managing a plan
 # /manage?r=<request>&k=<signature>, linked from the welcome email. It shows
@@ -1386,7 +1845,11 @@ def lambda_handler(event, context):
         if path.endswith('/stripe/webhook') and method == 'POST':
             return handle_webhook(event)
         if path.endswith('/requests'):
-            return handle_requests(event, method)
+            return with_session(handle_requests(event, method), event)
+        if path.endswith('/codes'):
+            return with_session(handle_codes(event, method), event)
+        if path.endswith('/invite') and method in ('GET', 'POST'):
+            return handle_invite(event, method, params)
         if path.endswith('/request'):
             return handle_request_form(event, method)
         if path.endswith('/offer') and method == 'GET':

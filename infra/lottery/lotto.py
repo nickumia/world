@@ -76,7 +76,7 @@ def pool_matches(pick, drawn):
 
 def digit_matches(pick, drawn):
     """Digits right in their own spot."""
-    return sum(p == d for p, d in zip(pick, drawn))
+    return sum(p == d for p, d in zip(pick, drawn, strict=False))
 
 
 def new_record():

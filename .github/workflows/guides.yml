@@ -1,0 +1,167 @@
+name: Guides
+
+# The tool guides' generated files, called by ci.yml. Neither goes in the
+# repo.
+#   screenshots  npm run screenshots, from sample data, so the guides always
+#                show the tools as they are
+#   videos       npm run videos: each tool's narrated walkthrough and short,
+#                one job per tool side by side,
+#                with Kokoro, a free, open-source voice that runs on GitHub's
+#                own machines (no account or key). To change the voice, put
+#                its name in "voice" in scripts/videos/<tool>.json.
+# On a pull request they're offered as the "guide-screenshots" and
+# "guide-videos" downloads on the run's page, to look over (pull requests
+# build videos only when asked: see .github/scripts/changes.py). After the
+# merge, on main, they're built again and uploaded to the site's
+# /static/img/guides/ and /static/video/guides/ (scripts/upload-guide-files.sh)
+# with the same main-only deploy role as the site upload.
+
+on:
+  workflow_call:
+    inputs:
+      screenshots:
+        type: boolean
+        default: false
+      videos:
+        type: boolean
+        default: false
+      upload:
+        description: Upload what was built (main only).
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write   # GitHub's OIDC token, exchanged for the deploy role on main
+
+jobs:
+  screenshots:
+    name: Retake guide screenshots
+    if: inputs.screenshots
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+
+      - name: setup
+        uses: ./.github/actions/setup
+        with:
+          python-version: '3.15'   # same as the lambdas' runtime
+          fonts: 'true'
+
+      - name: take screenshots
+        run: npm run screenshots
+
+      - name: keep a copy
+        if: ${{ !inputs.upload }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: guide-screenshots
+          path: build/screenshots/guides/
+
+      - name: deploy role
+        if: inputs.upload
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/setsuna-site-deploy
+          role-session-name: guide-screenshots-${{ github.run_id }}
+          aws-region: us-east-1
+
+      - name: upload
+        if: inputs.upload
+        run: ./scripts/upload-guide-files.sh
+
+  # The tools that have a video: one name per scripts/videos/<tool>.json.
+  list:
+    name: List the videos
+    if: inputs.videos
+    runs-on: ubuntu-latest
+    outputs:
+      tools: ${{ steps.list.outputs.tools }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/videos
+
+      - id: list
+        name: list
+        run: |
+          tools=$(ls scripts/videos/*.json | xargs -n1 basename | sed 's/\.json$//' | jq -R . | jq -sc .)
+          echo "tools=$tools" >> "$GITHUB_OUTPUT"
+          echo "Videos to build: $tools"
+
+  videos:
+    name: Build ${{ matrix.tool }} video
+    needs: list
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: ${{ fromJSON(needs.list.outputs.tools) }}
+    env:
+      TOOL: ${{ matrix.tool }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+
+      - name: setup
+        uses: ./.github/actions/setup
+        with:
+          python-version: '3.12'   # Kokoro doesn't support newer yet
+          pip-cache: scripts/videos/requirements.txt
+          apt: ffmpeg espeak-ng
+          fonts: 'true'
+
+      # The voice model itself, kept between runs.
+      - name: voice model cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: kokoro-${{ hashFiles('scripts/videos/requirements.txt') }}
+
+      - name: voice
+        run: |
+          # CPU-only torch keeps the download small; then the voice.
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r scripts/videos/requirements.txt
+          # Kokoro's text helper brings spaCy's transformer add-on, which
+          # imports torch.jit.script at load time and breaks on current
+          # torch. Only the small English model is used, which doesn't need it.
+          pip uninstall -y -q spacy-curated-transformers curated-transformers curated-tokenizers || true
+          pip list 2>/dev/null | grep -iE '^(torch|kokoro|misaki|spacy) '
+
+      - name: build video
+        run: npm run videos -- "$TOOL"
+
+      - name: keep a copy
+        if: ${{ !inputs.upload }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: guide-videos-${{ matrix.tool }}
+          path: build/video/guides/
+
+      - name: deploy role
+        if: inputs.upload
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/setsuna-site-deploy
+          role-session-name: guide-videos-${{ matrix.tool }}-${{ github.run_id }}
+          aws-region: us-east-1
+
+      - name: upload
+        if: inputs.upload
+        run: ./scripts/upload-guide-files.sh
+
+  # One "guide-videos" download with every tool's videos.
+  collect:
+    name: Collect the videos
+    needs: videos
+    if: ${{ !inputs.upload }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/upload-artifact/merge@v7
+        with:
+          name: guide-videos
+          pattern: guide-videos-*
+          delete-merged: true

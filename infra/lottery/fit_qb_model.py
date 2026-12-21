@@ -65,7 +65,7 @@ def solve(a, b):
         for r in range(n):
             if r != c and m[r][c]:
                 f = m[r][c] / m[c][c]
-                m[r] = [x - f * y for x, y in zip(m[r], m[c])]
+                m[r] = [x - f * y for x, y in zip(m[r], m[c], strict=True)]
     return [m[i][n] / m[i][i] for i in range(n)]
 
 
@@ -77,14 +77,14 @@ def fit(xs, ys):
     z = [[(x[j] - mu[j]) / sd[j] for j in range(k)] for x in xs]
     ybar = statistics.mean(ys)
     a = [[sum(r[i] * r[j] for r in z) + (ALPHA if i == j else 0.0) for j in range(k)] for i in range(k)]
-    b = [sum(r[i] * (y - ybar) for r, y in zip(z, ys)) for i in range(k)]
+    b = [sum(r[i] * (y - ybar) for r, y in zip(z, ys, strict=True)) for i in range(k)]
     beta = solve(a, b)
     weights = [beta[j] / sd[j] for j in range(k)]
-    return {"intercept": ybar - sum(w * m for w, m in zip(weights, mu)), "weights": weights}
+    return {"intercept": ybar - sum(w * m for w, m in zip(weights, mu, strict=True)), "weights": weights}
 
 
 def predict(model, x):
-    return model["intercept"] + sum(w * v for w, v in zip(model["weights"], x))
+    return model["intercept"] + sum(w * v for w, v in zip(model["weights"], x, strict=True))
 
 
 def main():

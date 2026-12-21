@@ -112,7 +112,6 @@
     (() => {
         const API = '{{EMAIL_QUERY_ENDPOINT}}'.replace(/\/$/, '') + '/talks';
         const $ = (id) => document.getElementById(id);
-        const DAY = 86400;
         let current = null, signups = [];
 
         function toast(text) {

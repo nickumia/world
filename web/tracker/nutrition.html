@@ -383,7 +383,6 @@
 
         let doc = null;
         let day = localDate(new Date());
-        let editingId = null;
 
         function localDate(d) {
             const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
@@ -422,7 +421,7 @@
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
                 const msg = res.status === 403 && !data.signed_out
-                    ? 'This Google account doesn\'t have access to Nutrition yet. Use Request access at the top, or sign out and use the account you were approved with.'
+                    ? 'This Google account doesn\'t have access to Nutrition yet. Use Subscribe at the top, or sign out and use the account you were approved with.'
                     : data.error || 'Could not load (' + res.status + ')';
                 if (!doc) {
                     $('loading').innerHTML = `${esc(msg)} <button type="button" id="retry-load" class="ml-1 text-[#8a6500] underline">Try again</button>`;
@@ -451,7 +450,7 @@
         $('delete-data').addEventListener('click', async () => {
             const typed = prompt('This deletes every day you have logged, your profile and settings. Download a copy first if you want one.\n\nType "delete" to confirm:');
             if (typed == null) return;
-            try { await post({ action: 'delete_all_data', confirm: typed.trim().toLowerCase() }); status('All your data was deleted', 'ok'); renderAll(); } catch {}
+            try { await post({ action: 'delete_all_data', confirm: typed.trim().toLowerCase() }); status('All your data was deleted', 'ok'); renderAll(); } catch { /* post() already showed the error */ }
         });
         // Optional modules (per person; goals turn them on): stones = oxalate /
         // Ca:Ox checks and stone wording, muscle = per-meal protein hints.
@@ -496,7 +495,7 @@
                 if (on && focus) b.focus();
             });
             document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + name));
-            try { sessionStorage.setItem('nutrition_tab', name); } catch {}
+            try { sessionStorage.setItem('nutrition_tab', name); } catch { /* storage blocked: the tab just isn't remembered */ }
             if (doc) ({ today: renderToday, history: renderHistory, plan: renderPlan })[name]();
         }
         document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -608,7 +607,7 @@
         // label + the person's unit (ml when they picked it)
         const meta = Object.fromEntries(NUTRIENTS.map(([k, l]) => [k, { label: l.replace(/ \(.*\)/, ''), get unit() { return unitOf(k); } }]));
         let chartSel = ['protein_g', 'calcium_mg', 'sodium_mg', 'fluid_oz'];
-        try { const saved = JSON.parse(localStorage.getItem('nutrition_chart') || 'null'); if (Array.isArray(saved) && saved.length) chartSel = saved; } catch {}
+        try { const saved = JSON.parse(localStorage.getItem('nutrition_chart') || 'null'); if (Array.isArray(saved) && saved.length) chartSel = saved; } catch { /* nothing saved, or blocked: keep the default */ }
         const color = (k) => `var(--series-${Math.max(0, chartKeys().indexOf(k)) + 1})`;
         function refOf(k) { const t = effTarget(k); return t ? (t.min ?? t.max) : null; }
 
@@ -620,12 +619,12 @@
             const k = b.dataset.k;
             chartSel = toggled(shown(chartSel), k);
             if (!chartSel.length) chartSel = [k];
-            try { localStorage.setItem('nutrition_chart', JSON.stringify(chartSel)); } catch {}
+            try { localStorage.setItem('nutrition_chart', JSON.stringify(chartSel)); } catch { /* storage full or blocked: not remembered */ }
             renderChart();
         });
 
         let chartData = null;
-        function renderChart() {
+        function paintChart() {
             chartSel = shown(chartSel);
             renderChartChips();
             const svg = $('chart');
@@ -909,13 +908,13 @@
         // Same one-axis rule and fixed colors as the 30-day chart: one
         // nutrient plots in its units; several as % of their daily target.
         let tlSel = ['protein_g', 'calcium_mg', 'oxalate_mg', 'fluid_oz'];
-        try { const saved = JSON.parse(localStorage.getItem('nutrition_tl') || 'null'); if (Array.isArray(saved) && saved.length) tlSel = saved; } catch {}
+        try { const saved = JSON.parse(localStorage.getItem('nutrition_tl') || 'null'); if (Array.isArray(saved) && saved.length) tlSel = saved; } catch { /* nothing saved, or blocked: keep the default */ }
         $('tl-chips').addEventListener('click', (e) => {
             const b = e.target.closest('.chip'); if (!b) return;
             const k = b.dataset.k;
             tlSel = toggled(shown(tlSel), k);
             if (!tlSel.length) tlSel = [k];
-            try { localStorage.setItem('nutrition_tl', JSON.stringify(tlSel)); } catch {}
+            try { localStorage.setItem('nutrition_tl', JSON.stringify(tlSel)); } catch { /* storage full or blocked: not remembered */ }
             renderTimeline();
         });
         // Smooth line through points without overshoot (monotone cubic,
@@ -937,15 +936,15 @@
         // Both absorption charts: short (3 h back, 6 h ahead) and long (24 h back).
         const TL_SCALES = { 3: { back: 3, ahead: 6, step: 5 * MIN, tick: 1 }, 24: { back: 24, ahead: 6, step: 10 * MIN, tick: 6 } };
         let tlBack = 3;
-        try { const v = +localStorage.getItem('nutrition_tl_scale'); if (TL_SCALES[v]) tlBack = v; } catch {}
+        try { const v = +localStorage.getItem('nutrition_tl_scale'); if (TL_SCALES[v]) tlBack = v; } catch { /* storage blocked: keep the default */ }
         $('tl-scale').addEventListener('click', (e) => {
             const b = e.target.closest('button'); if (!b) return;
             tlBack = +b.dataset.back;
-            try { localStorage.setItem('nutrition_tl_scale', String(tlBack)); } catch {}
+            try { localStorage.setItem('nutrition_tl_scale', String(tlBack)); } catch { /* storage full or blocked: not remembered */ }
             renderTimeline();
         });
         const tlData = {};
-        function renderTimeline() {
+        function paintTimeline() {
             tlSel = shown(tlSel);
             $('tl-chips').innerHTML = chips(tlSel);
             const single = tlSel.length === 1, unit = single ? meta[tlSel[0]].unit : '%';
@@ -1117,7 +1116,7 @@
             return out;
         }
         let hpOpen = false;
-        try { hpOpen = localStorage.getItem('nutrition_totals_open') === '1'; } catch {}
+        try { hpOpen = localStorage.getItem('nutrition_totals_open') === '1'; } catch { /* storage blocked: start closed */ }
         function renderHp(dayTot, hints) {
             const isToday = day === localDate(new Date());
             const win = isToday ? rollingTotals() : { totals: dayTot, ...dayChunks(day) };
@@ -1181,13 +1180,13 @@
             // keyboard / screen-reader way in; its click bubbles up to here).
             $('hp-box').onclick = () => {
                 hpOpen = !hpOpen;
-                try { localStorage.setItem('nutrition_totals_open', hpOpen ? '1' : '0'); } catch {}
+                try { localStorage.setItem('nutrition_totals_open', hpOpen ? '1' : '0'); } catch { /* storage full or blocked: not remembered */ }
                 renderHp(dayTot, hints);
             };
         }
 
         // ---- Today
-        function renderToday() {
+        function paintToday() {
             $('day').value = day;
             const isTodayNow = day === localDate(new Date());
             $('day-label').innerHTML = (isTodayNow ? '<span class="today-tag">Today</span> · ' : '')
@@ -1327,7 +1326,7 @@
         // ---- Today's food lists: what's logged (in the order it was added),
         // then your favorites by section (sections in the order of their first
         // food). Searching adds your other foods and USDA's, each with ☆.
-        function renderChecklist() {
+        function paintChecklist() {
             const dayData = doc.days[day] || { entries: {}, note: '' };
             const logged = Object.entries(dayData.entries)
                 .sort(([, a], [, b]) => String(a.logged_at || '').localeCompare(String(b.logged_at || '')))
@@ -1479,7 +1478,7 @@
         function flushOnLeave() {
             if (!pending.size) return;
             clearTimeout(saveTimer);
-            let token = null; try { token = sessionStorage.getItem('tracker_id_token'); } catch {}
+            const token = window.trackerToken?.() || null;   // the page's sign-in (render.ts)
             const batch = [...pending.values()]; pending.clear();
             if (!token) { batch.forEach((c) => post(c).catch(() => {})); return; }
             flushedHidden = true;
@@ -1522,7 +1521,7 @@
             pickerFor = null;
             setServings(id, v);
         });
-        $('day').addEventListener('click', (e) => { try { e.target.showPicker(); } catch {} });
+        $('day').addEventListener('click', (e) => { try { e.target.showPicker(); } catch { /* no picker in this browser: the field still takes typing */ } });
         $('day').addEventListener('change', (e) => { if (e.target.value) { day = e.target.value; renderToday(); } });
         $('prev-day').addEventListener('click', () => { day = shiftDay(day, -1); renderToday(); });
         $('next-day').addEventListener('click', () => { day = shiftDay(day, 1); renderToday(); });
@@ -1532,7 +1531,7 @@
         });
 
         // ---- History
-        function renderHistory() {
+        function paintHistory() {
             const none = !anyLogged();
             $('history-empty').classList.toggle('hidden', !none);
             ['history-chart-card', 'history-summary', 'history-table'].forEach((id) => $(id).classList.toggle('hidden', none));
@@ -1628,7 +1627,7 @@
             saveSettings({ targets: { [k]: Object.fromEntries(Object.entries(bounds).filter(([, v]) => v != null)) } }, `${meta[k].label} target saved`)
                 .then(() => { redraw(); $(box)?.querySelector(`[data-edit="${k}"]`)?.focus(); });
         }
-        function renderPlan() {
+        function paintPlan() {
             const w = doc.profile && doc.profile.weight_lb;
             if (document.activeElement !== $('weight')) $('weight').value = w ? Math.round((metricWeight() ? w / LB_PER_KG : w) * 10) / 10 : '';
             $('weight-unit').value = wUnit();
@@ -1664,7 +1663,7 @@
             // Targets: every nutrient that can be tracked (oxalate only with its module).
             const trackable = orderedNutrients().filter(([k]) => (doc.trackable || []).includes(k) && (k !== 'oxalate_mg' || stones()));
             const rows = trackable.map(([k, label]) => {
-                const on = isTracked(k), t = doc.targets[k], pre = doc.preset_targets?.[k], mine = k in (doc.own?.targets || {});
+                const on = isTracked(k), t = doc.targets[k], mine = k in (doc.own?.targets || {});
                 const r = on ? rangeText(k) : '';
                 const perLbNote = on && perWeight(t) ? ` <span class="text-stone-500">(${rangeOf(k, t)})</span>` : '';
                 const head = `<div class="flex items-center gap-3">
@@ -1804,7 +1803,7 @@
         let meal = {};   // item id -> servings
         function mealItems() { return doc.items.filter((i) => !i.archived && i.kind !== 'habit'); }
         function stepOf(item) { return baseOf(item) / 2; }
-        function renderMealDialog() {
+        function paintMealDialog() {
             const q = $('meal-search').value.trim().toLowerCase();
             // What's picked first; then your favorites, or when searching, every
             // match and then USDA's.
@@ -2074,12 +2073,12 @@
         }
         // Step 4's list: what the search finds, else the common starters
         // (then whatever else you've starred).
-        function renderSetupFoods() {
+        function paintSetupFoods() {
             const box = $('su-foods'); if (!box) return;
             const q = ($('su-search')?.value || '').trim().toLowerCase();
             const row = (i) => `<li class="flex items-center gap-2 px-3 py-1" data-id="${esc(i.id)}"><span class="flex-1 min-w-0 break-words text-stone-900">${esc(i.name)}${sourceTag(i)}</span>
                 <span class="text-xs text-stone-500 hidden sm:inline">${esc(i.serving || (i.default_servings ? fmt2(i.default_servings) + ' ' + (i.unit || '') : ''))}</span>${starBtn(i)}</li>`;
-            let list = [], note = '';
+            let list, note = '';
             if (q) {
                 list = doc.items.filter((i) => !i.archived && i.kind !== 'habit' && matches(i, q));
                 if (q.length >= 2) {
@@ -2092,7 +2091,6 @@
                 }
                 if (!list.length && !note) note = `Nothing matches "${esc(q)}". You can add your own food on My Plan.`;
             } else {
-                const favIds = new Set(doc.favorites || []);
                 const starters = STARTERS.map((id) => doc.items.find((i) => i.id === id && !i.archived)).filter(Boolean);
                 list = [...starters, ...favorites().filter((i) => !STARTERS.includes(i.id))];
                 note = list.length ? '' : 'Search for what you eat and tap ☆.';
@@ -2177,7 +2175,7 @@
         $('install-app').addEventListener('click', async () => {
             if (!installEvt) return;
             installEvt.prompt();
-            try { await installEvt.userChoice; } catch {}
+            try { await installEvt.userChoice; } catch { /* the install prompt was dismissed */ }
             installEvt = null; renderInstall();
         });
         renderInstall();
@@ -2185,10 +2183,10 @@
         // ---- Getting started (Today): until something is logged, or "Got it"
         const anyLogged = () => Object.values(doc.days || {}).some((d) => Object.keys(d.entries || {}).length);
         let gsHidden = false;
-        try { gsHidden = localStorage.getItem('nutrition_intro_hidden') === '1'; } catch {}
+        try { gsHidden = localStorage.getItem('nutrition_intro_hidden') === '1'; } catch { /* storage blocked: show the intro */ }
         $('gs-hide').addEventListener('click', () => {
             gsHidden = true;
-            try { localStorage.setItem('nutrition_intro_hidden', '1'); } catch {}
+            try { localStorage.setItem('nutrition_intro_hidden', '1'); } catch { /* storage full or blocked: hidden for this visit only */ }
             $('getting-started').classList.add('hidden');
             $('item-search').focus();
         });
@@ -2212,29 +2210,28 @@
             if (li && li !== el) sel = `[data-id="${CSS.escape(li.dataset.id)}"] ${sel}`;
             return `#${box.id} ${sel}`;
         }
-        function keepFocus(fn) {
-            return function (...args) {
-                const key = focusKey(document.activeElement);
-                const out = fn.apply(this, args);
-                const a = document.activeElement;
-                if (key && (!a || a === document.body || !a.isConnected)) document.querySelector(key)?.focus({ preventScroll: true });
-                return out;
-            };
+        function withFocus(draw) {
+            const key = focusKey(document.activeElement);
+            const out = draw();
+            const a = document.activeElement;
+            if (key && (!a || a === document.body || !a.isConnected)) document.querySelector(key)?.focus({ preventScroll: true });
+            return out;
         }
-        renderToday = keepFocus(renderToday);
-        renderChecklist = keepFocus(renderChecklist);
-        renderHistory = keepFocus(renderHistory);
-        renderPlan = keepFocus(renderPlan);
-        renderMealDialog = keepFocus(renderMealDialog);
-        renderTimeline = keepFocus(renderTimeline);
-        renderChart = keepFocus(renderChart);
-        renderSetupFoods = keepFocus(renderSetupFoods);
+        // Each redraw keeps the keyboard focus where it was (withFocus above).
+        function renderToday() { return withFocus(paintToday); }
+        function renderChecklist() { return withFocus(paintChecklist); }
+        function renderHistory() { return withFocus(paintHistory); }
+        function renderPlan() { return withFocus(paintPlan); }
+        function renderMealDialog() { return withFocus(paintMealDialog); }
+        function renderTimeline() { return withFocus(paintTimeline); }
+        function renderChart() { return withFocus(paintChart); }
+        function renderSetupFoods() { return withFocus(paintSetupFoods); }
 
         // (setup steps aren't redrawn here: that would wipe what's being typed)
         function renderAll() { renderToday(); renderHistory(); renderPlan(); if (setupStep === SETUP_STEPS) renderSetupFoods(); }
 
         let tab = 'today';
-        try { tab = sessionStorage.getItem('nutrition_tab') || 'today'; } catch {}
+        try { tab = sessionStorage.getItem('nutrition_tab') || 'today'; } catch { /* storage blocked: start on Today */ }
         showTab(tab);
         document.addEventListener('DOMContentLoaded', load);
         if (document.readyState !== 'loading') load();

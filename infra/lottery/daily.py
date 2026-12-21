@@ -21,6 +21,7 @@ import datetime as dt
 import gzip
 import hashlib
 import html
+import itertools
 import json
 import logging
 import os
@@ -179,7 +180,7 @@ def nfl_scores(store, game, dry_run):
     if missing:
         fetched = in_parallel([lambda k=k: sources.nfl_week_scores(game["season"], k[1], k[0] == "POST")
                                for k in missing])
-        for k, games in zip(missing, fetched):
+        for k, games in zip(missing, fetched, strict=True):
             cache[f"{k[0]}{k[1]}"] = games
         if not dry_run:
             store.put(key, cache)
@@ -215,7 +216,7 @@ def nfl_guesses(game_day, store, dry_run):
     scores = nfl_scores(store, first, dry_run)
     no_line = [g for g in games if g["total"] is None]
     for g, (total, spread) in zip(no_line, in_parallel(
-            [lambda g=g: sources.nfl_closing_line(g["id"]) for g in no_line])):
+            [lambda g=g: sources.nfl_closing_line(g["id"]) for g in no_line]), strict=True):
         g["total"], g["spread"] = total, spread if g["spread"] is None else g["spread"]
     saved = [nfl.guesses_for(season, game, scores=scores) for game in games]
     # The best lean first, then kickoff order.
@@ -303,7 +304,7 @@ def nfl_recap(today, store, dry_run):
         return None, None
     finals = {g["id"]: g for g in sources.nfl_games(yesterday) if g["status"] == "STATUS_FINAL"}
     ids = list(finals)
-    boxes = dict(zip(ids, in_parallel([lambda i=i: sources.nfl_box(i) for i in ids]))) if ids else {}
+    boxes = dict(zip(ids, in_parallel([lambda i=i: sources.nfl_box(i) for i in ids]), strict=True)) if ids else {}
     results = nfl.score(saved, boxes, finals)
     record = store.get("nfl/record.json") or {"totals": None, "dates": []}
     if results and str(yesterday) not in record["dates"]:  # count each game day once
@@ -396,7 +397,7 @@ def result_line(game, last, expected, today, numbers, pick_entry, digits=False,
     if pick_entry and pick_entry["date"] == str(last["date"]):
         pick = pick_entry["pick"]
         if digits:  # right digit in the right spot
-            b["marks"] = b["pick_marks"] = [p == d for p, d in zip(pick, numbers)]
+            b["marks"] = b["pick_marks"] = [p == d for p, d in zip(pick, numbers, strict=False)]
         else:
             b["marks"] = [n in pick for n in numbers]
             b["pick_marks"] = [n in numbers for n in pick]
@@ -464,7 +465,7 @@ def powerball(today, store, dry_run):
              "special": ("Powerball", pick["red"], RED)},
             {"t": "notes", "label": "Why these numbers",
              "items": list(zip(pick["white"], luck.pool_notes(draws, today, "white", pick["white"], 69, 5),
-                               [None] * 5)) +
+                               [None] * 5, strict=True)) +
                       [(pick["red"], luck.pick_notes([luck.coincidence(
                           draws, today, lambda d: d["red"] == pick["red"], 1 / 26)])[0], RED)]},
             {"t": "chips", "label": "Hot lately", "items": [(n, times(c)) for n, c in w["most_lately"]],
@@ -489,7 +490,7 @@ def florida(today, store, dry_run):
     loaded = dict(zip(FLORIDA, in_parallel([
         lambda g=g: history(store, f"history/{FLORIDA[g]}.json.gz",
                             lambda known: sources.florida_evening(g, known))
-        for g in FLORIDA])))
+        for g in FLORIDA]), strict=True))
     yesterday = today - dt.timedelta(days=1)
     cards, results, tiles = [], [], []
     spots = ["1st", "2nd", "3rd", "4th"]
@@ -522,7 +523,7 @@ def florida(today, store, dry_run):
             blocks += [
                 {"t": "notes", "label": "Why these digits", "digits": True,
                  "items": [(None, luck.date_sum_note(draws, today, total, game), None)] +
-                          [(g, note, None) for g, note in zip(pick, luck.digit_notes(draws, today, pick))]},
+                          [(g, note, None) for g, note in zip(pick, luck.digit_notes(draws, today, pick), strict=True)]},
                 {"t": "table", "label": "Each spot, last 100 evening draws",
                  "help": f"A typical digit comes up about {stats['typical_lately']:.0f} times in 100.",
                  "head": ["Spot", "Hot digit", "Overdue digit"],
@@ -533,7 +534,7 @@ def florida(today, store, dry_run):
             blocks += [
                 {"t": "notes", "label": "Why these numbers",
                  "items": [(n, note, None) for n, note in
-                           zip(pick, luck.pool_notes(draws, today, "numbers", pick, 36, 5))]},
+                           zip(pick, luck.pool_notes(draws, today, "numbers", pick, 36, 5), strict=True)]},
                 {"t": "chips", "label": "Hot lately", "items": [(n, times(c)) for n, c in stats["most_lately"]],
                  "help": f"Last 100 evening draws; a typical number: about {stats['typical_lately']:.0f} times."},
                 {"t": "chips", "label": "Overdue", "items": [(n, f"{d} draws") for n, d in stats["overdue"]],
@@ -670,7 +671,7 @@ def build(today, store, dry_run=False):
 
     # "Next: ..." at the end of each section.
     ordered = [s for p in parts for s in p["sections"]]
-    for s, nxt in zip(ordered, ordered[1:]):
+    for s, nxt in itertools.pairwise(ordered):
         s["next"] = f"Next: {nxt['short']}"
 
     # Headline: one line per part, the most useful thing in it.

@@ -1,0 +1,14 @@
+{
+  "name": "setsuna-lint",
+  "private": true,
+  "description": "Lint and type-check tools for CI only (.github/workflows/checks.yml). Kept apart from the site's package.json so the site build doesn't install them.",
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.8",
+    "eslint": "10.17.0",
+    "eslint-plugin-html": "8.2.1",
+    "globals": "17.15.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0"
+  }
+}

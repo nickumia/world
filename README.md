@@ -1,4 +1,4 @@
-[![Deploy](https://github.com/nickumia/world/actions/workflows/update_offline.yml/badge.svg)](https://github.com/nickumia/world/actions/workflows/update_offline.yml)
+[![CI](https://github.com/nickumia/world/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nickumia/world/actions/workflows/ci.yml)
 
 # setsunaya.com
 
@@ -140,7 +140,7 @@ pinned to the sample data's date, and saves the pictures to
 `build/screenshots/guides/<tool>/<name>.png`; `npm run screenshots --
 checklist` takes one tool's. The pictures never go in the repo. On a pull
 request that changes the tools or the scenes, GitHub takes them
-(`.github/workflows/screenshots.yml`) and offers them as the
+(`.github/workflows/guides.yml`) and offers them as the
 "guide-screenshots" download on the run's page; after the merge, main takes
 them again and uploads them to the site's `/static/img/guides/`
 (`scripts/upload-guide-files.sh`). Running the site locally shows no guide
@@ -154,13 +154,19 @@ cards, has Kokoro (a free, open-source voice) read each scene's line from
 `scripts/videos/<tool>.json`, and joins them into
 `build/video/guides/<tool>.mp4` with captions (`.vtt`) and a poster.
 It needs ffmpeg, espeak-ng and `pip install -r scripts/videos/requirements.txt`,
-so GitHub usually does it (`.github/workflows/videos.yml`). The videos never
-go in the repo. On a pull request that changes a video, its scenes or a tool
-page, GitHub builds them to watch (the "guide-videos" download on the run's
-page), with a short sample of each voice. After the merge, main builds them
+so GitHub usually does it (`.github/workflows/guides.yml`). The videos never
+go in the repo. On a pull request that changes a video or its scenes, or that
+has the `videos` label, GitHub builds them to watch (the "guide-videos" download on the run's
+page), one job per tool side by side. After the merge, main builds them
 again and uploads them to the site's `/static/video/guides/`
 (`scripts/upload-guide-files.sh`). Running the site locally shows no video. To
 change the voice, set `voice` in the tool's JSON.
+
+`music` in the tool's JSON names a theme in `scripts/videos/music.py`:
+original retro game-style music made entirely in code, mixed quietly under
+the voice. Scenes marked `"short": true` also make
+`build/video/guides/<tool>-short.mp4`, an upright 1080x1920 version under a
+minute for Instagram Reels and YouTube Shorts, with the captions drawn on.
 
 ## Life hacks
 
@@ -185,8 +191,12 @@ something `tested` that they didn't say they tested.
 
 ## Deploy
 
-Pushes to `main` run `.github/workflows/update_offline.yml`: `npm ci`,
-`npm run build`, then `scripts/deploy.sh`. Pull requests run the build only.
+Pushes to `main` run `.github/workflows/ci.yml`, whose site part
+(`site.yml`) runs `npm ci`, `npm run build`, then `scripts/deploy.sh`. Pull
+requests run the build only. Each pull request or push is one CI run: the
+first job (`.github/scripts/changes.py`) decides which parts it needs
+(checks, site, guides, Terraform), and **All checks** at the end is green only
+if everything that ran passed.
 
 `deploy.sh` uploads pages as extensionless keys with `text/html`, syncs
 assets, and never deletes anything from the bucket. To run it by hand:

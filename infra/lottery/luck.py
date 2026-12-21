@@ -56,7 +56,7 @@ def unpopular_pick(rng, size, picks, avoid, high=2):
         p = sorted(rng.sample(pool, picks))
         if sum(n > 31 for n in p) < high:
             continue
-        if any(b - a == 1 and c - b == 1 for a, b, c in zip(p, p[1:], p[2:])):
+        if any(b - a == 1 and c - b == 1 for a, b, c in zip(p, p[1:], p[2:], strict=False)):
             continue
         if len({n // 10 for n in p}) == 1:
             continue

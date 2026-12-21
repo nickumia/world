@@ -11,8 +11,11 @@ import os
 import sys
 import time
 import unittest
+from datetime import datetime, timezone
 from unittest import mock
 from urllib.parse import parse_qs, urlparse
+
+import jwt
 
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ.update({
@@ -36,7 +39,7 @@ NOW = 1_800_000_000
 
 class FakeStore:
     def __init__(self):
-        self.reqs, self.users = {}, {}
+        self.reqs, self.users, self.codes = {}, {}, {}
 
     def put_request(self, req):
         assert req['id'] not in self.reqs
@@ -99,6 +102,38 @@ class FakeStore:
             u['billed'].discard(tool)
             if tool in u['tools']:
                 u['tools'].remove(tool)
+
+
+    def invite(self, email):
+        u = self.users.get(email)
+        return {'tools': list(u['tools']), 'disabled': bool(u.get('disabled'))} if u else None
+
+    def put_code(self, code):
+        if code['id'] in self.codes:
+            return False
+        self.codes[code['id']] = dict(copy.deepcopy(code), uses=0, claims={}, status='on')
+        return True
+
+    def get_code(self, cid):
+        return copy.deepcopy(self.codes.get(cid))
+
+    def list_codes(self):
+        return [copy.deepcopy(c) for c in self.codes.values()]
+
+    def claim_code(self, cid, email, rid, now):
+        c = self.codes.get(cid)
+        if (not c or c['status'] != 'on' or c['uses'] >= c['max_uses'] or c['expires_at'] <= now
+                or email in c['claims']):
+            return False
+        c['claims'][email] = rid
+        c['uses'] += 1
+        return True
+
+    def set_code_status(self, cid, status):
+        if cid not in self.codes:
+            return False
+        self.codes[cid]['status'] = status
+        return True
 
 
 class Obj(dict):
@@ -749,6 +784,164 @@ class BillingTest(unittest.TestCase):
         self.assertEqual(self.ask()['statusCode'], 200)
         self.assertEqual(len(self.db.reqs), 2)
 
+    # ------------------------------------------------------------ invite links and group codes
+
+    def codes(self, body=None):
+        with mock.patch.object(b, 'authenticate_owner', return_value=None):
+            res = b.lambda_handler(http('POST' if body else 'GET', '/codes', body), None)
+        return res['statusCode'], json.loads(res['body'])
+
+    def make(self, kind='link', tool='checklist', label='Patrick', **kw):
+        status, body = self.codes(dict({'action': 'create', 'kind': kind, 'tool': tool, 'label': label}, **kw))
+        self.assertEqual(status, 200, body)
+        return body['code']
+
+    def use(self, code, email='pat@example.com', plan='month', name='Pat Doe'):
+        ident = {'email': email, 'name': name, 'sub': 'g-' + email, 'exp': NOW + 3600, 'iat': NOW}
+        with mock.patch.object(b, 'signed_in', return_value=(ident, None)):
+            res = b.lambda_handler(http('POST', '/invite', {'c': code, 'plan': plan}), None)
+        return res['statusCode'], json.loads(res['body'])
+
+    def look(self, code):
+        res = b.lambda_handler(http('GET', '/invite', params={'c': code}), None)
+        return res['statusCode'], json.loads(res['body'])
+
+    def pay_invite(self, email='pat@example.com'):
+        (rid,) = [r['id'] for r in self.db.reqs.values() if r['email'] == email and r['status'] == 'approved']
+        session = self.session(rid)
+        sub = self.sc.pay(session)
+        b.lambda_handler(signed('checkout.session.completed', {'id': session, 'object': 'checkout.session'}), None)
+        return rid, sub
+
+    def test_a_personal_link_goes_straight_to_payment_for_one_person(self):
+        code = self.make(label='Patrick from WFG')
+        self.assertEqual((code['kind'], code['max_uses'], code['expires_at']), ('link', 1, NOW + 30 * DAY))
+        self.assertEqual(code['url'], f"https://setsunaya.com/invite?c={code['id']}")
+        self.assertEqual(self.look(code['id']), (200, {'state': 'open', 'kind': 'link', 'tool': {
+            'id': 'checklist', 'name': 'Checklist', 'price': {'month': 100, 'year': 1000}}}))   # no label shown
+        status, body = self.use(code['id'], plan='year')
+        self.assertEqual(status, 200, body)
+        self.assertTrue(body['url'].startswith('https://checkout.stripe.com/'))
+        (req,) = self.db.reqs.values()
+        self.assertEqual((req['status'], req['tools'], req['name'], req['via'], req['note'], req['expires_at']),
+                         ('approved', ['checklist'], 'Pat Doe', code['id'], 'Patrick from WFG', NOW + 7 * DAY))
+        self.assertEqual(self.sc.calls[-1][1]['line_items'], [{'price': 'price_cy', 'quantity': 1}])
+        self.assertEqual(self.mail.subjects(), ['Invite used'])   # the owner hears; no approval step
+        # Tapping it again: the same page, no second place used.
+        self.assertEqual(self.use(code['id'], plan='year')[1]['url'], body['url'])
+        self.assertEqual(self.db.codes[code['id']]['uses'], 1)
+        # Anyone else: used up.
+        self.assertEqual(self.use(code['id'], email='other@example.com'), (409, {
+            'state': 'used', 'error': self.use(code['id'], email='other@example.com')[1]['error']}))
+        self.assertEqual(self.look(code['id'])[1]['state'], 'used')
+        # Paying opens it like any approved request.
+        rid, sub = self.pay_invite()
+        self.assertEqual(self.db.users['pat@example.com']['tools'], ['checklist'])
+        self.assertEqual(self.db.reqs[rid]['status'], 'active')
+        self.assertIn('Checklist is open', self.mail.subjects('pat@example.com'))
+        self.assertEqual(self.use(code['id']), (200, {'state': 'have', 'tool': 'checklist'}))
+
+    def test_a_group_code_takes_a_set_number_of_people_until_its_last_day(self):
+        code = self.make('group', label='Spirit Team', uses=2, until=NOW + 10 * DAY, code='spirit-team')
+        self.assertEqual(code['id'], 'SPIRIT-TEAM')
+        self.assertEqual(self.use('spirit-team', email='a@example.com')[0], 200)   # typed in any case
+        self.assertEqual(self.use('SPIRIT-TEAM', email='b@example.com')[0], 200)
+        status, body = self.use('SPIRIT-TEAM', email='c@example.com')
+        self.assertEqual((status, body['state']), (409, 'full'))
+        reqs = sorted(self.db.reqs.values(), key=lambda r: r['email'])
+        self.assertEqual([(r['email'], r['reason']) for r in reqs],
+                         [('a@example.com', 'Group code'), ('b@example.com', 'Group code')])   # one subscription each
+        self.assertEqual(len({r['customer'] for r in reqs}), 2)
+        status, listed = self.codes()
+        self.assertEqual([c['email'] for c in listed['codes'][0]['claims']], ['a@example.com', 'b@example.com'])
+        # Last day, and turning it off and on.
+        other = self.make('group', label='Dinner', uses=5, until=NOW + DAY)
+        self.codes({'action': 'off', 'id': other['id']})
+        self.assertEqual(self.use(other['id'])[1]['state'], 'off')
+        self.codes({'action': 'on', 'id': other['id']})
+        self.at(NOW + DAY)
+        self.assertEqual(self.use(other['id'])[1]['state'], 'ended')
+
+    def test_codes_are_checked_when_made(self):
+        bad = [{'kind': 'other'}, {'tool': 'energy'}, {'label': ' '},
+               {'kind': 'group', 'uses': 0, 'until': NOW + DAY}, {'kind': 'group', 'uses': 501, 'until': NOW + DAY},
+               {'kind': 'group', 'uses': 5, 'until': NOW}, {'kind': 'group', 'uses': 5, 'until': NOW + 400 * DAY},
+               {'kind': 'group', 'uses': 5, 'until': NOW + DAY, 'code': 'abc'}]
+        for over in bad:
+            body = dict({'action': 'create', 'kind': 'link', 'tool': 'checklist', 'label': 'X'}, **over)
+            self.assertEqual(self.codes(body)[0], 400, over)
+        self.make('group', uses=5, until=NOW + DAY, code='TAKEN1')
+        self.assertEqual(self.codes({'action': 'create', 'kind': 'group', 'tool': 'checklist', 'label': 'X',
+                                     'uses': 5, 'until': NOW + DAY, 'code': 'taken1'})[0], 409)
+        self.assertEqual(self.look('nope'), (404, {'state': 'invalid'}))
+        self.assertEqual(self.use('NOSUCHCODE')[1]['state'], 'invalid')
+        self.assertEqual(self.db.reqs, {})
+
+    def test_codes_page_needs_an_owner(self):
+        self.assertEqual(b.lambda_handler(http('GET', '/codes'), None)['statusCode'], 401)
+        with mock.patch.object(b, 'verify_google_token', return_value={'email': 'who@example.com', 'exp': NOW + 60}):
+            res = b.lambda_handler(http('POST', '/codes', {'action': 'create', 'kind': 'link', 'tool': 'checklist',
+                                                           'label': 'me'}, headers={'authorization': 'Bearer x'}), None)
+        self.assertEqual(res['statusCode'], 403)
+        self.assertEqual(self.db.codes, {})
+        self.assertEqual(self.use('x' * 22, email='pat@example.com')[1]['state'], 'invalid')
+        res = b.lambda_handler(http('POST', '/invite', {'c': 'x' * 22}), None)
+        self.assertEqual(res['statusCode'], 401)   # using one needs Google sign-in
+
+    def test_closed_tools_take_no_new_codes_and_stop_group_codes(self):
+        link = self.make()
+        group = self.make('group', uses=5, until=NOW + DAY)
+        with mock.patch.object(b, 'CLOSED_TOOLS', {'checklist'}):
+            self.assertEqual(self.codes({'action': 'create', 'kind': 'link', 'tool': 'checklist', 'label': 'X'})[0], 400)
+            self.assertEqual(self.use(group['id'], email='a@example.com')[1]['state'], 'closed')
+            self.assertEqual(self.use(link['id'])[0], 200)   # made before closing: like an approved request
+
+    def test_someone_who_has_the_tool_or_was_turned_away_uses_no_place(self):
+        code = self.make('group', uses=5, until=NOW + DAY)
+        self.db.users['free@example.com'] = {'tools': ['checklist'], 'billed': set()}
+        self.assertEqual(self.use(code['id'], email='free@example.com'), (200, {'state': 'have', 'tool': 'checklist'}))
+        self.assertEqual(self.use(code['id'], email='owner@example.com')[1]['state'], 'have')
+        self.db.users['off@example.com'] = {'tools': [], 'billed': set(), 'disabled': True}
+        self.assertEqual(self.use(code['id'], email='off@example.com')[0], 403)
+        self.ask(email='no@example.com')
+        self.owner('deny', [self.only_request()])
+        self.assertEqual(self.use(code['id'], email='no@example.com')[1]['state'], 'blocked')
+        self.assertEqual(self.db.codes[code['id']]['uses'], 0)
+
+    def test_an_approved_request_is_used_before_a_place_on_the_code(self):
+        rid = self.approved(email='pat@example.com')
+        code = self.make('group', uses=5, until=NOW + DAY)
+        status, body = self.use(code['id'])
+        self.assertEqual(status, 200)
+        self.assertEqual(self.db.reqs[rid]['checkout']['current']['id'], self.session(rid))
+        self.assertEqual((len(self.db.reqs), self.db.codes[code['id']]['uses']), (1, 0))
+
+    def test_a_lapsed_try_opens_again_while_the_code_works(self):
+        code = self.make()
+        self.use(code['id'])
+        (rid,) = self.db.reqs
+        self.at(NOW + 8 * DAY)
+        b.lambda_handler({'sweep': True}, None)
+        self.assertEqual(self.db.reqs[rid]['status'], 'expired')
+        status, body = self.use(code['id'])
+        self.assertEqual(status, 200, body)
+        self.assertEqual((self.db.reqs[rid]['status'], self.db.reqs[rid]['expires_at']), ('approved', NOW + 15 * DAY))
+        self.assertEqual(len(self.db.reqs), 1)
+        self.codes({'action': 'off', 'id': code['id']})
+        self.at(NOW + 23 * DAY)
+        b.lambda_handler({'sweep': True}, None)
+        self.assertEqual(self.use(code['id'])[1]['state'], 'ended')
+
+    def test_a_code_for_someone_already_paying_goes_to_join_to_see_the_new_price(self):
+        self.paid(email='pat@example.com')
+        code = self.make(tool='nutrition')
+        status, body = self.use(code['id'])
+        rid = next(r['id'] for r in self.db.reqs.values() if r.get('via') == code['id'])
+        self.assertEqual((status, body), (200, {'url': b.join_link(rid)}))
+        self.assertEqual(self.offer(rid)[1]['current']['month']['tools'][0]['id'], 'checklist')
+        # On the other billing period there's nothing to join: straight to Stripe.
+        self.assertTrue(self.use(code['id'], plan='year')[1]['url'].startswith('https://checkout.stripe.com/'))
+
     # ------------------------------------------------------------ keys and sign-in
 
     def test_key_from_the_wrong_mode_is_refused(self):
@@ -766,6 +959,33 @@ class BillingTest(unittest.TestCase):
         with mock.patch.object(b, 'verify_google_token', return_value={'email': 'owner@example.com', 'exp': NOW + 60}):
             res = b.lambda_handler(http('GET', '/requests', headers={'authorization': 'Bearer y'}), None)
         self.assertEqual(res['statusCode'], 200)
+
+    def test_owner_gets_the_tools_session_here_and_my_plan_takes_one(self):
+        secret = 's' * 48
+        # PyJWT checks expiry against the real clock, so use it here.
+        self.clock.return_value = now = int(datetime.now(timezone.utc).timestamp())
+        with mock.patch.object(b, 'session_secret', return_value=secret):
+            google = {'email': 'owner@example.com', 'sub': 'o-1', 'name': 'Owner', 'exp': now + 3600, 'iat': now}
+            with mock.patch.object(b, 'verify_google_token', return_value=google):
+                res = b.lambda_handler(http('GET', '/requests', headers={'authorization': 'Bearer g'}), None)
+            self.assertEqual(res['statusCode'], 200)
+            tok = res['headers'][b.SESSION_HEADER]
+            with mock.patch.object(b, 'verify_google_token', side_effect=AssertionError('Google token checked')):
+                res = b.lambda_handler(http('GET', '/requests', headers={'authorization': 'Bearer ' + tok}), None)
+                self.assertEqual(res['statusCode'], 200)
+                self.assertNotIn(b.SESSION_HEADER, res['headers'])   # renewed at most once a day
+                # Someone else's session: the owner page stays closed, /my-plan answers.
+                c = {'iss': b.SESSION_ISSUER, 'aud': b.SESSION_AUDIENCE, 'sub': 's-1', 'email': 'sam@example.com',
+                     'iat': now, 'exp': now + 3600, 'auth_time': now}
+                sam = jwt.encode(c, secret, algorithm='HS256')
+                res = b.lambda_handler(http('GET', '/requests', headers={'authorization': 'Bearer ' + sam}), None)
+                self.assertEqual(res['statusCode'], 403)
+                res = b.lambda_handler(http('GET', '/my-plan', headers={'authorization': 'Bearer ' + sam}), None)
+                self.assertNotEqual(res['statusCode'], 401)
+                self.assertNotIn(b.SESSION_HEADER, res.get('headers', {}))
+                forged = jwt.encode(c, 'x' * 48, algorithm='HS256')
+                res = b.lambda_handler(http('GET', '/my-plan', headers={'authorization': 'Bearer ' + forged}), None)
+                self.assertEqual(res['statusCode'], 401)
 
 
 if __name__ == '__main__':

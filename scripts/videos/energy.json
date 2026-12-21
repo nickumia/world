@@ -2,6 +2,7 @@
   "title": "Energy",
   "url": "setsunaya.com/tools/energy",
   "voice": "af_heart",
+  "music": "tide",
   "poster": "timeline",
   "pronounce": {
     "nickumia": "nɪkˈumiə"
@@ -13,7 +14,8 @@
         "kicker": "Energy",
         "text": "The strength of my spiritual connection to my source of power."
       },
-      "say": "Energy, for nickumia, is the strength of his spiritual connection to his source of power. It's different every day, and it can shift within hours."
+      "say": "Energy, for nickumia, is the strength of his spiritual connection to his source of power. It's different every day, and it can shift within hours.",
+      "short": true
     },
     {
       "card": {
@@ -33,15 +35,18 @@
     {
       "frame": "check-in",
       "say": "So a check-in asks one thing: compared to last time, do you feel more connected, or less? One tap, from minus two to plus two.",
-      "caption": "So a check-in asks one thing: compared to last time, do you feel more connected, or less? One tap, from −2 to +2."
+      "caption": "So a check-in asks one thing: compared to last time, do you feel more connected, or less? One tap, from −2 to +2.",
+      "short": true
     },
     {
       "frame": "timeline",
-      "say": "The first check-in is the zero, and every step adds to a running total. Flow is marked on its own, because a low day in flow can feel as good as a high day without it."
+      "say": "The first check-in is the zero, and every step adds to a running total. Flow is marked on its own, because a low day in flow can feel as good as a high day without it.",
+      "short": true
     },
     {
       "frame": "timeline",
-      "say": "His energy turned out to be cyclical, and the graph shows it. He worried that watching it would become a self-fulfilling prophecy, or pull him down. It hasn't."
+      "say": "His energy turned out to be cyclical, and the graph shows it. He worried that watching it would become a self-fulfilling prophecy, or pull him down. It hasn't.",
+      "short": true
     },
     {
       "card": {
@@ -56,13 +61,15 @@
         "kicker": "Free to borrow",
         "text": "Relative steps. A running total. Flow as its own signal."
       },
-      "say": "Energy isn't open to others, but the idea is free to borrow: relative steps, a running total, and flow as its own signal."
+      "say": "Energy isn't open to others, but the idea is free to borrow: relative steps, a running total, and flow as its own signal.",
+      "short": true
     },
     {
       "card": {
         "type": "end"
       },
-      "hold": 3
+      "hold": 3,
+      "short": true
     }
   ]
 }
