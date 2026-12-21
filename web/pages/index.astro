@@ -22,14 +22,15 @@ const doors = [
       <button id="tools-bubble-close" type="button" aria-label="Close">×</button>
     </div>
   </aside>
-  <!-- Right after the bubble, so one closed earlier never flashes. -->
+  <!-- Right after the bubble, so one closed earlier never flashes. Closing it
+       lasts for this visit (the tab); it is back on the next one. -->
   <script is:inline>
     (() => {
       const KEY = 'tools_bubble_closed', bubble = document.getElementById('tools-bubble');
-      try { bubble.hidden = localStorage.getItem(KEY) === '1'; } catch { /* storage blocked: just show it */ }
+      try { bubble.hidden = sessionStorage.getItem(KEY) === '1'; } catch { /* storage blocked: just show it */ }
       document.getElementById('tools-bubble-close').addEventListener('click', () => {
         bubble.hidden = true;
-        try { localStorage.setItem(KEY, '1'); } catch { /* closed for this visit only */ }
+        try { sessionStorage.setItem(KEY, '1'); } catch { /* closed until the next page load */ }
       });
     })();
   </script>
