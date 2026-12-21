@@ -227,7 +227,7 @@ def google_keys():
 
 
 def verify_google_token(token):
-    """{email, sub, exp, iat} for a valid Google ID token, else None. Checked locally
+    """{email, sub, name, exp, iat} for a valid Google ID token, else None. Checked locally
     against Google's published keys, as in infra/lifegrowth (#189); raises
     (-> 503) only if the keys or PyJWT aren't available."""
     keys = google_keys()
@@ -243,7 +243,121 @@ def verify_google_token(token):
         return None
     if not isinstance(claims.get('sub'), str) or not claims['sub']:
         return None
-    return {'email': claims['email'].lower(), 'sub': claims['sub'], 'exp': int(claims['exp']), 'iat': int(claims['iat'])}
+    return {'email': claims['email'].lower(), 'sub': claims['sub'], 'name': str(claims.get('name') or ''),
+            'exp': int(claims['exp']), 'iat': int(claims['iat'])}
+
+
+# ---------------------------------------------------------------- tool session (shared block)
+# The same in infra/lifegrowth/lambda_function.py, infra/email-query/
+# email_query.py and infra/billing/billing.py, from this line to the end
+# marker (infra/lifegrowth/test_session.py checks they match).
+#
+# Google's ID token lasts an hour and the pages kept it per tab, so every new
+# tab asked to sign in again. Once a lambda has accepted a Google sign-in
+# under its own access rules, it hands the page a session token of its own
+# (response header X-Setsuna-Session, HS256 with the secret below). The page
+# keeps it in localStorage, so every tab and every reopen uses it instead of
+# asking Google. Nothing else changes: each request still runs the same
+# access checks (invite, disabled, tokens_after), so a removed or signed-out
+# person is refused within the member cache (~60 s), as before.
+#   - auth_time is when they signed in with Google. Renewals keep it, and the
+#     tokens_after check compares against it, so `manage_users.py signout`
+#     still ends every session at once, whichever lambda issued it.
+#   - Lasts SESSION_DAYS; renewed at most once a day while in use, never
+#     past SESSION_MAX_DAYS after the Google sign-in (then Google again).
+#   - The secret is an SSM SecureString made by hand (never by Terraform, so
+#     it stays out of state), read once per container and every 10 minutes.
+#     Overwriting it signs everyone out (owners too). Unset or unreadable:
+#     sessions are neither issued nor accepted, Google tokens work as before.
+SESSION_SECRET_PARAM = os.environ.get('SESSION_SECRET_PARAM', '').strip()
+SESSION_ISSUER = 'https://setsunaya.com/tools'
+SESSION_AUDIENCE = 'setsuna-tools'
+SESSION_HEADER = 'X-Setsuna-Session'
+SESSION_DAYS = 30
+SESSION_MAX_DAYS = 90
+SESSION_RENEW_S = 86400
+SESSION_SECRET_TTL_S = 600
+SESSION_SECRET_RETRY_S = 60
+_session_secret = {'value': None, 'next': 0.0}
+
+
+def session_secret(now=None):
+    """The shared session secret, or None if sessions are off."""
+    now = time.time() if now is None else now
+    if now < _session_secret['next']:
+        return _session_secret['value']
+    value, wait = None, SESSION_SECRET_TTL_S
+    if SESSION_SECRET_PARAM and jwt is not None:
+        try:
+            import boto3
+            value = boto3.client('ssm').get_parameter(
+                Name=SESSION_SECRET_PARAM, WithDecryption=True)['Parameter']['Value'].strip()
+        except Exception as e:
+            code = getattr(e, 'response', {}).get('Error', {}).get('Code', '')
+            print(f'Session secret unavailable: {type(e).__name__} {code}'.strip())
+            if code != 'ParameterNotFound':   # a blip: keep the last good one, try again soon
+                value, wait = _session_secret['value'], SESSION_SECRET_RETRY_S
+        if value is not None and len(value) < 32:
+            print('Session secret shorter than 32 characters: sessions off')
+            value = None
+    _session_secret.update(value=value, next=now + wait)
+    return value
+
+
+def is_session_token(token):
+    """True for one of our session tokens (HS256); Google's are RS256."""
+    try:
+        return jwt is not None and jwt.get_unverified_header(token).get('alg') == 'HS256'
+    except Exception:
+        return False
+
+
+def verify_session(token):
+    """{email, sub, name, exp, iat, issued, session} for a valid session token, else None.
+    iat is auth_time (the Google sign-in), so access checks treat it as before."""
+    secret = session_secret()
+    if not secret:
+        return None
+    try:
+        c = jwt.decode(token, secret, algorithms=['HS256'], audience=SESSION_AUDIENCE, issuer=SESSION_ISSUER,
+                       leeway=CLOCK_SKEW_S, options={'require': ['exp', 'iat', 'iss', 'aud', 'sub', 'auth_time']})
+        auth_time, issued = int(c['auth_time']), int(c['iat'])
+    except (jwt.PyJWTError, TypeError, ValueError):
+        return None
+    email, sub = c.get('email'), c.get('sub')
+    if not isinstance(email, str) or not email or not isinstance(sub, str) or not sub:
+        return None
+    if time.time() > auth_time + SESSION_MAX_DAYS * 86400:
+        return None
+    return {'email': email.lower(), 'sub': sub, 'name': str(c.get('name') or ''), 'exp': int(c['exp']),
+            'iat': auth_time, 'issued': issued, 'session': True}
+
+
+def session_to_send(identity, now=None):
+    """The session token to hand back with this response, or None: a new one after a
+    Google sign-in, a renewed one at most once a day, none if sessions are off."""
+    now = int(time.time() if now is None else now)
+    if identity.get('session') and now - identity.get('issued', 0) < SESSION_RENEW_S:
+        return None
+    secret = session_secret()
+    if not secret:
+        return None
+    auth_time = int(identity['iat'])
+    exp = min(now + SESSION_DAYS * 86400, auth_time + SESSION_MAX_DAYS * 86400)
+    if exp <= now + 3600 or (identity.get('session') and exp <= identity['exp']):
+        return None   # at the cap: nothing to gain, Google signs them in again
+    claims = {'iss': SESSION_ISSUER, 'aud': SESSION_AUDIENCE, 'sub': identity['sub'], 'email': identity['email'],
+              'name': identity.get('name') or '', 'iat': now, 'exp': exp, 'auth_time': auth_time}
+    return jwt.encode(claims, secret, algorithm='HS256')
+
+
+def with_session(response, event):
+    """Add the session token that authenticate() left on the event, if any."""
+    token = event.get('_session_out')
+    if token and isinstance(response, dict):
+        response['headers'] = {**(response.get('headers') or {}), SESSION_HEADER: token}
+    return response
+# ---------------------------------------------------------------- end tool session (shared block)
 
 
 def get_member(email):
@@ -309,19 +423,24 @@ def authenticate(event):
         return None, (401, 'Sign in required', False)
     token = auth[7:].strip()
     now = time.time()
-    identity = _verified_tokens.get(token)
-    if not identity or identity['exp'] <= now:
-        try:
-            identity = verify_google_token(token)
-        except Exception as e:
-            print(f'Token verification failed: {type(e).__name__}')
-            return None, (503, 'Could not verify sign-in, try again', False)
+    if is_session_token(token):
+        identity = verify_session(token)   # our own session token (see "tool session")
         if not identity:
             return None, (401, 'Sign-in expired or invalid', False)
-        for t, ident in list(_verified_tokens.items()):
-            if ident['exp'] <= now:
-                del _verified_tokens[t]
-        _verified_tokens[token] = identity
+    else:
+        identity = _verified_tokens.get(token)
+        if not identity or identity['exp'] <= now:
+            try:
+                identity = verify_google_token(token)
+            except Exception as e:
+                print(f'Token verification failed: {type(e).__name__}')
+                return None, (503, 'Could not verify sign-in, try again', False)
+            if not identity:
+                return None, (401, 'Sign-in expired or invalid', False)
+            for t, ident in list(_verified_tokens.items()):
+                if ident['exp'] <= now:
+                    del _verified_tokens[t]
+            _verified_tokens[token] = identity
     try:
         user = resolve_user(identity)
     except Exception as e:
@@ -329,6 +448,10 @@ def authenticate(event):
         return None, (503, 'Could not check access, try again', False)
     if isinstance(user, tuple):
         return None, user
+    try:
+        event['_session_out'] = session_to_send(identity)
+    except Exception as e:   # never fails the request: the page just keeps what it has
+        print(f'Session not issued: {type(e).__name__}')
     return user, None
 
 
@@ -547,7 +670,7 @@ def lambda_handler(event, context):
         if path.endswith('/signup'):
             return handle_signup(event, method, params)
         if path.endswith('/talks'):
-            return handle_talks(event, method, params)
+            return with_session(handle_talks(event, method, params), event)
         return reply(404, {'error': 'Not found'})
     except Exception as e:
         # The type only: request bodies hold email addresses.

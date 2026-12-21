@@ -208,5 +208,53 @@ class HostsTest(unittest.TestCase):
         self.assertEqual((status, body.get('signed_out')), (401, True))
 
 
+class SessionTest(HostsTest):
+    """The tools' 30-day sign-in on /talks (see "tool session" in email_query.py)."""
+    SECRET = 's' * 48
+
+    def setUp(self):
+        super().setUp()
+        mock.patch.object(eq, 'session_secret', return_value=self.SECRET).start()
+
+    def session(self, email, sub, **over):
+        now = int(time.time())
+        c = dict({'iss': eq.SESSION_ISSUER, 'aud': eq.SESSION_AUDIENCE, 'sub': sub, 'email': email,
+                  'iat': now, 'exp': now + 30 * 86400, 'auth_time': now}, **over)
+        return jwt.encode(c, self.SECRET, algorithm='HS256')
+
+    def raw(self, tok):
+        event = {'rawPath': '/talks', 'requestContext': {'http': {'method': 'GET'}},
+                 'headers': {'authorization': 'Bearer ' + tok}}
+        return eq.lambda_handler(event, None)
+
+    def test_a_host_gets_a_session_and_can_use_it(self):
+        now = int(time.time())
+        eq.verify_google_token.side_effect = lambda t: {'email': 'sam@example.com', 'sub': 's-1', 'name': 'Sam',
+                                                        'exp': now + 3600, 'iat': now}
+        res = self.raw('google-token')
+        tok = res['headers'][eq.SESSION_HEADER]
+        eq.verify_google_token.side_effect = AssertionError('Google token checked')
+        self.assertEqual(self.raw(tok)['statusCode'], 200)
+
+    def test_one_from_the_tools_works_here(self):
+        self.assertEqual(self.raw(self.session('sam@example.com', 's-1'))['statusCode'], 200)
+
+    def test_refused_and_revoked_the_same_as_before(self):
+        res = self.raw(self.session('pat@example.com', 'p-1'))   # invited, but not to talks
+        self.assertEqual(res['statusCode'], 403)
+        self.assertNotIn(eq.SESSION_HEADER, res['headers'])
+        self.assertEqual(self.raw(self.session('off@example.com', 'f-1'))['statusCode'], 403)
+        self.db.users['sam@example.com'].update(sub='s-1', tokens_after=int(time.time()) - 60)
+        now = int(time.time())
+        res = self.raw(self.session('sam@example.com', 's-1', iat=now, auth_time=now - 86400))
+        self.assertEqual((res['statusCode'], json.loads(res['body']).get('signed_out')), (401, True))
+
+    def test_forged_is_401(self):
+        tok = jwt.encode({'iss': eq.SESSION_ISSUER, 'aud': eq.SESSION_AUDIENCE, 'sub': 'o-1',
+                          'email': 'owner@example.com', 'iat': 1, 'exp': 4102444800, 'auth_time': int(time.time())},
+                         'x' * 48, algorithm='HS256')
+        self.assertEqual(self.raw(tok)['statusCode'], 401)
+
+
 if __name__ == '__main__':
     unittest.main()

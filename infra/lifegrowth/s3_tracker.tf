@@ -89,6 +89,12 @@ resource "aws_iam_role" "life_tracker_lambda_role" {
   }
 }
 
+data "aws_caller_identity" "current" {}
+
+locals {
+  session_secret_arn = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${trimprefix(var.session_secret_parameter, "/")}"
+}
+
 resource "aws_iam_policy" "life_tracker_lambda_policy" {
   name        = "life_tracker_lambda_policy"
   description = "Policy for Life Tracker Lambda function"
@@ -118,6 +124,13 @@ resource "aws_iam_policy" "life_tracker_lambda_policy" {
         Effect   = "Allow"
         Action   = "s3:ListBucket"
         Resource = aws_s3_bucket.life_tracker_data.arn
+      },
+      {
+        # The tools' session secret (a SecureString under the AWS-managed
+        # aws/ssm key, which already lets this account decrypt through SSM).
+        Effect   = "Allow"
+        Action   = "ssm:GetParameter"
+        Resource = local.session_secret_arn
       }
     ]
   })
@@ -147,6 +160,8 @@ resource "aws_lambda_function" "life_tracker_lambda" {
       OWNER_EMAILS     = join(",", var.allowed_emails)
       USERS_TABLE      = aws_dynamodb_table.users.name
       DEBUG            = "false"
+      # The 30-day sign-in shared with the talks and billing lambdas.
+      SESSION_SECRET_PARAM = var.session_secret_parameter
       # Each person's own share of the shared limit below (#196).
       PERSON_RATE  = tostring(var.person_rate)
       PERSON_BURST = tostring(var.person_burst)

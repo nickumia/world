@@ -1479,7 +1479,7 @@
         function flushOnLeave() {
             if (!pending.size) return;
             clearTimeout(saveTimer);
-            let token = null; try { token = sessionStorage.getItem('tracker_id_token'); } catch {}
+            const token = window.trackerToken?.() || null;   // the page's sign-in (render.ts)
             const batch = [...pending.values()]; pending.clear();
             if (!token) { batch.forEach((c) => post(c).catch(() => {})); return; }
             flushedHidden = true;

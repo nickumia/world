@@ -31,6 +31,12 @@ variable "stripe_key_parameter" {
   default     = "/setsuna/billing/stripe-secret-key"
 }
 
+variable "session_secret_parameter" {
+  description = "SSM SecureString holding the secret that signs the tools' 30-day sign-in, shared by the tools, talks and billing lambdas. Created by hand, never by Terraform, so it stays out of state (lifegrowth/README_TRACKER.md, Sessions). Until it exists, pages sign in with Google per tab as before."
+  type        = string
+  default     = "/setsuna/tools/session-secret"
+}
+
 variable "tools" {
   description = "Tools that can be requested and paid for, by their id in the invite table. Energy stays out until it keeps each person's data apart."
   type        = map(string)
