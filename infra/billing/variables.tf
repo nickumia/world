@@ -103,6 +103,12 @@ variable "pay_link_days" {
   default     = 7
 }
 
+variable "invite_link_days" {
+  description = "Days a personal invite link works if nobody uses it"
+  type        = number
+  default     = 30
+}
+
 variable "reminder_days" {
   description = "Days after approval that the one reminder goes out, if nothing's paid yet"
   type        = number
