@@ -10,8 +10,10 @@
 //                     the privacy link (/privacy#tools), before </body>
 //   sign-in           a Google sign-in bar under the navbar, plus
 //                     window.authFetch(), which waits for sign-in and sends
-//                     the Google ID token as a Bearer token. The client ID
-//                     comes from GOOGLE_CLIENT_ID (GitHub variable in CI).
+//                     the sign-in as a Bearer token: the 30-day session the
+//                     API hands back after a Google sign-in, else the Google
+//                     ID token. The client ID comes from GOOGLE_CLIENT_ID
+//                     (GitHub variable in CI).
 //   CSP               a content security policy <meta> (see csp.ts)
 
 import { createHash } from 'node:crypto';
@@ -160,9 +162,13 @@ const noAccessScript = `<style>
   const page = location.pathname.replace(/^\\/+|\\.html$/g, '');
   function hasOwnCopy() {
     try {
-      const t = sessionStorage.getItem('tracker_id_token');
-      if (!t) return false;
-      const me = String(JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email || '').toLowerCase();
+      // The sign-in authScript will use: the 30-day session, else this tab's Google token.
+      const me = ['setsuna_session', 'tracker_id_token'].map((k) => {
+        const t = (k === 'setsuna_session' ? localStorage : sessionStorage).getItem(k);
+        const p = t && JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+        return p && p.exp * 1000 > Date.now() + 60000 ? String(p.email || '').toLowerCase() : '';
+      }).find(Boolean);
+      if (!me) return false;
       const c = JSON.parse(localStorage.getItem('tool_cache:' + page) || 'null');
       return !!(me && c && String(c.me || '').toLowerCase() === me);
     } catch { return false; }
@@ -206,8 +212,13 @@ const noAccessScript = `<style>
 </script>`;
 
 // Kept dependency-free: Google Identity Services gives us an ID token (a JWT,
-// valid ~1h) which the lambda verifies. sessionStorage keeps it across the
-// tracker <-> analytics hop without outliving the tab.
+// valid ~1h) which the lambda verifies. sessionStorage keeps it for this tab.
+// Once the API has accepted it, the answer carries a session of its own
+// (header X-Setsuna-Session, see "tool session" in infra/lifegrowth/
+// lambda_function.py): good for 30 days of use, kept in localStorage so
+// every tab and every reopen is signed in without asking Google. The API
+// still checks access on every request, so a removed person is refused as
+// fast as before, and Sign out here clears it in every tab.
 function authScript(clientId: string, title: string) {
   return `<script src="https://accounts.google.com/gsi/client" async></script>
 <style>
@@ -218,8 +229,12 @@ function authScript(clientId: string, title: string) {
 (() => {
   const CLIENT_ID = ${JSON.stringify(clientId)};
   const SIGN_IN = ${JSON.stringify(signInText(title))};
-  const KEY = 'tracker_id_token';
+  const KEY = 'tracker_id_token';     // Google ID token, this tab only (sessionStorage)
+  const SESSION = 'setsuna_session';   // the API's 30-day session, every tab (localStorage)
+  const HEADER = 'X-Setsuna-Session';
+  const SIGNED_OUT = 'setsuna_signed_out';   // written on sign-out, so every open tab signs out too
   const waiting = [];
+  let generation = 0;   // bumped on sign-out, so a late answer can't sign back in
   const $ = (id) => document.getElementById(id);
 
   function claims(token) {
@@ -229,8 +244,23 @@ function authScript(clientId: string, title: string) {
       return p.exp * 1000 > Date.now() + 60000 ? p : null; // treat <1 min left as expired
     } catch { return null; }
   }
-  function load() { try { const t = sessionStorage.getItem(KEY); return t && claims(t) ? t : null; } catch { return null; } }
+  function stored(area, key) { try { const t = area.getItem(key); return t && claims(t) ? t : null; } catch { return null; } }
+  function load() { return stored(localStorage, SESSION) || stored(sessionStorage, KEY); }
   function save(t) { try { t ? sessionStorage.setItem(KEY, t) : sessionStorage.removeItem(KEY); } catch {} }
+  function saveSession(t) { try { t ? localStorage.setItem(SESSION, t) : localStorage.removeItem(SESSION); } catch {} }
+  // Drops a sign-in the API refused, so the next request uses the other or asks Google.
+  function forget(t) {
+    try {
+      if (localStorage.getItem(SESSION) === t) saveSession(null);
+      if (sessionStorage.getItem(KEY) === t) save(null);
+    } catch {}
+  }
+  // Keeps the session an answer carries (new after a Google sign-in, or renewed).
+  function keepSession(res, gen) {
+    const t = res.headers.get(HEADER);
+    if (t && gen === generation && claims(t)) saveSession(t);
+  }
+  window.trackerToken = load;   // for keepalive saves that can't wait on authFetch
   // Runs in <head>, before first paint, so the form never flashes for signed-out visitors.
   document.documentElement.classList.toggle('signed-out', !load());
 
@@ -257,19 +287,35 @@ function authScript(clientId: string, title: string) {
   // re-sign-in (so the next sign-in is a click). Used by Sign out, and when
   // the API says the account itself was refused (disabled, removed, signed
   // out by the admin), so a removed person's page stops showing their data.
-  function endSession(message) {
+  // fromOtherTab: another tab ended it (SIGNED_OUT below), so don't announce it again.
+  function endSession(message, fromOtherTab) {
+    generation++;
     save(null);
+    saveSession(null);
+    if (!fromOtherTab) { try { localStorage.setItem(SIGNED_OUT, String(Date.now())); } catch {} }
     clearCaches();
     if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
     render(message);
   }
 
-  function onCredential(resp) {
-    save(resp.credential);
+  function signedIn(t) {
     render();
     window.dispatchEvent(new Event('tracker-signin'));
-    waiting.splice(0).forEach((resolve) => resolve(resp.credential));
+    waiting.splice(0).forEach((resolve) => resolve(t));
   }
+  function onCredential(resp) {
+    save(resp.credential);
+    signedIn(resp.credential);
+  }
+
+  // Another tab signed out, or got a session: follow it.
+  window.addEventListener('storage', (e) => {
+    if (e.key === SIGNED_OUT && e.newValue) return endSession(undefined, true);
+    if (e.key !== SESSION) return;
+    const t = load();
+    if (t && waiting.length) signedIn(t);
+    else render();
+  });
 
   function token() {
     const t = load();
@@ -287,13 +333,20 @@ function authScript(clientId: string, title: string) {
   let pausedUntil = 0;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  // fetch() that waits for sign-in and attaches the ID token.
+  // fetch() that waits for sign-in and attaches it. A 401 that doesn't end
+  // the session (expired, or the server's secret changed) drops that sign-in
+  // and sends once more after the next one (Google's, silent when it can).
   window.authFetch = async (url, opts = {}) => {
-    let res;
+    let res, retried = false;
     for (let attempt = 0; ; attempt++) {
       if (pausedUntil > Date.now()) await sleep(pausedUntil - Date.now());
-      const t = await token();
+      const t = await token(), gen = generation;
       res = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + t } });
+      keepSession(res, gen);
+      if (res.status === 401 && !retried) {
+        const body = await res.clone().json().catch(() => ({}));
+        if (!body.signed_out) { retried = true; forget(t); continue; }
+      }
       if (res.status !== 429 || attempt >= 3) break;
       const body = await res.clone().json().catch(() => ({}));
       const secs = Number(body.retry_after) || 2 ** attempt;
@@ -302,7 +355,7 @@ function authScript(clientId: string, title: string) {
     if (res.status === 401 || res.status === 403) {
       const body = await res.clone().json().catch(() => ({}));
       if (body.signed_out) endSession(body.error || 'You were signed out.');
-      else if (res.status === 401) { save(null); render('Your sign-in expired. Sign in again, then retry.'); }
+      else if (res.status === 401) { save(null); saveSession(null); render('Your sign-in expired. Sign in again, then retry.'); }
       else {
         render('That Google account does not have access to this tool yet.');
         $('auth-request')?.classList.remove('hidden');
@@ -315,7 +368,8 @@ function authScript(clientId: string, title: string) {
   window.addEventListener('load', () => {
     $('auth-signout').addEventListener('click', () => endSession());
     if (!CLIENT_ID) { render('Sign-in is not configured (GOOGLE_CLIENT_ID missing at build time).'); return; }
-    if (!window.google) { render('Could not load Google sign-in. Check your connection or blockers.'); return; }
+    // Signed in with a session, the tool works without Google's script.
+    if (!window.google) { render(load() ? undefined : 'Could not load Google sign-in. Check your connection or blockers.'); return; }
     google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onCredential, auto_select: true, use_fedcm_for_prompt: true });
     google.accounts.id.renderButton($('auth-button'), { theme: 'outline', size: 'medium', text: 'signin_with' });
     google.accounts.id.renderButton($('auth-gate-button'), { theme: 'filled_blue', size: 'large', text: 'signin_with' });

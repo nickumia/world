@@ -61,7 +61,8 @@ resource "random_password" "link_secret" {
 # ------------------------------------------------------------------ lambda
 
 locals {
-  stripe_key_arn = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${trimprefix(var.stripe_key_parameter, "/")}"
+  stripe_key_arn     = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${trimprefix(var.stripe_key_parameter, "/")}"
+  session_secret_arn = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${trimprefix(var.session_secret_parameter, "/")}"
   tools_config = {
     for tool, name in var.tools : tool => {
       name        = name
@@ -126,6 +127,13 @@ resource "aws_iam_role_policy" "billing" {
         Resource = local.stripe_key_arn
       },
       {
+        # The tools' session secret (a SecureString under the AWS-managed
+        # aws/ssm key, which already lets this account decrypt through SSM).
+        Effect   = "Allow"
+        Action   = "ssm:GetParameter"
+        Resource = local.session_secret_arn
+      },
+      {
         Effect   = "Allow"
         Action   = "ses:SendEmail"
         Resource = "arn:aws:ses:${var.aws_region}:${data.aws_caller_identity.current.account_id}:identity/${var.mail_domain}"
@@ -186,6 +194,8 @@ resource "aws_lambda_function" "billing" {
       ALLOWED_EMAILS   = join(",", var.allowed_emails)
       STRIPE_MODE      = var.stripe_mode
       STRIPE_KEY_PARAM = var.stripe_key_parameter
+      # The tools' 30-day sign-in (infra/lifegrowth/README_TRACKER.md).
+      SESSION_SECRET_PARAM = var.session_secret_parameter
       # Stripe gives the signing secret only when the endpoint is created;
       # Terraform keeps it in the (encrypted, private) state. A forged event
       # couldn't open anything anyway: the lambda re-reads every object from
@@ -217,10 +227,11 @@ resource "aws_apigatewayv2_api" "billing" {
   protocol_type = "HTTP"
 
   cors_configuration {
-    allow_origins = var.cors_origins
-    allow_methods = ["GET", "POST", "OPTIONS"]
-    allow_headers = ["content-type", "authorization"]
-    max_age       = 3600
+    allow_origins  = var.cors_origins
+    allow_methods  = ["GET", "POST", "OPTIONS"]
+    allow_headers  = ["content-type", "authorization"]
+    expose_headers = ["x-setsuna-session"] # the tools' 30-day sign-in
+    max_age        = 3600
   }
 }
 

@@ -11,8 +11,11 @@ import os
 import sys
 import time
 import unittest
+from datetime import datetime, timezone
 from unittest import mock
 from urllib.parse import parse_qs, urlparse
+
+import jwt
 
 sys.path.insert(0, os.path.dirname(__file__))
 os.environ.update({
@@ -766,6 +769,33 @@ class BillingTest(unittest.TestCase):
         with mock.patch.object(b, 'verify_google_token', return_value={'email': 'owner@example.com', 'exp': NOW + 60}):
             res = b.lambda_handler(http('GET', '/requests', headers={'authorization': 'Bearer y'}), None)
         self.assertEqual(res['statusCode'], 200)
+
+    def test_owner_gets_the_tools_session_here_and_my_plan_takes_one(self):
+        secret = 's' * 48
+        # PyJWT checks expiry against the real clock, so use it here.
+        self.clock.return_value = now = int(datetime.now(timezone.utc).timestamp())
+        with mock.patch.object(b, 'session_secret', return_value=secret):
+            google = {'email': 'owner@example.com', 'sub': 'o-1', 'name': 'Owner', 'exp': now + 3600, 'iat': now}
+            with mock.patch.object(b, 'verify_google_token', return_value=google):
+                res = b.lambda_handler(http('GET', '/requests', headers={'authorization': 'Bearer g'}), None)
+            self.assertEqual(res['statusCode'], 200)
+            tok = res['headers'][b.SESSION_HEADER]
+            with mock.patch.object(b, 'verify_google_token', side_effect=AssertionError('Google token checked')):
+                res = b.lambda_handler(http('GET', '/requests', headers={'authorization': 'Bearer ' + tok}), None)
+                self.assertEqual(res['statusCode'], 200)
+                self.assertNotIn(b.SESSION_HEADER, res['headers'])   # renewed at most once a day
+                # Someone else's session: the owner page stays closed, /my-plan answers.
+                c = {'iss': b.SESSION_ISSUER, 'aud': b.SESSION_AUDIENCE, 'sub': 's-1', 'email': 'sam@example.com',
+                     'iat': now, 'exp': now + 3600, 'auth_time': now}
+                sam = jwt.encode(c, secret, algorithm='HS256')
+                res = b.lambda_handler(http('GET', '/requests', headers={'authorization': 'Bearer ' + sam}), None)
+                self.assertEqual(res['statusCode'], 403)
+                res = b.lambda_handler(http('GET', '/my-plan', headers={'authorization': 'Bearer ' + sam}), None)
+                self.assertNotEqual(res['statusCode'], 401)
+                self.assertNotIn(b.SESSION_HEADER, res.get('headers', {}))
+                forged = jwt.encode(c, 'x' * 48, algorithm='HS256')
+                res = b.lambda_handler(http('GET', '/my-plan', headers={'authorization': 'Bearer ' + forged}), None)
+                self.assertEqual(res['statusCode'], 401)
 
 
 if __name__ == '__main__':
