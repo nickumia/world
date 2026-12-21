@@ -43,8 +43,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BUILD = join(ROOT, 'build/video');
 const OUT = join(ROOT, 'build/video/guides');
 const LEAD = 0.3, TAIL = 0.7, FADE = 0.25;
-// The music sits this far below its own set level, about 16 dB under the voice.
-const MUSIC_DB = -12;
+// The music sits this far below its own set level, about 18 dB under the voice.
+const MUSIC_DB = -14;
 // The short: 1080x1920, a tool still in the top 1350, captions below it, and
 // the bottom left clear for the app's own buttons and caption.
 const SHORT = { W: 1080, H: 1920, TOP: 90, STAGE: 1350, CAPTION_Y: 1480 };
