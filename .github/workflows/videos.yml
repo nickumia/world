@@ -4,10 +4,11 @@ name: Guide videos
 # Builds the tools' narrated guide videos (npm run videos) with Kokoro, a
 # free, open-source voice that runs on GitHub's own machines: no account or
 # key. The videos never go in the repo.
+#   - One job per tool (each scripts/videos/<tool>.json), all side by side, so
+#     a new tool's video doesn't make the run longer. Each job builds that
+#     tool's full walkthrough and short.
 #   - On a pull request that changes a video, its scenes or a tool page, it
-#     builds them to watch, plus one short sample per voice, as the
-#     "guide-videos" download on the run's page. To change the voice, put its
-#     name in "voice" in scripts/videos/<tool>.json.
+#     builds them to watch, as the "guide-videos" download on the run's page.
 #   - After the merge, on main, it builds them again and uploads them to the
 #     site's /static/video/guides/ (scripts/upload-guide-files.sh), with the same
 #     main-only deploy role as the site upload. Branches never upload.
@@ -55,9 +56,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  videos:
-    name: Build guide videos
+  # The tools that have a video: one name per scripts/videos/<tool>.json.
+  list:
+    name: List the videos
     runs-on: ubuntu-latest
+    outputs:
+      tools: ${{ steps.list.outputs.tools }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/videos
+
+      - id: list
+        name: list
+        run: |
+          tools=$(ls scripts/videos/*.json | xargs -n1 basename | sed 's/\.json$//' | jq -R . | jq -sc .)
+          echo "tools=$tools" >> "$GITHUB_OUTPUT"
+          echo "Videos to build: $tools"
+
+  videos:
+    name: Build ${{ matrix.tool }} video
+    needs: list
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: ${{ fromJSON(needs.list.outputs.tools) }}
+    env:
+      TOOL: ${{ matrix.tool }}
     steps:
       - name: checkout
         uses: actions/checkout@v7
@@ -68,10 +95,21 @@ jobs:
           node-version: 22
           cache: npm
 
+      # The voice's packages (torch, kokoro) come from pip's cache after the
+      # first run, so each job installs them in seconds.
       - name: setup python
         uses: actions/setup-python@v7
         with:
           python-version: '3.12'   # Kokoro doesn't support newer yet
+          cache: pip
+          cache-dependency-path: scripts/videos/requirements.txt
+
+      # The voice model itself, kept between runs.
+      - name: voice model cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: kokoro-${{ hashFiles('scripts/videos/requirements.txt') }}
 
       - name: install
         run: npm ci
@@ -99,24 +137,15 @@ jobs:
           pip uninstall -y -q spacy-curated-transformers curated-transformers curated-tokenizers || true
           pip list 2>/dev/null | grep -iE '^(torch|kokoro|misaki|spacy) '
 
-      - name: build videos
-        run: |
-          for spec in scripts/videos/*.json; do
-            npm run videos -- "$(basename "$spec" .json)"
-          done
-
-      - name: voice samples
-        if: github.event_name != 'push'
-        run: npm run videos -- --samples
+      - name: build video
+        run: npm run videos -- "$TOOL"
 
       - name: keep a copy
         if: github.event_name != 'push'
         uses: actions/upload-artifact@v7
         with:
-          name: guide-videos
-          path: |
-            build/video/guides/
-            build/video/voices/*.mp3
+          name: guide-videos-${{ matrix.tool }}
+          path: build/video/guides/
 
       # Only main may upload, with the same role as the site upload.
       - name: Configure AWS credentials
@@ -124,9 +153,22 @@ jobs:
         uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/setsuna-site-deploy
-          role-session-name: guide-videos-${{ github.run_id }}
+          role-session-name: guide-videos-${{ matrix.tool }}-${{ github.run_id }}
           aws-region: us-east-1
 
       - name: Upload
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: ./scripts/upload-guide-files.sh
+
+  # One "guide-videos" download with every tool's videos, as before.
+  collect:
+    name: Collect the videos
+    needs: videos
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/upload-artifact/merge@v7
+        with:
+          name: guide-videos
+          pattern: guide-videos-*
+          delete-merged: true

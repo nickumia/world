@@ -2,24 +2,30 @@
   "title": "Checklist",
   "url": "setsunaya.com/tools/checklist",
   "voice": "af_heart",
+  "music": "tidy",
   "scenes": [
     {
+      "short": true,
       "card": { "type": "reminder", "text": "Water the plants", "when": "Tuesday, 9:00 AM" },
       "say": "A reminder goes off. You swipe it away. A week later, can you say whether you actually did it?"
     },
     {
+      "short": true,
       "card": { "type": "todo", "items": ["Water the plants", "Call Grandma", "Change the fridge water filter", "Water the plants", "Call Grandma"] },
       "say": "A to-do list forgets each task the moment you tick it. So everything that comes back has to be written down again, and again."
     },
     {
+      "short": true,
       "frame": "list",
       "say": "Checklist gives a to-do list the best part of a calendar. It remembers when you last did each thing, and brings it back when it's due."
     },
     {
+      "short": true,
       "frame": "add",
       "say": "Add something that repeats. Say, change the fridge water filter, every hundred and eighty days."
     },
     {
+      "short": true,
       "frame": "ticked",
       "say": "Tick it off, and it goes quiet until it comes around again. That small \"I did this thing\" is part of the point."
     },
@@ -45,9 +51,10 @@
       "say": "You can share an item with someone you trust. They see when it was last done. Only you tick it off."
     },
     {
+      "short": true,
       "frame": "list",
       "say": "One glance, and you know the things you tend to forget haven't been missed. That's Checklist."
     },
-    { "card": { "type": "end" }, "hold": 3 }
+    { "card": { "type": "end" }, "hold": 3, "short": true }
   ]
 }
