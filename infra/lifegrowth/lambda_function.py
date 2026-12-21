@@ -6,7 +6,7 @@ import secrets
 import time
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from botocore.exceptions import ClientError
 
 try:
@@ -2001,7 +2001,9 @@ def handle_energy(event, headers):
 # No double counting: an import replaces the days it covers instead of adding
 # to them. A download (Instagram posts and videos viewed, Instagram messages,
 # YouTube watch history) replaces every channel of that source on those days;
-# a WhatsApp chat (sent with `chat`) replaces only that chat's id. Instagram's
+# a WhatsApp chat (sent with `chat`) replaces only that chat's id. A
+# download's last day is partial, so an older download added after a newer
+# one leaves that day as the newer one filled it. Instagram's
 # views and its messages are separate sources because one download can cover
 # years of messages but only weeks of views.
 # ---------------------------------------------------------------------------
@@ -2092,7 +2094,15 @@ def _reach_import(doc, body):
         if row:
             clean[day] = row
 
-    # Replace the covered days: everything on them, or just this chat.
+    # Replace the covered days: everything on them, or just this chat. The
+    # last day is partial; if a download already added (of this chat) runs
+    # past it, that day was filled more fully then and is left as it is.
+    log = doc['sources'][source]['imports']
+    newest_to = max((i.get('to', '') for i in log if isinstance(i, dict) and i.get('chat') == chat), default='')
+    if newest_to > body['to']:
+        end_partial = body['to']
+        clean.pop(end_partial, None)
+        end = end - timedelta(days=1)
     have = doc['sources'][source]['days']
     for day in list(have):
         if start <= datetime.strptime(day, '%Y-%m-%d').date() <= end:
@@ -2105,7 +2115,6 @@ def _reach_import(doc, body):
     for day, row in clean.items():
         have.setdefault(day, {}).update(row)
 
-    log = doc['sources'][source]['imports']
     entry = {'at': _now_iso(), 'from': body['from'], 'to': body['to'], 'items': items, 'channels': len(channels)}
     if chat is not None:
         entry['chat'] = chat

@@ -54,6 +54,20 @@ class ReachTest(unittest.TestCase):
         self.assertEqual(self.days(doc, 'whatsapp'), {'2026-12-01': {B: 4}, '2026-12-02': {A: 5}})
         self.assertEqual(doc['sources']['whatsapp']['imports'][-1]['chat'], A)
 
+    def test_an_older_downloads_partial_last_day_keeps_the_fuller_one(self):
+        self.imp('youtube', '2026-12-01', '2026-12-20', {'2026-12-10': {A: 9}, '2026-12-20': {A: 1}})
+        doc = self.imp('youtube', '2026-12-01', '2026-12-10', {'2026-12-05': {B: 2}, '2026-12-10': {A: 2}})
+        self.assertEqual(self.days(doc, 'youtube'), {'2026-12-05': {B: 2}, '2026-12-10': {A: 9}, '2026-12-20': {A: 1}})
+        # A newer download still fills in its predecessor's last day.
+        doc = self.imp('youtube', '2026-12-20', '2026-12-21', {'2026-12-20': {A: 6}})
+        self.assertEqual(self.days(doc, 'youtube')['2026-12-20'], {A: 6})
+
+    def test_a_chats_partial_day_only_looks_at_that_chat(self):
+        self.imp('whatsapp', '2026-12-01', '2026-12-09', {'2026-12-09': {B: 1}}, chat=B)
+        self.imp('whatsapp', '2026-12-01', '2026-12-05', {'2026-12-05': {A: 3}}, chat=A)
+        doc = self.imp('whatsapp', '2026-12-01', '2026-12-05', {'2026-12-05': {A: 4}}, chat=A)
+        self.assertEqual(self.days(doc, 'whatsapp')['2026-12-05'], {A: 4})
+
     def test_instagram_views_and_messages_are_replaced_apart(self):
         self.imp('instagram', '2026-11-01', '2026-11-30', {'2026-11-15': {A: 9}})
         doc = self.imp('instagram_dm', '2025-01-01', '2026-12-20', {'2026-11-15': {B: 2}})

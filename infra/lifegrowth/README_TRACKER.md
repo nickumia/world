@@ -25,8 +25,8 @@ The life tracker itself (`/tracker`, `/analytics`) is retired and no longer
 listed on `/tools`. Its data and pages stay: reads work as before, behind
 sign-in. New entries are refused unless the Terraform variable
 `tracker_accepts_entries` is set to `true`, which needs no code change. The
-lambda keeps running either way because `/nutrition`, `/checklist` and
-`/energy` share it.
+lambda keeps running either way because `/nutrition`, `/checklist`,
+`/energy` and `/reach` share it.
 
 ## Sign-in
 
@@ -80,7 +80,7 @@ what restrict access.
   On first sign-in the lambda stores the Google account ID (`sub`); after
   that, a different Google account using the same email is refused.
 - **Per tool:** every request is mapped to its tool (`/nutrition`,
-  `/checklist`, `/energy`, else `/tracker`) and checked before any data is
+  `/checklist`, `/energy`, `/reach`, else `/tracker`) and checked before any data is
   read. A member only gets a tool that is in their `tools` **and** in
   `MULTI_USER_TOOLS` in `lambda_function.py`, the tools that keep each
   person's data separate. Today that's only `/nutrition` (per-user files,
@@ -378,6 +378,36 @@ steps. Stored in `energy_data.json` in the private bucket. Check-ins can be
 deleted (the page asks twice) but not edited or backdated.
 
 POST actions: `checkin`, `delete`.
+
+## Reach (`/reach`, #263)
+
+How much reaches you from social sites and chats, as counts only. The page
+reads a data download in the browser (Instagram's "Download your
+information" in JSON, Google Takeout's YouTube watch history, WhatsApp's
+"Export chat") and sends only how many items arrived each day from each
+source. Each person's file is `users/<account id>/reach.json`; the comment
+above `REACH_SOURCES` in `lambda_function.py` gives its layout.
+
+- **No names on the server.** Accounts, channels and chats are sent as
+  16-hex ids, an HMAC of the name under a secret that stays on the device,
+  beside the names and tags (family, friends, work...). Those live in the
+  browser's storage (`reach_local:<email>`), not in a `tool_cache:` key, so
+  signing out doesn't wipe them. *Delete all my Reach data* can.
+- **No double counting.** An import replaces the days it covers: the whole
+  source, or one WhatsApp chat. Its last day is partial, so an older
+  download added after a newer one leaves that day as the newer one had it.
+- **Backup (optional).** `backup` keeps the device's names, tags and secret
+  as one string in the person's file so they can move devices;
+  `delete_backup` removes it. Plain GETs leave it out (`backup_at` only).
+- **Minutes** are typed in per app per week (no download carries time spent).
+
+POST actions: `import`, `minutes`, `delete_source`, `backup`,
+`delete_backup`, `delete_all` (with `confirm: "delete"`). `GET ?export=1`
+downloads the whole file, also after access ends.
+
+Members can use it (it's in `MULTI_USER_TOOLS`), but it isn't in the billing
+stack's `tools`, so nobody can request or buy it yet. The owner, and anyone
+added with `manage_users.py add ... --tools reach`, can use it.
 
 ## Architecture
 
