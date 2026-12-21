@@ -29,7 +29,7 @@ RATE = 48000
 
 # Scales as semitones above the key note.
 MAJOR = [0, 2, 4, 5, 7, 9, 11]
-DORIAN = [0, 2, 3, 5, 7, 9, 10]
+MIXOLYDIAN = [0, 2, 4, 5, 7, 9, 10]
 
 THEMES = {
     'tidy': {
@@ -55,8 +55,9 @@ THEMES = {
     },
     'tide': {
         # G, half an octave above where it started: lighter, still grounded.
-        'bpm': 76, 'key': 67, 'scale': DORIAN,
-        # i, VII, VI, VII, then i, IV, VI, VII: a slow rise and fall.
+        # G mixolydian: every chord a plain major or minor one, none tense.
+        'bpm': 76, 'key': 67, 'scale': MIXOLYDIAN,
+        # I, bVII, vi, bVII, then I, IV, vi, bVII: a slow rise and fall.
         'chords': [0, 6, 5, 6, 0, 3, 5, 6],
         # Meditative: a soft flute-like tone over open fifths (no minor third
         # in the steps or the pad), so it sits calm rather than sad.
