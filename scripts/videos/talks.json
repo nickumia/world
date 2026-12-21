@@ -2,6 +2,7 @@
   "title": "Handout",
   "url": "setsunaya.com/tools/talks",
   "voice": "af_heart",
+  "music": "share",
   "poster": "talk",
   "scenes": [
     {
@@ -11,7 +12,8 @@
         "sub": "Questions?",
         "ask": "Can I get the slides?"
       },
-      "say": "At the end of a talk, someone always asks: can I get the slides?"
+      "say": "At the end of a talk, someone always asks: can I get the slides?",
+      "short": true
     },
     {
       "card": {
@@ -24,7 +26,8 @@
         ],
         "file": "my-talk-slides.pdf"
       },
-      "say": "Collecting contact details is a drag. And most ways to share mean uploading your work somewhere, and leaving it there."
+      "say": "Collecting contact details is a drag. And most ways to share mean uploading your work somewhere, and leaving it there.",
+      "short": true
     },
     {
       "card": {
@@ -35,33 +38,40 @@
     },
     {
       "frame": "new",
-      "say": "A small system collects the emails for one talk, and nothing else."
+      "say": "A small system collects the emails for one talk, and nothing else.",
+      "short": true
     },
     {
       "frame": "qr",
-      "say": "Put its QR code on your last slide."
+      "say": "Put its QR code on your last slide.",
+      "short": true
     },
     {
       "frame": "sign-up",
-      "say": "People scan it and leave their email. The form tells them it's only for this talk's materials."
+      "say": "People scan it and leave their email. The form tells them it's only for this talk's materials.",
+      "short": true
     },
     {
       "frame": "emails",
-      "say": "Afterwards, you copy the emails and send the materials yourself. Handout never sends anything on its own."
+      "say": "Afterwards, you copy the emails and send the materials yourself. Handout never sends anything on its own.",
+      "short": true
     },
     {
       "frame": "close",
-      "say": "Then close it, and delete the list. Nothing lingers."
+      "say": "Then close it, and delete the list. Nothing lingers.",
+      "short": true
     },
     {
       "frame": "talk",
-      "say": "The room gets what it asked for, and you keep control of the rest. That's Handout."
+      "say": "The room gets what it asked for, and you keep control of the rest. That's Handout.",
+      "short": true
     },
     {
       "card": {
         "type": "end"
       },
-      "hold": 3
+      "hold": 3,
+      "short": true
     }
   ]
 }

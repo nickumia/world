@@ -157,10 +157,16 @@ It needs ffmpeg, espeak-ng and `pip install -r scripts/videos/requirements.txt`,
 so GitHub usually does it (`.github/workflows/videos.yml`). The videos never
 go in the repo. On a pull request that changes a video, its scenes or a tool
 page, GitHub builds them to watch (the "guide-videos" download on the run's
-page), with a short sample of each voice. After the merge, main builds them
+page), one job per tool side by side. After the merge, main builds them
 again and uploads them to the site's `/static/video/guides/`
 (`scripts/upload-guide-files.sh`). Running the site locally shows no video. To
 change the voice, set `voice` in the tool's JSON.
+
+`music` in the tool's JSON names a theme in `scripts/videos/music.py`:
+original retro game-style music made entirely in code, mixed quietly under
+the voice. Scenes marked `"short": true` also make
+`build/video/guides/<tool>-short.mp4`, an upright 1080x1920 version under a
+minute for Instagram Reels and YouTube Shorts, with the captions drawn on.
 
 ## Life hacks
 
