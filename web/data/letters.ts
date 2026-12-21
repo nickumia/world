@@ -11,8 +11,8 @@ export const letters = {
 export const letterList: { number: number; title: string; link: string; date: string; summary: string }[] = [
   {
     number: 1,
-    title: 'Where this is going',
-    link: '/commons/letters/where-this-is-going',
+    title: 'The future is where you are',
+    link: '/commons/letters/the-future-is-where-you-are',
     date: 'December 2026',
     summary: 'Four steps from the road trip that you can read and try on your own, and where the work goes next.',
   },
