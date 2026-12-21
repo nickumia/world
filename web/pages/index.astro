@@ -16,12 +16,28 @@ const doors = [
 ---
 <Base comments={false} theme="auto">
   <Sky />
+  <aside id="tools-bubble" class="bubble ui" aria-label="Tools">
+    <div class="bubble-body">
+      <a href="/tools">Looking for tools? <span aria-hidden="true">→</span></a>
+      <button id="tools-bubble-close" type="button" aria-label="Close">×</button>
+    </div>
+  </aside>
+  <!-- Right after the bubble, so one closed earlier never flashes. -->
+  <script is:inline>
+    (() => {
+      const KEY = 'tools_bubble_closed', bubble = document.getElementById('tools-bubble');
+      try { bubble.hidden = localStorage.getItem(KEY) === '1'; } catch { /* storage blocked: just show it */ }
+      document.getElementById('tools-bubble-close').addEventListener('click', () => {
+        bubble.hidden = true;
+        try { localStorage.setItem(KEY, '1'); } catch { /* closed for this visit only */ }
+      });
+    })();
+  </script>
   <main class="front ui">
     <section class="front-hero">
       <h1>{site.tagline}</h1>
       <p class="front-mission">{site.mission}</p>
       <p class="front-story"><a href="/story">Read the story <span aria-hidden="true">→</span></a></p>
-      <p class="front-tools">Looking for tools? <a href="/tools">See the tools <span aria-hidden="true">→</span></a></p>
     </section>
 
     <section class="front-doors" aria-label="Where to start">
@@ -48,15 +64,30 @@ const doors = [
 </Base>
 
 <style>
-  .front { max-width: 980px; margin: 40px auto 0; padding-inline: 16px; }
-  @media (min-width: 900px) { .front { margin-top: 80px; } }
+  /* "Looking for tools?": floats at the top and follows the scroll. It takes
+     no height, so closing it moves nothing; .front's margin leaves it room. */
+  .bubble { position: sticky; top: 12px; z-index: 10; height: 0; display: flex; justify-content: center; pointer-events: none; }
+  .bubble[hidden] { display: none; }
+  .bubble-body {
+    pointer-events: auto; display: flex; align-items: center; height: 44px; margin-top: 12px;
+    border: 1px solid var(--primary-light); border-radius: 22px; background: var(--card-bg);
+    box-shadow: 0 6px 18px -6px rgba(60, 40, 0, 0.45);
+  }
+  .bubble a { padding: 0 4px 0 20px; line-height: 42px; color: var(--primary); font-weight: 700; text-decoration: none; white-space: nowrap; }
+  .bubble a:hover { text-decoration: underline; }
+  .bubble button {
+    width: 42px; height: 42px; padding: 0; border: 0; border-radius: 50%; background: none;
+    color: var(--text-secondary); font-size: 1.4rem; line-height: 1; cursor: pointer;
+  }
+  .bubble button:hover { color: var(--text); background: var(--shade); }
+
+  .front { max-width: 980px; margin: 80px auto 0; padding-inline: 16px; }
 
   .front-hero { text-align: center; max-width: 720px; margin: 0 auto 56px; }
   .front-hero h1 { color: var(--primary); font-weight: 700; line-height: 1.15; margin-bottom: 20px; }
   .front-mission { font-size: 1.2rem; line-height: 1.6; color: var(--text); margin: 0; text-align: center; }
   .front-story { margin: 18px 0 0; text-align: center; }
-  .front-tools { margin: 10px 0 0; text-align: center; color: var(--text); }
-  .front-story a, .front-tools a { color: var(--primary); font-weight: 700; text-decoration: none; }
+  .front-story a { color: var(--primary); font-weight: 700; text-decoration: none; }
 
   .front-doors {
     display: grid; gap: 48px 56px; grid-template-columns: 1fr;
