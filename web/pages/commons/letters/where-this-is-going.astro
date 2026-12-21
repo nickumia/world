@@ -7,7 +7,8 @@ import LayersMap from '../../../components/letters/LayersMap.astro';
 import TrustRings from '../../../components/letters/TrustRings.astro';
 import LifeAreas from '../../../components/letters/LifeAreas.astro';
 import { site } from '../../../data/site';
-import { letters, letterList } from '../../../data/letters';
+import Cite from '../../../components/letters/Cite.astro';
+import { letters, letterList, letter1Sources } from '../../../data/letters';
 
 const letter = letterList.find((l) => l.number === 1)!;
 const yt = (id: string) => `https://www.youtube.com/watch?v=${id}`;
@@ -16,17 +17,6 @@ const steps = [
   { id: 'step-2', title: 'See every piece that reaches you, and set its loudness' },
   { id: 'step-3', title: 'Trust your own judgment, then grow with the people who trust you' },
   { id: 'step-4', title: 'Make one change' },
-];
-// APA 7. Video IDs come from content/data/one-year-later.json; the Austin
-// video isn't a numbered trip day there.
-const sources = [
-  { date: '2024, October 11', title: 'Sharing energy through values based technology', id: '3c9W5nHp5Qk' },
-  { date: '2024, October 18', title: 'Day 67: Overcoming the distractions of technology', id: 'x8OfVKoS3zc' },
-  { date: '2024, October 20', title: 'Day 69: Small towns, big cities, connecting people to value', id: 'rZlrQbbSUfo' },
-  { date: '2024, October 21', title: 'Day 70: The two sides of applying technology', id: '9VzF7RwNp6A' },
-  { date: '2024, October 30', title: 'Day 79: Cities.. jobs.. mental health.. reality.. being over the BS', id: 'k8H_84GNGVY' },
-  { date: '2024, November 2', title: 'Day 82: Inspiring and changing your life proactively', id: 'X63LJyOPSds' },
-  { date: '2024, November 28', title: 'Day 108: The technological disconnect between money and value', id: '2eBFXiX4zsk' },
 ];
 ---
 <Commons title={`${letters.name}, Letter ${letter.number}`}>
@@ -37,8 +27,7 @@ const sources = [
 
     <p class="letter-salutation">To my dearest fellow soul,</p>
 
-    <section aria-labelledby="what-this-is">
-      <h2 id="what-this-is">What this is</h2>
+    <section class="letter-opening">
       <p>
         SpiritualTech began as a 330-day road trip through 49 states between 2024 and 2025, to open a
         conversation about how people live with technology. Read the full story of the trip here:{' '}
@@ -63,12 +52,12 @@ const sources = [
       <p>
         I fully believe that technology augments value. But when that value isn’t well defined up front,
         technology has nothing clear to augment, and it ends up serving whatever else is pulling at you. So the
-        first step is getting clear on your value and what you want. The second is using technology to augment it.
+        first step is getting clear on your value and what you want. The second is using technology to augment it. <Cite refs={['day69', 'day108']} />
       </p>
       <p>
         Through my experience, most people aren’t in the frame of mind to talk about value directly. Value is
         abstract, but it backs essentially everything we do in life. Listening to people, three kinds of it
-        naturally surfaced:
+        naturally surfaced <Cite refs={['day69', 'answers']} />:
       </p>
       <ul>
         <li><strong>The value they had</strong> showed in what they actually did and decided, day to day.</li>
@@ -79,14 +68,14 @@ const sources = [
         Those ideas aren’t fake, and they aren’t somewhere else. Both the ideas and the actions live inside the
         person. What I kept seeing is that something outside, often influence from technology, was more tightly
         tied to people’s choices than their own ideas were. So they weren’t living as true to themselves as they
-        meant to, and it was rarely obvious to them.
+        meant to, and it was rarely obvious to them. <Cite refs={['answers']} />
       </p>
       <ValueAction />
       <p>
         One example was very common: parents worried about a child’s screen time. What that parent really wants
         is a deeper connection with their kids, and to make sure they’re growing well and building positive
         habits. Screen time alone says nothing about whether technology protects that value, which is why I call
-        it the wrong measure.
+        it the wrong measure. <Cite refs={['austin']} />
       </p>
       <div class="try-this">
         <p class="try-label">Try this</p>
@@ -104,13 +93,13 @@ const sources = [
       <p>
         Technology is not supposed to be made for everyone. When people know their value and what they want,
         every technology is made for a specific context and a specific user. I put it as four questions: when to
-        use it, where, who specifically is using it, and for what.
+        use it, where, who specifically is using it, and for what. <Cite refs={['day70']} />
       </p>
       <p>
         Context helps. Context turned into bias hurts. The difference is who it comes from. Context is defined by
         the receiver; bias is defined by the giver. Context that comes in as feedback from the people a technology
         is made for can’t really be called bias. It becomes bias when someone builds something in isolation and
-        applies it to others, assuming things about them.
+        applies it to others, assuming things about them. <Cite refs={['day70', 'answers']} />
       </p>
       <p>
         None of us control our outside environment, and most of what reaches us we never asked for. Screen time
@@ -120,11 +109,11 @@ const sources = [
         waiting, a conversation that changed your mood for the rest of the day.</em> So the real skill isn’t
         counting minutes. It’s making consistent choices about the environment you’re drawn to, revisiting them,
         and getting good at filtering and processing what reaches you</strong>. That’s awareness: knowing what’s
-        reaching you and what it’s doing to you, wherever it comes from.
+        reaching you and what it’s doing to you, wherever it comes from. <Cite refs={['answers']} />
       </p>
       <blockquote class="pull-quote">
         <p>“If you’re in control of your awareness, you wouldn’t necessarily be stuck in the problem of trying to figure out how to balance technology.”</p>
-        <cite>From <a href={yt('k8H_84GNGVY')}>Day 79</a> of the road trip</cite>
+        <cite>From Day 79 of the road trip <Cite refs={['day79']} /></cite>
       </blockquote>
       <p>
         I don’t have a complete answer, but imagine you have a map of your entire digital life: every piece in one
@@ -132,7 +121,7 @@ const sources = [
         routes aren’t set in advance. A very social person might think in social channels: which groups they talk
         to, how often, and what flows over each one. Someone else might think in tasks and responsibilities.
         Whether people’s layers fall into a few common kinds or are unique to each person is an open research
-        question of this project.
+        question of this project. <Cite refs={['answers']} />
       </p>
       <LayersMap />
       <div class="try-this">
@@ -151,26 +140,26 @@ const sources = [
         It starts with trusting yourself: your own judgment about what’s true and what matters to you. When you
         trust your own judgment, the people around you have something steady to lean on, so they can trust you
         too. Learning from your example, they grow their own judgment. Then the people who trust <em>them</em> get
-        the same, and so on outward. Each person who grows makes the next circle a little stronger.
+        the same, and so on outward. Each person who grows makes the next circle a little stronger. <Cite refs={['answers']} />
       </p>
       <p>
         Building trust isn’t easy, and it isn’t about siphoning trust from anywhere. Teachers, coaches, faith
         leaders and librarians are the most generic examples of trusted people, but on a personal level, only you
         know who you trust. So the aim isn’t to define trusted roles. It’s to help the people who are already
         trusted grow what they know. As they take these ideas in and put them to use, the ideas change and improve
-        through them too.
+        through them too. <Cite refs={['answers']} />
       </p>
       <TrustRings />
       <p>
         Everyone is constantly trying to grow in their own way, and where you are in that growth shapes what you
         need from the people around you. A lot of what helps share growth is locked in other people’s heads,
         often without them knowing they have it. When they do share it, what comes out tends to be a dump of
-        their whole life, and working out which parts matter is left to you.
+        their whole life, and working out which parts matter is left to you. <Cite refs={['answers']} />
       </p>
       <p>
         That was my experience growing up. The teachers, presenters and parents guiding my education rarely
         understood their own logic well enough to share the meaningful parts. Clarifying that even slightly helps
-        anyone who is growing, and it helps a young person most of all.
+        anyone who is growing, and it helps a young person most of all. <Cite refs={['answers']} />
       </p>
       <div class="try-this">
         <p class="try-label">Try this</p>
@@ -189,13 +178,13 @@ const sources = [
         for me. Going in, I anticipated it would change a lot in the world, and that others would be as excited
         about all of it as I was. That isn’t what happened. What the trip was about stayed the same, but it showed
         up as personal growth. It’s also why <a href="/story">Setsuna’s mission</a> starts with catching the
-        moments that define you in yourself, and then with each other.
+        moments that define you in yourself, and then with each other. <Cite refs={['answers']} />
       </p>
       <p>
         The fix is getting back to basics: declutter, take inventory of what you have, and take an iterative
         approach, because 1% a day truly does compound. If you’d rather work in bigger steps, pick the time period
         you resonate with, a month, a quarter or a year. That’s the frequency at which you can revamp your life.
-        If you’re proactive, you don’t have to wait for anything to happen.
+        If you’re proactive, you don’t have to wait for anything to happen. <Cite refs={['day67', 'day82']} />
       </p>
       <LifeAreas />
       <div class="try-this">
@@ -211,11 +200,11 @@ const sources = [
     <section aria-labelledby="holds">
       <h2 id="holds">What holds this work together</h2>
       <ul>
-        <li><strong>Knowledge should be free.</strong> No paywalls, ever.</li>
-        <li><strong>Not all growth and knowledge needs to evolve into a business.</strong> It needs to support all applications.</li>
-        <li><strong>Value comes before money.</strong> I care about understanding the truer stores of value and exchanging them naturally, instead of being forced through money, an interim tool far removed from the value it translates.</li>
-        <li><strong>Use what already exists.</strong> A lot has already been built. Setsuna’s work is helping people apply it to their lives and connect the pieces, rather than adding more for its own sake.</li>
-        <li><strong>Yourself first, then others.</strong> Each step starts with the person, then the people they trust, then their communities.</li>
+        <li><strong>Knowledge should be free.</strong> No paywalls, ever. <Cite refs={['answers']} /></li>
+        <li><strong>Not all growth and knowledge needs to evolve into a business.</strong> It needs to support all applications. <Cite refs={['answers']} /></li>
+        <li><strong>Value comes before money.</strong> I care about understanding the truer stores of value and exchanging them naturally, instead of being forced through money, an interim tool far removed from the value it translates. <Cite refs={['day108']} /></li>
+        <li><strong>Use what already exists.</strong> A lot has already been built. Setsuna’s work is helping people apply it to their lives and connect the pieces, rather than adding more for its own sake. <Cite refs={['day108']} /></li>
+        <li><strong>Yourself first, then others.</strong> Each step starts with the person, then the people they trust, then their communities. <Cite refs={['answers']} /></li>
       </ul>
     </section>
 
@@ -289,19 +278,12 @@ const sources = [
     <section aria-labelledby="sources" class="letter-sources">
       <h2 id="sources">Sources</h2>
       <p class="quiet">References follow APA style (7th edition). Dates are when each video was recorded.</p>
-      <ul>
-        {sources.map((s) => (
-          <li>nickumia. ({s.date}). <a href={yt(s.id)}><em>{s.title}</em></a> [Video]. YouTube.</li>
+      <ul class="ref-list">
+        {letter1Sources.map((s) => (
+          <li id={`ref-${s.key}`}>
+            nickumia. ({s.date}). {s.video ? <a href={yt(s.video)}><em>{s.title}</em></a> : <em>{s.title}</em>} [{s.kind}].{s.video && ' YouTube.'}
+          </li>
         ))}
-        <li>nickumia. (2026, December 20). <em>Answers to ten open questions from the SpiritualTech trip</em> [Unpublished manuscript].</li>
-      </ul>
-      <p>Where each part draws from:</p>
-      <ul>
-        <li><strong>Step 1:</strong> the Austin video, Days 69 and 108, and the written answers.</li>
-        <li><strong>Step 2:</strong> Days 70 and 79, and the written answers.</li>
-        <li><strong>Step 3:</strong> the written answers.</li>
-        <li><strong>Step 4:</strong> Days 67 and 82, and the written answers.</li>
-        <li><strong>What holds this work together:</strong> Day 108 and the written answers.</li>
       </ul>
       <p class="quiet">
         This letter is shared under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> by nickumia.
@@ -352,4 +334,7 @@ const sources = [
   .next-table th { font-family: var(--ui-font); color: var(--text-secondary); font-weight: 700; }
 
   .letter-sources { font-size: 0.95rem; }
+  .ref-list { list-style: none; padding-left: 0 !important; }
+  .ref-list li { padding-left: 2em; text-indent: -2em; scroll-margin-top: 24px; }
+  .ref-list li:target { background: var(--shade); border-radius: 6px; }
 </style>
