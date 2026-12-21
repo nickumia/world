@@ -411,7 +411,7 @@
             if (s && !full && 'total' in s) { summary = s; renderNow(); }
         }).catch(() => {});
         // A 403 means this account can't use Energy: authFetch already swapped
-        // the page for the "Request access" panel (render.ts), so say nothing.
+        // the page for the "Subscribe" panel (render.ts), so say nothing.
         call().then(() => { renderNow(); renderTimeline(); }, (e) => { if (e.status !== 403) showStatus(e.message); });
     })();
     </script>

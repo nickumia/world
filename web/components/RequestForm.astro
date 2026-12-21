@@ -41,7 +41,7 @@ const { endpoint, autoload = false } = Astro.props;
       <input id="req-website" name="website" type="text" tabindex="-1" autocomplete="off" />
     </div>
 
-    <button id="req-submit" type="submit">Send my request</button>
+    <button id="req-submit" type="submit">Subscribe</button>
     <p class="reqf-fine">I use your name and email only to answer this request and, if you join, to run your account and billing. Payments go through Stripe; I never see your card. Nothing is shared or added to a mailing list. More in the <a href="/privacy#paying">privacy policy</a>.</p>
   </form>
 
@@ -53,6 +53,7 @@ const { endpoint, autoload = false } = Astro.props;
     const $ = (id) => document.getElementById(id);
     const form = $('req-form'), msg = $('req-msg'), btn = $('req-submit'), loading = $('req-loading');
     let ticket = '', ticketAt = 0, opened = false;
+    const wanted = new URLSearchParams(location.search).get('tool') || '';
 
     const say = (text, kind) => { msg.textContent = text; msg.dataset.kind = kind || ''; };
 
@@ -72,6 +73,8 @@ const { endpoint, autoload = false } = Astro.props;
             const note = document.createElement('span'); note.className = 'reqf-closed-note';
             note.textContent = 'Not taking new people right now'; label.append(note);
           }
+          // ?tool=<id> (from a tool's Subscribe button) ticks it already.
+          if (!t.closed && t.id === wanted) input.checked = true;
           box.append(label);
         }
         for (const r of data.reasons) {
@@ -104,7 +107,7 @@ const { endpoint, autoload = false } = Astro.props;
       try {
         const res = await fetch(endpoint + '/request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
         const data = await res.json();
-        if (res.ok) { form.hidden = true; say('Thanks! I\u2019ve got your request and sent you an email. I\u2019ll be in touch soon.', 'ok'); return; }
+        if (res.ok) { form.hidden = true; say('Thanks! I approve each person myself, usually within a day. Watch your email for the link to pay.', 'ok'); return; }
         say(data.error || 'Something went wrong.', 'error');
       } catch {
         say('Could not reach the server. Wait a moment and press the button again.', 'error');

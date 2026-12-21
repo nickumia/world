@@ -79,11 +79,17 @@ const planScript = (billing: string) => `<script>
 // get in, not that it's private (the privacy line says what's kept).
 const signInText = (title: string) => `Sign in with Google to use ${title}.`;
 
+// Where "Subscribe" goes: the request form with this tool already ticked.
+const subscribeHref = (title: string) => {
+  const t = toolByName(title);
+  return t ? `/request?tool=${t.id}` : '/request';
+};
+
 const authBar = (title: string, blurb = '') =>
   `<div id="auth-bar" class="flex flex-wrap items-center justify-end gap-3 px-6 py-2 text-sm text-stone-700 bg-white border-b">` +
   `<span id="auth-status">${signInText(title)}</span>` +
   `<div id="auth-button"></div>` +
-  `<a id="auth-request" href="/request" class="hidden underline text-stone-600 hover:text-stone-900">Request access</a>` +
+  `<a id="auth-request" href="${subscribeHref(title)}" class="hidden underline text-stone-600 hover:text-stone-900">Subscribe</a>` +
   planLink +
   guideLink(title) +
   `<button id="auth-signout" type="button" class="hidden underline text-stone-600 hover:text-stone-900">Sign out</button>` +
@@ -97,7 +103,7 @@ const authBar = (title: string, blurb = '') =>
   (toolByName(title)
     ? `<p class="text-sm">New here? <a href="${guideHref(toolByName(title)!)}" class="underline">See how ${title} works</a>.</p>`
     : '') +
-  `<p class="text-sm">No access yet? <a href="/request" class="underline">Request it here</a>.</p>` +
+  `<p class="text-sm">No access yet? <a href="${subscribeHref(title)}" class="underline">Subscribe here</a>.</p>` +
   `<p class="text-xs text-stone-500">What's stored, who can see it and how long it's kept: <a href="/privacy#tools" class="underline">privacy policy</a>.</p>` +
   `</div>`;
 
@@ -113,7 +119,7 @@ function toolFooter() {
     `<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 max-w-[1200px] mx-auto px-2">` +
     `<p><a href="/" class="font-semibold text-[#8a6500] hover:underline">${site.name}</a> · ${site.tagline}</p>` +
     `<p class="flex flex-wrap gap-x-3.5 gap-y-1">` +
-    `<a href="/request" class="${fa}">Request access</a>` +
+    `<a href="/request" class="${fa}">Subscribe</a>` +
     `<a href="/privacy#tools" class="${fa}">Privacy</a>` +
     `<a href="https://github.com/nickumia/world" class="${fa}">Source on GitHub</a>` +
     (site.contactEmail ? `<a href="mailto:${site.contactEmail}" class="${fa}">${site.contactEmail}</a>` : '') +
@@ -133,7 +139,7 @@ const noAccessPanel = (title: string, ownerOnly: boolean) =>
     ? `<p class="max-w-md">This page is only for the site's owner.</p>` +
       `<a href="/tools" class="px-4 py-2 rounded-lg text-white font-medium" style="background:#8a6500">See the tools</a>`
     : `<p class="max-w-md">This account doesn't have access to ${title} yet.</p>` +
-      `<a href="/request" class="px-4 py-2 rounded-lg text-white font-medium" style="background:#8a6500">Request access</a>` +
+      `<a href="${subscribeHref(title)}" class="px-4 py-2 rounded-lg text-white font-medium" style="background:#8a6500">Subscribe</a>` +
       (toolByName(title) ? `<p class="text-sm">Curious first? <a href="${guideHref(toolByName(title)!)}" class="underline">See how ${title} works</a>.</p>` : '') +
       // Shown only when the API says a download is possible (access ended,
       // data kept): what they saved here stays theirs to take.
@@ -407,7 +413,7 @@ function toolsCss(): string {
 
 // otherApis: endpoints a page calls besides API_ENDPOINT (talks.html.ts
 // passes the email-query API), for the page's content security policy.
-// ownerOnly: a page only the owner can use (no "Request access" offered).
+// ownerOnly: a page only the owner can use (no "Subscribe" offered).
 export function renderTool(raw: string, title: string, blurb = '', otherApis: string[] = [], ownerOnly = false): Response {
   const endpoint = process.env.API_ENDPOINT || 'http://localhost:5000/tracker';
   const clientId = process.env.GOOGLE_CLIENT_ID || '';
