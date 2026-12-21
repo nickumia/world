@@ -54,15 +54,16 @@ THEMES = {
         'levels': [0.55, 0.24, 0.28, 0.22],
     },
     'tide': {
-        'bpm': 76, 'key': 62, 'scale': DORIAN,
+        # G, half an octave above where it started: lighter, still grounded.
+        'bpm': 76, 'key': 67, 'scale': DORIAN,
         # i, VII, VI, VII, then i, IV, VI, VII: a slow rise and fall.
         'chords': [0, 6, 5, 6, 0, 3, 5, 6],
-        # Meditative: a soft flute-like tone, slow glassy steps and a warm pad,
-        # all an octave up over a deep bass, with a singing bowl every other bar.
-        'lift': 12, 'bowl': True,
+        # Meditative: a soft flute-like tone over open fifths (no minor third
+        # in the steps or the pad), so it sits calm rather than sad.
+        'open': True,
         'lead': 'flute', 'arp': 'glass', 'arp_step': 1, 'arp_shape': 'up', 'swing': 0.0,
         'rhythm': [[4, 4], [3, 1, 4], [2, 2, 4], [8]],
-        'drums': 'breath', 'bass': 'long', 'seed': 37, 'echo': 0.15, 'bright': 3400,
+        'drums': 'breath', 'bass': 'long', 'seed': 37, 'echo': 0.15, 'bright': 2800,
         'levels': [0.30, 0.18, 0.30, 0.24],
     },
 }
@@ -132,9 +133,6 @@ def tone(kind, f, n):
     if kind == 'flute':        # soft in, steady, soft out; no wobble
         sig = sine(f, t) + 0.12 * triangle(f, t)
         return sig * env(n, attack=0.09, decay=0.8, sustain=0.75, release=0.3)
-    if kind == 'bowl':         # a singing bowl: a long ring with its own overtones
-        sig = sine(f, t) + 0.4 * sine(2.76 * f, t) + 0.15 * sine(5.4 * f, t)
-        return sig * env(n, attack=0.005, decay=2.5, sustain=0.0, release=0.4)
     if kind == 'glass':
         return sine(f, t) * env(n, attack=0.01, decay=0.5, sustain=0.0, release=0.05)
     raise ValueError(kind)
@@ -200,15 +198,16 @@ def render(name, seconds):
         if start < loop_n:
             buf[start:end] += sig[:end - start]
 
-    # Lead melody, lifted an octave where the theme asks.
-    lift = theme.get('lift', 0)
+    # Lead melody.
     for bar, pos, length, note in melody(theme, rng):
         n = int(length * eighth * RATE * 0.95)
-        add(lead, at(bar, pos), tone(theme['lead'], midi_hz(note + lift), n))
+        add(lead, at(bar, pos), tone(theme['lead'], midi_hz(note), n))
 
     # Arpeggio over the chord, quiet and short.
     for bar, deg in enumerate(theme['chords']):
         tones = chord_notes(theme, deg)
+        if theme.get('open'):   # root, fifth, octave: open and calm
+            tones = [tones[0], tones[2], tones[0] + 12]
         tones = tones + [tones[0] + 12]
         shape = theme['arp_shape']
         if shape == 'up':
@@ -221,7 +220,7 @@ def render(name, seconds):
         for k in range(int(8 / step)):
             note = seq[k % len(seq)]
             n = int(eighth * step * RATE)
-            add(arp, at(bar, k * step), tone(theme['arp'], midi_hz(note + lift), n))
+            add(arp, at(bar, k * step), tone(theme['arp'], midi_hz(note), n))
 
     # Bass: a triangle wave, two octaves down.
     for bar, deg in enumerate(theme['chords']):
@@ -287,15 +286,12 @@ def render(name, seconds):
         for bar, deg in enumerate(theme['chords']):
             n = int(bar_len * RATE)
             t = np.arange(n) / RATE
-            sig = sum(sine(midi_hz(x - 12 + lift), t) for x in chord_notes(theme, deg)) / 3
+            notes = chord_notes(theme, deg)
+            if theme.get('open'):
+                notes = [notes[0], notes[2]]
+            sig = sum(sine(midi_hz(x - 12), t) for x in notes) / len(notes)
             add(pad, at(bar, 0), sig * env(n, attack=0.8, decay=1.5, sustain=0.85, release=0.7))
-        mix += 0.26 * lowpass(pad, 1200 + 60 * lift)
-    if theme.get('bowl'):
-        bowl = np.zeros(loop_n)
-        for bar in range(0, loop_bars, 2):
-            root = chord_notes(theme, theme['chords'][bar])[0] + lift
-            add(bowl, at(bar, 0), tone('bowl', midi_hz(root), int(2 * bar_len * RATE)))
-        mix += 0.14 * bowl
+        mix += 0.26 * lowpass(pad, 1200)
 
     # Loop to the length asked, fade in and out.
     total = int(seconds * RATE)
