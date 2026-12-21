@@ -162,6 +162,12 @@ again and uploads them to the site's `/static/video/guides/`
 (`scripts/upload-guide-files.sh`). Running the site locally shows no video. To
 change the voice, set `voice` in the tool's JSON.
 
+`music` in the tool's JSON names a theme in `scripts/videos/music.py`:
+original retro game-style music made entirely in code, mixed quietly under
+the voice. Scenes marked `"short": true` also make
+`build/video/guides/<tool>-short.mp4`, an upright 1080x1920 version under a
+minute for Instagram Reels and YouTube Shorts, with the captions drawn on.
+
 ## Life hacks
 
 `/hacks` (`web/pages/hacks.astro`) is a public, read-only list of small life

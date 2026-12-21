@@ -20,6 +20,16 @@
 //   npm run videos -- checklist --voice bf_emma    with another voice
 //   npm run videos -- --samples                    one short clip per voice,
 //                                                  in build/video/voices/
+//   npm run videos -- checklist --no-music         without the music
+//
+// Music: `music` in the JSON names a theme in scripts/videos/music.py,
+// original retro game-style music made in code, mixed quietly under the voice
+// (MUSIC_DB) and dipping a little more while Mia speaks.
+//
+// Short: scenes with `"short": true` also make <tool>-short.mp4, an upright
+// 1080x1920 video under a minute for Instagram Reels and YouTube Shorts, with
+// the same voice and music, upright stills (screenshots.mjs --portrait) and
+// the captions drawn on, since many people watch those muted.
 // Needs ffmpeg, espeak-ng and `pip install kokoro soundfile` (GitHub does
 // this: .github/workflows/videos.yml). VIDEO_FAKE_VOICE=1 uses silence in
 // place of the voice, to try the rest without the model.
@@ -32,12 +42,18 @@ import puppeteer from 'puppeteer';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BUILD = join(ROOT, 'build/video');
 const OUT = join(ROOT, 'build/video/guides');
-const W = 1920, H = 1080, LEAD = 0.3, TAIL = 0.7, FADE = 0.25;
+const LEAD = 0.3, TAIL = 0.7, FADE = 0.25;
+// The music sits this far below its own set level, about 16 dB under the voice.
+const MUSIC_DB = -12;
+// The short: 1080x1920, a tool still in the top 1350, captions below it, and
+// the bottom left clear for the app's own buttons and caption.
+const SHORT = { W: 1080, H: 1920, TOP: 90, STAGE: 1350, CAPTION_Y: 1480 };
 
 const args = process.argv.slice(2);
 const flag = (name, dflt) => { const i = args.indexOf(name); return i >= 0 ? args.splice(i, 2)[1] : dflt; };
 const voiceFlag = flag('--voice', null);
 const samples = args.includes('--samples');
+const noMusic = args.includes('--no-music');
 const tool = args.find((a) => !a.startsWith('--'));
 
 function run(cmd, cmdArgs) {
@@ -63,13 +79,17 @@ const voice = voiceFlag || spec.voice || 'af_heart';
 const frames = join(BUILD, 'frames', tool), audio = join(BUILD, 'audio', tool), segs = join(BUILD, 'segments', tool);
 for (const d of [audio, segs]) { rmSync(d, { recursive: true, force: true }); mkdirSync(d, { recursive: true }); }
 
-// 1. Stills of the tool, from sample data.
+const shortScenes = spec.scenes.filter((s) => s.short);
+const framesP = join(BUILD, 'frames-portrait', tool);
+
+// 1. Stills of the tool, from sample data, upright too for the short.
 if (spec.scenes.some((s) => s.frame)) run('node', ['scripts/screenshots.mjs', '--frames', tool]);
+if (shortScenes.some((s) => s.frame)) run('node', ['scripts/screenshots.mjs', '--frames', '--portrait', tool]);
 
 // 2. The drawn cards.
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const icon = (() => { try { return readFileSync(join(ROOT, `public/icons/${tool}.svg`), 'utf8'); } catch { return ''; } })();
-function cardHtml(card) {
+function cardHtml(card, portrait = false) {
   const body = {
     reminder: () => `<div class="note"><div class="app">Calendar · now</div><div class="t">${esc(card.text)}</div>
       <div class="s">${esc(card.when || '')}</div></div><div class="swipe">← swiped away</div>`,
@@ -134,23 +154,41 @@ function cardHtml(card) {
     .end { text-align: center; } .icon svg { width: 120px; height: 120px; }
     .name { font-size: 64px; font-weight: 700; margin-top: 18px; } .by { font-size: 24px; color: #78716c; margin-top: 4px; }
     .url { font-size: 26px; color: #8a6500; margin-top: 28px; font-weight: 700; }
-  </style></head><body>${card.type === 'end' ? '' : '<div class="mark">Setsuna</div>'}${body}</body></html>`;
+  </style>${portrait ? PORTRAIT_CSS : ''}</head><body>${card.type === 'end' ? '' : '<div class="mark">Setsuna</div>'}${body}</body></html>`;
 }
+// The same cards upright (720x1280, drawn at 1.5x), with the picture in the
+// top part and room for the captions below.
+const PORTRAIT_CSS = `<style>
+    body { width: 720px; height: 1280px; padding-bottom: 380px; }
+    .note { zoom: 1.15; transform: translateX(-10px) rotate(-2deg); } .todo { zoom: 1.12; }
+    .swipe { bottom: auto; top: 590px; }
+    .slide { width: 620px; height: 349px; transform: translateY(-50px); } .st { font-size: 52px; }
+    .ask { bottom: auto; top: 560px; right: 60px; }
+    .paper { left: 60px; top: 110px; width: 360px; }
+    .upload { right: 40px; top: 470px; width: 380px; }
+    .phones { transform: scale(.8) translateY(-40px); }
+    .cap { bottom: auto; top: 700px; left: 40px; right: 40px; text-align: center; }
+    .words { max-width: 680px; } .wt { font-size: 46px; }
+  </style>`;
 const cards = spec.scenes.map((s, i) => [s, i]).filter(([s]) => s.card);
 if (cards.length) {
   mkdirSync(frames, { recursive: true });
+  mkdirSync(framesP, { recursive: true });
   // Only Google Fonts (and a proxy the machine needs) are reachable.
   const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
   const reachable = ['fonts.googleapis.com', 'fonts.gstatic.com', ...(proxy ? [new URL(proxy).hostname] : [])];
   const browser = await puppeteer.launch({ args: ['--no-sandbox', '--font-render-hinting=none',
     `--host-resolver-rules=MAP * ~NOTFOUND, ${reachable.map((h) => `EXCLUDE ${h}`).join(', ')}`] });
   const page = await browser.newPage();
-  await page.setViewport({ width: 1280, height: 720, deviceScaleFactor: W / 1280 });
-  for (const [s, i] of cards) {
-    await page.setContent(cardHtml(s.card), { waitUntil: 'load' });
+  const shoot = async (card, file, portrait) => {
+    await page.setContent(cardHtml(card, portrait), { waitUntil: 'load' });
     await page.evaluate(() => document.fonts.ready);
-    await page.screenshot({ path: join(frames, `card-${i}.png`) });
-  }
+    await page.screenshot({ path: file });
+  };
+  await page.setViewport({ width: 1280, height: 720, deviceScaleFactor: 1920 / 1280 });
+  for (const [s, i] of cards) await shoot(s.card, join(frames, `card-${i}.png`), false);
+  await page.setViewport({ width: 720, height: 1280, deviceScaleFactor: SHORT.W / 720 });
+  for (const [s, i] of cards) if (s.short) await shoot(s.card, join(framesP, `card-${i}.png`), true);
   await browser.close();
 }
 
@@ -164,35 +202,116 @@ writeFileSync(join(audio, 'lines.json'), JSON.stringify(spoken.map((s) => voiced
 run('python3', ['scripts/videos/tts.py', join(audio, 'lines.json'), audio, '--voice', voice]);
 const lengths = JSON.parse(readFileSync(join(audio, 'durations.json'), 'utf8'));
 
-// 4. One clip per scene, then joined; captions alongside.
-const cues = [];
-let t = 0, k = 0;
-const list = [];
-spec.scenes.forEach((s, i) => {
-  const img = s.card ? join(frames, `card-${i}.png`) : join(frames, `${s.frame}.png`);
-  const len = s.say ? lengths[k] : 0;
-  const dur = s.say ? LEAD + len + TAIL : (s.hold || 2);
-  const seg = join(segs, `${String(i).padStart(2, '0')}.mp4`);
-  const audioIn = s.say ? ['-i', join(audio, `${k}.wav`)] : ['-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono'];
-  ffmpeg(['-loop', '1', '-framerate', '30', '-i', img, ...audioIn, '-filter_complex',
-    `[0:v]scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=#faf7f2,format=yuv420p,` +
-    `fade=t=in:st=0:d=${FADE},fade=t=out:st=${(dur - FADE).toFixed(3)}:d=${FADE}[v];` +
-    `[1:a]adelay=${LEAD * 1000}:all=1,apad[a]`,
-    '-map', '[v]', '-map', '[a]', '-t', dur.toFixed(3), '-r', '30', '-c:v', 'libx264', '-preset', 'medium', '-crf', '24',
-    '-tune', 'stillimage', '-c:a', 'aac', '-b:a', '96k', '-ar', '48000', '-ac', '1', seg]);
-  list.push(`file '${seg}'`);
-  if (s.say) { cues.push([t + LEAD, t + LEAD + len, s.caption || s.say]); k++; }
-  t += dur;
-});
-writeFileSync(join(segs, 'list.txt'), list.join('\n') + '\n');
+// 4. One clip per scene, then joined; captions alongside. Once for the full
+// video, and once upright for the short.
+const voiceOf = new Map();   // scene -> its voice file and length
+spec.scenes.filter((s) => s.say).forEach((s, k) => voiceOf.set(s, { wav: join(audio, `${k}.wav`), len: lengths[k] }));
+const ts = (x, sep = '.') => { const ms = Math.round(x * 1000); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}${sep}${String(ms % 1000).padStart(3, '0')}`; };
 mkdirSync(OUT, { recursive: true });
-ffmpeg(['-f', 'concat', '-safe', '0', '-i', join(segs, 'list.txt'), '-c', 'copy', join(segs, 'joined.mp4')]);
-// The voice at a steady, comfortable loudness (-16 LUFS, usual for the web).
-ffmpeg(['-i', join(segs, 'joined.mp4'), '-c:v', 'copy', '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11',
-  '-c:a', 'aac', '-b:a', '96k', '-ar', '48000', '-ac', '1', '-movflags', '+faststart', join(OUT, `${tool}.mp4`)]);
-const ts = (x) => { const ms = Math.round(x * 1000); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms % 1000).padStart(3, '0')}`; };
-writeFileSync(join(OUT, `${tool}.vtt`), 'WEBVTT\n\n' + cues.map(([a, b, c], n) => `${n + 1}\n${ts(a)} --> ${ts(b)}\n${c}\n`).join('\n'));
+
+function build(scenes, short) {
+  const W = short ? SHORT.W : 1920, H = short ? SHORT.H : 1080;
+  const name = short ? `${tool}-short` : tool;
+  const dir = join(segs, short ? 'short' : 'full');
+  mkdirSync(dir, { recursive: true });
+  const cues = [], list = [];
+  let t = 0;
+  scenes.forEach((s) => {
+    const i = spec.scenes.indexOf(s);
+    const stills = short ? framesP : frames;
+    const img = s.card ? join(stills, `card-${i}.png`) : join(stills, `${s.frame}.png`);
+    const v = voiceOf.get(s);
+    const dur = v ? LEAD + v.len + TAIL : (s.hold || 2);
+    const seg = join(dir, `${String(i).padStart(2, '0')}.mp4`);
+    const audioIn = v ? ['-i', v.wav] : ['-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono'];
+    // A tool still sits in the short's top part; a card already fills it.
+    const fit = short && !s.card
+      ? `scale=${W}:${SHORT.STAGE}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:${SHORT.TOP}+(${SHORT.STAGE}-ih)/2:color=#faf7f2`
+      : `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=#faf7f2`;
+    ffmpeg(['-loop', '1', '-framerate', '30', '-i', img, ...audioIn, '-filter_complex',
+      `[0:v]${fit},format=yuv420p,` +
+      `fade=t=in:st=0:d=${FADE},fade=t=out:st=${(dur - FADE).toFixed(3)}:d=${FADE}[v];` +
+      `[1:a]adelay=${LEAD * 1000}:all=1,apad[a]`,
+      '-map', '[v]', '-map', '[a]', '-t', dur.toFixed(3), '-r', '30', '-c:v', 'libx264', '-preset', 'medium', '-crf', '24',
+      '-tune', 'stillimage', '-c:a', 'aac', '-b:a', '96k', '-ar', '48000', '-ac', '1', seg]);
+    list.push(`file '${seg}'`);
+    if (v) cues.push([t + LEAD, t + LEAD + v.len, s.caption || s.say]);
+    t += dur;
+  });
+  writeFileSync(join(dir, 'list.txt'), list.join('\n') + '\n');
+  ffmpeg(['-f', 'concat', '-safe', '0', '-i', join(dir, 'list.txt'), '-c', 'copy', join(dir, 'joined.mp4')]);
+
+  // The voice at a steady, comfortable loudness (-16 LUFS, usual for the web),
+  // and the music quietly under it, dipping a little more while she speaks.
+  const norm = 'loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000';
+  let audioArgs = ['-af', norm], inputs = ['-i', join(dir, 'joined.mp4')], amap = ['-map', '0:a'];
+  if (spec.music && !noMusic) {
+    const wav = join(dir, 'music.wav');
+    run('python3', ['scripts/videos/music.py', spec.music, t.toFixed(3), wav]);
+    inputs.push('-i', wav);
+    audioArgs = ['-filter_complex', `[0:a]${norm},asplit=2[voice][key];[1:a]volume=${MUSIC_DB}dB,aresample=48000[m];` +
+      '[m][key]sidechaincompress=threshold=0.02:ratio=3:attack=40:release=600[md];' +
+      '[voice][md]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89[a]'];
+    amap = ['-map', '[a]'];
+  }
+  // The short has its captions drawn on.
+  let video = ['-c:v', 'copy'];
+  if (short) {
+    const ass = join(dir, 'captions.ass');
+    writeFileSync(ass, assCaptions(cues));
+    video = ['-vf', `subtitles=${ass}`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '22', '-pix_fmt', 'yuv420p'];
+  }
+  ffmpeg([...inputs, ...audioArgs, '-map', '0:v', ...amap, ...video,
+    '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-ac', '1', '-movflags', '+faststart', join(OUT, `${name}.mp4`)]);
+  if (!short) writeFileSync(join(OUT, `${tool}.vtt`), 'WEBVTT\n\n' + cues.map(([a, b, c], n) => `${n + 1}\n${ts(a)} --> ${ts(b)}\n${c}\n`).join('\n'));
+  console.log(`${name}.mp4: ${t.toFixed(1)}s, voice ${voice}${spec.music && !noMusic ? `, music ${spec.music}` : ''}`);
+  if (short && t > 59) console.warn(`  ${name}.mp4 runs ${t.toFixed(1)}s; Shorts and Reels are best under 60s. Take a scene out of the short.`);
+}
+
+// Short captions: a line at a time, split at sentences and commas, each shown
+// for its share of the time the voice takes to say the scene.
+function assCaptions(cues) {
+  const chunks = (text) => {
+    const out = [];
+    for (const sentence of text.match(/[^.!?:]+[.!?:]*\s*/g) || [text]) {
+      let cur = '';
+      for (const part of sentence.split(/(?<=,)\s+/)) {
+        if (cur && (cur + ' ' + part).length > 56) { out.push(cur); cur = part; } else cur = cur ? `${cur} ${part}` : part;
+      }
+      if (cur.trim()) out.push(cur.trim());
+    }
+    return out;
+  };
+  const at = (x) => ts(x).slice(1, -1);   // ASS time: H:MM:SS.cc
+  const lines = [];
+  for (const [a, b, text] of cues) {
+    const parts = chunks(text), total = parts.reduce((n, p) => n + p.length, 0);
+    let t0 = a;
+    for (const p of parts) {
+      const t1 = t0 + (b - a) * p.length / total;
+      lines.push(`Dialogue: 0,${at(t0)},${at(Math.max(t1, t0 + 0.4))},Cap,,0,0,0,,${p.replace(/[{}\\]/g, '').replace(/\n/g, ' ')}`);
+      t0 = t1;
+    }
+  }
+  // Dark text on the cream background, as in the cards; Inter like the tools.
+  return `[Script Info]
+ScriptType: v4.00+
+PlayResX: ${SHORT.W}
+PlayResY: ${SHORT.H}
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Cap,Inter,64,&H00242529,&H00242529,&H00F2F7FA,&H00F2F7FA,-1,0,0,0,100,100,0,0,1,0,0,8,90,90,${SHORT.CAPTION_Y},1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+${lines.join('\n')}
+`;
+}
+
+build(spec.scenes, false);
+if (shortScenes.length) build(shortScenes, true);
 const poster = spec.poster || spec.scenes.find((s) => s.frame)?.frame;
 if (poster) ffmpeg(['-i', join(frames, `${poster}.png`), '-vf', 'scale=1280:-2', '-q:v', '4', join(OUT, `${tool}-poster.jpg`)]);
-console.log(`${tool}.mp4: ${t.toFixed(1)}s, voice ${voice}`);
