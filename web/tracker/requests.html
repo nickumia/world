@@ -36,6 +36,11 @@
         .tb-talks { --tb: #6b3f8f; --tb-bg: #f6f1fa; --tb-line: #e2d5ec; }
         .tb-nutrition { --tb: #2f7a3e; --tb-bg: #f1f8f2; --tb-line: #d3e8d7; }
         .tb-other { --tb: #78716c; --tb-bg: #f7f4ef; --tb-line: #e7e0d5; }
+        .inv-form label { display: block; font-size: .8rem; font-weight: 600; color: #57534e; margin-bottom: .2rem; }
+        .inv-form input, .inv-form select { width: 100%; border: 1px solid #ddd5c8; border-radius: .5rem; padding: .4rem .6rem; font-size: .9rem; background: #fff; }
+        .inv-url { font-family: ui-monospace, monospace; font-size: .8rem; background: #f7f4ef; border-radius: .4rem; padding: .3rem .5rem; word-break: break-all; }
+        .pill.on { background: #edf6ee; color: #2f7a3e; }
+        .pill.off, .pill.done { background: #f1ece4; color: #78716c; }
         #toast { transition: opacity .25s, transform .25s; }
         #toast.hide { opacity: 0; transform: translate(-50%, 1rem); pointer-events: none; }
     </style>
@@ -46,6 +51,7 @@
         <div>
             <h1 class="text-2xl font-semibold">Requests</h1>
             <p class="text-sm text-stone-500">People ask at <span class="font-mono">/request</span>. Approve emails a payment link (open for a set number of days, with one reminder); the tool opens when they pay. Deny sends a kind note, and they can't ask again. Revoke ends access, cancels the subscription and refunds what's unused. Free access is given by hand with <span class="font-mono">manage_users.py</span>, never here.</p>
+            <p class="text-sm text-stone-500 mt-1">For people you've already said yes to, make an invite link or a group code on the Invites tab: they sign in with Google and pay right away, with no form and no wait. Whoever uses one shows up under Accepted.</p>
         </div>
 
         <div class="flex flex-wrap gap-1" role="tablist" id="tabs"></div>
@@ -56,7 +62,8 @@
 
     <script>
     (() => {
-        const API = '{{BILLING_ENDPOINT}}'.replace(/\/$/, '') + '/requests';
+        const BASE = '{{BILLING_ENDPOINT}}'.replace(/\/$/, '');
+        const API = BASE + '/requests', CODES = BASE + '/codes';
         const $ = (id) => document.getElementById(id);
         const TABS = [
             ['pending', 'Pending', ['pending']],
@@ -65,7 +72,7 @@
         ];
         const LABEL = { pending: 'Pending', approved: 'Waiting for payment', active: 'Paying', ended: 'Ended',
                         denied: 'Denied', revoked: 'Revoked', expired: 'Link expired' };
-        let tab = 'pending', rows = [];
+        let tab = 'pending', rows = [], codes = [], codeTools = [], now = 0, made = null;
 
         function toast(text) {
             const t = $('toast'); t.textContent = text; t.classList.remove('hide');
@@ -74,8 +81,8 @@
         function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
         const date = (ts) => new Date(ts * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 
-        async function api(body) {
-            const res = await authFetch(API, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+        async function api(body, url = API) {
+            const res = await authFetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
             return data;
@@ -90,6 +97,132 @@
                 b.onclick = () => { tab = id; draw(); };
                 box.append(b);
             }
+            const live = codes.filter((c) => codeState(c) === 'on').length;
+            const b = el('button', 'tab', `Invites (${live})`);
+            b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(tab === 'invites'));
+            b.onclick = () => { tab = 'invites'; draw(); };
+            box.append(b);
+        }
+
+        // ---- invite links and group codes
+
+        const DAYMS = 86400000;
+        const toolName = (id) => (codeTools.find((t) => t.id === id) || {}).name || id;
+        function codeState(c) {
+            if (c.status !== 'on') return 'off';
+            if (now >= c.expires_at) return 'ended';
+            if (c.uses >= c.max_uses) return 'full';
+            return 'on';
+        }
+        const STATE_LABEL = { on: 'Working', off: 'Turned off', ended: 'Ended', full: 'Used up' };
+        const shareText = (c) => `Here's your invite to ${toolName(c.tool)}: ${c.url}`;
+
+        async function copy(text) {
+            try { await navigator.clipboard.writeText(text); toast('Copied'); }
+            catch { prompt('Copy this:', text); }
+        }
+
+        function linkTools(c) {
+            const bar = el('div', 'flex flex-wrap gap-2');
+            const cp = el('button', 'btn', 'Copy link'); cp.onclick = () => copy(c.url);
+            bar.append(cp);
+            if (c.kind === 'group') { const cc = el('button', 'btn', 'Copy code'); cc.onclick = () => copy(c.id); bar.append(cc); }
+            if (navigator.share) {
+                const sh = el('button', 'btn', 'Share');
+                sh.onclick = () => navigator.share({ text: shareText(c) }).catch(() => {});
+                bar.append(sh);
+            }
+            return bar;
+        }
+
+        function inviteForm() {
+            const card = el('div', 'p-4 space-y-3 inv-form');
+            card.append(el('h2', 'font-semibold', 'Make an invite'));
+            const grid = el('div', 'grid gap-3 sm:grid-cols-2');
+            const field = (label, input, wrapCls) => { const d = el('div', wrapCls || ''); const l = el('label', '', label); d.append(l, input); return d; };
+            const kind = el('select');
+            kind.append(new Option('Personal link (one person)', 'link'), new Option('Group code (a set number of people)', 'group'));
+            const tool = el('select');
+            for (const t of codeTools) { const o = new Option(t.name + (t.closed ? ' (closed to new people)' : ''), t.id); o.disabled = t.closed; tool.append(o); }
+            const firstOpen = codeTools.find((t) => !t.closed); if (firstOpen) tool.value = firstOpen.id;
+            const label = el('input'); label.maxLength = 80; label.placeholder = 'Patrick';
+            const uses = el('input'); uses.type = 'number'; uses.min = '1'; uses.max = '500'; uses.value = '20';
+            const until = el('input'); until.type = 'date';
+            const d = new Date(Date.now() + 30 * DAYMS);
+            until.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            const custom = el('input'); custom.maxLength = 20; custom.placeholder = 'Made up for you if empty';
+            const groupOnly = [field('How many people', uses), field('Last day it works', until), field('Code (optional)', custom)];
+            grid.append(field('Kind', kind), field('Tool', tool), field('Who it\u2019s for (only you see this)', label, 'sm:col-span-2'), ...groupOnly);
+            card.append(grid);
+            const note = el('p', 'text-xs text-stone-500', '');
+            const btn = el('button', 'btn btn-main', '');
+            const sync = () => {
+                const group = kind.value === 'group';
+                groupOnly.forEach((g) => { g.hidden = !group; });
+                label.placeholder = group ? 'Spirit Team' : 'Patrick';
+                btn.textContent = group ? 'Make code' : 'Make link';
+                note.textContent = group
+                    ? 'Each person who uses the code gets their own subscription on their own Google account. Stops when it\u2019s used up, after the last day, or when you turn it off.'
+                    : 'The first Google account that uses it gets the tool; nobody else can use it after that. Works for 30 days unless you turn it off.';
+            };
+            kind.onchange = sync; sync();
+            btn.onclick = async () => {
+                const body = { action: 'create', kind: kind.value, tool: tool.value, label: label.value };
+                if (kind.value === 'group') {
+                    body.uses = parseInt(uses.value, 10);
+                    // The end of the chosen day, in this browser's time zone.
+                    const [y, m, dd] = until.value.split('-').map(Number);
+                    body.until = until.value ? Math.floor(new Date(y, m - 1, dd, 23, 59, 59).getTime() / 1000) : 0;
+                    if (custom.value.trim()) body.code = custom.value.trim();
+                }
+                btn.disabled = true;
+                try {
+                    made = (await api(body, CODES)).code;
+                    await load();
+                } catch (e) { toast(e.message); btn.disabled = false; }
+            };
+            card.append(note, btn);
+            if (made) {
+                const done = el('div', 'rounded-lg p-3 space-y-2');
+                done.style.background = '#edf6ee';
+                done.append(el('p', 'text-sm font-semibold', made.kind === 'group' ? `Code ${made.id} is ready for ${made.label}` : `Link for ${made.label} is ready`),
+                            el('p', 'inv-url', made.url), linkTools(made));
+                card.append(done);
+            }
+            return card;
+        }
+
+        function codeRow(c) {
+            const row = el('div', 'row p-4 space-y-2');
+            const top = el('div', 'flex flex-wrap items-center gap-2');
+            const state = codeState(c);
+            top.append(el('span', 'font-semibold', c.label),
+                       el('span', 'tool-badge tb-' + (TOOL_COLORS.includes(c.tool) ? c.tool : 'other')),
+                       el('span', 'pill ' + (state === 'on' ? 'on' : state === 'off' ? 'off' : 'done'), STATE_LABEL[state]));
+            top.children[1].append(el('b', '', toolName(c.tool)));
+            row.append(top);
+            const what = c.kind === 'group' ? `Group code ${c.id}` : 'Personal link';
+            const left = c.kind === 'group' ? `${c.uses} of ${c.max_uses} used` : (c.uses ? 'Used' : 'Not used yet');
+            row.append(el('p', 'text-sm text-stone-600', `${what} \u00b7 ${left} \u00b7 ${now >= c.expires_at ? 'ended' : 'works until'} ${date(c.expires_at)}`));
+            if (c.claims.length) row.append(el('p', 'text-sm text-stone-600', 'Used by ' + c.claims.map((x) => x.email).join(', ')));
+            row.append(el('p', 'inv-url', c.url));
+            const bar = linkTools(c);
+            const turn = el('button', 'btn ' + (c.status === 'on' ? 'btn-danger' : ''), c.status === 'on' ? 'Turn off' : 'Turn on');
+            turn.onclick = async () => {
+                if (c.status === 'on' && !confirm('Turn this off? Nobody new can use it. People who already used it keep their place.')) return;
+                turn.disabled = true;
+                try { await api({ action: c.status === 'on' ? 'off' : 'on', id: c.id }, CODES); toast('Done'); await load(); }
+                catch (e) { toast(e.message); turn.disabled = false; }
+            };
+            bar.append(turn);
+            row.append(bar);
+            return row;
+        }
+
+        function drawInvites() {
+            const box = $('list'); box.replaceChildren(inviteForm());
+            if (!codes.length) { box.append(el('p', 'row p-4 text-sm text-stone-500', 'No invite links or codes yet.')); return; }
+            for (const c of codes) box.append(codeRow(c));
         }
 
         const ACTIONS = {
@@ -183,6 +316,7 @@
 
         function draw() {
             drawTabs();
+            if (tab === 'invites') { drawInvites(); return; }
             const states = TABS.find((t) => t[0] === tab)[2];
             const shown = rows.filter((r) => states.includes(r.status));
             const box = $('list'); box.replaceChildren();
@@ -216,7 +350,9 @@
 
         async function load() {
             try {
-                ({ requests: rows } = await api(null));
+                const [r, c] = await Promise.all([api(null), api(null, CODES).catch(() => null)]);
+                rows = r.requests; now = r.now;
+                if (c) ({ codes, tools: codeTools } = c);
                 draw();
             } catch (e) {
                 $('list').replaceChildren(el('p', 'p-4 text-sm text-red-700', e.message));
