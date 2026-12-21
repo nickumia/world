@@ -15,20 +15,23 @@ in the private S3 bucket `setsuna-terraform-state` (us-east-1):
 ## How it runs
 
 `.github/workflows/infra.yml` runs Terraform inside GitHub Actions, per changed
-stack. Nothing stores AWS keys: each job gets a one-hour role session through
+stack, as part of the CI run (`ci.yml`; `.github/scripts/changes.py` picks the
+stacks). Nothing stores AWS keys: each job gets a one-hour role session through
 GitHub's OIDC token (#179).
 
 - **Pull request:** `terraform plan` as `setsuna-terraform-plan`. That role can
   read every resource's settings but no data (no S3 objects except state, no
   DynamoDB items, no logs). Plans don't lock.
-  Each stack's plan is also posted as a pull request comment (one per stack,
-  updated on every push), with the account ID, emails and secret values
-  replaced by `***` (`.github/scripts/plan_comment.py`).
+  The plans are also posted as one pull request comment (a table of every
+  stack's result, each plan collapsed under it, updated on every push), with
+  the account ID, emails and secret values replaced by `***`
+  (`.github/scripts/plan_comment.py`).
 - **Push to `main`** (or a manual run on `main`): `terraform apply` as
   `setsuna-terraform-apply` (admin, but it can't change the bootstrap roles,
   the state bucket's settings or old versions, or create access keys).
   Applies run in the `production` environment and wait until a reviewer
-  approves the run (the run's page → **Review deployments**). Only jobs in
+  approves the run (the run's page → **Review deployments**), and only after
+  the stacks' unit tests (`checks.yml`) pass. Only jobs in
   that environment can assume the apply role, so a push to `main` on its own
   can't change AWS. Approve after reading the stack's plan on the pull request.
 - Locking is S3's own lock file (`use_lockfile`), so two applies of one stack

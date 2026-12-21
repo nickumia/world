@@ -515,7 +515,7 @@ def handle_request(event, context):
                     existing_data[data_type] = []
                 existing_data[data_type].append(normalized_data)
                 save_data_to_s3(existing_data)
-                debug_log(f"Successfully saved data to S3")
+                debug_log("Successfully saved data to S3")
 
                 return {
                     'statusCode': 200,
@@ -1051,7 +1051,7 @@ def _date(value):
     try:
         datetime.strptime(value, '%Y-%m-%d')
     except ValueError:
-        raise ValueError('date is not a real calendar date')
+        raise ValueError('date is not a real calendar date') from None
     return value
 
 
@@ -1067,7 +1067,7 @@ def _eaten_at(value, date):
     try:
         t = datetime.fromisoformat(value.replace('Z', '+00:00'))
     except ValueError:
-        raise ValueError('at must be an ISO time')
+        raise ValueError('at must be an ISO time') from None
     # The day key is local; allow for any timezone offset around it.
     if abs((t.date() - datetime.strptime(date, '%Y-%m-%d').date()).days) > 1:
         raise ValueError('at must be on (or next to) the logged date')
@@ -1818,7 +1818,7 @@ def import_items(doc, space_id, entries):
             _settle_item(work, item)
         except ValueError as e:
             label = entry.get('code') or entry.get('name') if isinstance(entry, dict) else None
-            raise ValueError(f'Item {n}{f" ({label})" if label else ""}: {e}')
+            raise ValueError(f'Item {n}{f" ({label})" if label else ""}: {e}') from e
     doc['items'] = work['items']
 
 
@@ -2213,7 +2213,7 @@ def get_existing_data():
         debug_log(f"Attempting to get object from S3 bucket: {BUCKET_NAME}, key: {DATA_FILE}")
         response = s3.get_object(Bucket=BUCKET_NAME, Key=DATA_FILE)
         existing_data = json.loads(response['Body'].read().decode('utf-8'))
-        debug_log(f"Successfully retrieved existing data from S3")
+        debug_log("Successfully retrieved existing data from S3")
     except ClientError as e:
         if e.response['Error']['Code'] == 'NoSuchKey':
             debug_log(f"File {DATA_FILE} doesn't exist in bucket {BUCKET_NAME}, creating empty structure")
@@ -2256,7 +2256,7 @@ def save_data_to_s3(data):
             Body=json.dumps(data, indent=2),
             ContentType='application/json'
         )
-        debug_log(f"Successfully saved data to S3")
+        debug_log("Successfully saved data to S3")
 
     except Exception as e:
         print(f"Error saving data to S3: {str(e)}")
