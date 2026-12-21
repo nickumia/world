@@ -229,11 +229,13 @@ function build(scenes, short) {
     const fit = short && !s.card
       ? `scale=${W}:${SHORT.STAGE}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:${SHORT.TOP}+(${SHORT.STAGE}-ih)/2:color=#faf7f2`
       : `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:color=#faf7f2`;
-    // In the short, each still drifts in slowly (4% over the scene), drawn at
-    // twice the size first so the move stays smooth.
+    // In the short, each still drifts in slowly (4% over the scene). The
+    // perspective filter samples between pixels, so the move stays smooth
+    // instead of stepping a whole pixel at a time.
     const frames30 = Math.round(dur * 30);
-    const drift = short ? `,scale=${W * 2}:${H * 2},zoompan=z='1+0.04*on/${frames30}':` +
-      `x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=${W}x${H}:fps=30` : '';
+    const A = `(0.0192*in/${frames30})`;
+    const drift = short ? `,perspective=x0='W*${A}':y0='H*${A}':x1='W*(1-${A})':y1='H*${A}':` +
+      `x2='W*${A}':y2='H*(1-${A})':x3='W*(1-${A})':y3='H*(1-${A})':interpolation=cubic:eval=frame` : '';
     ffmpeg(['-loop', '1', '-framerate', '30', '-i', img, ...audioIn, '-filter_complex',
       `[0:v]${fit}${drift},format=yuv420p,` +
       `fade=t=in:st=0:d=${FADE},fade=t=out:st=${(dur - FADE).toFixed(3)}:d=${FADE}[v];` +
@@ -300,7 +302,8 @@ function assCaptions(cues) {
       t0 = t1;
     }
   }
-  // Dark text on the cream background, as in the cards; Inter like the tools.
+  // Dark text on a soft white box (BorderStyle 4: one box per caption, padded
+  // by Outline), so it stays clear over a busy still; Inter like the tools.
   return `[Script Info]
 ScriptType: v4.00+
 PlayResX: ${SHORT.W}
@@ -309,7 +312,7 @@ WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Cap,Inter,64,&H00242529,&H00242529,&H00F2F7FA,&H00F2F7FA,-1,0,0,0,100,100,0,0,1,0,0,8,90,90,${SHORT.CAPTION_Y},1
+Style: Cap,Inter,58,&H00242529,&H00242529,&H00FFFFFF,&H14FFFFFF,-1,0,0,0,100,100,0,0,4,24,0,8,110,110,${SHORT.CAPTION_Y},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
