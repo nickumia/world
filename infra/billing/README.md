@@ -21,6 +21,8 @@ and pay once for what they picked (with a tier price for two or more).
 | `GET/POST /requests` | owners (Google sign-in, `allowed_emails`) | list requests; `approve`, `deny`, `revoke`, `resend` |
 | `GET /offer` | the `/join` page (signed link from the approval email) | the approved tools, single and tier prices, and what's already paid |
 | `POST /checkout` | the `/join` page | makes (or reuses) one Checkout Session for the picks and plan; one open page per invite, so nobody pays twice |
+| `GET/POST /codes` | owners | list, make, turn off or on invite links and group codes |
+| `GET/POST /invite` | the `/invite` page (Google sign-in to use one) | what a link or code is for; use it: an approved request and straight to Stripe |
 | `GET /portal` | link in the welcome email | Stripe's customer portal: card, invoices, cancel at period end |
 | `GET/POST /plan` | the `/manage` page (signed link from the welcome email) | the person's plans; `drop`, `undo` or `swap` a tool |
 | `GET /my-plan` | the tools' top bar (Google sign-in) | the signed-in person's `/manage` link, or none if they pay for nothing |
@@ -36,6 +38,40 @@ Refunds on revoke: a monthly subscription gets its current month back in
 full; a yearly one gets back the months not yet started, counting the month
 in progress as unused. Someone who cancels in the portal keeps the tool to
 the end of the period they paid for, with no refund.
+
+## Invite links and group codes
+
+For people you've already said yes to, the Invites tab on `/requests`
+makes the approval ahead of time, so they skip the form and the wait:
+
+- **Personal link:** one tool, one person. The first Google account that
+  uses it gets it; nobody else can after that. It works for 30 days
+  (`invite_link_days`) unless you turn it off.
+- **Group code:** one tool, a number of people and a last day, like
+  Handout for Spirit Team, 20 people, through January. Each person gets
+  their own subscription on their own Google account. Leave the code empty
+  for a made-up one (8 letters and numbers, no 0/O or 1/I), or type your
+  own (6 to 20 letters, numbers or dashes; anyone can type a short one, so
+  a made-up one is safer).
+
+Both open `setsunaya.com/invite?c=...`: they pick monthly or yearly, sign
+in with Google and pay on Stripe's page. Using one makes an approved
+request (reason "Personal invite link" or "Group code", your note on who
+it's for), so it shows under Accepted, gets the usual reminder if they
+don't pay, and payment, `/manage`, revoke and refunds all work as before.
+You get a short "Invite used" email each time one is used.
+
+- Someone already paying monthly (or yearly) who picks the same period
+  goes to `/join`, which shows the new price before adding the tool.
+- Someone who already has the tool (paid or free), an owner, a disabled
+  invite, or someone you denied or revoked uses up no place.
+- If their try lapses unpaid, the same link opens it again for them while
+  the link itself still works.
+- Turning a link or code off stops new people; those who already used it
+  keep their place and can still pay until their payment link expires.
+- A tool closed to new invites can't get a new link or code, and its group
+  codes stop working until it opens again. A personal link made before
+  closing still works, like a request approved before closing.
 
 ## Closing a tool to new invites
 
