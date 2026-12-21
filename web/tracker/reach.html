@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Reach</title>
+    <style>
+        :root { --page: #faf7f2; --ink: #1c1917; --muted: #78716c; --line: #ece6dc; --accent: #5a7488; --accent-soft: #e6edf2; --gold: #8a6500; }
+        body { background: var(--page); }
+        .card { background: #fff; border: 1px solid var(--line); border-radius: 1rem; }
+        .tab[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+        .panel { display: none; } .panel.active { display: block; }
+        .num { font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+        .chip { border: 1px solid #e2dacd; border-radius: 999px; padding: .2rem .7rem; font-size: .8rem; color: #57534e; background: #fff; }
+        .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: #22323e; }
+        .btn { border-radius: .6rem; padding: .45rem .9rem; font-weight: 600; font-size: .9rem; }
+        .btn-main { background: var(--accent); color: #fff; }
+        .btn-main:disabled { opacity: .5; }
+        .btn-soft { border: 1px solid #ddd5c8; background: #fff; color: #44403c; }
+        .btn-danger { border: 1px solid #e3b5ab; background: #fff; color: #9a3412; }
+        .bar { height: .5rem; border-radius: 999px; background: var(--accent-soft); overflow: hidden; }
+        .bar > span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+        input[type=file] { font-size: .85rem; max-width: 100%; }
+        input[type=text], input[type=number], input[type=date], select { border: 1px solid #ddd5c8; border-radius: .5rem; padding: .35rem .55rem; background: #fff; }
+        details > summary { cursor: pointer; }
+        ol.steps { list-style: decimal; padding-left: 1.25rem; }
+        ol.steps li { margin: .2rem 0; }
+        #toast { transition: opacity .25s, transform .25s; }
+        #toast.hide { opacity: 0; transform: translate(-50%, 1rem); pointer-events: none; }
+    </style>
+</head>
+<body class="min-h-screen text-stone-800">
+    <!--NAVBAR-->
+    <!-- Counts only: downloads are read in this browser; the API gets daily
+         totals under ids made on this device. See the script below. -->
+    <div class="container mx-auto px-4 py-6 max-w-2xl">
+        <div class="flex gap-1 mb-6 bg-stone-200/70 rounded-lg p-1 text-sm font-medium" role="tablist">
+            <button class="tab flex-1 py-2 rounded-md" role="tab" data-tab="overview">Overview</button>
+            <button class="tab flex-1 py-2 rounded-md" role="tab" data-tab="add">Add data</button>
+            <button class="tab flex-1 py-2 rounded-md" role="tab" data-tab="groups">Groups</button>
+            <button class="tab flex-1 py-2 rounded-md" role="tab" data-tab="data">Your data</button>
+        </div>
+        <div id="status" class="hidden mb-4 p-3 rounded-md text-sm bg-amber-50 text-amber-900 border border-amber-200"></div>
+
+        <!-- Overview ----------------------------------------------------------------->
+        <section id="panel-overview" class="panel">
+            <div id="ov-empty" class="hidden card p-6 text-center">
+                <h2 class="text-lg font-semibold text-stone-900">See how much reaches you</h2>
+                <p class="mt-2 text-stone-600">Add a data download from Instagram, YouTube or WhatsApp. It's read on this device, and only daily counts are saved.</p>
+                <button class="btn btn-main mt-4" data-go="add">Add data</button>
+            </div>
+            <div id="ov-body" class="hidden">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div class="flex gap-1" role="group" aria-label="Time range">
+                        <button class="chip" data-range="7">7 days</button>
+                        <button class="chip" data-range="30">30 days</button>
+                        <button class="chip" data-range="90">90 days</button>
+                        <button class="chip" data-range="0">All</button>
+                    </div>
+                    <select id="ov-source" aria-label="Which source">
+                        <option value="">Everything</option>
+                    </select>
+                </div>
+                <p id="ov-span" class="text-sm text-stone-500 mb-3"></p>
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <div class="card p-4"><div class="text-xs uppercase tracking-wide text-stone-500">Breadth</div>
+                        <div id="m-breadth" class="num text-3xl font-semibold text-stone-900 mt-1">–</div>
+                        <div class="text-xs text-stone-500 mt-1">different sources reached you</div></div>
+                    <div class="card p-4"><div class="text-xs uppercase tracking-wide text-stone-500">Depth</div>
+                        <div id="m-depth" class="num text-3xl font-semibold text-stone-900 mt-1">–</div>
+                        <div class="text-xs text-stone-500 mt-1">items from each, on average</div></div>
+                    <div class="card p-4"><div class="text-xs uppercase tracking-wide text-stone-500">Bandwidth</div>
+                        <div id="m-bandwidth" class="num text-3xl font-semibold text-stone-900 mt-1">–</div>
+                        <div class="text-xs text-stone-500 mt-1">items a day</div></div>
+                    <div class="card p-4"><div class="text-xs uppercase tracking-wide text-stone-500">Speed</div>
+                        <div id="m-speed" class="num text-3xl font-semibold text-stone-900 mt-1">–</div>
+                        <div id="m-speed-sub" class="text-xs text-stone-500 mt-1">of days had something new</div></div>
+                </div>
+
+                <div class="card p-4 mb-4">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-sm font-semibold text-stone-900">Where it comes from</h2>
+                        <div class="flex gap-1" role="group" aria-label="Split by">
+                            <button class="chip" data-split="source">By site</button>
+                            <button class="chip" data-split="group">By group</button>
+                        </div>
+                    </div>
+                    <div id="ov-split" class="space-y-3"></div>
+                </div>
+
+                <div class="card p-4 mb-4">
+                    <h2 class="text-sm font-semibold text-stone-900 mb-3">The loudest sources</h2>
+                    <ol id="ov-top" class="space-y-2"></ol>
+                    <p id="ov-top-note" class="hidden text-xs text-stone-500 mt-3">Some sources have no name on this device. Restore your tags in Groups to see them.</p>
+                </div>
+
+                <div id="ov-minutes-card" class="hidden card p-4">
+                    <h2 class="text-sm font-semibold text-stone-900 mb-3">Time spent, as you entered it</h2>
+                    <div id="ov-minutes" class="space-y-2 text-sm"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Add data ------------------------------------------------------------------>
+        <section id="panel-add" class="panel">
+            <p class="text-sm text-stone-600 mb-4">Your download is read here, on this device. Only how many items arrived each day is saved, under scrambled ids. Names stay on this device.</p>
+            <div id="new-device" class="hidden mb-4 p-3 rounded-md text-sm bg-amber-50 text-amber-900 border border-amber-200">
+                This device doesn't have your tags yet, but your account already has counts.
+                Restore your tags first (Groups) so chats you've added before aren't counted twice.
+            </div>
+
+            <div class="card p-4 mb-4" data-source="instagram">
+                <div class="flex items-baseline justify-between gap-2">
+                    <h2 class="font-semibold text-stone-900">Instagram</h2>
+                    <span class="text-xs text-stone-500" data-covered="instagram"></span>
+                </div>
+                <details class="mt-2 text-sm text-stone-600">
+                    <summary>How to get the download</summary>
+                    <ol class="steps mt-2">
+                        <li>In Instagram, open Settings, then <b>Accounts Center</b>, <b>Your information and permissions</b>, <b>Download your information</b>.</li>
+                        <li>Choose <b>Some of your information</b>: tick <b>Messages</b> and <b>Ads information</b> (that's where posts and videos viewed are).</li>
+                        <li>Pick <b>Download to device</b>, a date range, format <b>JSON</b>, and low media quality.</li>
+                        <li>When Instagram says it's ready, download the zip and choose it here.</li>
+                    </ol>
+                    <p class="mt-2"><a class="underline" href="https://help.instagram.com/181231772500920" rel="noopener">Instagram's help page on downloading your information</a></p>
+                    <p class="mt-2">Each new download replaces Instagram's counts for the days it covers, so nothing is counted twice.</p>
+                </details>
+                <input type="file" class="mt-3" accept=".zip,.json,application/zip,application/json" multiple data-file="instagram">
+                <div class="preview hidden mt-3" data-preview="instagram"></div>
+            </div>
+
+            <div class="card p-4 mb-4" data-source="youtube">
+                <div class="flex items-baseline justify-between gap-2">
+                    <h2 class="font-semibold text-stone-900">YouTube</h2>
+                    <span class="text-xs text-stone-500" data-covered="youtube"></span>
+                </div>
+                <details class="mt-2 text-sm text-stone-600">
+                    <summary>How to get the download</summary>
+                    <ol class="steps mt-2">
+                        <li>Open <a class="underline" href="https://takeout.google.com/" rel="noopener">Google Takeout</a> and press <b>Deselect all</b>.</li>
+                        <li>Tick <b>YouTube and YouTube Music</b>. Under <b>All YouTube data included</b>, keep only <b>history</b>.</li>
+                        <li>Under <b>Multiple formats</b>, set history to <b>JSON</b>.</li>
+                        <li>Choose <b>Export every 2 months for 1 year</b> if you'd like a fresh one to arrive by itself.</li>
+                        <li>Download the zip (or just <code>watch-history.json</code> from inside it) and choose it here.</li>
+                    </ol>
+                    <p class="mt-2">Each new download replaces YouTube's counts for the days it covers.</p>
+                </details>
+                <input type="file" class="mt-3" accept=".zip,.json,.html,application/zip,application/json,text/html" data-file="youtube">
+                <div class="preview hidden mt-3" data-preview="youtube"></div>
+            </div>
+
+            <div class="card p-4 mb-4" data-source="whatsapp">
+                <div class="flex items-baseline justify-between gap-2">
+                    <h2 class="font-semibold text-stone-900">WhatsApp</h2>
+                    <span class="text-xs text-stone-500" data-covered="whatsapp"></span>
+                </div>
+                <details class="mt-2 text-sm text-stone-600">
+                    <summary>How to get the download</summary>
+                    <ol class="steps mt-2">
+                        <li>Open a chat, tap its name (or the menu), then <b>More</b> and <b>Export chat</b>.</li>
+                        <li>Choose <b>Without media</b>, and save the file to your phone.</li>
+                        <li>Choose it here. You can pick several chats at once.</li>
+                    </ol>
+                    <p class="mt-2">WhatsApp exports one chat at a time. Adding the same chat again replaces its counts for the days the new file covers.</p>
+                </details>
+                <input type="file" class="mt-3" accept=".txt,.zip,text/plain,application/zip" multiple data-file="whatsapp">
+                <div class="preview hidden mt-3" data-preview="whatsapp"></div>
+            </div>
+
+            <div class="card p-4 mb-4">
+                <h2 class="font-semibold text-stone-900">Time spent</h2>
+                <p class="text-sm text-stone-600 mt-1">No download includes time spent. Your phone's screen-time page (Digital Wellbeing on Android, Screen Time on iPhone) shows it per app; copy a week's total here.</p>
+                <form id="minutes-form" class="flex flex-wrap items-end gap-2 mt-3 text-sm">
+                    <label class="flex flex-col gap-1">App
+                        <select id="min-source">
+                            <option value="instagram">Instagram</option>
+                            <option value="whatsapp">WhatsApp</option>
+                            <option value="youtube">YouTube</option>
+                            <option value="other">Other</option>
+                        </select></label>
+                    <label class="flex flex-col gap-1">Week of
+                        <input id="min-week" type="date" required></label>
+                    <label class="flex flex-col gap-1">Hours
+                        <input id="min-hours" type="number" min="0" max="168" step="1" value="0" class="w-20"></label>
+                    <label class="flex flex-col gap-1">Minutes
+                        <input id="min-mins" type="number" min="0" max="59" step="1" value="0" class="w-20"></label>
+                    <button class="btn btn-main" type="submit">Save</button>
+                </form>
+                <p class="text-xs text-stone-500 mt-2">A week runs Monday to Sunday. Saving 0 clears that week.</p>
+            </div>
+        </section>
+
+        <!-- Groups -------------------------------------------------------------------->
+        <section id="panel-groups" class="panel">
+            <p class="text-sm text-stone-600 mb-4">Tag each source as family, friends, work or a group of your own. Tags and names are kept on this device only, unless you back them up below.</p>
+            <div class="card p-4 mb-4">
+                <div class="flex flex-wrap gap-2 mb-3">
+                    <input id="g-search" type="text" placeholder="Search names" class="flex-1 min-w-[10rem]">
+                    <select id="g-source" aria-label="Which source"><option value="">All sites</option></select>
+                    <select id="g-filter" aria-label="Which tag"><option value="">Any tag</option><option value="__none">Not tagged</option></select>
+                </div>
+                <ul id="g-list" class="divide-y divide-stone-100"></ul>
+                <p id="g-empty" class="hidden text-sm text-stone-500 py-6 text-center">Nothing here yet. Sources show up after you add a download on this device.</p>
+                <p id="g-more" class="hidden text-xs text-stone-500 mt-2"></p>
+            </div>
+            <div class="card p-4 mb-4">
+                <h2 class="text-sm font-semibold text-stone-900">Your groups</h2>
+                <div id="g-groups" class="flex flex-wrap gap-2 mt-3"></div>
+                <form id="g-add" class="flex gap-2 mt-3">
+                    <input id="g-new" type="text" maxlength="40" placeholder="New group, e.g. Neighbors" class="flex-1">
+                    <button class="btn btn-soft" type="submit">Add</button>
+                </form>
+            </div>
+            <div class="card p-4">
+                <h2 class="text-sm font-semibold text-stone-900">Move your tags to another device</h2>
+                <p class="text-sm text-stone-600 mt-1">Backing up saves your names and tags in your account, so another phone or browser can restore them. That is the one time names leave this device. Delete the backup once you've moved.</p>
+                <p id="b-state" class="text-sm text-stone-500 mt-2"></p>
+                <div class="flex flex-wrap gap-2 mt-3">
+                    <button id="b-save" class="btn btn-soft">Back up to my account</button>
+                    <button id="b-restore" class="btn btn-soft hidden">Restore from my account</button>
+                    <button id="b-delete" class="btn btn-danger hidden">Delete the backup</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Your data ----------------------------------------------------------------->
+        <section id="panel-data" class="panel">
+            <div class="card p-4 mb-4">
+                <h2 class="text-sm font-semibold text-stone-900">What's saved</h2>
+                <ul class="text-sm text-stone-600 mt-2 list-disc pl-5 space-y-1">
+                    <li>In your account: how many items arrived each day from each source, under a scrambled id; the weekly time you typed in; and your tag backup, only if you made one.</li>
+                    <li>On this device: the names behind the ids, your tags, and the secret that makes the ids.</li>
+                    <li>Never saved anywhere: what a post, video or message said, who wrote it, or any picture.</li>
+                </ul>
+                <button id="d-export" class="btn btn-soft mt-3">Download my Reach data</button>
+            </div>
+            <div class="card p-4 mb-4">
+                <h2 class="text-sm font-semibold text-stone-900">Remove one site</h2>
+                <div id="d-sources" class="mt-3 space-y-2"></div>
+            </div>
+            <div class="card p-4">
+                <h2 class="text-sm font-semibold text-stone-900">Delete everything</h2>
+                <p class="text-sm text-stone-600 mt-1">Erases all your Reach counts and any tag backup from your account.</p>
+                <label class="flex items-center gap-2 text-sm mt-3"><input id="d-local" type="checkbox" checked> Also forget names and tags on this device</label>
+                <div class="flex gap-2 mt-3">
+                    <button id="d-all" class="btn btn-danger">Delete all my Reach data</button>
+                    <button id="d-all-yes" class="btn btn-danger hidden">Yes, delete it all</button>
+                    <button id="d-all-no" class="btn btn-soft hidden">Keep it</button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div id="toast" class="hide fixed left-1/2 bottom-6 -translate-x-1/2 bg-stone-800 text-white text-sm rounded-full px-4 py-2 shadow-lg"></div>
+
+    <script>window.API_CONFIG = { ENDPOINT: '{{API_ENDPOINT}}' };</script>
+    <script>
+    (() => {
+        // ---------------------------------------------------------------------
+        // Reach (#263). Data downloads are read here; the API only ever gets
+        // { source, from, to, days: { 'YYYY-MM-DD': { id: count } } }, where an
+        // id is the first 16 hex of HMAC-SHA256(secret, source + '\n' + name)
+        // and the secret never leaves this device (unless the person backs up
+        // their tags). infra/lifegrowth/lambda_function.py keeps the counts.
+        // ---------------------------------------------------------------------
+        const API = window.API_CONFIG.ENDPOINT.replace(/\/tracker\/?$/, '') + '/reach';
+        const $ = (id) => document.getElementById(id);
+        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const fmt = (n, d = 0) => Number(n).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: 0 });
+        const LABEL = { instagram: 'Instagram views', instagram_dm: 'Instagram messages', whatsapp: 'WhatsApp', youtube: 'YouTube', other: 'Other' };
+        const APP = { instagram: 'Instagram', whatsapp: 'WhatsApp', youtube: 'YouTube', other: 'Other' };   // screen time is per app
+        const SOURCES = ['instagram', 'instagram_dm', 'whatsapp', 'youtube'];
+        const MAX_SPAN = 800;   // days per import, as REACH_MAX_SPAN_DAYS in the lambda
+
+        let doc = null;
+        let range = Number(localStorage.getItem('reach_range') ?? 30);
+        let split = localStorage.getItem('reach_split') || 'source';
+        let ovSource = '';
+
+        function showStatus(msg) {
+            $('status').textContent = msg; $('status').classList.remove('hidden');
+            clearTimeout(showStatus.t); showStatus.t = setTimeout(() => $('status').classList.add('hidden'), 8000);
+        }
+        function toast(msg) {
+            $('toast').textContent = msg; $('toast').classList.remove('hide');
+            clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.add('hide'), 3000);
+        }
+        async function call(body, query = '') {
+            const res = await authFetch(API + query, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) { const err = new Error(data.error || `Request failed (${res.status})`); err.status = res.status; throw err; }
+            return data;
+        }
+        async function refresh(body) { doc = await call(body); renderAll(); return doc; }
+
+        // ---- Dates ------------------------------------------------------------
+        const pad = (n) => String(n).padStart(2, '0');
+        const dayOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;   // local day
+        const parseDay = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+        const addDays = (s, n) => { const d = parseDay(s); d.setDate(d.getDate() + n); return dayOf(d); };
+        const daysBetween = (a, b) => Math.round((parseDay(b) - parseDay(a)) / 86400000);
+        const nice = (s) => parseDay(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        const monday = (s) => { const d = parseDay(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dayOf(d); };
+
+        // ---- This device's names, tags and secret --------------------------------
+        // Kept per signed-in email, so two people sharing a browser don't mix.
+        const me = () => (window.trackerEmail && window.trackerEmail()) || 'local';
+        const localKey = () => 'reach_local:' + me().toLowerCase();
+        const DEFAULT_GROUPS = ['Family', 'Friends', 'Work', 'Organizations'];
+        function loadLocal() {
+            try {
+                const v = JSON.parse(localStorage.getItem(localKey()) || 'null');
+                if (v && typeof v === 'object') return { secret: v.secret || null, names: v.names || {}, tags: v.tags || {}, groups: v.groups || DEFAULT_GROUPS.slice() };
+            } catch {}
+            return { secret: null, names: {}, tags: {}, groups: DEFAULT_GROUPS.slice() };
+        }
+        let local = loadLocal();
+        const saveLocal = () => { try { localStorage.setItem(localKey(), JSON.stringify(local)); } catch { showStatus('This browser would not keep your names and tags. Is it in private mode?'); } };
+        window.addEventListener('tracker-signin', () => { local = loadLocal(); renderAll(); });
+
+        const b64 = (bytes) => btoa(String.fromCharCode(...bytes));
+        const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+        function ensureSecret() {
+            if (!local.secret) { local.secret = b64(crypto.getRandomValues(new Uint8Array(32))); saveLocal(); }
+            return local.secret;
+        }
+        let hmacKey = null, hmacFor = null;
+        async function channelId(source, name) {
+            const secret = ensureSecret();
+            if (hmacFor !== secret) {
+                hmacKey = await crypto.subtle.importKey('raw', unb64(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+                hmacFor = secret;
+            }
+            const sig = await crypto.subtle.sign('HMAC', hmacKey, new TextEncoder().encode(source + '\n' + name.normalize('NFC').trim().toLowerCase()));
+            return [...new Uint8Array(sig).slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        // ---- Reading zip files, without a library ---------------------------------
+        // Finds the central directory and inflates only the files asked for,
+        // with the browser's own DecompressionStream. Handles zip64 (big downloads).
+        async function bytesAt(file, start, len) { return new DataView(await file.slice(start, start + len).arrayBuffer()); }
+        async function listZip(file) {
+            const tailLen = Math.min(file.size, 65557);
+            const tail = await bytesAt(file, file.size - tailLen, tailLen);
+            let eocd = -1;
+            for (let i = tailLen - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+            if (eocd < 0) throw new Error(`${file.name} isn't a zip file.`);
+            let count = tail.getUint16(eocd + 10, true), cdSize = tail.getUint32(eocd + 12, true), cdOff = tail.getUint32(eocd + 16, true);
+            if (count === 0xffff || cdSize === 0xffffffff || cdOff === 0xffffffff) {
+                const loc = eocd - 20;
+                if (loc < 0 || tail.getUint32(loc, true) !== 0x07064b50) throw new Error(`${file.name} couldn't be read.`);
+                const z = await bytesAt(file, Number(tail.getBigUint64(loc + 8, true)), 56);
+                count = Number(z.getBigUint64(32, true)); cdSize = Number(z.getBigUint64(40, true)); cdOff = Number(z.getBigUint64(48, true));
+            }
+            const cd = await bytesAt(file, cdOff, cdSize), dec = new TextDecoder();
+            const entries = [];
+            for (let p = 0, n = 0; n < count && p + 46 <= cdSize; n++) {
+                if (cd.getUint32(p, true) !== 0x02014b50) break;
+                const method = cd.getUint16(p + 10, true), nameLen = cd.getUint16(p + 28, true), extraLen = cd.getUint16(p + 30, true), commentLen = cd.getUint16(p + 32, true);
+                let comp = cd.getUint32(p + 20, true), size = cd.getUint32(p + 24, true), off = cd.getUint32(p + 42, true);
+                const name = dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nameLen));
+                for (let e = p + 46 + nameLen; e < p + 46 + nameLen + extraLen;) {   // zip64 sizes and offset
+                    const id = cd.getUint16(e, true), len = cd.getUint16(e + 2, true);
+                    if (id === 1) {
+                        let q = e + 4;
+                        if (size === 0xffffffff) { size = Number(cd.getBigUint64(q, true)); q += 8; }
+                        if (comp === 0xffffffff) { comp = Number(cd.getBigUint64(q, true)); q += 8; }
+                        if (off === 0xffffffff) { off = Number(cd.getBigUint64(q, true)); }
+                    }
+                    e += 4 + len;
+                }
+                entries.push({ name, method, comp, size, off });
+                p += 46 + nameLen + extraLen + commentLen;
+            }
+            return entries;
+        }
+        async function readZipText(file, entry) {
+            const head = await bytesAt(file, entry.off, 30);
+            const start = entry.off + 30 + head.getUint16(26, true) + head.getUint16(28, true);
+            const blob = file.slice(start, start + entry.comp);
+            if (entry.method === 0) return blob.text();
+            if (entry.method !== 8) throw new Error(`${entry.name} uses a kind of compression this page can't open.`);
+            return new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+        }
+        const isZip = (file) => /\.zip$/i.test(file.name) || file.type === 'application/zip';
+
+        // ---- Parsers: each returns { items: [{ day, name }], ... } -------------------
+        // Instagram writes text as UTF-8 bytes read as Latin-1; turn it back.
+        function igText(s) {
+            s = String(s ?? '');
+            if (!/[\u0080-\u00ff]/.test(s) || /[^\u0000-\u00ff]/.test(s)) return s;
+            try { return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(s, (c) => c.charCodeAt(0))); } catch { return s; }
+        }
+        // A viewed post or video: { string_map_data: { Author: { value }, Time: { timestamp } } }
+        // in older downloads, { timestamp, label_values: [{ label, value }] } in newer ones.
+        function igViews(json, out) {
+            const walk = (v) => {
+                if (Array.isArray(v)) { v.forEach(walk); return; }
+                if (!v || typeof v !== 'object') return;
+                let author = null, ts = null;
+                if (v.string_map_data && typeof v.string_map_data === 'object') {
+                    for (const [k, f] of Object.entries(v.string_map_data)) {
+                        if (/author|owner|user ?name/i.test(k) && f?.value) author = f.value;
+                        if (/time/i.test(k) && f?.timestamp) ts = f.timestamp;
+                    }
+                } else if (Array.isArray(v.label_values)) {
+                    const lv = v.label_values.find((x) => /author|owner|user ?name/i.test(x?.label || ''));
+                    if (lv?.value) author = lv.value;
+                    ts = v.timestamp || null;
+                }
+                if (author && ts) { out.push({ day: dayOf(new Date(ts * 1000)), name: '@' + igText(author).replace(/^@/, '') }); return; }
+                Object.values(v).forEach(walk);
+            };
+            walk(json);
+        }
+        function igMessages(json, out) {
+            const title = igText(json.title || (json.participants || []).map((p) => p.name).join(', ') || 'A conversation');
+            for (const m of json.messages || []) if (m && m.timestamp_ms) out.push({ day: dayOf(new Date(m.timestamp_ms)), name: title });
+        }
+        async function parseInstagram(files) {
+            const views = [], messages = [];
+            let seen = 0;
+            for (const file of files) {
+                const list = isZip(file) ? await listZip(file) : [{ name: file.name, file }];
+                for (const e of list) {
+                    const n = e.name.toLowerCase();
+                    const isView = /(posts_viewed|videos_watched|reels?_viewed|viewed_reels|stories_viewed)[^/]*\.json$/.test(n);
+                    const isMsg = /messages\/(inbox|message_requests)\/[^/]+\/message_\d+\.json$/.test(n) || (!isZip(file) && /^message_\d+\.json$/.test(n));
+                    if (!isView && !isMsg) continue;
+                    seen++;
+                    let json;
+                    try { json = JSON.parse(e.file ? await e.file.text() : await readZipText(file, e)); } catch { continue; }
+                    isView ? igViews(json, views) : igMessages(json, messages);
+                }
+            }
+            if (!seen) throw new Error("This download has no posts viewed, videos watched or messages in JSON. Ask Instagram for JSON with Ads information and Messages ticked.");
+            return { instagram: views, instagram_dm: messages };
+        }
+
+        // YouTube: watch-history.json (or .html) from Takeout.
+        function ytFromJson(list, out) {
+            for (const v of Array.isArray(list) ? list : []) {
+                if (!v || !v.time) continue;
+                if ((v.details || []).some((d) => /ads/i.test(d?.name || ''))) continue;   // "From Google Ads"
+                const t = new Date(v.time);
+                if (isNaN(t)) continue;
+                out.push({ day: dayOf(t), name: (v.subtitles && v.subtitles[0] && v.subtitles[0].name) || '(no channel listed)' });
+            }
+        }
+        function ytFromHtml(html, out) {
+            const page = new DOMParser().parseFromString(html, 'text/html');
+            let skipped = 0;
+            for (const cell of page.querySelectorAll('.outer-cell')) {
+                const text = cell.textContent.replace(/[\u202f\u00a0]/g, ' ');
+                if (/From Google Ads/i.test(text)) continue;
+                const body = cell.querySelector('.content-cell');
+                if (!body) continue;
+                const links = body.querySelectorAll('a');
+                const lines = body.innerText ? body.innerText.split('\n') : [...body.childNodes].map((x) => x.textContent);
+                const when = lines.map((l) => l.replace(/[\u202f\u00a0]/g, ' ').trim()).filter(Boolean).pop() || '';
+                const t = new Date(when.replace(/\s+[A-Z]{2,5}$/, ''));
+                if (isNaN(t)) { skipped++; continue; }
+                out.push({ day: dayOf(t), name: (links[1] && links[1].textContent.trim()) || '(no channel listed)' });
+            }
+            return skipped;
+        }
+        async function parseYouTube(files) {
+            const items = [];
+            let found = false, skipped = 0;
+            for (const file of files) {
+                const list = isZip(file) ? await listZip(file) : [{ name: file.name, file }];
+                for (const e of list) {
+                    if (!/watch-history\.(json|html)$/i.test(e.name)) continue;
+                    found = true;
+                    const text = e.file ? await e.file.text() : await readZipText(file, e);
+                    if (/\.json$/i.test(e.name)) ytFromJson(JSON.parse(text), items);
+                    else skipped += ytFromHtml(text, items);
+                }
+            }
+            if (!found) throw new Error('No watch-history file found. In Takeout, include YouTube history.');
+            return { youtube: items, skipped };
+        }
+
+        // WhatsApp: "Export chat" text. Android: "12/20/26, 7:38 PM - Name: text";
+        // iPhone: "[12/20/26, 7:38:12 PM] Name: text". Lines without "Name:" are
+        // notices (joins, encryption), and lines without a date continue a message.
+        const WA_LINE = /^\[?(\d{1,4})[./-](\d{1,2})[./-](\d{2,4}),?\s+(\d{1,2})[:.](\d{2})(?:[:.]\d{2})?\s*([ap]\.?\s?m\.?)?\]?\s*(?:[-–]\s*)?([^:]{1,80}?):\s/i;
+        function parseWhatsAppText(text) {
+            const rows = [];
+            for (const raw of text.split(/\r?\n/)) {
+                const line = raw.replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/[\u202f\u00a0]/g, ' ');
+                const m = WA_LINE.exec(line);
+                if (m) rows.push(m);
+            }
+            if (!rows.length) return null;
+            // Which number is the day? Any first number over 12 means day first;
+            // any second over 12 means month first. Otherwise month first (US).
+            const yearFirst = rows[0][1].length === 4;
+            const dayFirst = !yearFirst && rows.some((m) => Number(m[1]) > 12) && !rows.some((m) => Number(m[2]) > 12);
+            const items = [];
+            for (const m of rows) {
+                let y, mo, d;
+                if (yearFirst) [y, mo, d] = [m[1], m[2], m[3]].map(Number);
+                else { [mo, d] = dayFirst ? [Number(m[2]), Number(m[1])] : [Number(m[1]), Number(m[2])]; y = Number(m[3]); }
+                if (y < 100) y += 2000;
+                if (mo < 1 || mo > 12 || d < 1 || d > 31) continue;
+                items.push({ day: `${y}-${pad(mo)}-${pad(d)}` });
+            }
+            return items;
+        }
+        function waChatName(fileName) {
+            const base = fileName.replace(/\.(txt|zip)$/i, '');
+            const m = /WhatsApp Chat (?:with|-)\s*(.+)$/i.exec(base);
+            return (m ? m[1] : base === '_chat' ? '' : base).trim();
+        }
+        async function parseWhatsApp(files) {
+            const chats = [];
+            for (const file of files) {
+                let text = null;
+                if (isZip(file)) {
+                    const txt = (await listZip(file)).find((e) => /\.txt$/i.test(e.name));
+                    if (txt) text = await readZipText(file, txt);
+                } else text = await file.text();
+                const items = text && parseWhatsAppText(text);
+                if (!items || !items.length) throw new Error(`${file.name} doesn't look like a WhatsApp chat export.`);
+                chats.push({ file: file.name, name: waChatName(file.name), items });
+            }
+            return chats;
+        }
+
+        // ---- Turning items into an import ----------------------------------------
+        async function buildImport(source, items, chat) {
+            const days = {}, names = {}, ids = new Set();
+            let from = null, to = null;
+            for (const it of items) {
+                const name = chat ? chat : it.name;
+                const id = names[name] || (names[name] = await channelId(source, name));
+                ids.add(id);
+                (days[it.day] ||= {})[id] = (days[it.day][id] || 0) + 1;
+                if (!from || it.day < from) from = it.day;
+                if (!to || it.day > to) to = it.day;
+            }
+            return { source, from, to, days, names, items: items.length, channels: ids.size };
+        }
+        // An import may cover at most MAX_SPAN days: keep the newest.
+        function trimSpan(imp) {
+            if (!imp.from || daysBetween(imp.from, imp.to) < MAX_SPAN) return imp;
+            const from = addDays(imp.to, -(MAX_SPAN - 1));
+            for (const d of Object.keys(imp.days)) if (d < from) delete imp.days[d];
+            imp.trimmed = imp.from; imp.from = from;
+            imp.items = Object.values(imp.days).reduce((a, r) => a + Object.values(r).reduce((x, y) => x + y, 0), 0);
+            return imp;
+        }
+        function rememberNames(imp) {
+            for (const [name, id] of Object.entries(imp.names)) local.names[id] = { s: imp.source, n: name };
+            saveLocal();
+        }
+        async function sendImport(imp) {
+            const body = { action: 'import', source: imp.source, from: imp.from, to: imp.to, days: imp.days };
+            if (imp.chatId) body.chat = imp.chatId;
+            await refresh(body);
+            rememberNames(imp);
+        }
+
+        // ---- Add data panel ----------------------------------------------------------
+        const pending = {};   // source -> imports waiting for Save
+        function previewLine(imp) {
+            if (!imp.from) return `<b>${esc(LABEL[imp.source])}:</b> nothing found.`;
+            return `<b>${esc(LABEL[imp.source])}:</b> ${fmt(imp.items)} from ${fmt(imp.channels)} ${imp.source === 'youtube' ? 'channels' : imp.source === 'instagram' ? 'accounts' : 'conversations'}, ${nice(imp.from)} to ${nice(imp.to)}` +
+                (imp.trimmed ? ` <span class="text-stone-500">(kept the newest ${MAX_SPAN} days; it went back to ${nice(imp.trimmed)})</span>` : '');
+        }
+        function showPreview(source, html, ready) {
+            const box = document.querySelector(`[data-preview="${source}"]`);
+            box.innerHTML = html + (ready ? `<div class="flex gap-2 mt-3"><button class="btn btn-main" data-save="${source}">Save the counts</button>` +
+                `<button class="btn btn-soft" data-cancel="${source}">Cancel</button></div>` : '');
+            box.classList.remove('hidden');
+        }
+        function clearPreview(source) {
+            delete pending[source];
+            const box = document.querySelector(`[data-preview="${source}"]`);
+            box.classList.add('hidden'); box.innerHTML = '';
+            const input = document.querySelector(`[data-file="${source}"]`); if (input) input.value = '';
+        }
+        const READ_NOTE = '<p class="text-xs text-stone-500 mt-2">Read on this device. Saving sends only the daily counts.</p>';
+
+        async function onFiles(source, files) {
+            if (!files.length) return;
+            showPreview(source, '<p class="text-sm text-stone-500">Reading…</p>', false);
+            try {
+                if (source === 'instagram') {
+                    const parsed = await parseInstagram(files);
+                    const imps = [];
+                    for (const s of ['instagram', 'instagram_dm']) if (parsed[s].length) imps.push(trimSpan(await buildImport(s, parsed[s])));
+                    if (!imps.length) throw new Error('Nothing to count in this download. Was a date range with no activity chosen?');
+                    pending[source] = imps;
+                    showPreview(source, '<div class="space-y-1 text-sm">' + imps.map((i) => `<p>${previewLine(i)}</p>`).join('') + '</div>' +
+                        '<p class="text-xs text-stone-500 mt-2">Saving replaces what Reach has for these days on Instagram.</p>' + READ_NOTE, true);
+                } else if (source === 'youtube') {
+                    const parsed = await parseYouTube(files);
+                    if (!parsed.youtube.length) throw new Error('No watched videos in this file.');
+                    pending[source] = [trimSpan(await buildImport('youtube', parsed.youtube))];
+                    showPreview(source, `<p class="text-sm">${previewLine(pending[source][0])}</p>` +
+                        (parsed.skipped ? `<p class="text-xs text-stone-500 mt-1">${fmt(parsed.skipped)} entries had a date this page couldn't read. A JSON download avoids that.</p>` : '') +
+                        '<p class="text-xs text-stone-500 mt-2">Saving replaces what Reach has for these days on YouTube.</p>' + READ_NOTE, true);
+                } else {
+                    const chats = await parseWhatsApp(files);
+                    pending[source] = chats;
+                    showPreview(source, '<div class="space-y-3">' + chats.map((c, i) =>
+                        `<label class="block text-sm">Chat name <span class="text-stone-500">(kept on this device)</span>` +
+                        `<input type="text" class="block w-full mt-1" maxlength="80" data-chat="${i}" value="${esc(c.name)}" placeholder="Who is this chat with?"></label>` +
+                        `<p class="text-xs text-stone-500">${fmt(c.items.length)} messages, ${nice(c.items.reduce((a, x) => x.day < a ? x.day : a, c.items[0].day))} to ${nice(c.items.reduce((a, x) => x.day > a ? x.day : a, c.items[0].day))}</p>`).join('') + '</div>' +
+                        '<p class="text-xs text-stone-500 mt-2">The same name always counts as the same chat, so adding it again replaces its days instead of adding to them.</p>' + READ_NOTE, true);
+                }
+            } catch (err) {
+                delete pending[source];
+                showPreview(source, `<p class="text-sm text-amber-900">${esc(err.message || 'That file could not be read.')}</p>`, false);
+            }
+        }
+        async function onSave(source, btn) {
+            const work = pending[source];
+            if (!work) return;
+            btn.disabled = true;
+            try {
+                if (source === 'whatsapp') {
+                    const names = [...document.querySelectorAll(`[data-preview="whatsapp"] [data-chat]`)].map((i) => i.value.trim());
+                    if (names.some((n) => !n)) { showStatus('Give each chat a name first. It stays on this device.'); btn.disabled = false; return; }
+                    for (let i = 0; i < work.length; i++) {
+                        const imp = trimSpan(await buildImport('whatsapp', work[i].items, names[i]));
+                        imp.chatId = Object.values(imp.names)[0];
+                        await sendImport(imp);
+                    }
+                    toast(work.length === 1 ? 'Chat counted.' : `${work.length} chats counted.`);
+                } else {
+                    for (const imp of work) await sendImport(imp);
+                    toast('Counts saved.');
+                }
+                clearPreview(source);
+            } catch (err) { showStatus(err.message); btn.disabled = false; }
+        }
+        document.querySelectorAll('[data-file]').forEach((input) => input.addEventListener('change', () => onFiles(input.dataset.file, [...input.files])));
+        document.addEventListener('click', (e) => {
+            const b = e.target.closest('button'); if (!b) return;
+            if (b.dataset.save) onSave(b.dataset.save, b);
+            else if (b.dataset.cancel) clearPreview(b.dataset.cancel);
+            else if (b.dataset.go) setTab(b.dataset.go);
+        });
+
+        $('min-week').value = monday(dayOf(new Date(Date.now() - 7 * 86400000)));
+        $('minutes-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const week = monday($('min-week').value || dayOf(new Date()));
+            const minutes = Math.round(Number($('min-hours').value || 0) * 60 + Number($('min-mins').value || 0));
+            try {
+                await refresh({ action: 'minutes', source: $('min-source').value, week, minutes });
+                $('min-week').value = week;
+                toast(minutes ? `Saved for the week of ${nice(week)}.` : 'Cleared that week.');
+            } catch (err) { showStatus(err.message); }
+        });
+
+        function lastCovered(source) {
+            const imps = doc?.sources?.[source]?.imports || [];
+            return imps.reduce((a, i) => (i.to > a ? i.to : a), '');
+        }
+        function renderAdd() {
+            for (const source of ['instagram', 'youtube', 'whatsapp']) {
+                const tos = source === 'instagram' ? [lastCovered('instagram'), lastCovered('instagram_dm')] : [lastCovered(source)];
+                const to = tos.reduce((a, b) => (b > a ? b : a), '');
+                const el = document.querySelector(`[data-covered="${source}"]`);
+                if (!to) { el.textContent = 'Nothing added yet'; continue; }
+                const age = daysBetween(to, dayOf(new Date()));
+                el.textContent = `Covered through ${nice(to)}` + (age > 30 ? ` · ${age} days ago, time for a fresh one` : '');
+                el.classList.toggle('text-amber-800', age > 30);
+            }
+            const hasCounts = SOURCES.some((s) => Object.keys(doc?.sources?.[s]?.days || {}).length);
+            $('new-device').classList.toggle('hidden', !(hasCounts && !local.secret));
+        }
+
+        // ---- Overview ------------------------------------------------------------------
+        function window_() {
+            const sources = ovSource ? [ovSource] : SOURCES;
+            let last = '', first = '';
+            for (const s of sources) for (const d of Object.keys(doc?.sources?.[s]?.days || {})) {
+                if (d > last) last = d;
+                if (!first || d < first) first = d;
+            }
+            if (!last) return null;
+            const from = range ? addDays(last, -(range - 1)) : first;
+            return { sources, from, to: last, length: daysBetween(from, last) + 1 };
+        }
+        const groupOf = (id) => local.tags[id] || '';
+        function renderOverview() {
+            const w = doc && window_();
+            const hasAny = doc && SOURCES.some((s) => Object.keys(doc.sources?.[s]?.days || {}).length);
+            $('ov-empty').classList.toggle('hidden', !!hasAny);
+            $('ov-body').classList.toggle('hidden', !hasAny);
+            document.querySelectorAll('[data-range]').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.range) === range));
+            document.querySelectorAll('[data-split]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.split === split));
+            renderMinutes();
+            if (!hasAny) return;
+            if (!w) { $('ov-span').textContent = 'Nothing from this source yet.'; ['breadth', 'depth', 'bandwidth', 'speed'].forEach((k) => ($('m-' + k).textContent = '–')); $('ov-split').innerHTML = ''; $('ov-top').innerHTML = ''; return; }
+
+            const perId = {}, perDay = {}, perSource = {}, perGroup = {}, idsBySource = {}, idsByGroup = {};
+            for (const s of w.sources) for (const [day, row] of Object.entries(doc.sources[s].days)) {
+                if (day < w.from || day > w.to) continue;
+                for (const [id, n] of Object.entries(row)) {
+                    const key = s + ':' + id;
+                    perId[key] = (perId[key] || 0) + n;
+                    perDay[day] = (perDay[day] || 0) + n;
+                    perSource[s] = (perSource[s] || 0) + n;
+                    (idsBySource[s] ||= new Set()).add(id);
+                    const g = groupOf(id) || 'Not tagged';
+                    perGroup[g] = (perGroup[g] || 0) + n;
+                    (idsByGroup[g] ||= new Set()).add(key);
+                }
+            }
+            const total = Object.values(perDay).reduce((a, b) => a + b, 0);
+            const breadth = Object.keys(perId).length;
+            const active = Object.keys(perDay).length;
+            const busiest = Object.entries(perDay).sort((a, b) => b[1] - a[1])[0];
+            $('ov-span').textContent = `${nice(w.from)} to ${nice(w.to)}, the latest day your downloads cover.`;
+            $('m-breadth').textContent = fmt(breadth);
+            $('m-depth').textContent = breadth ? fmt(total / breadth, 1) : '–';
+            $('m-bandwidth').textContent = fmt(total / w.length, 1);
+            $('m-speed').textContent = Math.round((active / w.length) * 100) + '%';
+            $('m-speed-sub').textContent = busiest ? `of days had something new · busiest ${nice(busiest[0])} with ${fmt(busiest[1])}` : 'of days had something new';
+
+            const rows = split === 'source'
+                ? w.sources.filter((s) => perSource[s]).map((s) => [LABEL[s], perSource[s], idsBySource[s].size])
+                : Object.entries(perGroup).map(([g, n]) => [g, n, idsByGroup[g].size]).sort((a, b) => (a[0] === 'Not tagged') - (b[0] === 'Not tagged') || b[1] - a[1]);
+            const max = Math.max(1, ...rows.map((r) => r[1]));
+            $('ov-split').innerHTML = rows.map(([label, n, k]) =>
+                `<div><div class="flex justify-between text-sm"><span>${esc(label)}</span><span class="num text-stone-600">${fmt(n / w.length, 1)} a day · ${fmt(k)} ${k === 1 ? 'source' : 'sources'}</span></div>` +
+                `<div class="bar mt-1"><span style="width:${(n / max) * 100}%"></span></div></div>`).join('') ||
+                '<p class="text-sm text-stone-500">Nothing in this range.</p>';
+
+            const top = Object.entries(perId).sort((a, b) => b[1] - a[1]).slice(0, 8);
+            let unnamed = false;
+            $('ov-top').innerHTML = top.map(([key, n]) => {
+                const [s, id] = key.split(':');
+                const known = local.names[id];
+                if (!known) unnamed = true;
+                const g = groupOf(id);
+                return `<li class="flex items-center justify-between gap-3 text-sm"><span class="min-w-0 truncate">${known ? esc(known.n) : '<span class="text-stone-400">Unnamed</span>'}` +
+                    ` <span class="text-xs text-stone-500">${esc(LABEL[s])}${g ? ' · ' + esc(g) : ''}</span></span><span class="num text-stone-600 shrink-0">${fmt(n)}</span></li>`;
+            }).join('');
+            $('ov-top-note').classList.toggle('hidden', !unnamed);
+        }
+        function renderMinutes() {
+            const m = doc?.minutes || {};
+            const rows = Object.entries(m).flatMap(([s, weeks]) => Object.entries(weeks).map(([wk, n]) => ({ s, wk, n })));
+            $('ov-minutes-card').classList.toggle('hidden', !rows.length);
+            if (!rows.length) return;
+            const weeks = [...new Set(rows.map((r) => r.wk))].sort().slice(-4);
+            const hm = (n) => (n >= 60 ? `${Math.floor(n / 60)} h ${n % 60 ? (n % 60) + ' min' : ''}` : `${n} min`).trim();
+            $('ov-minutes').innerHTML = weeks.reverse().map((wk) => {
+                const these = rows.filter((r) => r.wk === wk);
+                const sum = these.reduce((a, r) => a + r.n, 0);
+                return `<div class="flex justify-between gap-3"><span>Week of ${nice(wk)}</span><span class="text-stone-600 text-right">${these.map((r) => `${esc(APP[r.s])} ${hm(r.n)}`).join(' · ')}` +
+                    `<span class="block text-xs text-stone-500">${hm(sum)} in all, about ${hm(Math.round(sum / 7))} a day</span></span></div>`;
+            }).join('');
+        }
+        document.querySelectorAll('[data-range]').forEach((b) => b.addEventListener('click', () => {
+            range = Number(b.dataset.range); localStorage.setItem('reach_range', range); renderOverview();
+        }));
+        document.querySelectorAll('[data-split]').forEach((b) => b.addEventListener('click', () => {
+            split = b.dataset.split; localStorage.setItem('reach_split', split); renderOverview();
+        }));
+        for (const sel of [$('ov-source'), $('g-source')]) SOURCES.forEach((s) => sel.add(new Option(LABEL[s], s)));
+        $('ov-source').addEventListener('change', () => { ovSource = $('ov-source').value; renderOverview(); });
+
+        // ---- Groups ----------------------------------------------------------------------
+        function totals() {
+            const t = {};
+            for (const s of SOURCES) for (const row of Object.values(doc?.sources?.[s]?.days || {})) for (const [id, n] of Object.entries(row)) t[id] = (t[id] || 0) + n;
+            return t;
+        }
+        function groupOptions(selected) {
+            return '<option value="">Not tagged</option>' + local.groups.map((g) => `<option${g === selected ? ' selected' : ''}>${esc(g)}</option>`).join('');
+        }
+        function renderGroups() {
+            const f = $('g-filter'), keep = f.value;
+            f.innerHTML = '<option value="">Any tag</option><option value="__none">Not tagged</option>' + local.groups.map((g) => `<option>${esc(g)}</option>`).join('');
+            f.value = [...f.options].some((o) => o.value === keep) ? keep : '';
+            const t = totals(), q = $('g-search').value.trim().toLowerCase(), src = $('g-source').value, tag = f.value;
+            const list = Object.entries(local.names)
+                .filter(([id, v]) => (!src || v.s === src) && (!q || v.n.toLowerCase().includes(q)) &&
+                    (!tag || (tag === '__none' ? !local.tags[id] : local.tags[id] === tag)))
+                .sort((a, b) => (t[b[0]] || 0) - (t[a[0]] || 0));
+            const shown = list.slice(0, 200);
+            $('g-list').innerHTML = shown.map(([id, v]) =>
+                `<li class="flex items-center justify-between gap-3 py-2"><span class="min-w-0"><span class="block truncate text-sm">${esc(v.n)}</span>` +
+                `<span class="text-xs text-stone-500">${esc(LABEL[v.s])} · ${fmt(t[id] || 0)} in all</span></span>` +
+                `<select data-tag="${id}" aria-label="Group for ${esc(v.n)}">${groupOptions(local.tags[id])}</select></li>`).join('');
+            $('g-empty').classList.toggle('hidden', !!list.length);
+            $('g-more').classList.toggle('hidden', list.length <= shown.length);
+            $('g-more').textContent = `Showing the ${shown.length} with the most. Search to find the rest.`;
+            $('g-groups').innerHTML = local.groups.map((g) => `<span class="chip inline-flex items-center gap-1">${esc(g)}` +
+                `<button type="button" class="text-stone-400 hover:text-stone-700" data-drop="${esc(g)}" aria-label="Remove ${esc(g)}">×</button></span>`).join('');
+            renderBackup();
+        }
+        $('g-list').addEventListener('change', (e) => {
+            const sel = e.target.closest('[data-tag]'); if (!sel) return;
+            if (sel.value) local.tags[sel.dataset.tag] = sel.value; else delete local.tags[sel.dataset.tag];
+            saveLocal(); renderOverview();
+        });
+        ['g-search', 'g-source', 'g-filter'].forEach((id) => $(id).addEventListener('input', renderGroups));
+        $('g-add').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const g = $('g-new').value.trim().slice(0, 40);
+            if (!g) return;
+            if (!local.groups.includes(g)) { local.groups.push(g); saveLocal(); }
+            $('g-new').value = ''; renderGroups();
+        });
+        $('g-groups').addEventListener('click', (e) => {
+            const b = e.target.closest('[data-drop]'); if (!b) return;
+            const g = b.dataset.drop;
+            local.groups = local.groups.filter((x) => x !== g);
+            for (const [id, v] of Object.entries(local.tags)) if (v === g) delete local.tags[id];
+            saveLocal(); renderGroups(); renderOverview();
+        });
+
+        // Backup: the one time names and tags go to the account, and only on a press.
+        function renderBackup() {
+            const at = doc?.backup_at;
+            $('b-state').textContent = at ? `A backup from ${new Date(at).toLocaleString()} is in your account.` : 'No backup in your account.';
+            $('b-restore').classList.toggle('hidden', !at);
+            $('b-delete').classList.toggle('hidden', !at);
+            $('b-save').disabled = !local.secret;
+        }
+        $('b-save').addEventListener('click', async () => {
+            try {
+                await refresh({ action: 'backup', data: JSON.stringify({ v: 1, secret: local.secret, names: local.names, tags: local.tags, groups: local.groups }) });
+                toast('Backed up. Delete it once your other device has restored it.');
+            } catch (err) { showStatus(err.message); }
+        });
+        $('b-restore').addEventListener('click', async () => {
+            try {
+                const { backup } = await call(null, '?backup=1');
+                const data = backup && JSON.parse(backup.data);
+                if (!data || !data.secret) { showStatus('There is no backup to restore.'); return; }
+                if (local.secret && local.secret !== data.secret && Object.keys(local.names).length &&
+                    !confirm('This device already has its own names and tags. Replace them with the backup? Counts this device added may then show as Unnamed.')) return;
+                local = { secret: data.secret, names: { ...local.names, ...(data.names || {}) }, tags: { ...local.tags, ...(data.tags || {}) },
+                          groups: [...new Set([...(data.groups || []), ...local.groups])] };
+                saveLocal(); renderAll();
+                toast('Restored. You can delete the backup now.');
+            } catch (err) { showStatus(err.message); }
+        });
+        $('b-delete').addEventListener('click', async () => {
+            try { await refresh({ action: 'delete_backup' }); toast('Backup deleted from your account.'); }
+            catch (err) { showStatus(err.message); }
+        });
+
+        // ---- Your data ------------------------------------------------------------------
+        function renderData() {
+            $('d-sources').innerHTML = SOURCES.filter((s) => Object.keys(doc?.sources?.[s]?.days || {}).length).map((s) =>
+                `<div class="flex items-center justify-between gap-3 text-sm"><span>${esc(LABEL[s])}</span>` +
+                `<button class="btn btn-soft" data-del-source="${s}">Remove</button></div>`).join('') ||
+                '<p class="text-sm text-stone-500">Nothing saved yet.</p>';
+        }
+        $('d-sources').addEventListener('click', async (e) => {
+            const b = e.target.closest('[data-del-source]'); if (!b) return;
+            if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Press again to remove'; return; }
+            try { await refresh({ action: 'delete_source', source: b.dataset.delSource }); toast(`${LABEL[b.dataset.delSource]} removed.`); }
+            catch (err) { showStatus(err.message); }
+        });
+        $('d-export').addEventListener('click', async () => {
+            try {
+                const data = await call(null, '?export=1');
+                const blob = new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' });
+                const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'reach-' + dayOf(new Date()) + '.json' });
+                a.click(); URL.revokeObjectURL(a.href);
+            } catch (err) { showStatus(err.message); }
+        });
+        const confirming = (on) => { $('d-all').classList.toggle('hidden', on); $('d-all-yes').classList.toggle('hidden', !on); $('d-all-no').classList.toggle('hidden', !on); };
+        $('d-all').addEventListener('click', () => confirming(true));
+        $('d-all-no').addEventListener('click', () => confirming(false));
+        $('d-all-yes').addEventListener('click', async () => {
+            try {
+                await refresh({ action: 'delete_all', confirm: 'delete' });
+                if ($('d-local').checked) { localStorage.removeItem(localKey()); local = loadLocal(); }
+                confirming(false); renderAll(); toast('Deleted.');
+            } catch (err) { showStatus(err.message); }
+        });
+
+        // ---- Tabs and start -------------------------------------------------------------
+        function renderAll() { if (!doc) return; renderOverview(); renderAdd(); renderGroups(); renderData(); }
+        function setTab(name) {
+            document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', t.dataset.tab === name));
+            document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === 'panel-' + name));
+            history.replaceState(null, '', name === 'overview' ? location.pathname : '#' + name);
+        }
+        document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => setTab(t.dataset.tab)));
+        setTab(['add', 'groups', 'data'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'overview');
+        // A 403 means this account can't use Reach: authFetch already swapped
+        // the page for the "Request access" panel (render.ts), so say nothing.
+        call().then((d) => { doc = d; renderAll(); }, (e) => { if (e.status !== 403) showStatus(e.message); });
+    })();
+    </script>
+</body>
+</html>

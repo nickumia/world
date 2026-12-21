@@ -24,6 +24,7 @@ export const tools: Tool[] = [
   { id: 'energy', name: 'Energy', link: '/energy', description: 'Quick check-ins of how connected you feel, and the running total over time.', guide: true },
   { id: 'talks', name: 'Handout', link: '/talks', description: 'Email lists for talk materials: one link and QR code per talk.', guide: true },
   { id: 'nutrition', name: 'Nutrition', link: '/nutrition', description: 'A daily food and habit checklist, with totals against your targets and history.' },
+  { id: 'reach', name: 'Reach', link: '/reach', description: 'How much reaches you from social sites and chats, counted from your own data downloads.' },
 ];
 
 // Where a tool's Guide link goes: its guide page once it has one, otherwise

@@ -48,8 +48,8 @@ TRACKER_ACCEPTS_ENTRIES = os.environ.get('TRACKER_ACCEPTS_ENTRIES', 'false').low
 GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '').strip()
 OWNER_EMAILS = {e.strip().lower() for e in (os.environ.get('OWNER_EMAILS') or os.environ.get('ALLOWED_EMAILS', '')).split(',') if e.strip()}
 USERS_TABLE = os.environ.get('USERS_TABLE', '').strip()
-TOOLS = ('nutrition', 'checklist', 'energy', 'tracker')
-MULTI_USER_TOOLS = frozenset({'nutrition', 'checklist'})   # each person's data in its own file (#186)
+TOOLS = ('nutrition', 'checklist', 'energy', 'reach', 'tracker')
+MULTI_USER_TOOLS = frozenset({'nutrition', 'checklist', 'reach'})   # each person's data in its own file (#186)
 GOOGLE_CERTS_URL = 'https://www.googleapis.com/oauth2/v3/certs'   # Google's signing keys (JWKS)
 GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com']
 CLOCK_SKEW_S = 60   # leeway for Google's clock vs ours (exp and iat)
@@ -223,7 +223,7 @@ def authenticate(event):
 def tool_for_path(path):
     """Which tool a request path belongs to (/tracker is everything else)."""
     path = (path or '').rstrip('/')
-    for tool in ('nutrition', 'checklist', 'energy'):
+    for tool in ('nutrition', 'checklist', 'energy', 'reach'):
         if path.endswith('/' + tool):
             return tool
     return 'tracker'
@@ -233,16 +233,17 @@ def tool_for_path(path):
 # (privacy policy: it stays until they delete it), and can still download
 # their own file from these tools. Nothing else is open to them: no reads of
 # the page, no saves.
-EXPORT_AFTER_ACCESS = ('nutrition', 'checklist')
+EXPORT_AFTER_ACCESS = ('nutrition', 'checklist', 'reach')
 
 
 def export_after_access(tool, user, headers):
-    key = user_doc_key(user) if tool == 'nutrition' else checklist_key(user)
+    key = {'nutrition': user_doc_key, 'checklist': checklist_key, 'reach': reach_key}[tool](user)
     raw, _ = _read(key)
     if raw is None:
         return {'statusCode': 404, 'headers': headers,
                 'body': json.dumps({'error': 'Nothing is saved here for this account', 'no_access': True})}
-    doc = _normalize(raw, user) if tool == 'nutrition' else _checklist_doc(raw)
+    doc = {'nutrition': lambda: _normalize(raw, user), 'checklist': lambda: _checklist_doc(raw),
+           'reach': lambda: _reach_doc(raw)}[tool]()
     return {'statusCode': 200, 'headers': headers, 'body': json.dumps(doc)}
 
 
@@ -314,7 +315,7 @@ def lambda_handler(event, context):
             return {'statusCode': 429, 'headers': {**headers, 'Retry-After': str(retry)},
                     'body': json.dumps({'error': 'Too many requests. Wait a moment and try again.', 'retry_after': retry})}
 
-        # /nutrition, /checklist and /energy are separate tools sharing this lambda
+        # /nutrition, /checklist, /energy and /reach are separate tools sharing this lambda
         # and its sign-in; /tracker is everything else. Each is checked against
         # what this user may use before anything is read.
         tool = tool_for_path(event.get('resource') or event.get('path'))
@@ -332,6 +333,8 @@ def lambda_handler(event, context):
             return handle_checklist(event, headers, user)
         if tool == 'energy':
             return handle_energy(event, headers)
+        if tool == 'reach':
+            return handle_reach(event, headers, user)
 
         # Handle POST requests
         if event['httpMethod'] == 'POST':
@@ -1976,6 +1979,235 @@ def handle_energy(event, headers):
         return _handle_doc_tool(event, headers, 'Energy', lambda: energy_summary(get_energy_doc()), None, None)
     return _handle_doc_tool(event, headers, 'Energy', get_energy_doc,
                             save_energy_doc, apply_energy_action)
+
+
+# ---------------------------------------------------------------------------
+# Reach (/reach): how much reaches you from social sites and chats (#263)
+#
+# Counts only. The page reads a site's data download in the browser and sends
+# daily totals per channel (an account, a channel, a chat). A channel is never
+# sent by name: the page sends a 16-hex id, an HMAC of the name under a secret
+# that stays on the person's device, so this file holds numbers and opaque ids
+# and nothing that says who or what they were.
+#
+# users/<sub>/reach.json:
+#   sources: {instagram|instagram_dm|whatsapp|youtube: {days: {date: {id: count}},
+#             imports: [{at, from, to, items, channels, chat}] (newest last)}}
+#   minutes: {source: {week (Monday, YYYY-MM-DD): minutes}}  typed in by hand
+#   backup:  {at, data}  only if the person chose to back up their tags
+#            (names and groups, so it's the one personal thing here; the page
+#            offers to delete it once it has been moved to another device)
+#
+# No double counting: an import replaces the days it covers instead of adding
+# to them. A download (Instagram posts and videos viewed, Instagram messages,
+# YouTube watch history) replaces every channel of that source on those days;
+# a WhatsApp chat (sent with `chat`) replaces only that chat's id. Instagram's
+# views and its messages are separate sources because one download can cover
+# years of messages but only weeks of views.
+# ---------------------------------------------------------------------------
+REACH_SOURCES = ('instagram', 'instagram_dm', 'whatsapp', 'youtube')
+REACH_MINUTE_SOURCES = ('instagram', 'whatsapp', 'youtube', 'other')   # screen time is per app
+REACH_ID_RE = re.compile(r'^[0-9a-f]{16}$')
+REACH_MAX_SPAN_DAYS = 800          # one import covers at most this many days
+REACH_MAX_CHANNELS_PER_DAY = 2000
+REACH_MAX_COUNT = 100000           # per channel per day
+REACH_MAX_BYTES = 4_500_000        # the whole file, under the lambda's 6 MB reply
+REACH_MAX_BACKUP = 300_000         # characters of backed-up tags
+REACH_IMPORTS_KEPT = 30
+
+
+def reach_key(user):
+    return user_doc_key(user).rsplit('/', 1)[0] + '/reach.json'
+
+
+def _reach_doc(raw):
+    raw = raw if isinstance(raw, dict) else {}
+    sources = {}
+    for s in REACH_SOURCES:
+        src = _dict(_dict(raw.get('sources')).get(s))
+        sources[s] = {'days': _dict(src.get('days')), 'imports': src.get('imports') if isinstance(src.get('imports'), list) else []}
+    doc = {'version': 1, 'sources': sources, 'minutes': _dict(raw.get('minutes')), 'metadata': _dict(raw.get('metadata'))}
+    if isinstance(raw.get('backup'), dict):
+        doc['backup'] = raw['backup']
+    return doc
+
+
+def load_reach(user):
+    raw, etag = _read(reach_key(user))
+    return _reach_doc(raw), etag
+
+
+def _reach_public(doc):
+    """What the page reads: everything but the backed-up tags themselves."""
+    out = {k: v for k, v in doc.items() if k != 'backup'}
+    out['backup_at'] = doc.get('backup', {}).get('at')
+    return out
+
+
+def _parse_day(value, name):
+    if not isinstance(value, str) or not DATE_RE.match(value):
+        raise ValueError(f'{name} must be a date (YYYY-MM-DD)')
+    try:
+        return datetime.strptime(value, '%Y-%m-%d').date()
+    except ValueError:
+        raise ValueError(f'{name} must be a real date')
+
+
+def _reach_import(doc, body):
+    source = body.get('source')
+    if source not in REACH_SOURCES:
+        raise ValueError('Unknown source')
+    start, end = _parse_day(body.get('from'), 'from'), _parse_day(body.get('to'), 'to')
+    if end < start:
+        raise ValueError('from must be on or before to')
+    if (end - start).days + 1 > REACH_MAX_SPAN_DAYS:
+        raise ValueError(f'One download can cover at most {REACH_MAX_SPAN_DAYS} days. Pick a shorter date range.')
+    chat = body.get('chat')
+    if chat is not None and (source != 'whatsapp' or not isinstance(chat, str) or not REACH_ID_RE.match(chat)):
+        raise ValueError('chat must be one WhatsApp chat id')
+    if source == 'whatsapp' and chat is None:
+        raise ValueError('A WhatsApp import is one chat at a time')
+    days = body.get('days')
+    if not isinstance(days, dict):
+        raise ValueError('days must be an object')
+
+    clean, items, channels = {}, 0, set()
+    for day, counts in days.items():
+        d = _parse_day(day, 'day')
+        if not start <= d <= end:
+            raise ValueError(f'{day} is outside {body["from"]} to {body["to"]}')
+        if not isinstance(counts, dict) or len(counts) > REACH_MAX_CHANNELS_PER_DAY:
+            raise ValueError(f'{day}: too many channels')
+        row = {}
+        for cid, n in counts.items():
+            if not isinstance(cid, str) or not REACH_ID_RE.match(cid):
+                raise ValueError('Channel ids must be 16 hex characters')
+            if chat is not None and cid != chat:
+                raise ValueError('A chat import can only count that chat')
+            if not isinstance(n, int) or isinstance(n, bool) or not 0 < n <= REACH_MAX_COUNT:
+                raise ValueError('Counts must be whole numbers above 0')
+            row[cid] = n
+            items += n
+            channels.add(cid)
+        if row:
+            clean[day] = row
+
+    # Replace the covered days: everything on them, or just this chat.
+    have = doc['sources'][source]['days']
+    for day in list(have):
+        if start <= datetime.strptime(day, '%Y-%m-%d').date() <= end:
+            if chat is None:
+                del have[day]
+            else:
+                have[day].pop(chat, None)
+                if not have[day]:
+                    del have[day]
+    for day, row in clean.items():
+        have.setdefault(day, {}).update(row)
+
+    log = doc['sources'][source]['imports']
+    entry = {'at': _now_iso(), 'from': body['from'], 'to': body['to'], 'items': items, 'channels': len(channels)}
+    if chat is not None:
+        entry['chat'] = chat
+    log.append(entry)
+    del log[:-REACH_IMPORTS_KEPT]
+
+
+def apply_reach_action(doc, body):
+    """Mutate the reach doc for one POSTed action. Raises ValueError on bad input."""
+    action = body.get('action')
+    if action == 'import':
+        _reach_import(doc, body)
+
+    elif action == 'minutes':
+        source = body.get('source')
+        if source not in REACH_MINUTE_SOURCES:
+            raise ValueError('Unknown source')
+        week = _parse_day(body.get('week'), 'week')
+        if week.weekday() != 0:
+            raise ValueError('week must be a Monday')
+        minutes = body.get('minutes')
+        weeks = doc['minutes'].setdefault(source, {})
+        if minutes in (None, 0):
+            weeks.pop(body['week'], None)
+        else:
+            weeks[body['week']] = _int(minutes, 'minutes', 1, 7 * 24 * 60)
+        if not weeks:
+            doc['minutes'].pop(source, None)
+
+    elif action == 'delete_source':
+        source = body.get('source')
+        if source not in REACH_SOURCES:
+            raise ValueError('Unknown source')
+        doc['sources'][source] = {'days': {}, 'imports': []}
+
+    elif action == 'backup':
+        data = body.get('data')
+        if not isinstance(data, str) or not data or len(data) > REACH_MAX_BACKUP:
+            raise ValueError('The backup must be text, up to 300,000 characters')
+        doc['backup'] = {'at': _now_iso(), 'data': data}
+
+    elif action == 'delete_backup':
+        doc.pop('backup', None)
+
+    elif action == 'delete_all':
+        if body.get('confirm') != DELETE_CONFIRM:
+            raise ValueError('Send confirm: "delete" to erase everything')
+        doc.clear()
+        doc.update(_reach_doc({}))
+
+    else:
+        raise ValueError('Unknown action')
+
+
+def _write_compact(key, doc, etag):
+    """Like _write, without indentation: Reach files are mostly numbers."""
+    doc['metadata']['last_updated'] = utcnow().isoformat()
+    body = json.dumps(doc, separators=(',', ':'))
+    if len(body) > REACH_MAX_BYTES:
+        raise ValueError('That is more than Reach can keep. Delete an older site or pick a shorter date range.')
+    cond = {'IfMatch': etag} if etag else {'IfNoneMatch': '*'}
+    s3.put_object(Bucket=BUCKET_NAME, Key=key, Body=body, ContentType='application/json', **cond)
+
+
+def handle_reach(event, headers, user):
+    """GET returns this person's counts; POST applies one action."""
+    def reply(status, body):
+        return {'statusCode': status, 'headers': headers, 'body': json.dumps(body, separators=(',', ':'))}
+    try:
+        method = event['httpMethod']
+        query = event.get('queryStringParameters') or {}
+        if method == 'GET':
+            doc, _ = load_reach(user)
+            if query.get('export'):
+                return reply(200, doc)                         # everything, backup included
+            if query.get('backup'):
+                return reply(200, {'backup': doc.get('backup')})
+            return reply(200, _reach_public(doc))
+        if method != 'POST':
+            return reply(405, {'error': 'Method not allowed'})
+        try:
+            body = json.loads(event.get('body') or '{}')
+        except json.JSONDecodeError:
+            body = None
+        if not isinstance(body, dict):
+            return reply(400, {'error': 'Body must be a JSON object'})
+        key = reach_key(user)
+        for _ in range(SAVE_ATTEMPTS):
+            doc, etag = load_reach(user)
+            try:
+                apply_reach_action(doc, body)
+                _write_compact(key, doc, etag)
+                return reply(200, _reach_public(doc))
+            except ValueError as e:
+                return reply(400, {'error': str(e)})
+            except ClientError as e:
+                if not _is_conflict(e):
+                    raise
+        return reply(409, {'error': 'Busy saving, try again'})
+    except Exception as e:
+        print(f"Reach error: {type(e).__name__}")
+        return reply(500, {'error': 'Internal server error'})
 
 
 def handle_post_request(body, headers):

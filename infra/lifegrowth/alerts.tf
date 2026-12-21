@@ -37,7 +37,7 @@ locals {
   error_alarms = {
     "tools-lambda-errors" = {
       name        = "Setsuna tools: server crashed"
-      description = "The tools lambda (checklist, nutrition, energy) crashed or timed out"
+      description = "The tools lambda (checklist, nutrition, energy, reach) crashed or timed out"
       namespace   = "AWS/Lambda"
       metric      = "Errors"
       dimensions  = { FunctionName = aws_lambda_function.life_tracker_lambda.function_name }
