@@ -5,9 +5,8 @@ tool: nutrition
 beta: true
 ---
 
-<video class="guide-video" controls playsinline preload="metadata" poster="/static/video/guides/nutrition-poster.jpg">
+<video class="guide-video" controls playsinline preload="metadata" poster="/static/video/guides/nutrition-poster.jpg" data-captions="/static/video/guides/nutrition.vtt">
   <source src="/static/video/guides/nutrition.mp4" type="video/mp4">
-  <track kind="captions" src="/static/video/guides/nutrition.vtt" srclang="en" label="English">
 </video>
 
 ## Why it exists
