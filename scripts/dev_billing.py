@@ -159,6 +159,10 @@ class Store:
             p['tools'] = [t for t in p.get('tools', []) if t != tool]
             self.members.write_text(json.dumps(people, indent=1))
 
+    def list_people(self):
+        return [{'email': m['email'], 'name': m.get('name', ''), 'tools': list(m.get('tools', [])),
+                 'billed': sorted(m.get('billed', [])), 'signed_in': bool(m.get('sub')),
+                 'disabled': bool(m.get('disabled')), 'invited_at': m.get('invited_at', '')} for m in self._people()]
 
     def invite(self, email):
         p = next((x for x in self._people() if x['email'].lower() == email), None)

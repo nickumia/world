@@ -32,8 +32,12 @@ resource "aws_dynamodb_table" "requests" {
   # Earlier requests from the same person (repeat and blocked requests).
   global_secondary_index {
     name            = "email"
-    hash_key        = "email"
     projection_type = "ALL"
+
+    key_schema {
+      attribute_name = "email"
+      key_type       = "HASH"
+    }
   }
 
   server_side_encryption {
@@ -142,9 +146,10 @@ resource "aws_iam_role_policy" "billing" {
         Resource = aws_dynamodb_table.codes.arn
       },
       {
-        # Add or remove a paid tool on someone's invite; nothing else there.
+        # Add or remove a paid tool on someone's invite, and list everyone
+        # for the owner's People tab (Scan); nothing else there.
         Effect   = "Allow"
-        Action   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
+        Action   = ["dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:Scan"]
         Resource = data.aws_dynamodb_table.users.arn
       },
       {

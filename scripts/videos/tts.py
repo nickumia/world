@@ -2,7 +2,7 @@
 """Reads lines aloud with Kokoro (hexgrad/Kokoro-82M, Apache 2.0), a free
 voice model that runs on an ordinary CPU, for scripts/videos.mjs.
 
-    python3 scripts/videos/tts.py lines.json OUT_DIR [--voice af_heart] [--speed 1]
+    python3 scripts/videos/tts.py lines.json OUT_DIR [--voice af_heart] [--speed 1] [--opening 0.8]
 
 lines.json is a list of strings; each becomes OUT_DIR/<n>.wav (24 kHz mono),
 and OUT_DIR/durations.json lists their lengths in seconds. With
@@ -33,7 +33,8 @@ SAMPLE_VOICES = ['af_heart', 'af_bella', 'af_nicole', 'af_sarah', 'af_sky', 'af_
 
 # The opening line's speed. Its pace measures normal, but it comes out 15 to 20%
 # more syllables a second than the rest, and sounds it. The voice follows only
-# about two thirds of a change, so 0.8 is roughly 14% slower.
+# about two thirds of a change, so 0.8 is roughly 14% slower. A video whose
+# first line then drags sets its own (`opening` in its JSON).
 OPENING = 0.8
 TOO_FAST = 1.06    # over this times the video's usual pace, a line is read again
 SLOWEST = 0.7      # never ask for less than this speed: it starts to drag
@@ -67,10 +68,10 @@ def pace(audio, phonemes):
     return sum(c.isalpha() and c != 'ː' for c in phonemes) / (talking / 100) if talking else 0
 
 
-def even_pace(say, lines, speed):
+def even_pace(say, lines, speed, opening=OPENING):
     """Read every line, the opening one slower, then any that rushed again. The voice only
     partly follows the speed it's given, so measure and adjust each time."""
-    speeds = [speed * OPENING if n == 0 and len(lines) > 1 else speed for n in range(len(lines))]
+    speeds = [speed * opening if n == 0 and len(lines) > 1 else speed for n in range(len(lines))]
     takes = [say(text, s) for text, s in zip(lines, speeds, strict=True)]
     paces = [pace(*take) for take in takes]
     usual = statistics.median(paces[1:] or paces or [0])
@@ -114,15 +115,17 @@ def main(argv):
             write_wav(out / f'{v}.wav', speaker(v)(text, 1.0)[0])
             print(f'[tts] sample {v}')
         return
-    voice, speed = 'af_heart', 1.0
+    voice, speed, opening = 'af_heart', 1.0, OPENING
     if '--voice' in argv:
         i = argv.index('--voice'); voice = argv[i + 1]; del argv[i:i + 2]
     if '--speed' in argv:
         i = argv.index('--speed'); speed = float(argv[i + 1]); del argv[i:i + 2]
+    if '--opening' in argv:
+        i = argv.index('--opening'); opening = float(argv[i + 1]); del argv[i:i + 2]
     lines, out = json.loads(Path(argv[0]).read_text()), Path(argv[1])
     out.mkdir(parents=True, exist_ok=True)
     lengths = []
-    for n, audio in enumerate(even_pace(speaker(voice), lines, speed)):
+    for n, audio in enumerate(even_pace(speaker(voice), lines, speed, opening)):
         write_wav(out / f'{n}.wav', audio)
         lengths.append(len(audio) / RATE)
     (out / 'durations.json').write_text(json.dumps(lengths))

@@ -50,7 +50,7 @@
     <div class="container mx-auto max-w-3xl px-4 py-8 space-y-6">
         <div>
             <h1 class="text-2xl font-semibold">Requests</h1>
-            <p class="text-sm text-stone-500">People ask at <span class="font-mono">/request</span>. Approve emails a payment link (open for a set number of days, with one reminder); the tool opens when they pay. Deny sends a kind note, and they can't ask again. Revoke ends access, cancels the subscription and refunds what's unused. Free access is given by hand with <span class="font-mono">manage_users.py</span>, never here.</p>
+            <p class="text-sm text-stone-500">People ask at <span class="font-mono">/request</span>. Approve emails a payment link (open for a set number of days, with one reminder); the tool opens when they pay. Deny sends a kind note, and they can't ask again. Revoke ends access, cancels the subscription and refunds what's unused. Free access is given by hand with <span class="font-mono">manage_users.py</span>, never here; the People tab lists everyone, however they got in.</p>
             <p class="text-sm text-stone-500 mt-1">For people you've already said yes to, make an invite link or a group code on the Invites tab: they sign in with Google and pay right away, with no form and no wait. Whoever uses one shows up under Accepted.</p>
         </div>
 
@@ -72,7 +72,7 @@
         ];
         const LABEL = { pending: 'Pending', approved: 'Waiting for payment', active: 'Paying', ended: 'Ended',
                         denied: 'Denied', revoked: 'Revoked', expired: 'Link expired' };
-        let tab = 'pending', rows = [], codes = [], codeTools = [], now = 0, made = null;
+        let tab = 'pending', rows = [], people = null, codes = [], codeTools = [], now = 0, made = null;
 
         function toast(text) {
             const t = $('toast'); t.textContent = text; t.classList.remove('hide');
@@ -102,6 +102,47 @@
             b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(tab === 'invites'));
             b.onclick = () => { tab = 'invites'; draw(); };
             box.append(b);
+            const p = el('button', 'tab', people ? `People (${people.length})` : 'People');
+            p.setAttribute('role', 'tab'); p.setAttribute('aria-selected', String(tab === 'people'));
+            p.onclick = () => { tab = 'people'; draw(); };
+            box.append(p);
+        }
+
+        // ---- everyone with access, straight from the invite list
+
+        function personRow(p) {
+            const row = el('div', 'row p-4 space-y-2');
+            const top = el('div', 'flex flex-wrap items-center gap-2');
+            if (p.name) top.append(el('span', 'font-semibold', p.name));
+            top.append(el('span', p.name ? 'text-sm text-stone-500' : 'font-semibold', p.email));
+            if (p.owner) top.append(el('span', 'pill approved', 'Owner'));
+            if (p.disabled) top.append(el('span', 'pill denied', 'Disabled'));
+            else if (p.signed_in !== null) top.append(el('span', 'pill ' + (p.signed_in ? 'on' : ''), p.signed_in ? 'Has signed in' : 'Not signed in yet'));
+            row.append(top);
+            if (p.owner) row.append(el('p', 'text-sm text-stone-600', 'Every tool, from the owner setting.'));
+            else if (!p.tools.length) row.append(el('p', 'text-sm text-stone-600', 'No tools right now.'));
+            else {
+                const badges = el('div', 'flex flex-wrap gap-2');
+                for (const t of p.tools) {
+                    const b = el('span', 'tool-badge tb-' + (TOOL_COLORS.includes(t) ? t : 'other'));
+                    b.append(el('b', '', toolName(t)), el('span', '', p.billed.includes(t) ? 'Paid' : 'Free, given by hand'));
+                    badges.append(b);
+                }
+                row.append(badges);
+            }
+            const since = Date.parse(p.invited_at);
+            const asked = rows.some((r) => r.email === p.email);
+            const bits = [];
+            if (since) bits.push('On the list since ' + date(since / 1000));
+            if (!p.owner && !asked) bits.push('no request, so added by hand');
+            if (bits.length) row.append(el('p', 'text-xs text-stone-400', bits.join(' \u00b7 ')));
+            return row;
+        }
+
+        function drawPeople() {
+            const box = $('list');
+            if (!people) { box.replaceChildren(el('p', 'p-4 text-sm text-red-700', 'The list of people couldn\u2019t be read. Reload to try again.')); return; }
+            box.replaceChildren(...people.map(personRow));
         }
 
         // ---- invite links and group codes
@@ -317,6 +358,7 @@
         function draw() {
             drawTabs();
             if (tab === 'invites') { drawInvites(); return; }
+            if (tab === 'people') { drawPeople(); return; }
             const states = TABS.find((t) => t[0] === tab)[2];
             const shown = rows.filter((r) => states.includes(r.status));
             const box = $('list'); box.replaceChildren();
@@ -351,7 +393,7 @@
         async function load() {
             try {
                 const [r, c] = await Promise.all([api(null), api(null, CODES).catch(() => null)]);
-                rows = r.requests; now = r.now;
+                rows = r.requests; people = r.people || null; now = r.now;
                 if (c) ({ codes, tools: codeTools } = c);
                 draw();
             } catch (e) {

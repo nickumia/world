@@ -333,6 +333,22 @@ class DynamoStore:
         return {'tools': [t.get('S') for t in item.get('tools', {}).get('L', [])],
                 'disabled': bool(item.get('disabled', {}).get('BOOL'))}
 
+    def list_people(self):
+        """Everyone on the invite table, however they got there. `sub` (their
+        Google account ID) only tells us whether they've signed in."""
+        out, kwargs = [], {'TableName': USERS_TABLE}
+        while True:
+            res = self.db.scan(**kwargs)
+            for it in res.get('Items', []):
+                out.append({'email': it['email']['S'], 'name': it.get('name', {}).get('S', ''),
+                            'tools': [t.get('S') for t in it.get('tools', {}).get('L', [])],
+                            'billed': sorted(it.get('billed', {}).get('SS', [])),
+                            'signed_in': 'sub' in it, 'disabled': bool(it.get('disabled', {}).get('BOOL')),
+                            'invited_at': it.get('invited_at', {}).get('S', '')})
+            if 'LastEvaluatedKey' not in res:
+                return out
+            kwargs['ExclusiveStartKey'] = res['LastEvaluatedKey']
+
     # ---- invite links and group codes (codes table, pk id)
 
     def put_code(self, code):
@@ -863,6 +879,23 @@ def public_request(r):
                    for t, s in (r.get('subs') or {}).items()}
     return out
 
+
+def everyone(db):
+    """Every person with access, for the owner's People tab: the owners (from
+    settings) and the whole invite table, including people added by hand who
+    never made a request. None if the table can't be read: the page says so
+    rather than showing part of a list as if it were all of it."""
+    try:
+        people = db.list_people()
+    except Exception as e:   # the requests themselves still load
+        print(f'People not listed: {type(e).__name__}')
+        return None
+    listed = {p['email'].lower() for p in people}
+    owners = [{'email': e, 'name': '', 'tools': [], 'billed': [], 'signed_in': None, 'disabled': False, 'invited_at': ''}
+              for e in ALLOWED_EMAILS if e not in listed]
+    rows = [dict(p, owner=p['email'].lower() in ALLOWED_EMAILS) for p in people + owners]
+    return sorted(rows, key=lambda p: (not p['owner'], p['email']))
+
 # ---------------------------------------------------------------- Stripe flows
 
 
@@ -1156,7 +1189,7 @@ def handle_requests(event, method):
     now = int(time.time())
     if method == 'GET':
         rows = sorted(db.list_requests(), key=lambda r: r['created_at'], reverse=True)
-        return reply(200, {'requests': [public_request(r) for r in rows], 'now': now})
+        return reply(200, {'requests': [public_request(r) for r in rows], 'people': everyone(db), 'now': now})
     if method != 'POST':
         return reply(405, {'error': 'Method not allowed'})
     data = read_json(event)

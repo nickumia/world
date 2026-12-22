@@ -404,9 +404,11 @@
         let queue = Promise.resolve();
         function post(body) {
             const run = async () => {
-                const res = await authFetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+                const res = await authFetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, brief: true }) });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) throw new Error(data.error || 'Save failed (' + res.status + ')');
+                // A brief reply leaves out the shared foods in groups: keep ours.
+                if (data.brief) data.items = [...data.items, ...doc.items.filter((i) => i.group)];
                 doc = data;
                 reapplyUnsaved(body);
                 return data;
@@ -1333,7 +1335,7 @@
                 .map(([id, e]) => findItem(id) || { id, name: e.name, unit: e.unit, nutrients: e.per, kind: 'food', missing: true });
             const q = $('item-search').value.trim().toLowerCase();
             const favs = favorites(), open = (i) => !i.archived && !dayData.entries[i.id] && matches(i, q);
-            const rest = favs.filter(open).sort(byListOrder(favs));
+            const rest = favs.filter(open).sort(byMatch(q, byListOrder(favs)));
             const section = (title, items, empty, { count = items.length, foot = '' } = {}) => `<div class="bg-white rounded-lg shadow-sm">
                 <div class="flex justify-between px-4 py-2 border-b text-sm"><span class="font-semibold text-stone-900">${title}</span><span class="text-stone-500">${count}</span></div>
                 ${items.length ? `<ul class="divide-y">${items.map((i) => itemRow(i, dayData.entries[i.id], { star: !!q })).join('')}</ul>` : `<div class="px-4 py-3 text-sm text-stone-500">${empty}</div>`}${foot}</div>`;
@@ -1342,7 +1344,7 @@
             let lists = [...groups].map(([name, items]) => section(esc(name), items, '')).join('');
             if (q) {
                 const favIds = new Set(favs.map((i) => i.id));
-                const more = doc.items.filter((i) => !favIds.has(i.id) && open(i)).sort(byListOrder([]));
+                const more = doc.items.filter((i) => !favIds.has(i.id) && open(i)).sort(byMatch(q, byListOrder([])));
                 if (more.length) lists += section('More foods', more, '');
                 let usda = '';
                 if (q.length >= 2) {
@@ -1362,8 +1364,12 @@
             }
             $('checklist').innerHTML = section('Today', logged, 'Nothing yet. Tap items below to add them.') + lists;
         }
-        // Search: every word has to appear in the name, section or unit.
-        const matches = (item, q) => !q || q.split(/\s+/).every((w) => `${item.name} ${item.section || ''} ${item.unit || ''}`.toLowerCase().includes(w));
+        // Search: every word has to appear in the name, section, unit, group or
+        // tags (what a dish is made with, other names for a food).
+        const matches = (item, q) => !q || q.split(/\s+/).every((w) => `${item.name} ${item.section || ''} ${item.unit || ''} ${item.group || ''} ${item.tags || ''}`.toLowerCase().includes(w));
+        // Best first: named what was searched, then found by section or tags.
+        const named = (item, q) => q.split(/\s+/).every((w) => item.name.toLowerCase().includes(w));
+        const byMatch = (q, order) => (q ? (a, b) => named(b, q) - named(a, q) || order(a, b) : order);
         $('item-search').addEventListener('input', () => { if (doc) renderChecklist(); });
         $('item-search').addEventListener('focus', loadCatalog);   // ready by the time you've typed
         function nutrientSummary(n) {
@@ -1809,7 +1815,7 @@
             // match and then USDA's.
             const order = byListOrder(favorites()), favIds = new Set(doc.favorites || []);
             const picked = Object.keys(meal).map(findItem).filter(Boolean).sort(order), pickedIds = new Set(picked.map((i) => i.id));
-            const list = [...picked, ...mealItems().filter((i) => !pickedIds.has(i.id) && (q ? matches(i, q) : favIds.has(i.id))).sort(order)];
+            const list = [...picked, ...mealItems().filter((i) => !pickedIds.has(i.id) && (q ? matches(i, q) : favIds.has(i.id))).sort(byMatch(q, order))];
             let usdaNote = '';
             if (q.length >= 2) {
                 if (catalogState === 'idle') loadCatalog();
@@ -1950,6 +1956,8 @@
         // finishing or skipping saves ui.onboarded so it isn't offered again.
         const STARTERS = ['water', 'milk', 'orange-juice', 'apple', 'orange', 'blueberries', 'strawberries', 'white-rice', 'bread-roll', 'tofu', 'white-cheddar'];
         let setupStep = 0;   // 0 = not in setup
+        let setupGroup = null;   // the group of foods the foods step lists (plan's `group`)
+        let setupOpen = new Set();   // and which of its sections are unfolded
         let draft = null;    // this step's picks, until Next saves them
         const needsSetup = () => doc.ui?.onboarded !== true && !Object.keys(doc.days || {}).length && !doc.preset && !(doc.favorites || []).length;
         // Imperial where it's the norm (US, Liberia, Myanmar); metric elsewhere.
@@ -2078,9 +2086,11 @@
             const q = ($('su-search')?.value || '').trim().toLowerCase();
             const row = (i) => `<li class="flex items-center gap-2 px-3 py-1" data-id="${esc(i.id)}"><span class="flex-1 min-w-0 break-words text-stone-900">${esc(i.name)}${sourceTag(i)}</span>
                 <span class="text-xs text-stone-500 hidden sm:inline">${esc(i.serving || (i.default_servings ? fmt2(i.default_servings) + ' ' + (i.unit || '') : ''))}</span>${starBtn(i)}</li>`;
-            let list, note = '';
+            const ul = (items) => `<ul class="divide-y border rounded-lg">${items.map(row).join('')}</ul>`;
+            let list, note = '', picks = '';
+            const groups = new Map();   // a group's foods, by section
             if (q) {
-                list = doc.items.filter((i) => !i.archived && i.kind !== 'habit' && matches(i, q));
+                list = doc.items.filter((i) => !i.archived && i.kind !== 'habit' && matches(i, q)).sort(byMatch(q, () => 0));
                 if (q.length >= 2) {
                     if (catalogState === 'idle') loadCatalog();
                     if (catalogState === 'ready') {
@@ -2095,10 +2105,18 @@
                 list = [...starters, ...favorites().filter((i) => !STARTERS.includes(i.id))];
                 note = list.length ? '' : 'Search for what you eat and tap ☆.';
                 if (list.length) note = `<span class="font-medium text-stone-700">Common picks</span>`;
+                // Shared foods in groups (everyday foods, a cuisine), one tap away.
+                const names = [...new Set(doc.items.filter((i) => i.group && !i.archived).map((i) => i.group))];
+                if (names.length) picks = `<div class="flex flex-wrap gap-2 mb-2">${names.map((c) => `<button type="button" id="su-group-${esc(c.replace(/\W+/g, '-'))}" class="chip" data-group="${esc(c)}" aria-pressed="${c === setupGroup}">${esc(c)}</button>`).join('')}</div>`;
+                if (names.includes(setupGroup)) {
+                    list = doc.items.filter((i) => i.group === setupGroup && !i.archived);
+                    for (const i of list) groups.set(sectionOf(i), [...(groups.get(sectionOf(i)) || []), i]);
+                    note = 'Numbers come from USDA. Dishes are typical home recipes; yours will differ, most of all in salt.';
+                }
             }
             const n = (doc.favorites || []).length;
-            box.innerHTML = `${note ? `<p class="text-xs text-stone-600 mb-1 px-1">${note}</p>` : ''}
-                ${list.length ? `<ul class="divide-y border rounded-lg">${list.map(row).join('')}</ul>` : ''}
+            box.innerHTML = `${picks}${note ? `<p class="text-xs text-stone-600 mb-1 px-1">${note}</p>` : ''}
+                ${groups.size ? [...groups].map(([name, items], n) => `<details data-fold="${esc(name)}" class="mt-2" ${setupOpen.has(name) ? 'open' : ''}><summary id="su-fold-${n}" class="cursor-pointer text-sm font-semibold text-stone-900 py-2 px-1">${esc(name)} <span class="font-normal text-stone-500">${items.length}</span></summary>${ul(items)}</details>`).join('') : list.length ? ul(list) : ''}
                 <p class="text-xs text-stone-600 mt-3 px-1">${n ? `${n} food${n > 1 ? 's' : ''} on your Today list.` : 'Nothing starred yet. That\'s fine: you can search on Today too.'}</p>`;
         }
         function startSetup() {
@@ -2114,6 +2132,17 @@
             const gs = $('getting-started');
             if (!gs.classList.contains('hidden')) { gs.querySelector('h2').tabIndex = -1; gs.querySelector('h2').focus(); }
         }
+        $('setup-body').addEventListener('click', (e) => {
+            const b = e.target.closest('[data-group]'); if (!b) return;
+            setupGroup = setupGroup === b.dataset.group ? null : b.dataset.group;
+            setupOpen = new Set();
+            renderSetupFoods();
+        });
+        // toggle doesn't bubble, so catch it on the way down
+        $('setup-body').addEventListener('toggle', (e) => {
+            const name = e.target.dataset?.fold; if (!name) return;
+            if (e.target.open) setupOpen.add(name); else setupOpen.delete(name);
+        }, true);
         $('setup-body').addEventListener('change', (e) => {
             const t = e.target; if (!draft || !t.name) return;
             if (t.name === 'goal') draft.goals = t.checked ? [...draft.goals, t.value] : draft.goals.filter((g) => g !== t.value);

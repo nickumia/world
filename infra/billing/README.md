@@ -18,7 +18,7 @@ and pay once for what they picked (with a tier price for two or more).
 | Route | Who | What |
 |---|---|---|
 | `GET/POST /request` | anyone | the form's tools and reasons; send a request (signed ticket, honeypot, throttled) |
-| `GET/POST /requests` | owners (Google sign-in, `allowed_emails`) | list requests; `approve`, `deny`, `revoke`, `resend` |
+| `GET/POST /requests` | owners (Google sign-in, `allowed_emails`) | list requests, and everyone with access (the People tab: owners and the whole invite table, people added with `manage_users.py` included); `approve`, `deny`, `revoke`, `resend` |
 | `GET /offer` | the `/join` page (signed link from the approval email) | the approved tools, single and tier prices, and what's already paid |
 | `POST /checkout` | the `/join` page | makes (or reuses) one Checkout Session for the picks and plan; one open page per invite, so nobody pays twice |
 | `GET/POST /codes` | owners | list, make, turn off or on invite links and group codes |
