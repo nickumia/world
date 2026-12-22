@@ -329,7 +329,7 @@
                 <h2 class="text-lg font-semibold text-stone-900">Foods</h2>
                 <button id="add-food" type="button" class="px-3 py-2 text-sm text-[#7a3b69] rounded-md hover:bg-[#f8eff5]">+ Add a food</button>
             </div>
-            <p class="text-xs text-stone-500 mb-2">★ keeps a food on Today. Searching on Today finds all of these, plus about 7,400 foods from USDA FoodData Central (no oxalate data). Foods you add, or pick from USDA, are yours to edit; days you've logged keep the amounts they were logged with.</p>
+            <p class="text-xs text-stone-500 mb-2">Only your foods are listed here: the ones you've starred, and the ones you've added. ★ keeps a food on Today. To find more, search on Today: it covers these, the shared everyday foods and dishes, and about 7,400 foods from USDA FoodData Central (no oxalate data). Foods you add, or pick from USDA, are yours to edit; days you've logged keep the amounts they were logged with.</p>
             <div id="plan-list" class="space-y-2 mb-6"></div>
             <h2 class="text-lg font-semibold text-stone-900 mb-2">On your phone</h2>
             <div class="bg-white rounded-lg shadow-sm p-4 mb-6 text-sm">
@@ -1317,6 +1317,13 @@
         const withRecord = (body, id) => (needsRecord(id) ? { ...body, food: foodRecord(findItem(id)) } : body);
         const favorites = () => (doc.favorites || []).map(findItem).filter(Boolean);
         const isFavorite = (id) => (doc.favorites || []).includes(id);
+        // What My Plan's Foods lists: what you starred or added, never the
+        // shared foods you didn't pick (hundreds, and maybe nothing you'd eat).
+        // The owner also keeps the plan's own foods, for their notes, but not
+        // the shared groups (Everyday, Filipino). One you just unstarred stays
+        // until the page reloads, so a slip is easy to undo.
+        const unstarred = new Set();
+        const inMyFoods = (i) => i.own || isFavorite(i.id) || unstarred.has(i.id) || (doc.owner && !i.group);
         const sectionOf = (i) => i.section || (i.own ? 'My foods' : 'Other');
         // Shared foods by their order (plan.yaml); your own after them, in the
         // order you starred them.
@@ -1348,6 +1355,7 @@
             const on = !isFavorite(id), body = withRecord({ action: 'favorite', item_id: id, on }, id);
             // show it at once; the reply replaces this
             if (body.food) doc.items = [...doc.items, { ...item, catalog: false, own: true }];
+            if (!on) unstarred.add(id);
             doc.favorites = on ? [...(doc.favorites || []), id] : (doc.favorites || []).filter((f) => f !== id);
             renderChecklist(); renderPlan(); renderSetupFoods();
             post(body).then(() => { renderChecklist(); renderPlan(); renderSetupFoods(); status(on ? `${item.name}: on Today` : `${item.name}: off Today`, 'ok'); }, () => {});
@@ -1714,9 +1722,9 @@
                 ${doc.targets.ca_ox_ratio.notes ? `<div class="text-xs text-stone-500 mt-1 ml-8">${esc(doc.targets.ca_ox_ratio.notes)}</div>` : ''}</div>`);
             $('targets-list').innerHTML = rows.join('') || '<div class="p-3 text-stone-500">No targets.</div>';
 
-            // Your favorites first (in Today's order), then the rest; archived last.
+            // Your favorites first (in Today's order), then your others; archived last.
             const favs = favorites(), favIds = new Set(favs.map((i) => i.id)), order = byListOrder(favs);
-            const items = [...doc.items].sort((a, b) => a.archived - b.archived || favIds.has(b.id) - favIds.has(a.id) || order(a, b));
+            const items = doc.items.filter(inMyFoods).sort((a, b) => a.archived - b.archived || favIds.has(b.id) - favIds.has(a.id) || order(a, b));
             $('plan-list').innerHTML = items.length ? `<div class="bg-white rounded-lg shadow-sm"><ul class="divide-y">${items.map((i) => `<li class="px-2 py-1 text-sm flex items-start gap-1 ${i.archived ? 'opacity-50' : ''}" data-id="${esc(i.id)}">
                 ${i.archived ? '<span class="w-10 shrink-0"></span>' : starBtn(i)}
                 <div class="flex-1 min-w-0 py-2">
@@ -1926,7 +1934,7 @@
             for (const k of ['name', 'unit', 'section', 'serving', 'notes']) form.elements[k].value = f?.[k] || '';
             form.elements.default_servings.value = f?.default_servings ?? 1;
             $('food-per-unit').textContent = f?.unit || 'serving';
-            $('food-sections').innerHTML = [...new Set(doc.items.map(sectionOf))].map((x) => `<option value="${esc(x)}">`).join('');
+            $('food-sections').innerHTML = [...new Set(doc.items.filter(inMyFoods).map(sectionOf))].map((x) => `<option value="${esc(x)}">`).join('');
             const n = f?.nutrients || {}, unknown = new Set(f ? unknownOf(f) : []);
             $('food-nutrients').innerHTML = foodNutrientKeys().map((k) => {
                 const label = k === 'added_sugar_g' ? 'Added sugar' : meta[k].label, unit = k === 'added_sugar_g' ? 'g' : unitOf(k);
