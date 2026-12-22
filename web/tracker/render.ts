@@ -23,12 +23,12 @@ import { withContentSecurityPolicy } from './csp';
 import { site, commons, personal } from '../data/site';
 import { toolByName, guideHref } from '../data/tools';
 
-// The same places as the site header (Commons, Notebook), plus Tools, in
+// The same places as the site header (Commons, Notebook), plus the Desk, in
 // words rather than icons so it reads the same as the rest of the site.
 const NAV = [
   { name: commons.name.replace(/^Setsuna /, ''), link: commons.link },
   { name: personal.name, link: personal.link },
-  { name: 'Tools', link: '/tools' },
+  { name: 'Desk', link: '/tools' },
 ];
 
 function navbar() {
@@ -110,7 +110,7 @@ const authBar = (title: string, blurb = '') =>
 // A slim footer for the tool pages: one line, so it never becomes the
 // biggest thing on screen while a tool loads (the site's full footer, with
 // its columns, stays on the rest of the site). The header already links
-// Commons, Notebook and Tools; this keeps the privacy and source links.
+// Commons, Notebook and Desk; this keeps the privacy and source links.
 const fa = 'hover:text-[#8a6500] hover:underline';
 function toolFooter() {
   const year = new Date().getFullYear();

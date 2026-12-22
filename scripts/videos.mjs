@@ -109,7 +109,7 @@ function cardHtml(card, portrait = false) {
     // A line of the story in large type, with an optional small heading above.
     words: () => `<div class="words">${card.kicker ? `<div class="wk">${esc(card.kicker)}</div>` : ''}<div class="wt">${esc(card.text)}</div></div>`,
     end: () => `<div class="end"><div class="icon">${icon}</div><div class="name">${esc(spec.title)}</div>
-      <div class="by">A Setsuna tool</div><div class="url">${esc(spec.url)}</div></div>`,
+      <div class="by">From the desk of Setsuna</div><div class="url">${esc(spec.url)}</div></div>`,
   }[card.type]();
   return `<!doctype html><html><head><meta charset="utf-8">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Karla:400,700&display=swap">
