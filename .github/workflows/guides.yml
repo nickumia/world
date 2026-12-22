@@ -115,7 +115,7 @@ jobs:
 
       # The voice model itself, kept between runs.
       - name: voice model cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/huggingface
           key: kokoro-${{ hashFiles('scripts/videos/requirements.txt') }}
