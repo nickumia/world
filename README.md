@@ -2,8 +2,9 @@
 
 # setsunaya.com
 
-Personal site: posts, travel, the SpiritualTech road trip, resume, and the
-archived PLaN / NLP research. Static [Astro](https://astro.build) build
+Setsuna's site: Setsuna Commons (open research), the Notebook (nickumia's own
+writing, travel, the SpiritualTech road trip, resume and the archived PLaN / NLP
+research) and the Desk (small tools behind sign-in). Static [Astro](https://astro.build) build
 served from S3 behind CloudFront.
 
 ## Layout
@@ -221,7 +222,9 @@ that is in git history before the `revamp/slim-down` branch.
 
 ## License
 
-- **Code** (everything not listed below): [MIT](LICENSE), Copyright (c) 2026 nickumia.
-- **Writing and data** in `content/`, `docs/` and `mermaid/`: [CC BY 4.0](LICENSE-CONTENT). Credit it as "by nickumia, setsunaya.com".
+- **Code**, all of it, including the tools: [MIT](LICENSE), Copyright (c) 2026 nickumia. Run your own copy for free; a subscription is only for using the copy hosted at setsunaya.com.
+- **Setsuna Commons writing** (`web/pages/commons.astro` and `web/pages/commons/`): [CC BY 4.0](LICENSE-CONTENT). Credit it as "by nickumia, setsunaya.com".
+- **Guides and reference material**: also [CC BY 4.0](LICENSE-CONTENT). That's `content/guides/`, `content/hacks.yaml`, `content/nutrition/`, `content/maps/`, the road trip data (`content/data/one-year-later.*`), `docs/` and `mermaid/`.
+- **The Notebook** is nickumia's personal writing: © nickumia, all rights reserved. That's `content/posts/`, the resume and NLP text (`resume.json`, `realms.json` and `syntax.json` in `content/data/`), and the words on the Notebook's pages in `web/`.
+- **The Setsuna name, logo, story, mission and tagline**, and any other words on the site not listed above: © nickumia, all rights reserved. Setsuna Commons uses them with permission.
 - **Photos, logos and other images** in `public/static/img/` are not covered by either license. Some are other people's logos or show other people, so they stay all rights reserved.
-- **Words on the site** (the text in `web/`, such as `web/data/site.ts` and the pages) are © nickumia, all rights reserved. MIT covers the code around them, not the text. That includes the Setsuna name, logo, story, mission and tagline, and the Notebook writing. The exception is the research Setsuna Commons publishes (`web/pages/commons/`), whose writing is [CC BY 4.0](LICENSE-CONTENT).
