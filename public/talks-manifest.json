@@ -6,8 +6,8 @@
   "start_url": "/talks",
   "scope": "/talks",
   "display": "standalone",
-  "background_color": "#faf7f2",
-  "theme_color": "#c7a97b",
+  "background_color": "#fffdf8",
+  "theme_color": "#f7f0e1",
   "icons": [
     {
       "src": "/icons/talks-192.png",
