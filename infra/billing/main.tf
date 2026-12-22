@@ -32,8 +32,12 @@ resource "aws_dynamodb_table" "requests" {
   # Earlier requests from the same person (repeat and blocked requests).
   global_secondary_index {
     name            = "email"
-    hash_key        = "email"
     projection_type = "ALL"
+
+    key_schema {
+      attribute_name = "email"
+      key_type       = "HASH"
+    }
   }
 
   server_side_encryption {
