@@ -10,7 +10,8 @@
 // `hold` is how long a silent scene stays up, in seconds.
 //
 // The voice is Kokoro (scripts/videos/tts.py), free and open source; `voice`
-// in the JSON picks which of its voices (af_heart unless set). It
+// in the JSON picks which of its voices (af_heart unless set), and `opening`
+// the first line's speed (tts.py's OPENING unless set). It
 // writes build/video/guides/<tool>.mp4, its captions (.vtt) and a poster
 // picture (.jpg). They stay out of the repo: GitHub builds them and, on
 // main, uploads them to the site's /static/video/guides/, which the tool's
@@ -205,7 +206,8 @@ const spoken = spec.scenes.filter((s) => s.say);
 const voiced = (text) => Object.entries(spec.pronounce || {}).reduce((t, [word, ph]) =>
   t.replace(new RegExp(`\\b${word}\\b`, 'gi'), (w) => `[${w}](/${ph}/)`), text);
 writeFileSync(join(audio, 'lines.json'), JSON.stringify(spoken.map((s) => voiced(s.say))));
-run('python3', ['scripts/videos/tts.py', join(audio, 'lines.json'), audio, '--voice', voice]);
+run('python3', ['scripts/videos/tts.py', join(audio, 'lines.json'), audio, '--voice', voice,
+  ...(spec.opening ? ['--opening', String(spec.opening)] : [])]);
 const lengths = JSON.parse(readFileSync(join(audio, 'durations.json'), 'utf8'));
 
 // 4. One clip per scene, then joined; captions alongside. Once for the full

@@ -2,6 +2,7 @@
   "title": "Nutrition",
   "url": "setsunaya.com/tools/nutrition",
   "voice": "af_heart",
+  "opening": 0.9,
   "music": "refill",
   "poster": "bar",
   "pronounce": {
