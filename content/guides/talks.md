@@ -54,7 +54,7 @@ Keep Handout one tap away for the end of your next talk. [Put it on your home sc
 
 ## Your data
 
-Only you can see your talks and their lists. The people who sign up give only an email and, if they like, a name. Delete a list and it's gone. The [privacy policy](/privacy#tools) says more.
+Only you can see your talks and their lists. The people who sign up give only an email and, if they like, a name. Delete a list and it's gone. You can also download everything, or delete everything, from the bottom of your list of talks, even after your plan ends. The [privacy policy](/privacy#talks) says more.
 
 ## Get it
 
