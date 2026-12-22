@@ -37,13 +37,13 @@ const NAV = [
 function navbar() {
   const links = NAV.map(
     (i) =>
-      `<a href="${i.link}" class="flex items-center min-h-11 px-2.5 sm:px-3 font-semibold no-underline hover:text-[#8a6500]` +
+      `<a href="${i.link}" class="flex items-center min-h-11 px-1 min-[346px]:px-[5px] min-[440px]:px-2 sm:px-3 text-[0.9rem] min-[346px]:text-base font-semibold no-underline hover:text-[#8a6500]` +
       (i.current ? ` text-[#8a6500] shadow-[inset_0_-2px_0_#b8860b]" aria-current="true">` : ` text-[#231f1a]">`) +
       `${i.name}</a>`,
   ).join('');
   return (
-    `<header class="flex flex-wrap items-center justify-between gap-x-4 min-h-[60px] px-4 sm:px-6 bg-[#f7f0e1] border-b border-[rgba(138,101,0,0.22)]">` +
-    `<a href="/" class="text-[1.4rem] font-bold tracking-[0.02em] text-[#8a6500] no-underline">Setsuna</a>` +
+    `<header class="flex flex-wrap items-center justify-between gap-x-2 sm:gap-x-4 min-h-[60px] px-3 min-[440px]:px-4 sm:px-6 bg-[#f7f0e1] border-b border-[rgba(138,101,0,0.22)]">` +
+    `<a href="/" class="text-[1.25rem] min-[440px]:text-[1.4rem] font-bold tracking-[0.02em] text-[#8a6500] no-underline">Setsuna</a>` +
     `<nav class="flex self-stretch" aria-label="Main">${links}</nav></header>`
   );
 }

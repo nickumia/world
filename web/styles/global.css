@@ -8,12 +8,15 @@
 :root {
   /* Heirloom palette (#240). Gold is Setsuna's own color: --primary for
      text, links and buttons (5.2:1 on the page, white on it 5.3:1), --gold
-     for frames, rules and fills under dark text, never for text. Every text
-     pair below passes WCAG AA (4.5:1); --border-strong, which outlines
+     for frames, rules and fills under dark text, never for text. Gold text
+     on the header's and footer's shading uses --primary-on-shade, a touch
+     darker (--primary is only 4.3:1 on --shade-strong). Used that way, every
+     text pair below passes WCAG AA (4.5:1); --border-strong, which outlines
      form fields, passes the 3:1 that fields need. Dark mode swaps these at
      the end of this file. */
   --primary: #8a6500;
   --primary-hover: #6f5100;
+  --primary-on-shade: #7d5b00;
   --primary-light: #c9a227;
   --gold: #b8860b;
   --secondary: #ffe396;
@@ -107,7 +110,8 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
   font-family: var(--ui-font);
 }
 .site-header-inner {
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 0 16px;
+  flex-wrap: wrap; /* with very large text the links drop below the name instead of off the page */
   max-width: 1200px; margin-inline: auto; min-height: 60px; padding: 0 16px;
 }
 @media (min-width: 600px) { .site-header-inner { min-height: 68px; padding: 0 24px; } }
@@ -120,12 +124,22 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
 .site-nav { display: flex; gap: 2px; align-self: stretch; }
 .nav-group { display: flex; }
 .nav-top {
-  display: flex; align-items: center; padding: 0 8px;
+  display: flex; align-items: center; min-height: 44px; padding: 0 8px;
   color: var(--text); text-decoration: none; font-weight: 600;
 }
 @media (min-width: 600px) { .nav-top { padding: 0 12px; } }
-.nav-top:hover, .nav-group:hover .nav-top, .nav-group:focus-within .nav-top { color: var(--primary); }
-.nav-top[aria-current] { color: var(--primary); box-shadow: inset 0 -2px 0 var(--gold); }
+/* Small phones: tighter, so the name and all three links stay on one row,
+   also in the wider fallback font while Karla loads. The second step is for
+   320px (the smallest phones, or an iPhone on Display Zoom). */
+@media (max-width: 399.98px) {
+  .site-header-inner { column-gap: 8px; padding: 0 12px; }
+  .site-brand { font-size: 1.25rem; }
+  .site-nav { gap: 0; }
+  .nav-top { padding: 0 5px; }
+}
+@media (max-width: 345px) { .nav-top { padding: 0 4px; font-size: 0.9rem; } }
+.nav-top:hover, .nav-group:hover .nav-top, .nav-group:focus-within .nav-top { color: var(--primary-on-shade); }
+.nav-top[aria-current] { color: var(--primary-on-shade); box-shadow: inset 0 -2px 0 var(--gold); }
 
 /* A group's row: a thin strip across the full width under the header. */
 .nav-row {
@@ -150,8 +164,8 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
   padding: 9px 12px; color: var(--text-secondary); text-decoration: none;
   font-size: 0.9rem; font-weight: 600;
 }
-.nav-row a:hover { color: var(--primary); }
-.nav-row a[aria-current='page'] { color: var(--primary); box-shadow: inset 0 -2px 0 var(--gold); }
+.nav-row a:hover { color: var(--primary-on-shade); }
+.nav-row a[aria-current='page'] { color: var(--primary-on-shade); box-shadow: inset 0 -2px 0 var(--gold); }
 
 /* Touch screens can't hover: no rows in the header, and the current side's
    row sits in the page under it instead (components/SectionNav.astro). */
@@ -183,13 +197,13 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
 .site-footer h2 { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text); margin-bottom: 4px; }
 .site-footer h2 a { color: inherit; }
 .site-footer .footer-blurb { font-size: 0.88rem; margin-bottom: 12px; }
-.site-footer .footer-brand { font-size: 1.25rem; font-weight: 700; color: var(--primary); margin-bottom: 4px; }
+.site-footer .footer-brand { font-size: 1.25rem; font-weight: 700; color: var(--primary-on-shade); margin-bottom: 4px; }
 .site-footer p { margin-bottom: 6px; }
 .site-footer ul { list-style: none; padding: 0; margin: 0; }
 .site-footer li { margin-bottom: 6px; }
 .site-footer a { color: inherit; text-decoration: none; }
-.site-footer a:hover { color: var(--primary); text-decoration: underline; }
-.site-footer .footer-contact a, .site-footer .footer-brand a { color: var(--primary); font-weight: 600; }
+.site-footer a:hover { color: var(--primary-on-shade); text-decoration: underline; }
+.site-footer .footer-contact a, .site-footer .footer-brand a { color: var(--primary-on-shade); font-weight: 600; }
 .site-footer-base {
   display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between;
   max-width: 1200px; margin: 28px auto 0; padding-top: 16px; padding-inline: 8px;
@@ -284,6 +298,7 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
     color-scheme: dark;
     --primary: #e3bb52;
     --primary-hover: #f0cd6e;
+    --primary-on-shade: #e3bb52;
     --primary-light: #c9a227;
     --gold: #d4a72c;
     --text: #efe8da;

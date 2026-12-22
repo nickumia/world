@@ -1,6 +1,6 @@
 ---
-// The Desk: index of the private tools. Not in the main navigation; reached from the
-// footer's Desk column and from each tool's Guide link (a tool with a guide
+// The Desk: index of the private tools. Reached from the header, the
+// footer's Desk column and each tool's Guide link (a tool with a guide
 // links to /tools/<id>; one without lands on its card here, #<id>). Each tool
 // requires Google sign-in on its own page; /request is where someone asks to
 // be invited, and /manage is where a member changes their plan (infra/billing).
@@ -24,7 +24,7 @@ import { tools, guideHref, statusLabel, accentVar } from '../data/tools';
               : <span class="tool-guide is-soon" title="A guide is on its way">Guide soon</span>}
           </div>
           <p class="tool-desc">{t.description}</p>
-          <p class={`tool-status is-${t.status ?? 'open'}`}>{statusLabel[t.status ?? 'open']}</p>
+          <p class={`tool-status is-${t.status}`}>{statusLabel[t.status]}</p>
           <a class="tool-open" href={t.link}>Open {t.name} <span aria-hidden="true">→</span></a>
         </li>
       ))}

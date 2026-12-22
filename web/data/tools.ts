@@ -23,10 +23,10 @@ export interface Tool {
   link: string;
   description: string;
   guide?: boolean;
-  status?: 'open' | 'beta' | 'closed';   // open when left out
+  status: 'open' | 'beta' | 'closed';   // required, so a new tool is never shown as open by accident
 }
 
-export const statusLabel: Record<NonNullable<Tool['status']>, string> = {
+export const statusLabel: Record<Tool['status'], string> = {
   open: 'Open to new people',
   beta: 'Invite only',
   closed: 'Not open to others',

@@ -25,8 +25,10 @@
         :root { --fresh: #1d6b5a; --fresh-bg: #edf6ee;
                 --open: #b07a12; --open-bg: #fdf8ee;
                 --sand: #1d6b5a; --sand-hover: #155246; --page: #fffdf8;
-                --obe: #8a83bd; --obe-bg: #f2f0fa; }
+                --obe: #675fa3; --obe-bg: #f2f0fa; }
         body { background: var(--page); }
+        .btn-main { background: var(--sand); color: #fff; font-weight: 500; }
+        .btn-main:hover { background: var(--sand-hover); }
         .card { background: #fff; border: 1px solid #ece6dc; border-radius: .75rem; }
         .row { position: relative; isolation: isolate; display: flex; align-items: center; gap: .85rem; padding: .8rem 1rem;
                transition: background .5s, box-shadow .4s; }
@@ -129,11 +131,11 @@
         .space-row:hover { background: #fbf8f3; }
         .space-icon { flex: none; width: 2.1rem; height: 2.1rem; border-radius: .6rem; display: grid; place-items: center;
                       background: #f5efe5; color: #6f6150; font-weight: 600; }
-        .soon-dot { display: inline-block; width: .45rem; height: .45rem; border-radius: 999px; background: var(--sand); margin-left: .35rem; vertical-align: middle; }
+        .soon-dot { display: inline-block; width: .45rem; height: .45rem; border-radius: 999px; background: var(--open); margin-left: .35rem; vertical-align: middle; }
         .code-tag { flex: none; font-size: .72rem; font-weight: 600; color: #6f6150; letter-spacing: .02em; }
         .status-tag { font-size: .72rem; font-weight: 600; border-radius: 999px; padding: .05rem .5rem; }
-        .status-tag.in_progress { color: #4f7f8a; background: #eaf3f4; }
-        .status-tag.waiting { color: #8a7346; background: #f6f0e3; }
+        .status-tag.in_progress { color: #3b6a75; background: #eaf3f4; }
+        .status-tag.waiting { color: #75602f; background: #f6f0e3; }
         .links { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .3rem; }
         .link-chip { font-size: .72rem; color: #57534e; border: 1px solid #e2dacd; border-radius: 999px; padding: .1rem .55rem;
                      background: #fff; text-decoration: none; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -162,7 +164,7 @@
                     <button id="space-edit" class="hidden p-1 text-base font-normal rounded-md text-stone-500 hover:text-stone-700" aria-label="Edit this space">✎</button></h1>
                 <p id="summary" class="text-stone-600 mt-1">&nbsp;</p>
             </div>
-            <button id="add" class="shrink-0 px-4 py-2 rounded-lg text-white font-medium" style="background:var(--sand)">+ Add</button>
+            <button id="add" class="shrink-0 px-4 py-2 rounded-lg btn-main">+ Add</button>
         </div>
         <!-- A space's description and pinned links, shown only inside it. -->
         <div id="space-head" class="hidden mb-5">
@@ -327,7 +329,7 @@
             </details>
             <div id="f-history" class="hidden text-xs text-stone-500"></div>
             <div class="flex flex-wrap items-center gap-2 pt-2">
-                <button type="submit" value="save" class="px-4 py-2 rounded-lg text-white font-medium" style="background:var(--sand)">Save</button>
+                <button type="submit" value="save" class="px-4 py-2 rounded-lg btn-main">Save</button>
                 <button type="button" id="f-cancel" class="px-3 py-2 rounded-lg text-stone-600 hover:bg-stone-100">Cancel</button>
                 <span class="flex-1"></span>
                 <button type="button" id="f-archive" class="hidden px-3 py-2 rounded-lg text-stone-600 hover:bg-stone-100">Archive</button>
@@ -348,7 +350,7 @@
             <div class="field"><label>Pinned links</label><div id="s-links"></div>
                 <button type="button" id="s-link-add" class="text-xs text-stone-500 hover:text-stone-800">+ Add a link</button></div>
             <div class="flex flex-wrap items-center gap-2 pt-2">
-                <button type="submit" value="save" class="px-4 py-2 rounded-lg text-white font-medium" style="background:var(--sand)">Save</button>
+                <button type="submit" value="save" class="px-4 py-2 rounded-lg btn-main">Save</button>
                 <button type="button" id="s-cancel" class="px-3 py-2 rounded-lg text-stone-600 hover:bg-stone-100">Cancel</button>
                 <span class="flex-1"></span>
                 <button type="button" id="s-archive" class="hidden px-3 py-2 rounded-lg text-stone-600 hover:bg-stone-100">Archive</button>
@@ -367,7 +369,7 @@
             <div id="i-preview" class="hidden max-h-64 overflow-auto"></div>
             <div class="flex flex-wrap items-center gap-2 pt-1">
                 <button type="button" id="i-check" class="px-4 py-2 rounded-lg border border-stone-300 bg-white font-medium">Preview</button>
-                <button type="button" id="i-go" class="hidden px-4 py-2 rounded-lg text-white font-medium" style="background:var(--sand)">Import</button>
+                <button type="button" id="i-go" class="hidden px-4 py-2 rounded-lg btn-main">Import</button>
                 <button type="button" id="i-cancel" class="px-3 py-2 rounded-lg text-stone-600 hover:bg-stone-100">Cancel</button>
             </div>
         </div>
@@ -878,7 +880,7 @@
         function celebrate(btn) {
             btn.classList.add('on', 'pop');
             btn.closest('.row, .daily')?.classList.add('flash');
-            const colors = ['var(--fresh)', 'var(--sand)', '#4fa79b', '#6f9fd8', '#c99532'];
+            const colors = ['var(--fresh)', 'var(--open)', '#4fa79b', '#6f9fd8', '#c99532'];
             for (let i = 0; i < 8; i++) {
                 const s = document.createElement('span'), a = (i / 8) * Math.PI * 2;
                 s.className = 'spark';

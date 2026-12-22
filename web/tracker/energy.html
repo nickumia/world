@@ -8,7 +8,7 @@
     <style>
         /* Steps run cool -> neutral -> warm (two hues and a sand midpoint);
            nothing red. One line hue for the timeline. */
-        :root { --m2: #5b7fc7; --m1: #93b2e2; --z0: #d9cdbb; --p1: #e8c47c; --p2: #d39a35;
+        :root { --m2: #4a6cb0; --m1: #93b2e2; --z0: #d9cdbb; --p1: #e8c47c; --p2: #d39a35;
                 --line: #4f6fa8; --flow: #4fa79b; --page: #fffdf8; --sand: #5b4b9a; }   /* Energy's own color, violet (#240) */
         body { background: var(--page); }
         .card { background: #fff; border: 1px solid #ece6dc; border-radius: 1rem; }
@@ -27,12 +27,12 @@
         .step:active { transform: translateY(0) scale(.97); }
         .step:disabled { filter: saturate(.4) opacity(.6); transform: none; }
         .step .n { font-size: 1.7rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-        .step .w { font-size: .7rem; opacity: .75; }
-        .s-m2 { background: linear-gradient(160deg, #7d9bd6, var(--m2)); color: #fff; }
+        .step .w { font-size: .7rem; }
+        .s-m2 { background: linear-gradient(160deg, #5274b8, var(--m2)); color: #fff; }
         .s-m1 { background: linear-gradient(160deg, #b3c9ec, var(--m1)); }
         .s-z0 { background: linear-gradient(160deg, #ebe3d6, var(--z0)); }
         .s-p1 { background: linear-gradient(160deg, #f2d9a6, var(--p1)); }
-        .s-p2 { background: linear-gradient(160deg, #e6b65e, var(--p2)); color: #fff; }
+        .s-p2 { background: linear-gradient(160deg, #e6b65e, var(--p2)); }
         .ripple { position: absolute; border-radius: 999px; background: rgba(255,255,255,.55); transform: scale(0);
                   animation: ripple .6s ease-out forwards; pointer-events: none; }
         @keyframes ripple { to { transform: scale(4); opacity: 0; } }
@@ -139,7 +139,7 @@
         const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const signed = (n) => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
         const STEP_BG = { '-2': 'var(--m2)', '-1': 'var(--m1)', '0': 'var(--z0)', '1': 'var(--p1)', '2': 'var(--p2)' };
-        const STEP_FG = { '-2': '#fff', '2': '#fff' };
+        const STEP_FG = { '-2': '#fff' };
 
         let checkins = [];
         let range = Number(localStorage.getItem('energy_range') ?? 7);

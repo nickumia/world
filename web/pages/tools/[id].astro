@@ -26,7 +26,7 @@ const { Content } = await render(guide);
     )}
     {tool && data.beta && (
       <p class="guide-actions">
-        <a class="guide-btn" href={tool.link}>Open {tool.name}</a>
+        <a class="guide-btn guide-tool" href={tool.link}>Open {tool.name}</a>
       </p>
       <p class="guide-approve">{tool.name} is in beta with a few people, so it isn't taking new requests yet. If you've been invited, open it with the Google account you were invited with.</p>
     )}
@@ -55,6 +55,8 @@ const { Content } = await render(guide);
   /* Subscribe is Setsuna's own button (gold); opening the tool wears the tool's color. */
   .guide-btn { display: inline-flex; align-items: center; min-height: 44px; padding: .55rem 1.1rem; border-radius: .5rem; background: var(--primary); color: #fff; font-weight: 600; text-decoration: none; }
   .guide-btn:hover { background: var(--primary-hover); color: #fff; }
+  .guide-tool { background: var(--accent, var(--primary)); }
+  .guide-tool:hover { background: color-mix(in srgb, var(--accent, var(--primary)) 80%, #000); }
   .guide-quiet { background: transparent; color: var(--accent, var(--primary)); border: 1.5px solid var(--accent, var(--primary)); }
   .guide-quiet:hover { background: var(--shade); color: var(--accent, var(--primary)); }
   .guide-body :global(h2) { margin-top: 2rem; }
