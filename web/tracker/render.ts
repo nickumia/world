@@ -156,19 +156,22 @@ const noAccessPanel = (title: string, ownerOnly: boolean) =>
 // (localStorage "tool_cache:<page>", for the signed-in email) has used it
 // before, so the tool shows at once from that copy while the API warms up.
 // With JavaScript off or blocked nothing here can work, so this shows in place
-// of the tool and the sign-in bar, not a form that never answers.
-const noScriptPanel = (title: string) => {
+// of the tool and the sign-in bar, not a form that never answers. It shows
+// until the page's own script adds html.js (noAccessScript, in <head>), rather
+// than through <noscript>, which blockers often leave out or rewrite.
+const needsJsPanel = (title: string) => {
   const t = toolByName(title);
-  return `<noscript><style>noscript ~ :not(footer) { display: none !important; }</style>` +
-    `<div class="flex flex-col items-center gap-4 px-6 py-24 text-center text-stone-700">` +
+  return `<div id="needs-js" class="flex flex-col items-center gap-4 px-6 py-24 text-center text-stone-700">` +
     `<h1 class="text-2xl font-semibold text-stone-900">Please allow JavaScript</h1>` +
     `<p class="max-w-md">${title} needs JavaScript to sign you in and work. Allow it for setsunaya.com and accounts.google.com in your browser or blocker, then reload this page.</p>` +
     (t ? `<p class="text-sm">Curious first? <a href="${guideHref(t)}" class="underline">See how ${title} works</a>.</p>` : '') +
-    `</div></noscript>`;
+    `</div>`;
 };
 const loadingPanel = (title: string) =>
   `<p id="tool-loading" class="px-6 py-16 text-center text-stone-500" role="status">Opening ${title}…</p>`;
 const noAccessScript = `<style>
+  html.js #needs-js { display: none; }
+  html:not(.js) #needs-js ~ :not(footer) { display: none !important; }
   html:not(.no-access) #no-access { display: none; }
   html.no-access body > .container, html.tool-checking body > .container { display: none; }
   html:not(.tool-checking) #tool-loading, html.signed-out #tool-loading, html.no-access #tool-loading { display: none; }
@@ -176,6 +179,7 @@ const noAccessScript = `<style>
 <script>
 (() => {
   const root = document.documentElement;
+  root.classList.add('js');
   const done = () => root.classList.remove('tool-checking');
   const page = location.pathname.replace(/^\\/+|\\.html$/g, '');
   function hasOwnCopy() {
@@ -455,7 +459,7 @@ export function renderTool(raw: string, title: string, blurb = '', otherApis: st
   const billing = process.env.BILLING_ENDPOINT || '';
   const intro = blurb || toolByName(title)?.description || '';
   const html = raw
-    .replace('<!--NAVBAR-->', navbar() + noScriptPanel(title) + (dev ? devBar(title) : authBar(title, intro)) + noAccessPanel(title, ownerOnly) + loadingPanel(title))
+    .replace('<!--NAVBAR-->', navbar() + needsJsPanel(title) + (dev ? devBar(title) : authBar(title, intro)) + noAccessPanel(title, ownerOnly) + loadingPanel(title))
     .replace('</head>', noAccessScript + '\n' + (dev ? devScript : authScript(clientId, title)) + '\n' + (billing ? planScript(billing) + '\n' : '') + toolsCss() + '\n</head>')
     .replace('</body>', toolFooter() + '\n</body>')
     .replaceAll('{{API_ENDPOINT}}', endpoint);
