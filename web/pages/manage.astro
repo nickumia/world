@@ -54,8 +54,8 @@ const toolLinks = Object.fromEntries(tools.map((t) => [t.id, t.link]));
   .manage-signin { margin: 1rem 0 1.5rem; }
   .manage-signin p { margin: 0 0 .75rem; }
   #manage-dev { font: inherit; padding: .45rem .9rem; border: 1px solid var(--divider); border-radius: .45rem; background: #fff; cursor: pointer; }
-  .manage-msg-line[data-kind="ok"] { color: #2f7a3e; }
-  .manage-msg-line[data-kind="error"] { color: #a33a2a; }
+  .manage-msg-line[data-kind="ok"] { color: var(--success); }
+  .manage-msg-line[data-kind="error"] { color: var(--danger); }
   .manage-plan { margin-top: 1.25rem; padding: 1rem; border: 1px solid var(--divider); border-radius: .75rem; background: #fff; }
   .manage-plan h2 { font-size: 1.05rem; margin: 0 0 .25rem; }
   .manage-plan .manage-sub { color: var(--text-secondary); margin: 0 0 .75rem; }
@@ -63,12 +63,12 @@ const toolLinks = Object.fromEntries(tools.map((t) => [t.id, t.link]));
   .manage-row:first-of-type { border-top: 0; }
   .manage-name { font-weight: 600; flex: 1 1 8rem; }
   .manage-note { font-size: .85rem; color: var(--text-secondary); flex-basis: 100%; }
-  .manage-row button, .manage-row select { font: inherit; font-size: .9rem; padding: .35rem .75rem; border: 1px solid var(--divider); border-radius: .45rem; background: #fff; cursor: pointer; }
+  .manage-row button, .manage-row select { font: inherit; font-size: .9rem; min-height: 36px; padding: .35rem .75rem; border: 1px solid var(--border-strong); border-radius: .45rem; background: #fff; cursor: pointer; }
   .manage-row button:hover:not(:disabled) { border-color: var(--primary); }
   .manage-row button:disabled { opacity: .5; cursor: default; }
   .manage-name a { color: inherit; }
-  .manage-row .manage-open { font-size: .95rem; font-weight: 600; padding: .4rem .9rem; border-radius: .45rem; background: #8a6500; color: #fff; text-decoration: none; }
-  .manage-row .manage-open:hover { background: #6f5100; color: #fff; }
+  .manage-row .manage-open { font-size: .95rem; font-weight: 600; padding: .4rem .9rem; border-radius: .45rem; background: var(--primary); color: #fff; text-decoration: none; }
+  .manage-row .manage-open:hover { background: var(--primary-hover); color: #fff; }
   .manage-add { font-size: .9rem; padding: .35rem .75rem; border-radius: .45rem; background: var(--primary); color: #fff; text-decoration: none; }
   .manage-add:hover { opacity: .9; }
   .manage-request { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--divider); }

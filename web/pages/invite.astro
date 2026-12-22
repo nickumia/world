@@ -178,11 +178,11 @@ const toolLinks = Object.fromEntries(tools.map((t) => [t.id, t.link]));
   .inv-fine { margin-top: 1.25rem; font-size: .85rem; color: var(--text-secondary); }
   .inv-ask label { display: block; font-weight: 600; margin: .5rem 0 .4rem; }
   .inv-ask-row { display: flex; gap: .5rem; }
-  .inv-ask input { flex: 1; font: inherit; font-size: 1.05rem; padding: .6rem .75rem; border: 1px solid var(--divider); border-radius: .5rem; text-transform: uppercase; letter-spacing: .05em; }
+  .inv-ask input { flex: 1; font: inherit; font-size: 1.05rem; padding: .6rem .75rem; border: 1px solid var(--border-strong); border-radius: .5rem; text-transform: uppercase; letter-spacing: .05em; }
   .inv-ask input:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
   .inv-ask button { font: inherit; font-weight: 600; padding: .6rem 1rem; border: 0; border-radius: .5rem; background: var(--primary); color: #fff; cursor: pointer; }
   .inv-hint { margin: .5rem 0 0; font-size: .85rem; color: var(--text-secondary); }
   .inv-msg { margin-top: 1rem; font-weight: 600; }
-  .inv-msg[data-kind="ok"] { color: #2f7a3e; }
-  .inv-msg[data-kind="error"] { color: #a33a2a; }
+  .inv-msg[data-kind="ok"] { color: var(--success); }
+  .inv-msg[data-kind="error"] { color: var(--danger); }
 </style>
