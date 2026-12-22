@@ -22,6 +22,24 @@ async function energyTimeline(page) {   // every check-in so far
 // The nutrition page, once the log has loaded and the bar is drawn.
 const nutritionReady = (page) => page.waitForFunction(() => /\d+\s*\/ 100/.test(document.getElementById('hp')?.textContent || ''));
 
+// Setup's step 3, which nutrients to follow. Reached the way a person would,
+// so it saves as it goes (the same units and body).
+async function nutritionTrack(page) {
+  await nutritionPlan(page);
+  await page.$eval('#rerun-setup', (e) => e.click());
+  for (const step of [2, 3]) {
+    await page.$eval('#setup-next', (e) => e.click());
+    await page.waitForFunction((n) => document.getElementById('setup-step').textContent.startsWith(`Step ${n} `)
+      && !document.getElementById('setup-next').disabled, {}, step);
+  }
+  await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
+}
+async function nutritionPlan(page) {
+  await nutritionReady(page);
+  await page.click('[data-tab="plan"]');
+  await page.waitForSelector('#targets-list [data-edit]');
+}
+
 export const scenes = [
   {
     tool: 'checklist', name: 'list', size: 'desktop', path: '/checklist', fullPage: true,
@@ -105,28 +123,12 @@ export const scenes = [
   {
     tool: 'nutrition', name: 'targets', size: 'desktop', path: '/nutrition', clip: '#targets-list',
     note: "Daily targets in the person's own order, the rest switched off.",
-    setup: async (page) => {
-      await nutritionReady(page);
-      await page.click('[data-tab="plan"]');
-      await page.waitForSelector('#targets-list [data-edit]');
-    },
+    setup: nutritionPlan,
   },
   {
-    // Last: going through setup saves as it goes (the same units and body).
     tool: 'nutrition', name: 'setup', size: 'phone', path: '/nutrition',
     note: 'Setup, step 3: which nutrients to follow.',
-    setup: async (page) => {
-      await nutritionReady(page);
-      await page.click('[data-tab="plan"]');
-      await page.waitForSelector('#targets-list [data-edit]');
-      await page.$eval('#rerun-setup', (e) => e.click());
-      for (const step of [2, 3]) {
-        await page.$eval('#setup-next', (e) => e.click());
-        await page.waitForFunction((n) => document.getElementById('setup-step').textContent.startsWith(`Step ${n} `)
-          && !document.getElementById('setup-next').disabled, {}, step);
-      }
-      await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
-    },
+    setup: nutritionTrack,
   },
 ];
 
@@ -266,6 +268,60 @@ export const videoFrames = [
     setup: async (page) => {
       await listReady(page);
       await center(page, `.row[data-id="${await rowId(page, 'Take out the recycling')}"]`);
+    },
+  },
+  {
+    // Nutrition: choosing what counts, in the first setup.
+    tool: 'nutrition', name: 'track', size: 'video', path: '/nutrition',
+    setup: async (page) => {
+      await nutritionTrack(page);
+      await page.$eval('#setup', (e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 16));
+    },
+  },
+  {
+    // The day's own short list, a few already ticked.
+    tool: 'nutrition', name: 'foods', size: 'video', path: '/nutrition',
+    setup: async (page) => {
+      await nutritionReady(page);
+      await page.$eval('#checklist', (e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 16));
+    },
+  },
+  {
+    tool: 'nutrition', name: 'bar', size: 'video', path: '/nutrition',
+    setup: async (page) => { await nutritionReady(page); await ring(page, '#hp-box'); },
+  },
+  {
+    tool: 'nutrition', name: 'details', size: 'video', path: '/nutrition',
+    setup: async (page) => {
+      await nutritionReady(page);
+      await page.click('#hp-toggle');
+      await page.waitForSelector('#totals:not(.hidden)');
+      await center(page, '#tab-today > div:has(#hp)');
+    },
+  },
+  {
+    tool: 'nutrition', name: 'search', size: 'video', path: '/nutrition',
+    setup: async (page) => {
+      await nutritionReady(page);
+      await page.type('#item-search', 'banana');
+      await page.waitForFunction(() => document.querySelectorAll('#checklist li .fav').length > 3);
+      await page.$eval('#item-search', (e) => { e.blur(); window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 24); });
+    },
+  },
+  {
+    tool: 'nutrition', name: 'targets', size: 'video', path: '/nutrition',
+    setup: async (page) => {
+      await nutritionPlan(page);
+      await page.$eval('#targets-list', (e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 24));
+    },
+  },
+  {
+    tool: 'nutrition', name: 'history', size: 'video', path: '/nutrition',
+    setup: async (page) => {
+      await nutritionReady(page);
+      await page.click('[data-tab="history"]');
+      await page.waitForSelector('#chart path');
+      await page.$eval('#history-chart-card', (e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 16));
     },
   },
 ];

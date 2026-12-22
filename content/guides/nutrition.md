@@ -5,11 +5,16 @@ tool: nutrition
 beta: true
 ---
 
+<video class="guide-video" controls playsinline preload="metadata" poster="/static/video/guides/nutrition-poster.jpg">
+  <source src="/static/video/guides/nutrition.mp4" type="video/mp4">
+  <track kind="captions" src="/static/video/guides/nutrition.vtt" srclang="en" label="English">
+</video>
+
 ## Why it exists
 
-The nutrition apps I tried were too complex for me. Most of them count calories, or stick to one way of framing what "eating well" means. They also tend to assume meals that aren't vegetarian, and mine felt too custom to fit into any of them. So I made one that's relevant to me.
+The nutrition apps I tried were too complex for me. Most of them count calories, or stick to their own definition of what "eating well" means. They also tend to assume meals that aren't vegetarian, and mine felt too custom to fit into any of them. So I made one that's relevant to me.
 
-It started with a single question: *am I getting enough protein?* That turned into *what else am I missing?*, and then into *I need water to be truly healthy, and to prevent kidney stones.* Everything else grew from there, one question at a time. It was never meant to get as big as it is today.
+It started with a single question: *am I getting enough protein?* That turned into *what else am I missing?*, and then into *I need proper consistent fluids to prevent kidney stones.* Everything else grew from there, one question at a time. It was never meant to get as big as it is today.
 
 That's also how I'd suggest using it. Start with your one question, and add the next when you have it.
 

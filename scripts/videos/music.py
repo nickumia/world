@@ -18,6 +18,7 @@ Themes, one per tool, matched to its story:
   tidy   Checklist: clean, glassy chimes; peace of mind, a small "I did this thing"
   share  Looseleaf: palace plucks, crisp hits that fade cleanly, friendly with strangers
   tide   Energy: calm and meditative, to settle into your own natural rhythm
+  refill Nutrition: warm wooden mallets, with a quick run up at the end of each phrase, like a health bar filling
 """
 import sys
 import wave
@@ -52,6 +53,20 @@ THEMES = {
         'rhythm': [[3, 1, 2, 2], [1, 1, 1, 1, 4], [2, 1, 1, 3, 1], [2, 2, 4]],
         'drums': 'bounce', 'bass': 'walk', 'seed': 23, 'echo': 0.1, 'bright': 2600,
         'levels': [0.55, 0.24, 0.28, 0.22],
+    },
+    'refill': {
+        'bpm': 98, 'key': 62, 'scale': MAJOR,
+        # I, IV, ii, V, then I, vi, IV, V.
+        'chords': [0, 3, 1, 4, 0, 5, 3, 4],
+        # Wooden mallets: a warm, round knock, homely as a kitchen.
+        'lead': 'mallet', 'arp': 'mallet-soft', 'arp_step': 0.5, 'arp_shape': 'updown', 'swing': 0.12,
+        # Phrases (every 4th bar) land early, leaving their last two beats to the run.
+        'rhythm': [[2, 1, 1, 3, 1], [3, 1, 2, 2], [1, 1, 2, 2, 2], [2, 2, 4]],
+        # The twist: a quick run up the chord, each note a little louder, as if
+        # a health bar were filling.
+        'refill': True,
+        'drums': 'bounce', 'bass': 'root-fifth', 'seed': 39, 'echo': 0.12, 'bright': 3600,
+        'levels': [0.55, 0.20, 0.30, 0.20],
     },
     'tide': {
         # G, half an octave above where it started: lighter, still grounded.
@@ -132,6 +147,11 @@ def tone(kind, f, n):
         return sig * env(n, attack=0.002, decay=0.3, sustain=0.0, release=0.03)
     if kind == 'pluck-soft':
         return triangle(f, t) * env(n, attack=0.002, decay=0.08, sustain=0.0, release=0.01)
+    if kind == 'mallet':       # a wooden bar: a round tone, a short knock on top
+        knock = 0.35 * sine(4 * f, t) * np.exp(-t * 45)
+        return (sine(f, t) + knock) * env(n, attack=0.002, decay=0.28, sustain=0.0, release=0.03)
+    if kind == 'mallet-soft':
+        return sine(f, t) * env(n, attack=0.002, decay=0.1, sustain=0.0, release=0.01)
     if kind == 'flute':        # soft in, steady, soft out; no wobble
         sig = sine(f, t) + 0.22 * triangle(f, t)   # a touch of edge, to carry
         return sig * env(n, attack=0.09, decay=0.8, sustain=0.75, release=0.3)
@@ -204,6 +224,15 @@ def render(name, seconds):
     for bar, pos, length, note in melody(theme, rng):
         n = int(length * eighth * RATE * 0.95)
         add(lead, at(bar, pos), tone(theme['lead'], midi_hz(note), n))
+
+    # The refill: at the end of each phrase, six quick notes up the chord.
+    if theme.get('refill'):
+        for bar in range(3, loop_bars, 4):
+            tones = chord_notes(theme, theme['chords'][bar])
+            run = tones + [x + 12 for x in tones]
+            for k, note in enumerate(run):
+                n = int(eighth * RATE * (0.5 if k < len(run) - 1 else 0.7))
+                add(lead, at(bar, 4.75 + k * 0.5), tone(theme['lead'], midi_hz(note), n) * (0.35 + 0.09 * k))
 
     # Arpeggio over the chord, quiet and short.
     for bar, deg in enumerate(theme['chords']):
