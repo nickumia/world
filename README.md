@@ -160,7 +160,9 @@ has the `videos` label, GitHub builds them to watch (the "guide-videos" download
 page), one job per tool side by side. After the merge, main builds them
 again and uploads them to the site's `/static/video/guides/`
 (`scripts/upload-guide-files.sh`). Running the site locally shows no video. To
-change the voice, set `voice` in the tool's JSON.
+change the voice, set `voice` in the tool's JSON. The voice rushes some lines,
+so `tts.py` reads the opening one more slowly (`OPENING`) and any other that
+rushes again to match the rest; the build log shows each line's pace.
 
 `music` in the tool's JSON names a theme in `scripts/videos/music.py`:
 original retro game-style music made entirely in code, mixed quietly under
