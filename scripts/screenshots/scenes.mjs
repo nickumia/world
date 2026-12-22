@@ -22,12 +22,12 @@ async function energyTimeline(page) {   // every check-in so far
 // The nutrition page, once the log has loaded and the bar is drawn.
 const nutritionReady = (page) => page.waitForFunction(() => /\d+\s*\/ 100/.test(document.getElementById('hp')?.textContent || ''));
 
-// Setup's step 3, which nutrients to follow. Reached the way a person would,
-// so it saves as it goes (the same units and body).
-async function nutritionTrack(page) {
+// One of setup's five steps (3: which nutrients to follow, 5: starring foods).
+// Reached the way a person would, so it saves as it goes (the same choices).
+async function nutritionSetup(page, last) {
   await nutritionPlan(page);
   await page.$eval('#rerun-setup', (e) => e.click());
-  for (const step of [2, 3]) {
+  for (let step = 2; step <= last; step++) {
     await page.$eval('#setup-next', (e) => e.click());
     await page.waitForFunction((n) => document.getElementById('setup-step').textContent.startsWith(`Step ${n} `)
       && !document.getElementById('setup-next').disabled, {}, step);
@@ -128,7 +128,7 @@ export const scenes = [
   {
     tool: 'nutrition', name: 'setup', size: 'phone', path: '/nutrition',
     note: 'Setup, step 3: which nutrients to follow.',
-    setup: nutritionTrack,
+    setup: (page) => nutritionSetup(page, 3),
   },
 ];
 
@@ -274,7 +274,16 @@ export const videoFrames = [
     // Nutrition: choosing what counts, in the first setup.
     tool: 'nutrition', name: 'track', size: 'video', path: '/nutrition',
     setup: async (page) => {
-      await nutritionTrack(page);
+      await nutritionSetup(page, 3);
+      await page.$eval('#setup', (e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 16));
+    },
+  },
+  {
+    // Starring foods, setup's last step.
+    tool: 'nutrition', name: 'star', size: 'video', path: '/nutrition',
+    setup: async (page) => {
+      await nutritionSetup(page, 5);
+      await page.waitForSelector('#su-foods .fav');
       await page.$eval('#setup', (e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 16));
     },
   },

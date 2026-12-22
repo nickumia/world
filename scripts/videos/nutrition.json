@@ -28,8 +28,13 @@
     },
     {
       "short": true,
+      "frame": "star",
+      "say": "Star the foods you have most often."
+    },
+    {
+      "short": true,
       "frame": "foods",
-      "say": "Star the foods you have most often. After that, logging is mostly ticking boxes."
+      "say": "After that, logging is mostly ticking boxes."
     },
     {
       "short": true,
