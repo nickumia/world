@@ -113,7 +113,7 @@ for. On a plan with two or more tools they can:
 
 A plan with one tool is cancelled in Stripe's portal instead. Data is never
 deleted when a tool closes, and the tools let someone without access still
-download what they saved.
+download what they saved, or delete it for good.
 
 ## Free access stays manual
 

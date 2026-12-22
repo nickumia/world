@@ -124,6 +124,22 @@ class AccessTest(SignedInCase):
             self.assertFalse(lf.can_use(user, 'checklist'))   # safe, but not in Sam's tools
             self.assertFalse(lf.can_use(user, 'energy'))
 
+    def test_after_access_ends_they_can_delete_everything_and_save_nothing(self):
+        def post(token, path, body):
+            return lf.lambda_handler({'httpMethod': 'POST', 'resource': path, 'body': json.dumps(body),
+                                      'headers': {'Authorization': f'Bearer {token}'}}, None)
+        self.assertTrue(self.body('sam', '/checklist')['can_delete'])
+        with mock.patch.object(lf, 'delete_checklist', return_value=lf._checklist_doc({})) as gone, \
+                mock.patch.object(lf, 'checklist_response', return_value={'items': []}):
+            for body in ({'action': 'save_item', 'confirm': 'delete'}, [], {'action': 'delete_all_data'}):
+                self.assertIn(post('sam', '/checklist', body)['statusCode'], (400, 403))
+            self.assertEqual(post('sam', '/energy', {'action': 'delete_all_data', 'confirm': 'delete'})['statusCode'], 403)
+            self.assertEqual(post('stranger', '/checklist', {'action': 'delete_all_data', 'confirm': 'delete'})['statusCode'], 403)
+            gone.assert_not_called()
+            res = post('sam', '/checklist', {'action': 'delete_all_data', 'confirm': 'delete'})
+            self.assertEqual((res['statusCode'], json.loads(res['body'])), (200, {'ok': True}))
+            self.assertEqual(gone.call_args.args[0]['sub'], 's-1')
+
     def test_after_access_ends_only_the_download_is_open(self):
         def export(token, path):
             event = {'httpMethod': 'GET', 'resource': path, 'queryStringParameters': {'export': '1'},

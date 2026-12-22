@@ -351,7 +351,10 @@ stays visible for 7 days. How to add someone and share with them:
 POST actions: `save_item`, `share_from`, `done`, `undo_done`, `obe`, `archive`, `delete_item`,
 `save_space`, `archive_space`, `delete_space`, `import_items`, `forget_contact`.
 `GET /checklist?export=1` returns your own file as it's stored (the
-"Download my checklist" button), without shared copies or people.
+"Download my checklist" button), without shared copies or people. *Delete all
+my data* (`delete_all_data`, typed confirmation) clears the copies others have
+first, then the list. Both work after someone's access ends, for nutrition too.
+What they shared stops showing to others while they have no access.
 
 **Spaces.** A space is a bigger effort kept out of the everyday list: one
 row on the main checklist ("4 open · 1 waiting · next due Dec 20") that

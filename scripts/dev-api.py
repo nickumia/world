@@ -260,7 +260,7 @@ def main():
             def talk_auth(event):
                 if dev_user['role'] == 'owner' or 'talks' in current_tools():
                     return dict(talk_user), None
-                return None, (403, 'This account cannot use talks', False)
+                return None, (403, 'This account cannot use talks', False, dict(talk_user))
             eq.authenticate = talk_auth
             talk_loaded.update(mtime=mtime, module=eq)
         return talk_loaded['module']

@@ -353,8 +353,9 @@ def tool_for_path(path):
 
 # Someone whose access ended (a plan dropped or cancelled) keeps their data
 # (privacy policy: it stays until they delete it), and can still download
-# their own file from these tools. Nothing else is open to them: no reads of
-# the page, no saves.
+# their own file from these tools or delete it for good. Nothing else is open
+# to them: no reads of the page, no saves. /talks does the same for its
+# lists (infra/email-query).
 EXPORT_AFTER_ACCESS = ('nutrition', 'checklist')
 
 
@@ -366,6 +367,22 @@ def export_after_access(tool, user, headers):
                 'body': json.dumps({'error': 'Nothing is saved here for this account', 'no_access': True})}
     doc = _normalize(raw, user) if tool == 'nutrition' else _checklist_doc(raw)
     return {'statusCode': 200, 'headers': headers, 'body': json.dumps(doc)}
+
+
+def wants_delete_all(event):
+    if event.get('httpMethod') != 'POST':
+        return False
+    try:
+        body = json.loads(event.get('body') or '{}')
+    except json.JSONDecodeError:
+        return False
+    return isinstance(body, dict) and body.get('action') == 'delete_all_data'
+
+
+def delete_after_access(tool, event, user, headers):
+    """The tool's own "delete all my data", without the page data in the answer."""
+    res = (handle_nutrition if tool == 'nutrition' else handle_checklist)(event, headers, user)
+    return {**res, 'body': json.dumps({'ok': True})} if res['statusCode'] == 200 else res
 
 
 def can_use(user, tool):
@@ -450,10 +467,13 @@ def handle_request(event, context):
             if (tool in EXPORT_AFTER_ACCESS and event.get('httpMethod') == 'GET'
                     and (event.get('queryStringParameters') or {}).get('export')):
                 return export_after_access(tool, user, headers)
+            if tool in EXPORT_AFTER_ACCESS and wants_delete_all(event):
+                return delete_after_access(tool, event, user, headers)
             # no_access tells the page to show "Request access" in place of the tool.
             return {'statusCode': 403, 'headers': headers,
                     'body': json.dumps({'error': 'This account cannot use this tool', 'no_access': True,
-                                        'can_export': tool in EXPORT_AFTER_ACCESS})}
+                                        'can_export': tool in EXPORT_AFTER_ACCESS,
+                                        'can_delete': tool in EXPORT_AFTER_ACCESS})}
         if tool == 'nutrition':
             return handle_nutrition(event, headers, user)
         if tool == 'checklist':
@@ -527,7 +547,7 @@ def handle_request(event, context):
                 }
 
             except Exception as e:
-                print(f"Error saving data: {str(e)}")
+                print(f"Error saving data: {type(e).__name__}")
                 debug_log(f"Error type: {type(e).__name__}")
                 if DEBUG:
                     import traceback
@@ -547,7 +567,7 @@ def handle_request(event, context):
             }
 
     except Exception as e:
-        print(f"Error: {str(e)}")
+        print(f"Error: {type(e).__name__}")
         return {
             'statusCode': 500,
             'headers': {
@@ -1554,8 +1574,9 @@ def _shared_copy(item, share, now):
 
 def sync_shares(user, before, doc, people):
     """Rewrite the inbox of everyone this user shares with (or just stopped
-    sharing with). people: who uses the checklist; nobody else gets a copy."""
-    now = utcnow()
+    sharing with). people: who uses the checklist; nobody else gets a copy.
+    False if an inbox stayed busy and still has the old copy."""
+    now, done = utcnow(), True
     for email in sorted(before | _recipients(doc)):
         items = [c for it in doc['items'] for sh in it.get('share') or [] if sh['email'] == email
                  for c in [_shared_copy(it, sh, now)] if c] if email in people else []
@@ -1580,6 +1601,36 @@ def sync_shares(user, before, doc, people):
                     raise
         else:
             print('Checklist share: inbox busy, will catch up on the next save')
+            done = False
+    return done
+
+
+def delete_checklist(user):
+    """Replace this person's checklist with an empty one (not deleted, so an
+    owner's old single-user file is never copied back; earlier versions expire
+    with the bucket's rule). What they shared goes first: once the list is
+    empty nothing says who had a copy, so a failure here must leave it as is."""
+    for _ in range(SAVE_ATTEMPTS):
+        doc, etag = load_checklist(user)
+        blank = _checklist_doc({'metadata': {'reset_at': _now_iso()}})
+        if not sync_shares(user, _recipients(doc), blank, {}):
+            break
+        try:
+            _write(checklist_key(user), blank, etag)
+            return blank
+        except ClientError as e:
+            if not _is_conflict(e):
+                raise
+    raise SaveConflict()
+
+
+def still_shares(email):
+    """Whether a sharer can still use the checklist. When their access ends
+    their items stop showing: they could no longer untick them."""
+    if email in OWNER_EMAILS:
+        return True
+    item = get_member(email)
+    return bool(item and not item.get('disabled') and 'checklist' in (item.get('tools') or []))
 
 
 def _at_once(*jobs):
@@ -1600,7 +1651,7 @@ def checklist_response(user, doc, inbox=None):
     choice = doc.get('share_from') or {}
     shared, asking, blocked = [], [], []
     for sub, f in (inbox.get('from') or {}).items():
-        if sub == user['sub'] or not f.get('items'):
+        if sub == user['sub'] or not f.get('items') or not still_shares(f['email'].lower()):
             continue
         who = {'id': sub, 'name': f['name'], 'email': f['email']}
         if choice.get(sub) == 'shown':
@@ -1964,6 +2015,10 @@ def handle_checklist(event, headers, user):
             body = None
         if not isinstance(body, dict):
             return reply(400, {'error': 'Body must be a JSON object'})
+        if body.get('action') == 'delete_all_data':
+            if body.get('confirm') != DELETE_CONFIRM:
+                return reply(400, {'error': f'Type "{DELETE_CONFIRM}" to confirm'})
+            return reply(200, checklist_response(user, delete_checklist(user)))
         key = checklist_key(user)
         for _ in range(SAVE_ATTEMPTS):
             doc, etag = load_checklist(user)
@@ -2017,7 +2072,7 @@ def _handle_doc_tool(event, headers, label, load, save, apply):
         save(doc)
         return reply(200, doc)
     except Exception as e:
-        print(f"{label} error: {type(e).__name__}: {e}")
+        print(f"{label} error: {type(e).__name__}")
         return reply(500, {'error': 'Internal server error'})
 
 
@@ -2156,7 +2211,7 @@ def handle_post_request(body, headers):
         }
 
     except Exception as e:
-        print(f"Error saving data: {str(e)}")
+        print(f"Error saving data: {type(e).__name__}")
         return {
             'statusCode': 500,
             'headers': headers,
@@ -2199,7 +2254,7 @@ def handle_get_request(event, headers):
             }
 
     except Exception as e:
-        print(f"Error retrieving data: {str(e)}")
+        print(f"Error retrieving data: {type(e).__name__}")
         return {
             'statusCode': 500,
             'headers': headers,
@@ -2228,10 +2283,10 @@ def get_existing_data():
                 }
             }
         else:
-            print(f"S3 ClientError: {e.response['Error']['Code']} - {str(e)}")
+            print(f"S3 ClientError: {e.response['Error']['Code']} - {type(e).__name__}")
             raise e
     except Exception as e:
-        print(f"Unexpected error reading existing data: {str(e)}")
+        print(f"Unexpected error reading existing data: {type(e).__name__}")
         debug_log(f"Error type: {type(e).__name__}")
         if DEBUG:
             import traceback
@@ -2259,7 +2314,7 @@ def save_data_to_s3(data):
         debug_log("Successfully saved data to S3")
 
     except Exception as e:
-        print(f"Error saving data to S3: {str(e)}")
+        print(f"Error saving data to S3: {type(e).__name__}")
         debug_log(f"Error type: {type(e).__name__}")
         if DEBUG:
             import traceback

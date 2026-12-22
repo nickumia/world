@@ -235,7 +235,7 @@
             <summary class="text-sm text-stone-500"><span class="caret">▸</span> Archived (<span id="archived-count"></span>)</summary>
             <div id="archived" class="card mt-2"></div>
         </details>
-        <p class="mt-10 text-center"><button id="export" class="text-xs text-stone-400 hover:text-stone-700 underline">Download my checklist</button></p>
+        <p class="mt-10 text-center"><button id="export" class="text-xs text-stone-400 hover:text-stone-700 underline">Download my checklist</button><span class="text-xs text-stone-400"> · </span><button id="delete-data" class="text-xs text-stone-400 hover:text-red-700 underline">Delete all my data…</button></p>
         </div>
 
         <div id="panel-history" class="panel">
@@ -1230,6 +1230,12 @@
                 const a = Object.assign(document.createElement('a'), { href: url, download: `checklist-${isoOfDay(today())}.json` });
                 document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
             } catch (e) { showStatus(e.message); }
+        });
+        $('delete-data').addEventListener('click', async () => {
+            const typed = prompt('This deletes every list and item, with their notes and history, and stops everything you share. Download a copy first if you want one.\n\nType "delete" to confirm:');
+            if (typed == null) return;
+            try { await call({ action: 'delete_all_data', confirm: typed.trim().toLowerCase() }); curSpace = null; render(); toast('All your data was deleted.'); }
+            catch (e) { showStatus(e.message); }
         });
 
         // Re-render at midnight-ish and when coming back to the tab, so "today" stays true.
