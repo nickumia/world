@@ -22,7 +22,7 @@ export interface Tool {
 export const tools: Tool[] = [
   { id: 'checklist', name: 'Checklist', link: '/checklist', description: 'Recurring life maintenance: what has come around, with no deadlines.', guide: true },
   { id: 'energy', name: 'Energy', link: '/energy', description: 'Quick check-ins of how connected you feel, and the running total over time.', guide: true },
-  { id: 'talks', name: 'Handout', link: '/talks', description: 'Email lists for talk materials: one link and QR code per talk.', guide: true },
+  { id: 'talks', name: 'Looseleaf', link: '/talks', description: 'Email lists for talk materials: one link and QR code per talk.', guide: true },
   { id: 'nutrition', name: 'Nutrition', link: '/nutrition', description: 'A daily food and habit checklist, with totals against your targets and history.' },
 ];
 
