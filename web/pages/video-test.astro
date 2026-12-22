@@ -1,0 +1,129 @@
+---
+// Temporary (#234): finds out why a guide video doesn't play on an iPhone,
+// since the server answers every range request from here with a 206. Shows
+// what the phone itself gets, and the same video embedded five ways. Nothing
+// is sent anywhere; the person copies the report. Delete once it's solved.
+import Base from '../layouts/Base.astro';
+
+const file = '/static/video/guides/talks';
+const poster = `${file}-poster.jpg`;
+---
+<Base title="Video test" comments={false}>
+  <meta slot="head" name="robots" content="noindex" />
+  <main class="container vt ui">
+    <h1>Video test</h1>
+    <p>Tap play on each video and give it about 10 seconds. Then tap <b>Copy report</b> at the bottom and send it to me. It has your phone's version and how each video behaved, and nothing goes anywhere until you send it.</p>
+
+    <h2>A. Same as the guide</h2>
+    <video data-test="A" controls playsinline preload="metadata" poster={poster}>
+      <source src={`${file}.mp4?t=a`} type="video/mp4" />
+      <track kind="captions" src={`${file}.vtt`} srclang="en" label="English" />
+    </video>
+
+    <h2>B. No captions</h2>
+    <video data-test="B" controls playsinline preload="metadata" poster={poster}>
+      <source src={`${file}.mp4?t=b`} type="video/mp4" />
+    </video>
+
+    <h2>C. No captions or picture</h2>
+    <video data-test="C" controls playsinline preload="metadata">
+      <source src={`${file}.mp4?t=c`} type="video/mp4" />
+    </video>
+
+    <h2>D. As plain as possible</h2>
+    <video data-test="D" controls src={`${file}.mp4?t=d`}></video>
+
+    <h2>E. Downloaded first (3 MB)</h2>
+    <p><button id="vt-load" type="button">Download it</button></p>
+    <video data-test="E" controls playsinline></video>
+
+    <h2>F. On its own</h2>
+    <p><a href={`${file}.mp4?t=f`} target="_blank" rel="noopener">Open just the video</a>, then come back and say if it played:
+      <label><input type="radio" name="vt-f" value="yes" /> Yes</label>
+      <label><input type="radio" name="vt-f" value="no" /> No</label></p>
+
+    <h2>Report</h2>
+    <p><button id="vt-copy" type="button">Copy report</button> <span id="vt-copied" role="status"></span></p>
+    <pre id="vt-report"></pre>
+  </main>
+</Base>
+
+<script is:inline define:vars={{ url: `${file}.mp4` }}>
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    const start = Date.now();
+    const server = [], videos = {};
+    let ownPage = 'not answered';
+
+    const show = () => {
+      const entries = performance.getEntriesByType('resource').filter((e) => e.name.includes('.mp4?t='))
+        .map((e) => `  ${e.name.split('?')[1]} ${e.initiatorType} status=${e.responseStatus ?? '?'} size=${e.encodedBodySize ?? '?'}`);
+      $('vt-report').textContent = [
+        `When: ${new Date().toISOString()}`, `Phone: ${navigator.userAgent}`,
+        '', 'What the server sent:', ...server,
+        '', 'Videos:', ...Object.entries(videos).map(([k, v]) => `  ${k}: ${v.join(', ')}`),
+        `  F: ${ownPage}`,
+        ...(entries.length ? ['', 'Loads the browser recorded:', ...entries] : []),
+      ].join('\n');
+    };
+
+    async function ask(label, headers) {
+      try {
+        // Stop after the headers when it answers with the whole file.
+        const stop = new AbortController();
+        const res = await fetch(`${url}?t=${encodeURIComponent(label)}`, { headers, cache: 'no-store', signal: stop.signal });
+        const h = (n) => res.headers.get(n) ?? '-';
+        server.push(`  ${label}: ${res.status}, length ${h('content-length')}, range ${h('content-range')}, ${h('x-cache')}, ${h('x-amz-cf-pop')}, via ${h('via')}, encoding ${h('content-encoding')}, date ${h('date')}`);
+        stop.abort();
+      } catch (e) { server.push(`  ${label}: failed (${e.message})`); }
+      show();
+    }
+
+    for (const v of document.querySelectorAll('video[data-test]')) {
+      const log = videos[v.dataset.test] = [];
+      for (const type of ['loadstart', 'loadedmetadata', 'canplay', 'play', 'playing', 'waiting', 'stalled', 'suspend', 'error']) {
+        // Capture, so an error on the <source> inside is seen too.
+        v.addEventListener(type, (e) => {
+          const err = v.error ? ` code ${v.error.code} ${v.error.message || ''}` : '';
+          const on = e.target === v ? '' : ` on ${e.target.localName}`;
+          if (log.length < 25) log.push(`${type}${on}${err} @${((Date.now() - start) / 1000).toFixed(1)}s net${v.networkState} ready${v.readyState}`);
+          show();
+        }, true);
+      }
+      v.addEventListener('timeupdate', () => {
+        if (v.currentTime > 1 && !log.includes('PLAYED')) { log.push('PLAYED'); show(); }
+      });
+    }
+
+    $('vt-load').addEventListener('click', async (e) => {
+      const btn = e.currentTarget, v = document.querySelector('[data-test="E"]');
+      btn.disabled = true; btn.textContent = 'Downloading…';
+      try {
+        const res = await fetch(`${url}?t=e`);
+        const blob = await res.blob();
+        videos.E.push(`downloaded ${res.status} ${blob.size} bytes ${blob.type}`);
+        v.src = URL.createObjectURL(blob);
+        btn.textContent = 'Downloaded. Tap play';
+      } catch (err) { videos.E.push(`download failed (${err.message})`); btn.disabled = false; btn.textContent = 'Try again'; }
+      show();
+    });
+    for (const r of document.querySelectorAll('[name="vt-f"]')) r.addEventListener('change', () => { ownPage = r.value === 'yes' ? 'played' : 'did not play'; show(); });
+    $('vt-copy').addEventListener('click', async () => {
+      show();
+      try { await navigator.clipboard.writeText($('vt-report').textContent); $('vt-copied').textContent = 'Copied'; }
+      catch { $('vt-copied').textContent = 'Could not copy. Take a screenshot of the text below.'; }
+    });
+
+    show();
+    (async () => { await ask('first-two-bytes', { Range: 'bytes=0-1' }); await ask('middle', { Range: 'bytes=1000-1999' }); await ask('no-range', {}); })();
+  })();
+</script>
+
+<style>
+  .vt { max-width: 42rem; padding: 2rem 1rem 3rem; }
+  .vt h2 { font-size: 1.15rem; font-weight: 700; margin-top: 1.75rem; }
+  .vt video { display: block; width: 100%; height: auto; }
+  .vt button { min-height: 44px; padding: 0 1rem; }
+  .vt label { margin-left: 0.75rem; }
+  .vt pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.8rem; padding: 0.75rem; border: 1px solid #ccc; }
+</style>
