@@ -1,5 +1,5 @@
 // Private tools: pages behind Google sign-in (see web/tracker/render.ts).
-// Listed on /tools and in the site footer's Tools column (with a link to
+// Listed on /tools (named the Desk) and in the site footer's Desk column (with a link to
 // /request), and in the tools' own navbar. Add new tools here.
 //
 //   id           matches the page (/checklist) and the billing API's tool id
@@ -22,7 +22,7 @@ export interface Tool {
 export const tools: Tool[] = [
   { id: 'checklist', name: 'Checklist', link: '/checklist', description: 'Recurring life maintenance: what has come around, with no deadlines.', guide: true },
   { id: 'energy', name: 'Energy', link: '/energy', description: 'Quick check-ins of how connected you feel, and the running total over time.', guide: true },
-  { id: 'talks', name: 'Handout', link: '/talks', description: 'Email lists for talk materials: one link and QR code per talk.', guide: true },
+  { id: 'talks', name: 'Looseleaf', link: '/talks', description: 'A sign-up sheet for your talk: people leave an email, and you send them the materials.', guide: true },
   { id: 'nutrition', name: 'Nutrition', link: '/nutrition', description: 'A daily food and habit checklist, with totals against your targets and history.' },
 ];
 

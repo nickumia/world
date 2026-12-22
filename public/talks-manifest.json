@@ -1,7 +1,7 @@
 {
-  "name": "Handout",
-  "short_name": "Handout",
-  "description": "Email lists for talk materials: one link and QR code per talk.",
+  "name": "Looseleaf",
+  "short_name": "Looseleaf",
+  "description": "A sign-up sheet for your talk: people leave an email, and you send them the materials.",
   "id": "/talks",
   "start_url": "/talks",
   "scope": "/talks",

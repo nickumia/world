@@ -48,7 +48,7 @@ makes the approval ahead of time, so they skip the form and the wait:
   uses it gets it; nobody else can after that. It works for 30 days
   (`invite_link_days`) unless you turn it off.
 - **Group code:** one tool, a number of people and a last day, like
-  Handout for Spirit Team, 20 people, through January. Each person gets
+  Looseleaf for Spirit Team, 20 people, through January. Each person gets
   their own subscription on their own Google account. Leave the code empty
   for a made-up one (8 letters and numbers, no 0/O or 1/I), or type your
   own (6 to 20 letters, numbers or dashes; anyone can type a short one, so

@@ -43,7 +43,7 @@ variable "tools" {
   default = {
     checklist = "Checklist"
     nutrition = "Nutrition"
-    talks     = "Handout"
+    talks     = "Looseleaf"
   }
 }
 

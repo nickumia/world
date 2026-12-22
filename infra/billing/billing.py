@@ -497,6 +497,8 @@ def first_name(req):
 
 # ---------------------------------------------------------------- emails
 # Plain text, short, from invites@ with replies to hello@ (#232).
+# Signed from the desk of Setsuna (the tools' name on the site, /tools), except
+# the two that bring bad news, which stay plain.
 
 
 def email_got_it(req):
@@ -505,7 +507,7 @@ def email_got_it(req):
          f"Thanks for asking about {tool_list(req['tools'])}. I read every request myself, and you'll hear back "
          "from me at this address.\n\n"
          "Nothing is charged unless your request is approved and you choose to pay.\n\n"
-         "Setsuna\n")
+         "From the desk of Setsuna\n")
 
 
 def email_owner(req):
@@ -535,7 +537,7 @@ def email_approved(req):
                 f"and pay here:\n{join_link(req['id'])}\n\n"
                 f"The link works until {deadline(req)}. Once you've paid, I'll email you a link to each "
                 f"tool. Sign in there with the Google account for {req['email']}.\n\n"
-                "Setsuna\n")
+                "From the desk of Setsuna\n")
 
 
 def email_reminder(req, unpaid):
@@ -544,7 +546,7 @@ def email_reminder(req, unpaid):
          f"A gentle reminder that your invite to {tool_list(unpaid)} is still open until {deadline(req)}. "
          "After that it lapses, and you're welcome to request again later.\n\n"
          f"{join_link(req['id'])}\n\n"
-         "Setsuna\n")
+         "From the desk of Setsuna\n")
 
 
 def email_declined(req):
@@ -564,7 +566,7 @@ def email_welcome(req, tools):
          f"Sign in there with the Google account for {req['email']}.\n\n"
          f"To drop a tool or swap one for another, use this link:\n{manage_link(req['id'])}\n\n"
          f"To see your receipts, change your card or cancel, use this link:\n{portal_link(req['id'])}\n\n"
-         "Setsuna\n")
+         "From the desk of Setsuna\n")
 
 
 def email_revoked(req, refunded):

@@ -26,4 +26,4 @@ Each tool lives at its own address, such as setsunaya.com/checklist or setsunaya
 
 Menu names change with phone and browser versions, so a button may sit in a slightly different place. Other browsers, such as Firefox or Samsung Internet, have the same option in their own menu.
 
-[Back to the tools](/tools)
+[Back to the Desk](/tools)

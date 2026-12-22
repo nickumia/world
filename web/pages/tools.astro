@@ -1,16 +1,16 @@
 ---
-// Index of the private tools. Not in the main navigation; reached from the
-// footer's Tools column and from each tool's Guide link (a tool with a guide
+// The Desk: index of the private tools. Not in the main navigation; reached from the
+// footer's Desk column and from each tool's Guide link (a tool with a guide
 // links to /tools/<id>; one without lands on its card here, #<id>). Each tool
 // requires Google sign-in on its own page; /request is where someone asks to
 // be invited, and /manage is where a member changes their plan (infra/billing).
 import Base from '../layouts/Base.astro';
 import { tools, guideHref } from '../data/tools';
 ---
-<Base title="Tools" comments={false}>
+<Base title="Desk" comments={false}>
   <meta slot="head" name="robots" content="noindex" />
   <main class="tools ui">
-    <h1>Tools</h1>
+    <h1>From the desk of Setsuna</h1>
     <p class="tools-sub">Small tools for everyday life, private to you. Want to use one? <a href="/request">Subscribe</a>. Already a member? <a href="/manage">Manage your plan</a>.</p>
     <p class="tools-sub">On a phone? <a href="/tools/phone">Put a tool on your home screen</a> so it opens like an app.</p>
     <ul class="tool-grid">
