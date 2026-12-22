@@ -2,9 +2,11 @@
 # var.allowed_emails). One item per invited person, keyed by lowercased
 # email; see PEOPLE.md and manage_users.py.
 #   { email, name, role: "member", tools: ["nutrition"], sub (set on first
-#     sign-in), disabled (optional) }
-# The lambda only reads items (and lists them, for checklist sharing) and
-# binds `sub`; invites are added by hand.
+#     sign-in), disabled (optional), last_used_at }
+# The lambda only reads items (and lists them, for checklist sharing), binds
+# `sub` and saves `last_used_at`; invites are added by hand. Two kinds of item
+# aren't invites and give no access: an owner's, with only last_used_at, and
+# one per tool ("tool:nutrition") with its call counts for /requests.
 resource "aws_dynamodb_table" "users" {
   name         = "life-tracker-users"
   billing_mode = "PAY_PER_REQUEST"

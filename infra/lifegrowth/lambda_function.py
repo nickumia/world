@@ -240,6 +240,55 @@ def with_session(response, event):
 # ---------------------------------------------------------------- end tool session (shared block)
 
 
+# ---------------------------------------------------------------- calls (shared block)
+# The same in infra/lifegrowth/lambda_function.py and infra/email-query/
+# email_query.py (infra/lifegrowth/test_calls.py checks they match).
+#
+# For the owner's /requests page, to follow cost and growth:
+#   - per tool: calls in total and by month (UTC), and the last one, on an
+#     item of its own in the invite table ("tool:nutrition"; no email looks
+#     like that). Nothing about who made them. AWS only counts per lambda,
+#     and three tools share one.
+#   - per person: when they last used a tool, on their invite. Not which one,
+#     how often or what they did. The privacy page says this is kept; change
+#     both together. Owners need no invite, so theirs is an item with only
+#     this field, which gives no access by itself.
+# Refused calls aren't counted. A failure here never fails the request.
+
+
+def record_call(tool, user=None, now=None):
+    if not USERS_TABLE:
+        return
+    now = int(time.time() if now is None else now)
+    at, one = {'N': str(now)}, {'N': '1'}
+    updates = [dict(
+        Key={'email': {'S': f'tool:{tool}'}},
+        UpdateExpression='SET last_call_at = :now, counted_from = if_not_exists(counted_from, :now) ADD calls :one, #month :one',
+        ExpressionAttributeNames={'#month': time.strftime('calls_%Y_%m', time.gmtime(now))},
+        ExpressionAttributeValues={':now': at, ':one': one})]
+    if user:
+        # Never bring back the item of someone who was just removed.
+        invited = {} if user['role'] == 'owner' else {'ConditionExpression': 'attribute_exists(email)'}
+        updates.append(dict(Key={'email': {'S': user['email']}}, UpdateExpression='SET last_used_at = :now',
+                            ExpressionAttributeValues={':now': at}, **invited))
+    for update in updates:
+        try:
+            calls_db().update_item(TableName=USERS_TABLE, **update)
+        except Exception as e:
+            print(f'Call not counted: {type(e).__name__}')
+# ---------------------------------------------------------------- end calls (shared block)
+
+
+_calls_db = None
+
+
+def calls_db():
+    global _calls_db
+    if _calls_db is None:
+        _calls_db = boto3.client('dynamodb')
+    return _calls_db
+
+
 def get_member(email):
     """The member item for an email (None if not invited). Raises on table errors."""
     now = time.time()
@@ -474,6 +523,7 @@ def handle_request(event, context):
                     'body': json.dumps({'error': 'This account cannot use this tool', 'no_access': True,
                                         'can_export': tool in EXPORT_AFTER_ACCESS,
                                         'can_delete': tool in EXPORT_AFTER_ACCESS})}
+        record_call(tool, user)
         if tool == 'nutrition':
             return handle_nutrition(event, headers, user)
         if tool == 'checklist':

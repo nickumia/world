@@ -89,6 +89,9 @@ class FakeDb:
         return {'Item': t} if t else {}
 
     def update_item(self, TableName, Key, ExpressionAttributeValues, **_):
+        if TableName == 'users' and ':now' in ExpressionAttributeValues:   # a call
+            self.calls = getattr(self, 'calls', []) + [Key['email']['S']]
+            return {}
         if TableName == 'users':
             u = self.users.get(Key['email']['S'])
             sub = ExpressionAttributeValues[':s']['S']
@@ -166,6 +169,13 @@ class HostsTest(unittest.TestCase):
 
     def slugs(self, who):
         return sorted(t['slug'] for t in self.call(who)[1]['talks'])
+
+    def test_hosts_and_the_public_form_count_and_being_refused_does_not(self):
+        for who in ('sam@example.com', 'pat@example.com', 'off@example.com', 'owner@example.com'):
+            self.call(who)
+        self.assertEqual(self.db.calls, ['tool:talks', 'sam@example.com', 'tool:talks', 'owner@example.com'])
+        eq.lambda_handler({'rawPath': '/signup', 'requestContext': {'http': {'method': 'GET'}}, 'queryStringParameters': {'t': 'sams-talk'}}, None)
+        self.assertEqual(self.db.calls[4:], ['tool:talks'])   # nobody's name with it
 
     def test_each_host_lists_only_their_own(self):
         self.assertEqual(self.slugs('owner@example.com'), ['old-talk', 'owners-new'])   # + talks from before hosts

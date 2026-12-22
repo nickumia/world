@@ -88,6 +88,8 @@ def main():
 
     if args.cmd == 'list':
         for it in sorted(table.scan().get('Items', []), key=lambda i: i['email']):
+            if 'role' not in it and 'tools' not in it:
+                continue   # not an invite: a tool's call count, or an owner's last use
             state = 'disabled' if it.get('disabled') else ('signed in' if it.get('sub') else 'invited')
             billed = it.get('billed') or set()   # tools opened by payment (infra/billing), shown with a $
             tools = ','.join(t + ('$' if t in billed else '') for t in it.get('tools', []))
