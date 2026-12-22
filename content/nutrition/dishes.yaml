@@ -1,0 +1,198 @@
+# Home-cooked dishes for the shared foods on /nutrition, by cuisine: each is a
+# typical recipe added up from USDA ingredients, since USDA has almost no
+# finished dishes. They're estimates; a cook's own version will differ, most of
+# all in salt.
+#
+# To change one: edit its recipe here, then run scripts/build-dishes.mjs (it
+# says how), which works out dishes.json. build-nutrition.mjs reads both, and
+# fails if they don't match.
+#
+# id, name, unit, default_servings, section, serving, tip: as in plan.yaml.
+# makes:       how many units the recipe makes
+# ingredients: name: [USDA FoodData Central id, grams]. Raw weight unless the
+#              name says cooked, without bones; only the oil that's eaten.
+# These foods wait in search, on My Plan and behind the cuisine's button in
+# setup; nobody gets them on Today without starring them.
+Filipino:
+  - id: chicken-adobo
+    name: Chicken adobo
+    unit: serving
+    section: Meals
+    serving: "About 1 large thigh with sauce, no rice"
+    tip: "Home-style estimate. Most of its salt is in the sauce."
+    makes: 5
+    ingredients: { chicken thigh with skin: [172385, 900], soy sauce: [174277, 80], vinegar: [172237, 120], garlic: [169230, 20], oil: [172336, 10] }
+  - id: pork-adobo
+    name: Pork adobo
+    unit: serving
+    section: Meals
+    serving: "About 1 cup with sauce, no rice"
+    tip: "Home-style estimate, half shoulder and half belly."
+    makes: 5
+    ingredients: { pork shoulder: [167843, 450], pork belly: [167812, 300], soy sauce: [174277, 80], vinegar: [172237, 120], garlic: [169230, 20] }
+  - id: pork-sinigang
+    name: Pork sinigang
+    unit: bowl
+    section: Meals
+    serving: "1 big bowl with broth and vegetables, no rice"
+    tip: "Made with fresh tamarind. Packet mixes add a lot more salt."
+    makes: 6
+    ingredients: { pork shoulder: [167843, 700], white radish: [168451, 200], water spinach (kangkong): [169301, 150], green beans: [169961, 100], eggplant: [169228, 150], taro: [169308, 150], tomato: [170457, 150], onion: [170000, 100], tamarind: [167763, 60], fish sauce: [2706457, 54] }
+  - id: chicken-tinola
+    name: Chicken tinola
+    unit: bowl
+    section: Meals
+    serving: "1 big bowl with broth, no rice"
+    tip: "Home-style estimate. The fish sauce is most of its salt."
+    makes: 5
+    ingredients: { chicken thigh with skin: [172385, 700], chayote or green papaya: [170402, 400], malunggay leaves (cooked): [168417, 50], ginger: [169231, 25], onion: [170000, 100], garlic: [169230, 12], oil: [172336, 14], fish sauce: [2706457, 45] }
+  - id: beef-kare-kare
+    name: Kare-kare
+    unit: bowl
+    section: Meals
+    serving: "1 bowl of oxtail and vegetables, no rice or bagoong"
+    tip: "Log less if it's mostly vegetables. Bagoong adds a lot of salt."
+    makes: 6
+    ingredients: { oxtail meat (cooked): [2705843, 600], peanut butter: [172470, 130], eggplant: [169228, 200], green beans: [169961, 150], pechay: [170390, 200], onion: [170000, 100], garlic: [169230, 12] }
+  - id: bistek-tagalog
+    name: Bistek Tagalog
+    unit: serving
+    section: Meals
+    serving: "About 1 cup with onions and sauce, no rice"
+    tip: "Home-style estimate. Most of its salt is in the sauce."
+    makes: 5
+    ingredients: { beef chuck: [170834, 700], onion: [170000, 250], soy sauce: [174277, 80], calamansi (as lime juice): [168156, 45], garlic: [169230, 12], oil: [172336, 28] }
+  - id: pork-menudo
+    name: Pork menudo
+    unit: serving
+    section: Meals
+    serving: "About 1 cup, no rice"
+    tip: "Home-style estimate, with a little liver."
+    makes: 6
+    ingredients: { pork shoulder: [167843, 600], pork liver: [167862, 100], potato: [170026, 250], carrot: [170393, 150], tomato sauce: [170054, 250], bell pepper: [170108, 80], onion: [170000, 100], garlic: [169230, 12], soy sauce: [174277, 32], oil: [172336, 14] }
+  - id: pork-sisig
+    name: Pork sisig
+    unit: serving
+    section: Meals
+    serving: "About ¾ cup, no rice"
+    tip: "Rich and salty; restaurant plates can be much bigger."
+    makes: 5
+    ingredients: { pork shoulder: [167843, 400], pork belly: [167812, 250], pork liver: [167862, 100], onion: [170000, 120], calamansi (as lime juice): [168156, 45], soy sauce: [174277, 40], mayonnaise: [171009, 45] }
+  - id: pinakbet
+    name: Pinakbet
+    unit: serving
+    section: Meals
+    serving: "About 1 cup, no rice"
+    tip: "Bagoong is counted as fish sauce; it's most of the salt."
+    makes: 5
+    ingredients: { squash: [170489, 250], eggplant: [169228, 200], okra: [169260, 120], green beans: [169961, 120], cooked bitter melon (ampalaya): [168394, 150], tomato: [170457, 120], pork belly: [167812, 120], onion: [170000, 80], garlic: [169230, 12], fish sauce (for bagoong): [2706457, 36], oil: [172336, 10] }
+  - id: ginisang-munggo
+    name: Ginisang munggo
+    unit: bowl
+    section: Meals
+    serving: "1 bowl of mung bean stew, no rice"
+    tip: "Home-style estimate. Lots of fiber."
+    makes: 5
+    ingredients: { mung beans (dry): [174256, 250], pork shoulder: [167843, 150], malunggay leaves (cooked): [168417, 60], tomato: [170457, 120], onion: [170000, 100], garlic: [169230, 15], fish sauce: [2706457, 36], oil: [172336, 14] }
+  - id: arroz-caldo
+    name: Arroz caldo
+    unit: bowl
+    section: Meals
+    serving: "1 big bowl with chicken and half an egg"
+    tip: "Home-style estimate."
+    makes: 6
+    ingredients: { rice (dry): [168877, 220], chicken thigh with skin: [172385, 500], egg: [171287, 150], ginger: [169231, 40], onion: [170000, 100], garlic: [169230, 25], fish sauce: [2706457, 45], oil: [172336, 20] }
+  - id: pancit-bihon
+    name: Pancit bihon
+    unit: cup
+    default_servings: 1.5
+    section: Meals
+    serving: "1 cup; a plate is about 1½"
+    tip: "Home-style estimate; party trays are often saltier."
+    makes: 9
+    ingredients: { rice noodles (dry): [169742, 227], chicken thigh with skin: [172385, 250], pork shoulder: [167843, 150], cabbage: [169975, 200], carrot: [170393, 120], green beans: [169961, 100], onion: [170000, 100], garlic: [169230, 15], soy sauce: [174277, 64], oil: [172336, 28] }
+  - id: lumpiang-shanghai
+    name: Lumpiang shanghai
+    unit: piece
+    default_servings: 4
+    section: Meals
+    serving: "1 small roll, about 3 inches"
+    tip: "Counts the oil they soak up. Dipping sauce is extra."
+    makes: 40
+    ingredients: { ground pork: [167902, 450], wrapper flour: [168894, 208], wrapper salt: [173468, 3.9], carrot: [170393, 100], onion: [170000, 80], garlic: [169230, 10], egg: [171287, 50], soy sauce: [174277, 16], salt: [173468, 3], oil soaked up: [172336, 70] }
+  - id: longganisa
+    name: Longganisa
+    unit: link
+    default_servings: 2
+    section: Breakfast
+    serving: "1 link, about 50 g before cooking"
+    tip: "Sweet kind (hamonado). Brands vary; check the label."
+    makes: 11
+    ingredients: { pork sausage: [172934, 500], brown sugar: [168833, 45], garlic: [169230, 15] }
+  - id: tocino
+    name: Tocino
+    unit: serving
+    section: Breakfast
+    serving: "About 100 g before cooking (4 to 5 slices)"
+    tip: "Most of its sugar is added sugar. Brands vary."
+    makes: 5
+    ingredients: { pork shoulder: [167843, 500], sugar: [169655, 60], salt: [173468, 9], garlic: [169230, 10], oil: [172336, 10] }
+  - id: fried-bangus
+    name: Fried bangus (milkfish)
+    unit: serving
+    section: Breakfast
+    serving: "About 100 g cooked, half a small boneless fish"
+    tip: "Daing na bangus style, lightly salted."
+    makes: 1
+    ingredients: { milkfish: [173675, 130], oil: [172336, 6], salt: [173468, 0.8], garlic: [169230, 2] }
+  - id: sinangag
+    name: Sinangag (garlic fried rice)
+    unit: cup
+    section: Carbs
+    serving: "1 cup cooked"
+    tip: "Home-style estimate."
+    makes: 4
+    ingredients: { white rice (cooked): [168878, 640], garlic: [169230, 24], oil: [172336, 28], salt: [173468, 4] }
+  - id: pandesal
+    name: Pandesal
+    unit: roll
+    default_servings: 2
+    section: Carbs
+    serving: "1 small roll, about 50 g"
+    tip: "Home-style estimate; bakery rolls vary in size."
+    makes: 16
+    ingredients: { bread flour: [168896, 500], milk: [171265, 250], sugar: [169655, 65], butter: [173430, 45], egg: [171287, 50], salt: [173468, 8], yeast: [175043, 7] }
+  - id: turon
+    name: Turon
+    unit: piece
+    section: Snacks
+    serving: "1 roll with half a saba banana"
+    tip: "Counts the oil and the caramel sugar."
+    makes: 10
+    ingredients: { saba banana (as plantain): [169130, 500], wrapper flour: [168894, 160], wrapper salt: [173468, 3], brown sugar: [168833, 110], oil soaked up: [172336, 50] }
+  - id: leche-flan
+    name: Leche flan
+    unit: slice
+    section: Snacks
+    serving: "1 slice, about 80 g"
+    tip: "Rich: egg yolks and condensed milk. Mostly added sugar."
+    makes: 12
+    ingredients: { egg yolks: [172184, 170], condensed milk: [171275, 397], evaporated milk: [171276, 354], sugar: [169655, 100] }
+  - id: puto
+    name: Puto (steamed rice cake)
+    unit: oz
+    default_servings: 2
+    section: Snacks
+    serving: "2 oz is about 2 small cakes"
+    tip: "USDA's entry for rice cakes, which are made with coconut milk."
+    makes: 1
+    ingredients: { rice cake: [2708345, 28.35] }
+  - id: calamansi-juice
+    name: Calamansi juice
+    unit: glass (8 oz)
+    section: Drinks
+    serving: "1 glass, sweetened"
+    tip: "Counts lime juice in place of calamansi. All added sugar."
+    makes: 1
+    fluid_oz: 8
+    ingredients: { calamansi (as lime juice): [168156, 45], sugar: [169655, 20] }

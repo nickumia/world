@@ -38,7 +38,7 @@ I hope that adds up to less to think about. I can't promise it does, and that's 
 2. Pick a starting point. Your targets come from general public guidelines, plus any goals you choose.
 3. Untick any nutrient you don't want to follow. Three or four is a fine place to start.
 4. Look over your targets. If you have a number from a doctor or dietitian, use **Edit** and put theirs in.
-5. Star (☆) a handful of things you eat or drink often. The built-in foods lean toward what I eat, so use the search for the rest.
+5. Star (☆) a handful of things you eat or drink often. The built-in foods lean toward what I eat, but there's a button for common Filipino dishes, and the search covers about 7,400 more foods.
 6. On **Today**, tick something you just had. **−** and **+** change the amount by half a serving.
 
 <img class="shot phone" src="/static/img/guides/nutrition/setup.png" alt="Setup, step 3 of 5: a list of nutrients to track, each with its target, and a box to untick">

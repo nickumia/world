@@ -828,8 +828,8 @@ def _favorites(knowledge, doc):
     """The person's favorites that still exist, in their order."""
     shared = [i['id'] for i in knowledge['items'] if not i.get('archived')]
     fav = doc['foods']['favorites']
-    if fav is None:
-        return shared
+    if fav is None:   # a cuisine's dishes only show on Today once starred
+        return [i['id'] for i in knowledge['items'] if not i.get('archived') and not i.get('cuisine')]
     known = set(shared) | set(doc['foods']['custom'])
     return [f for f in fav if f in known]
 

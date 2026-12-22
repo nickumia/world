@@ -20,7 +20,7 @@ const NUTRIENTS = ['protein_g', 'calcium_mg', 'sodium_mg', 'potassium_mg', 'oxal
 // details, one plain tip); notes: the full reference, shown on My Plan.
 // unknown: nutrients there's no number for (shown as "no data", not 0),
 // such as the kinds of fat when only the total is known.
-const ITEM_KEYS = ['id', 'name', 'kind', 'unit', 'default_servings', 'section', 'order', 'nutrients', 'unknown', 'serving', 'tip', 'notes', 'archived'];
+const ITEM_KEYS = ['id', 'name', 'kind', 'unit', 'default_servings', 'section', 'order', 'nutrients', 'unknown', 'serving', 'tip', 'notes', 'archived', 'cuisine'];
 // Targets on values computed from the day's totals rather than logged per item.
 const DERIVED = ['ca_ox_ratio'];
 const BOUNDS = ['min', 'max', 'min_per_lb', 'max_per_lb'];
@@ -45,8 +45,18 @@ const plan = YAML.parse(fs.readFileSync(path.join(SRC, 'plan.yaml'), 'utf8'));
 const knowledge = fs.readFileSync(path.join(SRC, 'knowledge.md'), 'utf8').trim();
 const reference = fs.readFileSync(path.join(SRC, 'reference.md'), 'utf8').trim();
 
+// Home-cooked dishes by cuisine (dishes.yaml), with the nutrients that
+// build-dishes.mjs worked out from their recipes (dishes.json).
+const dishes = YAML.parse(fs.readFileSync(path.join(SRC, 'dishes.yaml'), 'utf8'));
+const worked = JSON.parse(fs.readFileSync(path.join(SRC, 'dishes.json'), 'utf8'));
+const dishItems = Object.entries(dishes).flatMap(([cuisine, list]) => list.map(({ makes, ingredients, fluid_oz, ...item }, n) => {
+  const w = worked[item.id];
+  if (w?.recipe !== JSON.stringify([makes, fluid_oz ?? 0, ingredients])) fail(`dishes.yaml (${item.id})`, 'recipe changed: run scripts/build-dishes.mjs');
+  return { ...item, cuisine, order: 1000 + n, nutrients: w?.nutrients ?? {}, unknown: w?.unknown ?? [] };
+}));
+
 const ids = new Set();
-const items = (plan.items || []).map((raw, n) => {
+const items = [...(plan.items || []), ...dishItems].map((raw, n) => {
   const where = `items[${n}]${raw?.id ? ` (${raw.id})` : ''}`;
   for (const k of Object.keys(raw || {})) if (!ITEM_KEYS.includes(k)) fail(where, `unknown key "${k}"`);
   const it = {
@@ -55,6 +65,7 @@ const items = (plan.items || []).map((raw, n) => {
     serving: (raw.serving ?? '').trim(), tip: (raw.tip ?? '').trim(),
     notes: (raw.notes ?? '').trim(), archived: !!raw.archived,
     ...(raw.unknown != null ? { unknown: raw.unknown } : {}),
+    ...(raw.cuisine != null ? { cuisine: raw.cuisine } : {}),
   };
   if (it.unknown != null && (!Array.isArray(it.unknown) || it.unknown.some((k) => !NUTRIENTS.includes(k) || k in (it.nutrients || {})))) {
     fail(where, 'unknown must list nutrients that the item gives no number for');
@@ -72,6 +83,7 @@ const items = (plan.items || []).map((raw, n) => {
   if (typeof it.notes !== 'string' || it.notes.length > 4000) fail(where, 'notes must be text (max 4000 chars)');
   if (typeof it.serving !== 'string' || it.serving.length > 80) fail(where, 'serving must be short text (max 80 chars)');
   if (typeof it.tip !== 'string' || it.tip.length > 120) fail(where, 'tip must be one short line (max 120 chars)');
+  if (it.cuisine != null && (typeof it.cuisine !== 'string' || !it.cuisine.trim() || it.cuisine.length > 30)) fail(where, 'cuisine must be text (max 30 chars)');
   if (it.kind === 'habit' && Object.keys(it.nutrients).length) fail(where, 'habits have no nutrients');
   for (const [k, v] of Object.entries(it.nutrients)) {
     if (!NUTRIENTS.includes(k)) fail(where, `unknown nutrient "${k}" (use ${NUTRIENTS.join(', ')})`);

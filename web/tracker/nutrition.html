@@ -1363,7 +1363,7 @@
             $('checklist').innerHTML = section('Today', logged, 'Nothing yet. Tap items below to add them.') + lists;
         }
         // Search: every word has to appear in the name, section or unit.
-        const matches = (item, q) => !q || q.split(/\s+/).every((w) => `${item.name} ${item.section || ''} ${item.unit || ''}`.toLowerCase().includes(w));
+        const matches = (item, q) => !q || q.split(/\s+/).every((w) => `${item.name} ${item.section || ''} ${item.unit || ''} ${item.cuisine || ''}`.toLowerCase().includes(w));
         $('item-search').addEventListener('input', () => { if (doc) renderChecklist(); });
         $('item-search').addEventListener('focus', loadCatalog);   // ready by the time you've typed
         function nutrientSummary(n) {
@@ -1950,6 +1950,7 @@
         // finishing or skipping saves ui.onboarded so it isn't offered again.
         const STARTERS = ['water', 'milk', 'orange-juice', 'apple', 'orange', 'blueberries', 'strawberries', 'white-rice', 'bread-roll', 'tofu', 'white-cheddar'];
         let setupStep = 0;   // 0 = not in setup
+        let setupCuisine = null;   // the cuisine whose dishes the foods step lists
         let draft = null;    // this step's picks, until Next saves them
         const needsSetup = () => doc.ui?.onboarded !== true && !Object.keys(doc.days || {}).length && !doc.preset && !(doc.favorites || []).length;
         // Imperial where it's the norm (US, Liberia, Myanmar); metric elsewhere.
@@ -2078,7 +2079,7 @@
             const q = ($('su-search')?.value || '').trim().toLowerCase();
             const row = (i) => `<li class="flex items-center gap-2 px-3 py-1" data-id="${esc(i.id)}"><span class="flex-1 min-w-0 break-words text-stone-900">${esc(i.name)}${sourceTag(i)}</span>
                 <span class="text-xs text-stone-500 hidden sm:inline">${esc(i.serving || (i.default_servings ? fmt2(i.default_servings) + ' ' + (i.unit || '') : ''))}</span>${starBtn(i)}</li>`;
-            let list, note = '';
+            let list, note = '', picks = '';
             if (q) {
                 list = doc.items.filter((i) => !i.archived && i.kind !== 'habit' && matches(i, q));
                 if (q.length >= 2) {
@@ -2095,9 +2096,16 @@
                 list = [...starters, ...favorites().filter((i) => !STARTERS.includes(i.id))];
                 note = list.length ? '' : 'Search for what you eat and tap ☆.';
                 if (list.length) note = `<span class="font-medium text-stone-700">Common picks</span>`;
+                // Home-cooked dishes by cuisine, one tap away.
+                const cuisines = [...new Set(doc.items.filter((i) => i.cuisine && !i.archived).map((i) => i.cuisine))];
+                if (cuisines.length) picks = `<div class="flex flex-wrap gap-2 mb-2">${cuisines.map((c) => `<button type="button" id="su-cuisine-${esc(c)}" class="chip" data-cuisine="${esc(c)}" aria-pressed="${c === setupCuisine}">${esc(c)} dishes</button>`).join('')}</div>`;
+                if (cuisines.includes(setupCuisine)) {
+                    list = doc.items.filter((i) => i.cuisine === setupCuisine && !i.archived);
+                    note = 'Typical home recipes, added up from USDA ingredients. Yours will differ, most of all in salt.';
+                }
             }
             const n = (doc.favorites || []).length;
-            box.innerHTML = `${note ? `<p class="text-xs text-stone-600 mb-1 px-1">${note}</p>` : ''}
+            box.innerHTML = `${picks}${note ? `<p class="text-xs text-stone-600 mb-1 px-1">${note}</p>` : ''}
                 ${list.length ? `<ul class="divide-y border rounded-lg">${list.map(row).join('')}</ul>` : ''}
                 <p class="text-xs text-stone-600 mt-3 px-1">${n ? `${n} food${n > 1 ? 's' : ''} on your Today list.` : 'Nothing starred yet. That\'s fine: you can search on Today too.'}</p>`;
         }
@@ -2114,6 +2122,11 @@
             const gs = $('getting-started');
             if (!gs.classList.contains('hidden')) { gs.querySelector('h2').tabIndex = -1; gs.querySelector('h2').focus(); }
         }
+        $('setup-body').addEventListener('click', (e) => {
+            const b = e.target.closest('[data-cuisine]'); if (!b) return;
+            setupCuisine = setupCuisine === b.dataset.cuisine ? null : b.dataset.cuisine;
+            renderSetupFoods();
+        });
         $('setup-body').addEventListener('change', (e) => {
             const t = e.target; if (!draft || !t.name) return;
             if (t.name === 'goal') draft.goals = t.checked ? [...draft.goals, t.value] : draft.goals.filter((g) => g !== t.value);

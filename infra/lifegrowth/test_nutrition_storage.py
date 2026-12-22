@@ -501,6 +501,15 @@ class FoodsTest(Base):
         self.assertEqual(v['favorites'], ['tofu', 'milk'])     # archived ones aren't listed
         self.assertNotIn('own', v['items'][0])
 
+    def test_a_cuisines_dishes_wait_to_be_starred(self):
+        dish = {'id': 'adobo', 'name': 'Adobo', 'unit': 'serving', 'cuisine': 'Filipino', 'nutrients': {'protein_g': 30}}
+        self.s3.objects[lf.KNOWLEDGE_FILE] = json.dumps(dict(KNOWLEDGE, items=[*KNOWLEDGE['items'], dish])).encode()
+        before = self.get(OWNER)[1]
+        self.assertNotIn('adobo', before['favorites'])
+        self.assertIn('adobo', [i['id'] for i in before['items']])
+        self.post(OWNER, {'action': 'favorite', 'item_id': 'adobo', 'on': True})
+        self.assertEqual(self.get(OWNER)[1]['favorites'], [*before['favorites'], 'adobo'])
+
     def test_new_person_starts_with_no_favorites(self):
         _, v = self.get(SAM)
         self.assertEqual(v['favorites'], [])

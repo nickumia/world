@@ -1,0 +1,494 @@
+{
+ "chicken-adobo": {
+  "recipe": "[5,0,{\"chicken thigh with skin\":[172385,900],\"soy sauce\":[174277,80],\"vinegar\":[172237,120],\"garlic\":[169230,20],\"oil\":[172336,10]}]",
+  "nutrients": {
+   "protein_g": 31.3,
+   "calcium_mg": 26.6,
+   "sodium_mg": 1025,
+   "potassium_mg": 453,
+   "vitamin_c_mg": 1.25,
+   "b12_mcg": 1.12,
+   "sugar_g": 0.11,
+   "magnesium_mg": 45.5,
+   "fiber_g": 0.21,
+   "calories_kcal": 434,
+   "fat_g": 32,
+   "saturated_fat_g": 8.3,
+   "trans_fat_g": 0.16,
+   "unsaturated_fat_g": 20.6
+  },
+  "unknown": [
+   "oxalate_mg"
+  ]
+ },
+ "pork-adobo": {
+  "recipe": "[5,0,{\"pork shoulder\":[167843,450],\"pork belly\":[167812,300],\"soy sauce\":[174277,80],\"vinegar\":[172237,120],\"garlic\":[169230,20]}]",
+  "nutrients": {
+   "protein_g": 22.6,
+   "calcium_mg": 30.5,
+   "sodium_mg": 957,
+   "potassium_mg": 469,
+   "vitamin_c_mg": 2.06,
+   "b12_mcg": 1.17,
+   "sugar_g": 0.11,
+   "magnesium_mg": 31.7,
+   "fiber_g": 0.21,
+   "calories_kcal": 542,
+   "fat_g": 48.1,
+   "saturated_fat_g": 17.2,
+   "unsaturated_fat_g": 27.2
+  },
+  "unknown": [
+   "oxalate_mg",
+   "trans_fat_g"
+  ]
+ },
+ "pork-sinigang": {
+  "recipe": "[6,0,{\"pork shoulder\":[167843,700],\"white radish\":[168451,200],\"water spinach (kangkong)\":[169301,150],\"green beans\":[169961,100],\"eggplant\":[169228,150],\"taro\":[169308,150],\"tomato\":[170457,150],\"onion\":[170000,100],\"tamarind\":[167763,60],\"fish sauce\":[2706457,54]}]",
+  "nutrients": {
+   "protein_g": 23,
+   "calcium_mg": 82.5,
+   "sodium_mg": 827,
+   "potassium_mg": 918,
+   "vitamin_c_mg": 30.7,
+   "b12_mcg": 0.91,
+   "sugar_g": 7.93,
+   "magnesium_mg": 89.4,
+   "fiber_g": 4.38,
+   "calories_kcal": 364,
+   "fat_g": 21.3,
+   "saturated_fat_g": 7.36,
+   "unsaturated_fat_g": 11.7
+  },
+  "unknown": [
+   "oxalate_mg",
+   "trans_fat_g"
+  ]
+ },
+ "chicken-tinola": {
+  "recipe": "[5,0,{\"chicken thigh with skin\":[172385,700],\"chayote or green papaya\":[170402,400],\"malunggay leaves (cooked)\":[168417,50],\"ginger\":[169231,25],\"onion\":[170000,100],\"garlic\":[169230,12],\"oil\":[172336,14],\"fish sauce\":[2706457,45]}]",
+  "nutrients": {
+   "protein_g": 25.2,
+   "calcium_mg": 52.1,
+   "sodium_mg": 824,
+   "potassium_mg": 505,
+   "vitamin_c_mg": 11.8,
+   "b12_mcg": 0.91,
+   "sugar_g": 2.71,
+   "magnesium_mg": 58.7,
+   "fiber_g": 2.05,
+   "calories_kcal": 374,
+   "fat_g": 26.3,
+   "saturated_fat_g": 6.59,
+   "trans_fat_g": 0.13,
+   "unsaturated_fat_g": 17.3
+  },
+  "unknown": [
+   "oxalate_mg"
+  ]
+ },
+ "beef-kare-kare": {
+  "recipe": "[6,0,{\"oxtail meat (cooked)\":[2705843,600],\"peanut butter\":[172470,130],\"eggplant\":[169228,200],\"green beans\":[169961,150],\"pechay\":[170390,200],\"onion\":[170000,100],\"garlic\":[169230,12]}]",
+  "nutrients": {
+   "protein_g": 32.3,
+   "calcium_mg": 78.3,
+   "sodium_mg": 386,
+   "potassium_mg": 635,
+   "vitamin_c_mg": 20.6,
+   "b12_mcg": 1.8,
+   "sugar_g": 5.39,
+   "magnesium_mg": 75.8,
+   "fiber_g": 3.42,
+   "calories_kcal": 417,
+   "fat_g": 27.8,
+   "saturated_fat_g": 9,
+   "unsaturated_fat_g": 16.5
+  },
+  "unknown": [
+   "oxalate_mg",
+   "trans_fat_g"
+  ]
+ },
+ "bistek-tagalog": {
+  "recipe": "[5,0,{\"beef chuck\":[170834,700],\"onion\":[170000,250],\"soy sauce\":[174277,80],\"calamansi (as lime juice)\":[168156,45],\"garlic\":[169230,12],\"oil\":[172336,28]}]",
+  "nutrients": {
+   "protein_g": 28.5,
+   "calcium_mg": 42,
+   "sodium_mg": 973,
+   "potassium_mg": 625,
+   "vitamin_c_mg": 7.15,
+   "b12_mcg": 3.84,
+   "sugar_g": 2.36,
+   "magnesium_mg": 44.8,
+   "fiber_g": 1.06,
+   "calories_kcal": 402,
+   "fat_g": 29.3,
+   "saturated_fat_g": 10.5,
+   "trans_fat_g": 1.51,
+   "unsaturated_fat_g": 17.3
+  },
+  "unknown": [
+   "oxalate_mg"
+  ]
+ },
+ "pork-menudo": {
+  "recipe": "[6,0,{\"pork shoulder\":[167843,600],\"pork liver\":[167862,100],\"potato\":[170026,250],\"carrot\":[170393,150],\"tomato sauce\":[170054,250],\"bell pepper\":[170108,80],\"onion\":[170000,100],\"garlic\":[169230,12],\"soy sauce\":[174277,32],\"oil\":[172336,14]}]",
+  "nutrients": {
+   "protein_g": 23.2,
+   "calcium_mg": 45.7,
+   "sodium_mg": 591,
+   "potassium_mg": 812,
+   "vitamin_c_mg": 36.4,
+   "b12_mcg": 5.07,
+   "sugar_g": 4.32,
+   "magnesium_mg": 47.5,
+   "fiber_g": 2.85,
+   "calories_kcal": 347,
+   "fat_g": 21.3,
+   "saturated_fat_g": 6.66,
+   "unsaturated_fat_g": 12.5
+  },
+  "unknown": [
+   "oxalate_mg",
+   "trans_fat_g"
+  ]
+ },
+ "pork-sisig": {
+  "recipe": "[5,0,{\"pork shoulder\":[167843,400],\"pork belly\":[167812,250],\"pork liver\":[167862,100],\"onion\":[170000,120],\"calamansi (as lime juice)\":[168156,45],\"soy sauce\":[174277,40],\"mayonnaise\":[171009,45]}]",
+  "nutrients": {
+   "protein_g": 23.7,
+   "calcium_mg": 26.4,
+   "sodium_mg": 583,
+   "potassium_mg": 471,
+   "vitamin_c_mg": 10.2,
+   "b12_mcg": 6.22,
+   "sugar_g": 1.25,
+   "magnesium_mg": 29.1,
+   "fiber_g": 0.51,
+   "calories_kcal": 552,
+   "fat_g": 48.4,
+   "saturated_fat_g": 15.9,
+   "unsaturated_fat_g": 29
+  },
+  "unknown": [
+   "oxalate_mg",
+   "trans_fat_g"
+  ]
+ },
+ "pinakbet": {
+  "recipe": "[5,0,{\"squash\":[170489,250],\"eggplant\":[169228,200],\"okra\":[169260,120],\"green beans\":[169961,120],\"cooked bitter melon (ampalaya)\":[168394,150],\"tomato\":[170457,120],\"pork belly\":[167812,120],\"onion\":[170000,80],\"garlic\":[169230,12],\"fish sauce (for bagoong)\":[2706457,36],\"oil\":[172336,10]}]",
+  "nutrients": {
+   "protein_g": 5.17,
+   "calcium_mg": 63.6,
+   "sodium_mg": 583,
+   "potassium_mg": 640,
+   "vitamin_c_mg": 30.7,
+   "b12_mcg": 0.24,
+   "sugar_g": 5.83,
+   "magnesium_mg": 55.5,
+   "fiber_g": 4.58,
+   "calories_kcal": 207,
+   "fat_g": 15.1,
+   "saturated_fat_g": 4.84,
+   "unsaturated_fat_g": 9.29
+  },
+  "unknown": [
+   "oxalate_mg",
+   "trans_fat_g"
+  ]
+ },
+ "ginisang-munggo": {
+  "recipe": "[5,0,{\"mung beans (dry)\":[174256,250],\"pork shoulder\":[167843,150],\"malunggay leaves (cooked)\":[168417,60],\"tomato\":[170457,120],\"onion\":[170000,100],\"garlic\":[169230,15],\"fish sauce\":[2706457,36],\"oil\":[172336,14]}]",
+  "nutrients": {
+   "protein_g": 18.7,
+   "calcium_mg": 104,
+   "sodium_mg": 596,
+   "potassium_mg": 876,
+   "vitamin_c_mg": 12.1,
+   "b12_mcg": 0.26,
+   "sugar_g": 5.19,
+   "magnesium_mg": 122,
+   "fiber_g": 9.08,
+   "calories_kcal": 296,
+   "fat_g": 8.97,
+   "saturated_fat_g": 2.29,
+   "unsaturated_fat_g": 5.91
+  },
+  "unknown": [
+   "oxalate_mg",
+   "trans_fat_g"
+  ]
+ },
+ "arroz-caldo": {
+  "recipe": "[6,0,{\"rice (dry)\":[168877,220],\"chicken thigh with skin\":[172385,500],\"egg\":[171287,150],\"ginger\":[169231,40],\"onion\":[170000,100],\"garlic\":[169230,25],\"fish sauce\":[2706457,45],\"oil\":[172336,20]}]",
+  "nutrients": {
+   "protein_g": 20.5,
+   "calcium_mg": 45.8,
+   "sodium_mg": 696,
+   "potassium_mg": 337,
+   "vitamin_c_mg": 2.9,
+   "b12_mcg": 0.78,
+   "sugar_g": 1.27,
+   "magnesium_mg": 45.9,
+   "fiber_g": 0.98,
+   "calories_kcal": 404,
+   "fat_g": 19.9,
+   "saturated_fat_g": 4.88,
+   "trans_fat_g": 0.09,
+   "unsaturated_fat_g": 13.3
+  },
+  "unknown": [
+   "oxalate_mg"
+  ]
+ },
+ "pancit-bihon": {
+  "recipe": "[9,0,{\"rice noodles (dry)\":[169742,227],\"chicken thigh with skin\":[172385,250],\"pork shoulder\":[167843,150],\"cabbage\":[169975,200],\"carrot\":[170393,120],\"green beans\":[169961,100],\"onion\":[170000,100],\"garlic\":[169230,15],\"soy sauce\":[174277,64],\"oil\":[172336,28]}]",
+  "nutrients": {
+   "protein_g": 10.4,
+   "calcium_mg": 34.3,
+   "sodium_mg": 484,
+   "potassium_mg": 272,
+   "vitamin_c_mg": 11.7,
+   "b12_mcg": 0.3,
+   "sugar_g": 2.25,
+   "magnesium_mg": 24.9,
+   "fiber_g": 1.91,
+   "calories_kcal": 245,
+   "fat_g": 11,
+   "saturated_fat_g": 2.59,
+   "unsaturated_fat_g": 7.54
+  },
+  "unknown": [
+   "oxalate_mg",
+   "trans_fat_g"
+  ]
+ },
+ "lumpiang-shanghai": {
+  "recipe": "[40,0,{\"ground pork\":[167902,450],\"wrapper flour\":[168894,208],\"wrapper salt\":[173468,3.9],\"carrot\":[170393,100],\"onion\":[170000,80],\"garlic\":[169230,10],\"egg\":[171287,50],\"soy sauce\":[174277,16],\"salt\":[173468,3],\"oil soaked up\":[172336,70]}]",
+  "nutrients": {
+   "protein_g": 2.69,
+   "calcium_mg": 4.97,
+   "sodium_mg": 98.9,
+   "potassium_mg": 53.3,
+   "vitamin_c_mg": 0.45,
+   "b12_mcg": 0.09,
+   "sugar_g": 0.23,
+   "magnesium_mg": 4.29,
+   "fiber_g": 0.25,
+   "calories_kcal": 68.2,
+   "fat_g": 4.32,
+   "saturated_fat_g": 1.06,
+   "unsaturated_fat_g": 2.98
+  },
+  "unknown": [
+   "oxalate_mg",
+   "trans_fat_g"
+  ]
+ },
+ "longganisa": {
+  "recipe": "[11,0,{\"pork sausage\":[172934,500],\"brown sugar\":[168833,45],\"garlic\":[169230,15]}]",
+  "nutrients": {
+   "protein_g": 7.09,
+   "calcium_mg": 9.5,
+   "sodium_mg": 337,
+   "potassium_mg": 150,
+   "vitamin_c_mg": 0.43,
+   "b12_mcg": 0.42,
+   "sugar_g": 4.4,
+   "magnesium_mg": 7.53,
+   "fiber_g": 0.03,
+   "calories_kcal": 148,
+   "fat_g": 11.3,
+   "saturated_fat_g": 3.44,
+   "trans_fat_g": 0.05,
+   "unsaturated_fat_g": 6.49,
+   "added_sugar_g": 3.97
+  },
+  "unknown": [
+   "oxalate_mg"
+  ]
+ },
+ "tocino": {
+  "recipe": "[5,0,{\"pork shoulder\":[167843,500],\"sugar\":[169655,60],\"salt\":[173468,9],\"garlic\":[169230,10],\"oil\":[172336,10]}]",
+  "nutrients": {
+   "protein_g": 17.3,
+   "calcium_mg": 19.2,
+   "sodium_mg": 764,
+   "potassium_mg": 310,
+   "vitamin_c_mg": 1.32,
+   "b12_mcg": 0.74,
+   "sugar_g": 12,
+   "magnesium_mg": 18.5,
+   "fiber_g": 0.04,
+   "calories_kcal": 303,
+   "fat_g": 20,
+   "saturated_fat_g": 6.39,
+   "unsaturated_fat_g": 11.8,
+   "added_sugar_g": 12
+  },
+  "unknown": [
+   "oxalate_mg",
+   "trans_fat_g"
+  ]
+ },
+ "fried-bangus": {
+  "recipe": "[1,0,{\"milkfish\":[173675,130],\"oil\":[172336,6],\"salt\":[173468,0.8],\"garlic\":[169230,2]}]",
+  "nutrients": {
+   "protein_g": 26.8,
+   "calcium_mg": 70.1,
+   "sodium_mg": 404,
+   "potassium_mg": 388,
+   "vitamin_c_mg": 0.62,
+   "b12_mcg": 4.42,
+   "sugar_g": 0.02,
+   "magnesium_mg": 39.5,
+   "fiber_g": 0.04,
+   "calories_kcal": 248,
+   "fat_g": 14.8,
+   "saturated_fat_g": 2.6,
+   "unsaturated_fat_g": 11.2
+  },
+  "unknown": [
+   "oxalate_mg",
+   "trans_fat_g"
+  ]
+ },
+ "sinangag": {
+  "recipe": "[4,0,{\"white rice (cooked)\":[168878,640],\"garlic\":[169230,24],\"oil\":[172336,28],\"salt\":[173468,4]}]",
+  "nutrients": {
+   "protein_g": 4.69,
+   "calcium_mg": 27.1,
+   "sodium_mg": 391,
+   "potassium_mg": 80.1,
+   "vitamin_c_mg": 1.87,
+   "b12_mcg": 0,
+   "sugar_g": 0.14,
+   "magnesium_mg": 20.7,
+   "fiber_g": 0.77,
+   "calories_kcal": 279,
+   "fat_g": 7.48,
+   "saturated_fat_g": 0.64,
+   "trans_fat_g": 0.03,
+   "unsaturated_fat_g": 6.68
+  },
+  "unknown": [
+   "oxalate_mg"
+  ]
+ },
+ "pandesal": {
+  "recipe": "[16,0,{\"bread flour\":[168896,500],\"milk\":[171265,250],\"sugar\":[169655,65],\"butter\":[173430,45],\"egg\":[171287,50],\"salt\":[173468,8],\"yeast\":[175043,7]}]",
+  "nutrients": {
+   "protein_g": 4.84,
+   "calcium_mg": 25.1,
+   "sodium_mg": 206,
+   "potassium_mg": 61.2,
+   "vitamin_c_mg": 0,
+   "b12_mcg": 0.1,
+   "sugar_g": 4.95,
+   "magnesium_mg": 10,
+   "fiber_g": 0.87,
+   "calories_kcal": 164,
+   "fat_g": 3.64,
+   "saturated_fat_g": 1.89,
+   "unsaturated_fat_g": 1.36,
+   "added_sugar_g": 4.05
+  },
+  "unknown": [
+   "oxalate_mg",
+   "trans_fat_g"
+  ]
+ },
+ "turon": {
+  "recipe": "[10,0,{\"saba banana (as plantain)\":[169130,500],\"wrapper flour\":[168894,160],\"wrapper salt\":[173468,3],\"brown sugar\":[168833,110],\"oil soaked up\":[172336,50]}]",
+  "nutrients": {
+   "protein_g": 2.31,
+   "calcium_mg": 13.1,
+   "sodium_mg": 122,
+   "potassium_mg": 275,
+   "vitamin_c_mg": 9.2,
+   "b12_mcg": 0,
+   "sugar_g": 19.5,
+   "magnesium_mg": 22.5,
+   "fiber_g": 1.28,
+   "calories_kcal": 205,
+   "fat_g": 5.33,
+   "saturated_fat_g": 0.39,
+   "trans_fat_g": 0.02,
+   "unsaturated_fat_g": 4.65,
+   "added_sugar_g": 10.7
+  },
+  "unknown": [
+   "oxalate_mg"
+  ]
+ },
+ "leche-flan": {
+  "recipe": "[12,0,{\"egg yolks\":[172184,170],\"condensed milk\":[171275,397],\"evaporated milk\":[171276,354],\"sugar\":[169655,100]}]",
+  "nutrients": {
+   "protein_g": 6.88,
+   "calcium_mg": 189,
+   "sodium_mg": 80.2,
+   "potassium_mg": 228,
+   "vitamin_c_mg": 1.42,
+   "b12_mcg": 0.47,
+   "sugar_g": 29.3,
+   "magnesium_mg": 16.4,
+   "fiber_g": 0,
+   "calories_kcal": 224,
+   "fat_g": 8.86,
+   "saturated_fat_g": 4.52,
+   "unsaturated_fat_g": 3.93,
+   "added_sugar_g": 22.7
+  },
+  "unknown": [
+   "oxalate_mg",
+   "trans_fat_g"
+  ]
+ },
+ "puto": {
+  "recipe": "[1,0,{\"rice cake\":[2708345,28.35]}]",
+  "nutrients": {
+   "protein_g": 0.71,
+   "calcium_mg": 6.52,
+   "sodium_mg": 10.2,
+   "potassium_mg": 24.1,
+   "vitamin_c_mg": 0.09,
+   "b12_mcg": 0,
+   "sugar_g": 8.82,
+   "magnesium_mg": 4.54,
+   "fiber_g": 0.2,
+   "calories_kcal": 79.1,
+   "fat_g": 1.85,
+   "saturated_fat_g": 1.55,
+   "unsaturated_fat_g": 0.16,
+   "added_sugar_g": 8.82
+  },
+  "unknown": [
+   "oxalate_mg",
+   "trans_fat_g"
+  ]
+ },
+ "calamansi-juice": {
+  "recipe": "[1,8,{\"calamansi (as lime juice)\":[168156,45],\"sugar\":[169655,20]}]",
+  "nutrients": {
+   "protein_g": 0.19,
+   "calcium_mg": 6.5,
+   "sodium_mg": 1.1,
+   "potassium_mg": 53.1,
+   "vitamin_c_mg": 13.5,
+   "b12_mcg": 0,
+   "sugar_g": 20.7,
+   "magnesium_mg": 3.6,
+   "fiber_g": 0.18,
+   "calories_kcal": 88.7,
+   "fat_g": 0.03,
+   "saturated_fat_g": 0,
+   "trans_fat_g": 0,
+   "unsaturated_fat_g": 0.01,
+   "added_sugar_g": 20,
+   "fluid_oz": 8
+  },
+  "unknown": [
+   "oxalate_mg"
+  ]
+ }
+}
