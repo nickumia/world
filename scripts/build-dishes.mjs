@@ -80,5 +80,6 @@ for (const dishes of Object.values(YAML.parse(fs.readFileSync(SRC, 'utf8')))) {
     out[d.id] = { recipe: JSON.stringify([d.makes, d.fluid_oz ?? 0, d.ingredients]), nutrients, unknown };
   }
 }
-fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
+// One food per line, so a changed recipe is a one-line diff.
+fs.writeFileSync(OUT, `{\n${Object.entries(out).map(([id, d]) => `${JSON.stringify(id)}: ${JSON.stringify(d)}`).join(',\n')}\n}\n`);
 console.log(`${Object.keys(out).length} dishes -> ${OUT}`);
