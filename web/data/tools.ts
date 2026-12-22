@@ -45,7 +45,7 @@ export const accentVar = (t: Tool) => `var(--tool-${t.id}, var(--primary))`;
 export const tools: Tool[] = [
   { id: 'talks', name: 'Looseleaf', link: '/talks', description: 'A sign-up sheet for your talk: people leave an email, and you send them the materials.',
     story: "You give a talk, pass a sheet of paper around, and people who want the slides write down their email. That sheet never got a good digital version. Looseleaf is meant to be one, and you still send the materials yourself.",
-    moment: "Something passed between you and the room, and a thin thread of it is still there.",
+    moment: "“Can you share that with me?” in a room full of strangers.",
     guide: true, status: 'open' },
   { id: 'nutrition', name: 'Nutrition', link: '/nutrition', description: 'A daily food and habit checklist, with totals against your targets and history.',
     story: "It started with a single question: am I getting enough protein? Everything else grew from there, one question at a time. Start with your one question, and add the next when you have it.",
@@ -53,7 +53,7 @@ export const tools: Tool[] = [
     guide: true, status: 'beta' },
   { id: 'checklist', name: 'Checklist', link: '/checklist', description: 'Recurring life maintenance: what has come around, with no deadlines.',
     story: "A calendar reminder gets swiped away, and a to-do list forgets a task the moment you tick it. Checklist remembers when you last did each thing, and brings it back when it's due again.",
-    moment: "“Damn, when did I last do that?”",
+    moment: "“Wait, when did I last do that?”",
     guide: true, status: 'open' },
   { id: 'energy', name: 'Energy', link: '/energy', description: 'Quick check-ins of how connected you feel, and the running total over time.',
     story: "It grew out of my life tracker, which became too complex. I kept the question about energy and let the rest go: compared to the last time I checked in, do I feel more connected or less?",
