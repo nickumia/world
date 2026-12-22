@@ -1,6 +1,6 @@
 ---
 title: Looseleaf
-tagline: Share your talk's materials with the room, without handing anyone your data.
+tagline: The paper sign-up sheet, for a room full of phones.
 tool: talks
 ---
 
@@ -11,7 +11,9 @@ tool: talks
 
 ## Why it exists
 
-You give a talk to a room of strangers, and you want to share material that doesn't have a home anywhere. Collecting everyone's contact details at the end is a drag.
+You give a talk to a room of strangers, and you want to share material that doesn't have a home anywhere. There's a simple, old way to do it: pass a sheet of paper around. People who want the slides write down their email. It's one page, for one room, and it goes home with you.
+
+That sheet never got a good digital version. Looseleaf is meant to be one.
 
 Most ways to share mean uploading your material somewhere and leaving it stored there, short or long term. Most ways to collect emails turn the list into a mailing list that sends on its own.
 

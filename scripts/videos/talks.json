@@ -23,11 +23,11 @@
         "rows": [
           "jo@…",
           "sam.k@…",
-          "illegible…"
+          "ana.r@…"
         ],
         "file": "my-talk-slides.pdf"
       },
-      "say": "Collecting contact details is a drag. And most ways to share mean uploading your work somewhere, and leaving it there.",
+      "say": "You used to pass a sheet of paper around: one page, for one room, and it was yours. Now, most ways to share mean uploading your work somewhere, and leaving it there.",
       "short": true
     },
     {
@@ -64,7 +64,7 @@
     },
     {
       "frame": "talk",
-      "say": "The room gets what it asked for, and you keep control of the rest. That's Looseleaf.",
+      "say": "One page, for one room, and it's yours. That's Looseleaf.",
       "short": true
     },
     {

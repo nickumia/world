@@ -98,7 +98,7 @@ function cardHtml(card, portrait = false) {
     // Talks: the end of a talk, and someone asking for the slides.
     slide: () => `<div class="slide"><div class="st">${esc(card.title)}</div><div class="ss">${esc(card.sub || '')}</div></div>
       <div class="ask">${esc(card.ask)}</div>`,
-    // Talks: a crumpled sign-up sheet beside an upload screen.
+    // Talks: a paper sign-up sheet beside an upload screen.
     sheet: () => `<div class="paper"><div class="ph">${esc(card.heading || 'Sign up')}</div>${(card.rows || []).map((r) =>
       `<div class="pr">${esc(r)}</div>`).join('')}<div class="pr"></div><div class="pr"></div></div>
       <div class="upload"><div class="uh">Upload</div><div class="ub">${esc(card.file || 'slides.pdf')}</div>
