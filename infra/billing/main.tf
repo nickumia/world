@@ -142,9 +142,10 @@ resource "aws_iam_role_policy" "billing" {
         Resource = aws_dynamodb_table.codes.arn
       },
       {
-        # Add or remove a paid tool on someone's invite; nothing else there.
+        # Add or remove a paid tool on someone's invite, and list everyone
+        # for the owner's People tab (Scan); nothing else there.
         Effect   = "Allow"
-        Action   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
+        Action   = ["dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:Scan"]
         Resource = data.aws_dynamodb_table.users.arn
       },
       {

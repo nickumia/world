@@ -115,6 +115,11 @@ class FakeStore:
         u = self.users.get(email)
         return {'tools': list(u['tools']), 'disabled': bool(u.get('disabled'))} if u else None
 
+    def list_people(self):
+        return [{'email': e, 'name': u.get('name', ''), 'tools': list(u['tools']), 'billed': sorted(u['billed']),
+                 'signed_in': bool(u.get('sub')), 'disabled': bool(u.get('disabled')), 'invited_at': ''}
+                for e, u in self.users.items()]
+
     def put_code(self, code):
         if code['id'] in self.codes:
             return False
@@ -1002,6 +1007,42 @@ class BillingTest(unittest.TestCase):
         with mock.patch.object(b, 'verify_google_token', return_value={'email': 'owner@example.com', 'exp': NOW + 60}):
             res = b.lambda_handler(http('GET', '/requests', headers={'authorization': 'Bearer y'}), None)
         self.assertEqual(res['statusCode'], 200)
+
+    def people(self):
+        with mock.patch.object(b, 'authenticate_owner', return_value=None):
+            res = b.lambda_handler(http('GET', '/requests'), None)
+        self.assertEqual(res['statusCode'], 200)
+        return json.loads(res['body'])['people']
+
+    def test_people_lists_owners_payers_and_those_added_by_hand(self):
+        self.paid()
+        self.db.users['mom@example.com'] = {'tools': ['nutrition'], 'billed': set(), 'name': 'Mom', 'sub': 'g-1'}
+        got = {p['email']: p for p in self.people()}
+        self.assertEqual(set(got), {'owner@example.com', 'sam@example.com', 'mom@example.com'})
+        self.assertTrue(got['owner@example.com']['owner'])
+        self.assertEqual((got['mom@example.com']['tools'], got['mom@example.com']['billed']), (['nutrition'], []))
+        self.assertTrue(got['mom@example.com']['signed_in'])
+        self.assertEqual(got['sam@example.com']['billed'], ['checklist'])
+        self.assertNotIn('g-1', json.dumps(got))   # the Google account ID stays on the server
+
+    def test_an_owner_on_the_invite_table_is_listed_once(self):
+        self.db.users['owner@example.com'] = {'tools': ['checklist'], 'billed': set(), 'name': 'Me'}
+        self.assertEqual([(p['email'], p['owner']) for p in self.people()], [('owner@example.com', True)])
+
+    def test_people_unreadable_is_said_not_shown_as_empty(self):
+        with mock.patch.object(self.db, 'list_people', side_effect=RuntimeError('no')):
+            self.assertIsNone(self.people())
+
+    def test_list_people_reads_every_page_of_the_table(self):
+        store = object.__new__(b.DynamoStore)
+        store.db = mock.Mock(**{'scan.side_effect': [
+            {'Items': [{'email': {'S': 'a@example.com'}, 'name': {'S': 'A'}, 'tools': {'L': [{'S': 'checklist'}]},
+                        'billed': {'SS': ['checklist']}, 'sub': {'S': 'g-2'}, 'invited_at': {'S': '2026-12-01T00:00:00+00:00'}}],
+             'LastEvaluatedKey': {'email': {'S': 'a@example.com'}}},
+            {'Items': [{'email': {'S': 'b@example.com'}, 'disabled': {'BOOL': True}}]}]})
+        a, z = store.list_people()
+        self.assertEqual((a['tools'], a['billed'], a['signed_in'], a['disabled']), (['checklist'], ['checklist'], True, False))
+        self.assertEqual((z['email'], z['name'], z['tools'], z['signed_in'], z['disabled']), ('b@example.com', '', [], False, True))
 
     def test_owner_gets_the_tools_session_here_and_my_plan_takes_one(self):
         secret = 's' * 48
