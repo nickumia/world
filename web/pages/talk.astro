@@ -5,12 +5,14 @@
 // the API is infra/email-query. One static page serves every talk, so a new
 // talk needs no deploy.
 import Base from '../layouts/Base.astro';
+import NeedsJavaScript from '../components/NeedsJavaScript.astro';
 
 const endpoint = (process.env.EMAIL_QUERY_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
 ---
 <Base title="Talk materials" comments={false}>
   <meta slot="head" name="robots" content="noindex" />
   <main class="container talk ui">
+    <NeedsJavaScript todo="To get this talk's materials" />
     <p class="talk-kicker">Talk materials</p>
     <h1 id="talk-title">Loading…</h1>
 

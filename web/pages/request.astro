@@ -6,6 +6,7 @@
 // older links may still carry ?state=paid|cancelled|expired. Someone with an
 // invite link or code skips all this at /invite. API: infra/billing.
 import Base from '../layouts/Base.astro';
+import NeedsJavaScript from '../components/NeedsJavaScript.astro';
 import RequestForm from '../components/RequestForm.astro';
 
 const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
@@ -13,6 +14,7 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
 <Base title="Subscribe to a tool" comments={false}>
   <meta slot="head" name="robots" content="noindex" />
   <main class="container req ui">
+    <NeedsJavaScript todo="To ask for a tool" />
     <p class="req-kicker">Setsuna tools</p>
     <h1>Subscribe to a tool</h1>
     <p class="req-sub">Pick a tool and tell me a little about yourself. The tools are small and private, so I approve each person myself, usually within a day. Then I email you a link to pay ($1 a month or $10 a year per tool, less when you take more than one), and the tool opens as soon as you've paid.</p>

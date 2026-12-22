@@ -1,0 +1,11 @@
+---
+// First thing inside a page's <main> when the page can't work without
+// JavaScript: with it off or blocked, only this shows, in place of a form
+// that does nothing. The tool pages have their own (web/tracker/render.ts).
+const { todo } = Astro.props as { todo: string };   // what the page is for: "To sign up for this talk"
+---
+<noscript>
+  <style is:inline>main > :not(noscript) { display: none !important; }</style>
+  <h1>Please allow JavaScript</h1>
+  <p>{todo}, allow JavaScript for setsunaya.com in your browser or blocker, then reload this page.</p>
+</noscript>
