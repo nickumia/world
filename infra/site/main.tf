@@ -150,6 +150,44 @@ resource "aws_cloudfront_function" "redirect" {
   code    = file("${path.module}/redirect.js")
 }
 
+# --- Guide videos -----------------------------------------------------------
+# An iPhone plays a <video> by first asking for two bytes (Range: bytes=0-1)
+# and needs 206 Partial Content back with Content-Range; a 200 with the whole
+# file makes the player give up (WebKit bug 284443). The bucket's website
+# endpoint answers ranges, but it never sends Accept-Ranges: bytes, so
+# /static/video/* gets its own behavior that adds it and keeps the file at the
+# edge (for the max-age=300 that scripts/upload-guide-files.sh sets), so
+# CloudFront answers every range itself. Same CORS header as the rest of the
+# site (Managed-SimpleCORS).
+
+resource "aws_cloudfront_response_headers_policy" "video" {
+  name    = "setsuna-video"
+  comment = "SimpleCORS plus Accept-Ranges: bytes, for /static/video/*"
+
+  cors_config {
+    access_control_allow_credentials = false
+    origin_override                  = false
+
+    access_control_allow_headers {
+      items = ["*"]
+    }
+    access_control_allow_methods {
+      items = ["GET", "HEAD"]
+    }
+    access_control_allow_origins {
+      items = ["*"]
+    }
+  }
+
+  custom_headers_config {
+    items {
+      header   = "Accept-Ranges"
+      value    = "bytes"
+      override = false
+    }
+  }
+}
+
 # --- CloudFront distribution ------------------------------------------------
 
 resource "aws_cloudfront_distribution" "site" {
@@ -197,6 +235,24 @@ resource "aws_cloudfront_distribution" "site" {
     default_ttl                = 0
     max_ttl                    = 0
     min_ttl                    = 0
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.redirect.arn
+    }
+  }
+
+  # The guide videos (see "Guide videos" above). compress is off: a video is
+  # already compressed, and byte ranges must count the file as stored.
+  ordered_cache_behavior {
+    path_pattern               = "/static/video/*"
+    target_origin_id           = "offline.kamutiv.com.s3.us-east-1.amazonaws.com"
+    allowed_methods            = ["GET", "HEAD"]
+    cached_methods             = ["GET", "HEAD"]
+    compress                   = false
+    viewer_protocol_policy     = "redirect-to-https"
+    cache_policy_id            = "658327ea-f89d-4fab-a63d-7e88639e58f6" # Managed-CachingOptimized
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.video.id
 
     function_association {
       event_type   = "viewer-request"
