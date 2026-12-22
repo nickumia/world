@@ -8,6 +8,7 @@
 // for the new total (the rest of the period is charged now, on the card on
 // file). Stripe sends people back here with &state=paid. API: infra/billing.
 import Base from '../layouts/Base.astro';
+import NeedsJavaScript from '../components/NeedsJavaScript.astro';
 import { tools } from '../data/tools';
 
 const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
@@ -17,6 +18,7 @@ const toolLinks = Object.fromEntries(tools.map((t) => [t.link.replace(/^\//, '')
 <Base title="Pick your tools" comments={false}>
   <meta slot="head" name="robots" content="noindex" />
   <main class="container join ui">
+    <NeedsJavaScript todo="To pick your tools and pay" />
     <p class="join-kicker">Setsuna tools</p>
     <h1 id="join-title">Pick your tools</h1>
 

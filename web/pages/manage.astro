@@ -11,6 +11,7 @@
 // Someone who signs in here without a plan (often a new visitor who clicked
 // "sign in" on /request before asking) gets the request form right here.
 import Base from '../layouts/Base.astro';
+import NeedsJavaScript from '../components/NeedsJavaScript.astro';
 import RequestForm from '../components/RequestForm.astro';
 import { tools } from '../data/tools';
 
@@ -23,6 +24,7 @@ const toolLinks = Object.fromEntries(tools.map((t) => [t.id, t.link]));
 <Base title="Your tools" comments={false}>
   <meta slot="head" name="robots" content="noindex" />
   <main class="container manage ui">
+    <NeedsJavaScript todo="To manage your plan" />
     <p class="manage-kicker">Setsuna tools</p>
     <h1>Your tools</h1>
     <p id="manage-state" class="manage-state-line" hidden></p>
