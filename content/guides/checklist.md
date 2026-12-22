@@ -4,9 +4,8 @@ tagline: The things you know you forget, kept in view.
 tool: checklist
 ---
 
-<video class="guide-video" controls playsinline preload="metadata" poster="/static/video/guides/checklist-poster.jpg">
+<video class="guide-video" controls playsinline preload="metadata" poster="/static/video/guides/checklist-poster.jpg" data-captions="/static/video/guides/checklist.vtt">
   <source src="/static/video/guides/checklist.mp4" type="video/mp4">
-  <track kind="captions" src="/static/video/guides/checklist.vtt" srclang="en" label="English">
 </video>
 
 ## Why it exists

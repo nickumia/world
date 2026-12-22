@@ -24,21 +24,27 @@ import { site, commons, personal } from '../data/site';
 import { toolByName, guideHref } from '../data/tools';
 
 // The same places as the site header (Commons, Notebook), plus the Desk, in
-// words rather than icons so it reads the same as the rest of the site.
+// words rather than icons so it reads the same as the rest of the site. The
+// bar matches the site header too (#240): warm shade, gold name, dark links
+// (the old white-on-tan read at 2.2:1). Desk is marked as the current place,
+// since every tool lives on it.
 const NAV = [
   { name: commons.name.replace(/^Setsuna /, ''), link: commons.link },
   { name: personal.name, link: personal.link },
-  { name: 'Desk', link: '/tools' },
+  { name: 'Desk', link: '/tools', current: true },
 ];
 
 function navbar() {
   const links = NAV.map(
-    (i) => `<a href="${i.link}" class="px-3 py-2 rounded-md text-white no-underline hover:bg-white/10">${i.name}</a>`,
+    (i) =>
+      `<a href="${i.link}" class="flex items-center min-h-11 px-1 min-[346px]:px-[5px] min-[440px]:px-2 sm:px-3 text-[0.9rem] min-[346px]:text-base font-semibold no-underline hover:text-[#8a6500]` +
+      (i.current ? ` text-[#8a6500] shadow-[inset_0_-2px_0_#b8860b]" aria-current="true">` : ` text-[#231f1a]">`) +
+      `${i.name}</a>`,
   ).join('');
   return (
-    `<header class="flex flex-wrap items-center justify-between gap-x-4 min-h-16 px-6 text-white shadow-md" style="background:#c7a97b">` +
-    `<a href="/" class="text-xl font-medium text-white no-underline">Setsuna</a>` +
-    `<nav class="flex text-sm font-medium" aria-label="Main">${links}</nav></header>`
+    `<header class="flex flex-wrap items-center justify-between gap-x-2 sm:gap-x-4 min-h-[60px] px-3 min-[440px]:px-4 sm:px-6 bg-[#f7f0e1] border-b border-[rgba(138,101,0,0.22)]">` +
+    `<a href="/" class="text-[1.25rem] min-[440px]:text-[1.4rem] font-bold tracking-[0.02em] text-[#8a6500] no-underline">Setsuna</a>` +
+    `<nav class="flex self-stretch" aria-label="Main">${links}</nav></header>`
   );
 }
 
@@ -111,11 +117,11 @@ const authBar = (title: string, blurb = '') =>
 // biggest thing on screen while a tool loads (the site's full footer, with
 // its columns, stays on the rest of the site). The header already links
 // Commons, Notebook and Desk; this keeps the privacy and source links.
-const fa = 'hover:text-[#8a6500] hover:underline';
+const fa = 'inline-flex items-center min-h-6 hover:text-[#8a6500] hover:underline';
 function toolFooter() {
   const year = new Date().getFullYear();
   return (
-    `<footer class="mt-12 px-4 py-4 border-t border-[rgba(138,101,0,0.18)] bg-[#f8f2e5] text-sm text-black/60">` +
+    `<footer class="mt-12 px-4 py-4 border-t border-[rgba(138,101,0,0.22)] bg-[#f7f0e1] text-sm text-[#5f574c]">` +
     `<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 max-w-[1200px] mx-auto px-2">` +
     `<p><a href="/" class="font-semibold text-[#8a6500] hover:underline">${site.name}</a> · ${site.tagline}</p>` +
     `<p class="flex flex-wrap gap-x-3.5 gap-y-1">` +

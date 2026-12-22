@@ -4,9 +4,8 @@ tagline: The paper sign-up sheet, for a room full of phones.
 tool: talks
 ---
 
-<video class="guide-video" controls playsinline preload="metadata" poster="/static/video/guides/talks-poster.jpg">
+<video class="guide-video" controls playsinline preload="metadata" poster="/static/video/guides/talks-poster.jpg" data-captions="/static/video/guides/talks.vtt">
   <source src="/static/video/guides/talks.mp4" type="video/mp4">
-  <track kind="captions" src="/static/video/guides/talks.vtt" srclang="en" label="English">
 </video>
 
 ## Why it exists

@@ -293,19 +293,19 @@ const toolLinks = Object.fromEntries(tools.map((t) => [t.link.replace(/^\//, '')
   .join-plan button[aria-checked="true"] { background: var(--primary); color: #fff; }
   .join-save { font-size: .75rem; font-weight: 400; opacity: .85; }
   .join-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .75rem; }
-  .join-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; text-align: left; font: inherit; padding: 1rem; border: 1px solid var(--divider); border-radius: .75rem; background: #fff; cursor: pointer; }
+  .join-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; text-align: left; font: inherit; padding: 1rem; border: 1px solid var(--border-strong); border-radius: .75rem; background: #fff; cursor: pointer; }
   .join-card:hover:not(:disabled) { border-color: var(--primary); }
   .join-card[aria-pressed="true"] { border: 2px solid var(--primary); padding: calc(1rem - 1px); background: #fbf7f0; }
   .join-card:disabled { cursor: default; opacity: .75; }
   .join-card-title { font-weight: 700; font-size: 1.05rem; }
   .join-card-price { color: var(--text-secondary); }
-  .join-card-note { font-size: .8rem; color: #2f7a3e; }
+  .join-card-note { font-size: .8rem; color: var(--success); }
   .join-badge { position: absolute; top: .6rem; right: .6rem; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--primary); }
   .join-tier { cursor: pointer; }
   .join-total { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--divider); }
   .join-total p { font-weight: 600; margin: 0 0 .75rem; }
   .join-total button { width: 100%; padding: .8rem; font-size: 1.05rem; font-weight: 600; color: #fff; background: var(--primary); border: 0; border-radius: .5rem; cursor: pointer; }
-  .join-total button:hover:not(:disabled) { background: #b8986a; }
+  .join-total button:hover:not(:disabled) { background: var(--primary-hover); }
   .join-total button:disabled { opacity: .5; cursor: default; }
   .join-add p { font-weight: 400; }
   .join-total .join-quiet { margin-top: .5rem; color: var(--text-primary, inherit); background: transparent; border: 1px solid var(--divider); }
@@ -313,6 +313,6 @@ const toolLinks = Object.fromEntries(tools.map((t) => [t.link.replace(/^\//, '')
   .join-fine { margin-top: 1rem; font-size: .85rem; color: var(--text-secondary); }
   .join-msg, .join-state { margin-top: 1rem; font-weight: 600; }
   .join-next { margin-top: .75rem; color: var(--text-secondary); }
-  .join-msg[data-kind="ok"], .join-state[data-kind="ok"] { color: #2f7a3e; }
-  .join-msg[data-kind="error"], .join-state[data-kind="error"] { color: #a33a2a; }
+  .join-msg[data-kind="ok"], .join-state[data-kind="ok"] { color: var(--success); }
+  .join-msg[data-kind="error"], .join-state[data-kind="error"] { color: var(--danger); }
 </style>

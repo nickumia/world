@@ -7,14 +7,14 @@
     <title>Looseleaf</title>
     <!-- Home-screen install: opens full screen like an app (setsunaya.com/tools/phone) -->
     <link rel="manifest" href="/talks-manifest.json">
-    <meta name="theme-color" content="#c7a97b">
+    <meta name="theme-color" content="#f7f0e1">
     <link rel="icon" type="image/svg+xml" href="/icons/talks.svg">
     <link rel="apple-touch-icon" href="/icons/talks-180.png">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="Looseleaf">
     <style>
-        :root { --sand: #c7a97b; --page: #faf7f2; }
+        :root { --sand: #3a3f78; --page: #fffdf8; }   /* Looseleaf's own color, ink indigo (#240) */
         body { background: var(--page); }
         .card { background: #fff; border: 1px solid #ece6dc; border-radius: .75rem; }
         .field label { display: block; font-size: .8rem; font-weight: 600; color: #44403c; margin-bottom: .25rem; }
@@ -22,12 +22,12 @@
         .btn { border: 1px solid #ddd5c8; border-radius: .5rem; padding: .4rem .8rem; font-size: .875rem; background: #fff; color: #292524; }
         .btn:hover { background: #f5efe5; }
         .btn-main { background: var(--sand); border-color: var(--sand); color: #fff; font-weight: 600; }
-        .btn-main:hover { background: #b8986a; }
+        .btn-main:hover { background: #2c3060; border-color: #2c3060; }
         .btn-danger { color: #a33a2a; border-color: #e7c4bd; }
         .btn-danger:hover { background: #fbeeeb; }
         .pill { font-size: .75rem; border-radius: 999px; padding: .1rem .55rem; }
         .pill.open { background: #edf6ee; color: #2f7a3e; }
-        .pill.shut { background: #f1ece4; color: #78716c; }
+        .pill.shut { background: #f1ece4; color: #5f574c; }
         .talk-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1rem; cursor: pointer; }
         .talk-row + .talk-row { border-top: 1px solid #f1ece4; }
         .talk-row:hover { background: #fcfaf6; }
@@ -57,7 +57,7 @@
                 <button class="btn btn-main" type="submit">Create</button>
             </form>
             <div id="talks" class="card"><p class="p-4 text-sm text-stone-500">Loading…</p></div>
-            <p class="text-center text-xs text-stone-400"><button id="export-data" class="hover:text-stone-700 underline">Download my talks and lists</button> · <button id="delete-data" class="hover:text-red-700 underline">Delete all my data…</button></p>
+            <p class="text-center text-xs text-stone-500"><button id="export-data" class="hover:text-stone-700 underline">Download my talks and lists</button> · <button id="delete-data" class="hover:text-red-700 underline">Delete all my data…</button></p>
         </section>
 
         <!-- Detail view -->
@@ -104,7 +104,7 @@
         <p id="p-title" class="text-3xl font-semibold text-center"></p>
         <div id="p-qr" class="qr"></div>
         <p id="p-link" class="font-mono text-xl text-stone-600 text-center break-all"></p>
-        <p class="text-sm text-stone-400">Press Esc or click to close</p>
+        <p class="text-sm text-stone-500">Press Esc or click to close</p>
     </div>
 
     <div id="toast" class="hide fixed bottom-6 left-1/2 -translate-x-1/2 bg-stone-800 text-white text-sm px-4 py-2 rounded-lg"></div>

@@ -6,25 +6,25 @@
     <meta name="robots" content="noindex">
     <title>Requests</title>
     <style>
-        :root { --sand: #c7a97b; --page: #faf7f2; }
+        :root { --sand: #8a6500; --page: #fffdf8; }   /* the owner's page wears Setsuna's gold (#240) */
         body { background: var(--page); }
         .card { background: #fff; border: 1px solid #ece6dc; border-radius: .75rem; }
         .btn { border: 1px solid #ddd5c8; border-radius: .5rem; padding: .35rem .75rem; font-size: .875rem; background: #fff; color: #292524; }
         .btn:hover { background: #f5efe5; }
         .btn:disabled { opacity: .5; cursor: wait; }
         .btn-main { background: var(--sand); border-color: var(--sand); color: #fff; font-weight: 600; }
-        .btn-main:hover { background: #b8986a; }
+        .btn-main:hover { background: #6f5100; border-color: #6f5100; }
         .btn-danger { color: #a33a2a; border-color: #e7c4bd; }
         .btn-danger:hover { background: #fbeeeb; }
         .tab { padding: .35rem .8rem; border-radius: 999px; font-size: .875rem; color: #57534e; }
         .tab[aria-selected="true"] { background: var(--sand); color: #fff; font-weight: 600; }
-        .pill { font-size: .75rem; border-radius: 999px; padding: .1rem .55rem; background: #f1ece4; color: #78716c; }
+        .pill { font-size: .75rem; border-radius: 999px; padding: .1rem .55rem; background: #f1ece4; color: #5f574c; }
         .pill.pending { background: #fdf3dc; color: #8a5a00; }
         .pill.approved { background: #e9f1fb; color: #2a5a8a; }
         .pill.active { background: #edf6ee; color: #2f7a3e; }
         .pill.denied, .pill.revoked { background: #fbeeeb; color: #a33a2a; }
         .row + .row { border-top: 1px solid #f1ece4; }
-        /* One badge per tool: its own color, the plan and how long it ran. */
+        /* One badge per tool: its own color (--tool-<id> in styles/global.css), the plan and how long it ran. */
         .tool-badge { display: inline-flex; flex-direction: column; gap: .05rem; border-radius: .5rem; padding: .3rem .6rem;
                       border: 1px solid var(--tb-line); border-left: 4px solid var(--tb); background: var(--tb-bg); line-height: 1.25; }
         .tool-badge b { font-size: .8rem; color: var(--tb); text-transform: capitalize; }
@@ -32,15 +32,15 @@
         .tool-badge.off { opacity: .6; }
         .tool-badge.off b { text-decoration: line-through; }
         .tool-badge.unpaid { border-style: dashed; border-left-style: solid; }
-        .tb-checklist { --tb: #2a5a8a; --tb-bg: #f2f6fb; --tb-line: #d4e1ef; }
-        .tb-talks { --tb: #6b3f8f; --tb-bg: #f6f1fa; --tb-line: #e2d5ec; }
-        .tb-nutrition { --tb: #2f7a3e; --tb-bg: #f1f8f2; --tb-line: #d3e8d7; }
-        .tb-other { --tb: #78716c; --tb-bg: #f7f4ef; --tb-line: #e7e0d5; }
+        .tb-checklist { --tb: #1d6b5a; --tb-bg: #eff7f4; --tb-line: #cfe4dd; }
+        .tb-talks { --tb: #3a3f78; --tb-bg: #f2f3fa; --tb-line: #d6d8ea; }
+        .tb-nutrition { --tb: #7a3b69; --tb-bg: #f8eff5; --tb-line: #e8d3e1; }
+        .tb-other { --tb: #5f574c; --tb-bg: #f7f4ef; --tb-line: #e7e0d5; }
         .inv-form label { display: block; font-size: .8rem; font-weight: 600; color: #57534e; margin-bottom: .2rem; }
         .inv-form input, .inv-form select { width: 100%; border: 1px solid #ddd5c8; border-radius: .5rem; padding: .4rem .6rem; font-size: .9rem; background: #fff; }
         .inv-url { font-family: ui-monospace, monospace; font-size: .8rem; background: #f7f4ef; border-radius: .4rem; padding: .3rem .5rem; word-break: break-all; }
         .pill.on { background: #edf6ee; color: #2f7a3e; }
-        .pill.off, .pill.done { background: #f1ece4; color: #78716c; }
+        .pill.off, .pill.done { background: #f1ece4; color: #5f574c; }
         #toast { transition: opacity .25s, transform .25s; }
         #toast.hide { opacity: 0; transform: translate(-50%, 1rem); pointer-events: none; }
     </style>
@@ -135,7 +135,7 @@
             const bits = [];
             if (since) bits.push('On the list since ' + date(since / 1000));
             if (!p.owner && !asked) bits.push('no request, so added by hand');
-            if (bits.length) row.append(el('p', 'text-xs text-stone-400', bits.join(' \u00b7 ')));
+            if (bits.length) row.append(el('p', 'text-xs text-stone-500', bits.join(' \u00b7 ')));
             return row;
         }
 
@@ -341,7 +341,7 @@
             if (r.decided_at && r.status !== 'approved') when += ' \u00b7 decided ' + date(r.decided_at);
             if (r.allowed_again_at) when += ' \u00b7 allowed to ask again ' + date(r.allowed_again_at);
             if (r.refunded) when += ` \u00b7 refunded $${(r.refunded / 100).toFixed(2)}`;
-            part.append(el('p', 'text-xs text-stone-400', when));
+            part.append(el('p', 'text-xs text-stone-500', when));
             const acts = (ACTIONS[r.status] || []).filter(([action]) => !(action === 'allow' && r.allowed_again_at));
             if (acts.length) {
                 const bar = el('div', 'flex flex-wrap gap-2 pt-1');
@@ -378,7 +378,7 @@
                 } else {
                     const head = el('div', 'flex flex-wrap items-center gap-2');
                     head.append(el('span', 'font-semibold', list[0].name), el('span', 'text-sm text-stone-500', list[0].email),
-                                el('span', 'text-xs text-stone-400', `${list.length} requests`));
+                                el('span', 'text-xs text-stone-500', `${list.length} requests`));
                     row.append(head);
                     for (const r of list) {
                         const part = requestBlock(r, false);
