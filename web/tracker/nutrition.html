@@ -410,12 +410,36 @@
                 // A brief reply leaves out the shared foods in groups: keep ours.
                 if (data.brief) data.items = [...data.items, ...doc.items.filter((i) => i.group)];
                 doc = data;
+                keepCopy();
                 reapplyUnsaved(body);
                 return data;
             };
             const p = queue.then(run);
             queue = p.catch(() => {});
             return p.catch((e) => { if (body.action === 'log') unsaved.delete(keyOf(body.date, body.item_id)); status(e.message); load(); throw e; });
+        }
+        // The last log this person loaded, kept on the device (localStorage
+        // "tool_cache:nutrition", for the signed-in email only; signing out
+        // clears it) and shown at once while the fresh one loads, as Checklist
+        // does. Saved before taps still on their way are applied, so the copy
+        // is only ever what the server answered.
+        const CACHE = 'tool_cache:nutrition';
+        let fresh = false;
+        const signedInAs = () => String(window.trackerEmail?.() || '').toLowerCase();
+        function keepCopy() {
+            const me = signedInAs();
+            if (!me || !doc) return;
+            try { localStorage.setItem(CACHE, JSON.stringify({ me, data: doc })); } catch { /* storage full or blocked: just no copy */ }
+        }
+        function showCached() {
+            if (fresh || doc) return;
+            try {
+                const c = JSON.parse(localStorage.getItem(CACHE) || 'null'), me = signedInAs();
+                if (!c || !me || String(c.me || '').toLowerCase() !== me || !c.data) return;
+                doc = c.data;
+                $('page').classList.remove('booting');
+                renderAll();
+            } catch { doc = null; $('page').classList.add('booting'); /* no usable copy: wait for the server */ }
         }
         let firstLoad = true;
         async function load() {
@@ -433,6 +457,8 @@
                 return;
             }
             doc = data;
+            fresh = true;
+            keepCopy();
             unsaved.forEach(applyLocal);   // taps still on their way
             $('page').classList.remove('booting');
             // First visit with nothing saved yet: offer the setup (once).
@@ -2262,6 +2288,8 @@
         let tab = 'today';
         try { tab = sessionStorage.getItem('nutrition_tab') || 'today'; } catch { /* storage blocked: start on Today */ }
         showTab(tab);
+        showCached();
+        window.addEventListener('tracker-signin', showCached);
         document.addEventListener('DOMContentLoaded', load);
         if (document.readyState !== 'loading') load();
     })();
