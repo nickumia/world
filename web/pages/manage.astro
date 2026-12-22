@@ -12,10 +12,13 @@
 // "sign in" on /request before asking) gets the request form right here.
 import Base from '../layouts/Base.astro';
 import RequestForm from '../components/RequestForm.astro';
+import { tools } from '../data/tools';
 
 const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
 const clientId = process.env.GOOGLE_CLIENT_ID || '';
 const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
+// Billing's tool id -> the tool's page, for the "Open" buttons.
+const toolLinks = Object.fromEntries(tools.map((t) => [t.id, t.link]));
 ---
 <Base title="Your tools" comments={false}>
   <meta slot="head" name="robots" content="noindex" />
@@ -61,13 +64,16 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
   .manage-row button, .manage-row select { font: inherit; font-size: .9rem; padding: .35rem .75rem; border: 1px solid var(--divider); border-radius: .45rem; background: #fff; cursor: pointer; }
   .manage-row button:hover:not(:disabled) { border-color: var(--primary); }
   .manage-row button:disabled { opacity: .5; cursor: default; }
+  .manage-name a { color: inherit; }
+  .manage-row .manage-open { font-size: .95rem; font-weight: 600; padding: .4rem .9rem; border-radius: .45rem; background: #8a6500; color: #fff; text-decoration: none; }
+  .manage-row .manage-open:hover { background: #6f5100; color: #fff; }
   .manage-add { font-size: .9rem; padding: .35rem .75rem; border-radius: .45rem; background: var(--primary); color: #fff; text-decoration: none; }
   .manage-add:hover { opacity: .9; }
   .manage-request { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--divider); }
   .manage-request h2 { font-size: 1.25rem; margin: 0 0 .5rem; }
 </style>
 
-<script is:inline define:vars={{ endpoint, clientId, dev }}>
+<script is:inline define:vars={{ endpoint, clientId, dev, toolLinks }}>
   (() => {
     const $ = (id) => document.getElementById(id);
     const q = new URLSearchParams(location.search);
@@ -77,6 +83,17 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
     const money = (c) => (c % 100 === 0 ? `$${c / 100}` : `$${(c / 100).toFixed(2)}`);
     const day = (t) => new Date(t * 1000).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+
+    // A tool they can use now: its name and an "Open" button both go to it.
+    function toolRow(t) {
+      const row = el('div', 'manage-row'), href = toolLinks[t.id];
+      if (!href) { row.append(el('span', 'manage-name', t.name)); return row; }
+      const name = el('span', 'manage-name'), link = el('a', '', t.name), open = el('a', 'manage-open', `Open ${t.name} →`);
+      link.href = open.href = href;
+      name.append(link);
+      row.append(name, open);
+      return row;
+    }
 
     function show(view) {
       box.replaceChildren();
@@ -100,8 +117,7 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
           : `Renews on ${when} at ${money(p.cents)} a ${p.plan}.`));
         const many = p.tools.length > 1 && !p.cancelling;
         for (const t of p.tools) {
-          const row = el('div', 'manage-row');
-          row.append(el('span', 'manage-name', t.name));
+          const row = toolRow(t);
           if (many) row.append(button('Drop', () => act({ action: 'drop', plan: p.id, tool: t.id },
             `Drop ${t.name}? It stays open until ${when}.`)));
           if (view.swaps.length && !p.cancelling) {
@@ -119,8 +135,7 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
           card.append(row);
         }
         for (const t of p.dropping) {
-          const row = el('div', 'manage-row');
-          row.append(el('span', 'manage-name', t.name));
+          const row = toolRow(t);
           if (!p.cancelling) row.append(button('Keep it', () => act({ action: 'undo', plan: p.id, tool: t.id })));
           row.append(el('span', 'manage-note', `Dropped: open until ${when}.`));
           card.append(row);
