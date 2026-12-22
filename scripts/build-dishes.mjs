@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Works out content/nutrition/dishes.json: the nutrients in one unit of each
-// home-cooked dish in content/nutrition/dishes.yaml, from USDA ingredients.
+// food and home-cooked dish in content/nutrition/dishes.yaml, from USDA ingredients.
 //
 //   node scripts/build-dishes.mjs <SR Legacy .json> <survey (FNDDS) .json>
 //
@@ -27,7 +27,15 @@ const NUTRIENTS = {
 const CEILING = { sugar_g: 1005, fiber_g: 1005, saturated_fat_g: 1004, unsaturated_fat_g: 1004, trans_fat_g: 1004 };
 // How much of these ingredients' sugar is added sugar. Condensed milk: the
 // rest is the milk's own. Rice cake: made with sugar; coconut milk has little.
-const ADDED = { 169655: 1, 168833: 1, 171275: 0.8, 2708345: 1 };
+// Ketchup, relish, gelatin dessert, ice cream, graham crust: about these shares.
+const ADDED = { 169655: 1, 168833: 1, 171275: 0.8, 2708345: 1, 168556: 0.8, 168561: 0.9, 169596: 1, 167575: 0.75, 167520: 1,
+  // everyday foods: sweets and drinks, then breads, spreads and sauces
+  174852: 1, 173210: 1, 169640: 1, 169661: 1, 169641: 1, 172758: 0.95, 172716: 1, 167587: 0.85, 170273: 1, 175011: 0.6, 167542: 0.95, 171646: 0.6, 171285: 0.6,
+  174924: 1, 172688: 1, 172675: 1, 172796: 1, 175049: 1, 175063: 1, 174987: 0.8, 175038: 0.7, 173884: 1, 174266: 0.6, 174523: 0.9, 173592: 0.6, 171009: 1, 171192: 0.2, 172446: 0.9 };
+
+// Where one entry skips a number, take it from USDA's other entry for the same
+// food: coconut milk (canned: raw), shrimp, sticky rice (white rice).
+const FILL_FROM = { 170173: 170172, 175179: 174210, 168883: 168877 };
 
 const files = process.argv.slice(2);
 if (files.length !== 2) { console.error('Usage: node scripts/build-dishes.mjs <SR Legacy .json> <FNDDS .json>'); process.exit(1); }
@@ -37,6 +45,10 @@ for (const f of files) {
   for (const food of Object.values(doc)[0]) {
     usda.set(food.fdcId, { name: food.description, n: new Map(food.foodNutrients.map((x) => [x.nutrient.id, x.amount])) });
   }
+}
+for (const [id, other] of Object.entries(FILL_FROM)) {
+  const n = usda.get(+id).n;
+  for (const [k, v] of usda.get(other).n) if (n.get(k) == null) n.set(k, v);
 }
 const per100 = (food, ids) => ids.map((i) => food.n.get(i)).find((v) => v != null);
 const unsaturated = (food) => {

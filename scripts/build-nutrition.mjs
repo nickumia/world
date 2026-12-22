@@ -20,7 +20,7 @@ const NUTRIENTS = ['protein_g', 'calcium_mg', 'sodium_mg', 'potassium_mg', 'oxal
 // details, one plain tip); notes: the full reference, shown on My Plan.
 // unknown: nutrients there's no number for (shown as "no data", not 0),
 // such as the kinds of fat when only the total is known.
-const ITEM_KEYS = ['id', 'name', 'kind', 'unit', 'default_servings', 'section', 'order', 'nutrients', 'unknown', 'serving', 'tip', 'notes', 'archived', 'cuisine'];
+const ITEM_KEYS = ['id', 'name', 'kind', 'unit', 'default_servings', 'section', 'order', 'nutrients', 'unknown', 'serving', 'tip', 'notes', 'archived', 'group', 'tags'];
 // Targets on values computed from the day's totals rather than logged per item.
 const DERIVED = ['ca_ox_ratio'];
 const BOUNDS = ['min', 'max', 'min_per_lb', 'max_per_lb'];
@@ -45,14 +45,21 @@ const plan = YAML.parse(fs.readFileSync(path.join(SRC, 'plan.yaml'), 'utf8'));
 const knowledge = fs.readFileSync(path.join(SRC, 'knowledge.md'), 'utf8').trim();
 const reference = fs.readFileSync(path.join(SRC, 'reference.md'), 'utf8').trim();
 
-// Home-cooked dishes by cuisine (dishes.yaml), with the nutrients that
-// build-dishes.mjs worked out from their recipes (dishes.json).
+// Everyday foods and home-cooked dishes, by group (dishes.yaml), with the
+// nutrients that build-dishes.mjs worked out (dishes.json). A dish is tagged
+// with its main ingredients (5% of its weight or more, seasonings aside), so
+// searching chicken finds what's made with it.
+const SEASONINGS = /^(oil|salt|sugar|brown sugar|vinegar|garlic|onion|ginger|soy sauce|fish sauce|calamansi|cornstarch|wrapper|flour|food$)/;
+const madeWith = (ingredients) => {
+  const parts = Object.entries(ingredients || {}), weight = parts.reduce((t, [, [, g]]) => t + g, 0);
+  return parts.filter(([name, [, g]]) => g >= weight * 0.05 && !SEASONINGS.test(name)).map(([name]) => name.replace(/\b(with skin|cooked|dry|as)\b|[(),]/g, ' '));
+};
 const dishes = YAML.parse(fs.readFileSync(path.join(SRC, 'dishes.yaml'), 'utf8'));
 const worked = JSON.parse(fs.readFileSync(path.join(SRC, 'dishes.json'), 'utf8'));
-const dishItems = Object.entries(dishes).flatMap(([cuisine, list]) => list.map(({ makes, ingredients, fluid_oz, ...item }, n) => {
+const dishItems = Object.entries(dishes).flatMap(([group, list]) => list.map(({ makes, ingredients, fluid_oz, tags, ...item }, n) => {
   const w = worked[item.id];
   if (w?.recipe !== JSON.stringify([makes, fluid_oz ?? 0, ingredients])) fail(`dishes.yaml (${item.id})`, 'recipe changed: run scripts/build-dishes.mjs');
-  return { ...item, cuisine, order: 1000 + n, nutrients: w?.nutrients ?? {}, unknown: w?.unknown ?? [] };
+  return { ...item, group, tags: [tags, ...madeWith(ingredients)].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(), order: 1000 + n, nutrients: w?.nutrients ?? {}, unknown: w?.unknown ?? [] };
 }));
 
 const ids = new Set();
@@ -65,7 +72,8 @@ const items = [...(plan.items || []), ...dishItems].map((raw, n) => {
     serving: (raw.serving ?? '').trim(), tip: (raw.tip ?? '').trim(),
     notes: (raw.notes ?? '').trim(), archived: !!raw.archived,
     ...(raw.unknown != null ? { unknown: raw.unknown } : {}),
-    ...(raw.cuisine != null ? { cuisine: raw.cuisine } : {}),
+    ...(raw.group != null ? { group: raw.group } : {}),
+    ...(raw.tags ? { tags: raw.tags } : {}),
   };
   if (it.unknown != null && (!Array.isArray(it.unknown) || it.unknown.some((k) => !NUTRIENTS.includes(k) || k in (it.nutrients || {})))) {
     fail(where, 'unknown must list nutrients that the item gives no number for');
@@ -83,7 +91,8 @@ const items = [...(plan.items || []), ...dishItems].map((raw, n) => {
   if (typeof it.notes !== 'string' || it.notes.length > 4000) fail(where, 'notes must be text (max 4000 chars)');
   if (typeof it.serving !== 'string' || it.serving.length > 80) fail(where, 'serving must be short text (max 80 chars)');
   if (typeof it.tip !== 'string' || it.tip.length > 120) fail(where, 'tip must be one short line (max 120 chars)');
-  if (it.cuisine != null && (typeof it.cuisine !== 'string' || !it.cuisine.trim() || it.cuisine.length > 30)) fail(where, 'cuisine must be text (max 30 chars)');
+  if (it.group != null && (typeof it.group !== 'string' || !it.group.trim() || it.group.length > 30)) fail(where, 'group must be text (max 30 chars)');
+  if (it.tags != null && (typeof it.tags !== 'string' || it.tags.length > 300)) fail(where, 'tags must be words (max 300 chars)');
   if (it.kind === 'habit' && Object.keys(it.nutrients).length) fail(where, 'habits have no nutrients');
   for (const [k, v] of Object.entries(it.nutrients)) {
     if (!NUTRIENTS.includes(k)) fail(where, `unknown nutrient "${k}" (use ${NUTRIENTS.join(', ')})`);

@@ -828,8 +828,8 @@ def _favorites(knowledge, doc):
     """The person's favorites that still exist, in their order."""
     shared = [i['id'] for i in knowledge['items'] if not i.get('archived')]
     fav = doc['foods']['favorites']
-    if fav is None:   # a cuisine's dishes only show on Today once starred
-        return [i['id'] for i in knowledge['items'] if not i.get('archived') and not i.get('cuisine')]
+    if fav is None:   # foods in a group only show on Today once starred
+        return [i['id'] for i in knowledge['items'] if not i.get('archived') and not i.get('group')]
     known = set(shared) | set(doc['foods']['custom'])
     return [f for f in fav if f in known]
 
@@ -1318,8 +1318,13 @@ def _items_for(knowledge, doc, user):
     return shared + [_own_item(k, v) for k, v in doc['foods']['custom'].items()]
 
 
-def nutrition_response(doc, knowledge, user):
+def nutrition_response(doc, knowledge, user, brief=False):
     # Notes are their own request (/nutrition-notes, ?notes=1).
+    # brief: a save's reply leaves out the shared foods in groups (hundreds,
+    # and the page already has them), when the page asks for that.
+    if brief:
+        full, knowledge = knowledge, {**knowledge, 'items': [i for i in knowledge['items'] if not i.get('group')]}
+        return {**nutrition_response(doc, full, user), 'items': _items_for(knowledge, doc, user), 'brief': True}
     eff = effective_settings(knowledge, doc)
     s = doc['settings']
     return {'items': _items_for(knowledge, doc, user), 'favorites': _favorites(knowledge, doc), 'targets': eff['targets'], 'preset_targets': eff['preset_targets'],
@@ -1366,12 +1371,12 @@ def handle_nutrition(event, headers, user):
             fresh = _blank_doc(user)
             fresh['metadata']['reset_at'] = utcnow().isoformat()
             doc = update_user_doc(user, lambda d: (d.clear(), d.update(fresh)))
-            return reply(200, nutrition_response(doc, knowledge, user))
+            return reply(200, nutrition_response(doc, knowledge, user, brief=body.get('brief') is True))
         try:   # a bad action raises before anything is written (checks can need the saved data: own foods, a day's total)
             doc = update_user_doc(user, lambda d: apply_nutrition_action(d, knowledge, body))
         except ValueError as e:
             return reply(400, {'error': str(e)})
-        return reply(200, nutrition_response(doc, knowledge, user))
+        return reply(200, nutrition_response(doc, knowledge, user, brief=body.get('brief') is True))
     except SaveConflict:
         return reply(409, {'error': 'Busy saving, try again'})
     except Exception as e:

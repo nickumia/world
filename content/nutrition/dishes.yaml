@@ -1,19 +1,1298 @@
-# Home-cooked dishes for the shared foods on /nutrition, by cuisine: each is a
-# typical recipe added up from USDA ingredients, since USDA has almost no
-# finished dishes. They're estimates; a cook's own version will differ, most of
-# all in salt.
+# Shared foods for /nutrition worked out from USDA data, in groups: plain
+# everyday foods under names people use, and home-cooked dishes by cuisine.
+# USDA has almost no finished dishes, so each dish is a typical recipe added up
+# from its ingredients. They're estimates; a cook's own version will differ,
+# most of all in salt.
 #
-# To change one: edit its recipe here, then run scripts/build-dishes.mjs (it
-# says how), which works out dishes.json. build-nutrition.mjs reads both, and
-# fails if they don't match.
+# To change one: edit it here, then run scripts/build-dishes.mjs (it says how),
+# which works out dishes.json. build-nutrition.mjs reads both, and fails if
+# they don't match.
 #
 # id, name, unit, default_servings, section, serving, tip: as in plan.yaml.
 # makes:       how many units the recipe makes
 # ingredients: name: [USDA FoodData Central id, grams]. Raw weight unless the
 #              name says cooked, without bones; only the oil that's eaten.
-# These foods wait in search, on My Plan and behind the cuisine's button in
+#              A plain food has one, called food.
+# tags:        more words that find it in search, after foods with the word in
+#              their name. A dish's main ingredients are added by themselves.
+# These foods wait in search, on My Plan and behind the group's button in
 # setup; nobody gets them on Today without starring them.
-Filipino:
+Everyday foods:
+  - id: eggs-boiled
+    name: "Egg, boiled"
+    unit: egg
+    section: Protein
+    serving: "1 large"
+    tags: hard-boiled
+    makes: 1
+    ingredients: { food: [173424, 50] }
+  - id: eggs-fried
+    name: "Egg, fried"
+    unit: egg
+    section: Protein
+    serving: "1 large"
+    makes: 1
+    ingredients: { food: [173423, 46] }
+  - id: eggs-scrambled
+    name: "Eggs, scrambled"
+    unit: egg
+    default_servings: 2
+    section: Protein
+    serving: "Per egg, with a little milk and butter"
+    makes: 1
+    ingredients: { food: [172187, 61] }
+  - id: egg-white
+    name: "Egg white"
+    unit: egg white
+    default_servings: 2
+    section: Protein
+    serving: "From 1 large egg"
+    makes: 1
+    ingredients: { food: [172183, 33] }
+  - id: chicken-breast
+    name: "Chicken breast"
+    unit: oz
+    default_servings: 4
+    section: Protein
+    serving: "Per oz cooked, no skin; 4 oz is about a palm and a half"
+    makes: 1
+    ingredients: { food: [171477, 28.35] }
+  - id: chicken-thigh
+    name: "Chicken thigh"
+    unit: oz
+    default_servings: 3
+    section: Protein
+    serving: "Per oz cooked, no skin"
+    makes: 1
+    ingredients: { food: [172388, 28.35] }
+  - id: chicken-drumstick
+    name: "Chicken drumstick"
+    unit: drumstick
+    section: Protein
+    serving: "Roasted with skin, about 55 g of meat"
+    makes: 1
+    ingredients: { food: [173612, 55] }
+  - id: chicken-wing
+    name: "Chicken wing"
+    unit: wing
+    default_servings: 4
+    section: Protein
+    serving: "Roasted with skin, about 34 g of meat"
+    makes: 1
+    ingredients: { food: [173630, 34] }
+  - id: turkey-breast
+    name: "Turkey breast, roasted"
+    unit: oz
+    default_servings: 3
+    section: Protein
+    serving: "Per oz cooked"
+    makes: 1
+    ingredients: { food: [171492, 28.35] }
+  - id: ground-turkey
+    name: "Ground turkey"
+    unit: oz
+    default_servings: 3
+    section: Protein
+    serving: "Per oz cooked"
+    makes: 1
+    ingredients: { food: [171506, 28.35] }
+  - id: ground-beef
+    name: "Ground beef (80% lean)"
+    unit: oz
+    default_servings: 3
+    section: Protein
+    serving: "Per oz cooked"
+    tags: mince hamburger
+    makes: 1
+    ingredients: { food: [171798, 28.35] }
+  - id: ground-beef-lean
+    name: "Ground beef (90% lean)"
+    unit: oz
+    default_servings: 3
+    section: Protein
+    serving: "Per oz cooked"
+    tags: mince hamburger
+    makes: 1
+    ingredients: { food: [171793, 28.35] }
+  - id: beef-steak
+    name: "Beef steak (sirloin)"
+    unit: oz
+    default_servings: 4
+    section: Protein
+    serving: "Per oz cooked, trimmed"
+    makes: 1
+    ingredients: { food: [168635, 28.35] }
+  - id: pork-chop
+    name: "Pork chop"
+    unit: oz
+    default_servings: 4
+    section: Protein
+    serving: "Per oz cooked, without bone"
+    makes: 1
+    ingredients: { food: [167827, 28.35] }
+  - id: bacon
+    name: "Bacon"
+    unit: slice
+    default_servings: 2
+    section: Protein
+    serving: "1 cooked slice, about 8 g"
+    tags: pork
+    makes: 1
+    ingredients: { food: [168322, 8] }
+  - id: ham
+    name: "Ham"
+    unit: slice
+    default_servings: 2
+    section: Protein
+    serving: "1 deli slice, about 28 g"
+    tags: pork deli lunch meat
+    makes: 1
+    ingredients: { food: [168296, 28] }
+  - id: turkey-slices
+    name: "Turkey slices"
+    unit: slice
+    default_servings: 3
+    section: Protein
+    serving: "1 deli slice, about 21 g"
+    tags: deli lunch meat
+    makes: 1
+    ingredients: { food: [172941, 21] }
+  - id: hot-dog
+    name: "Hot dog (beef, no bun)"
+    unit: hot dog
+    section: Protein
+    serving: "1 regular, about 45 g"
+    tags: frankfurter sausage
+    makes: 1
+    ingredients: { food: [174614, 45] }
+  - id: lamb
+    name: "Lamb"
+    unit: oz
+    default_servings: 3
+    section: Protein
+    serving: "Per oz cooked loin"
+    makes: 1
+    ingredients: { food: [172489, 28.35] }
+  - id: salmon
+    name: "Salmon"
+    unit: oz
+    default_servings: 4
+    section: Protein
+    serving: "Per oz cooked"
+    tags: fish
+    makes: 1
+    ingredients: { food: [175168, 28.35] }
+  - id: tuna-canned
+    name: "Tuna, canned in water"
+    unit: can
+    section: Protein
+    serving: "1 small can, drained, about 113 g"
+    tags: fish
+    makes: 1
+    ingredients: { food: [173709, 113] }
+  - id: tilapia
+    name: "Tilapia"
+    unit: oz
+    default_servings: 4
+    section: Protein
+    serving: "Per oz cooked"
+    tags: fish
+    makes: 1
+    ingredients: { food: [175177, 28.35] }
+  - id: cod
+    name: "Cod"
+    unit: oz
+    default_servings: 4
+    section: Protein
+    serving: "Per oz cooked"
+    tags: fish
+    makes: 1
+    ingredients: { food: [171956, 28.35] }
+  - id: mackerel
+    name: "Mackerel"
+    unit: oz
+    default_servings: 3
+    section: Protein
+    serving: "Per oz cooked"
+    tags: fish
+    makes: 1
+    ingredients: { food: [175120, 28.35] }
+  - id: sardines
+    name: "Sardines, canned in oil"
+    unit: can
+    section: Protein
+    serving: "1 can, drained, about 92 g"
+    tags: fish
+    makes: 1
+    ingredients: { food: [175139, 92] }
+  - id: shrimp
+    name: "Shrimp"
+    unit: oz
+    default_servings: 3
+    section: Protein
+    serving: "Per oz cooked, about 4 large"
+    tags: prawns seafood
+    makes: 1
+    ingredients: { food: [171971, 28.35] }
+  - id: tempeh
+    name: "Tempeh"
+    unit: oz
+    default_servings: 3
+    section: Protein
+    serving: "Per oz"
+    tags: soy vegetarian
+    makes: 1
+    ingredients: { food: [174272, 28.35] }
+  - id: black-beans
+    name: "Black beans"
+    unit: ½ cup
+    section: Protein
+    serving: "½ cup cooked, no salt"
+    makes: 1
+    ingredients: { food: [173735, 86] }
+  - id: chickpeas
+    name: "Chickpeas"
+    unit: ½ cup
+    section: Protein
+    serving: "½ cup cooked, no salt"
+    tags: garbanzo beans
+    makes: 1
+    ingredients: { food: [173757, 82] }
+  - id: lentils
+    name: "Lentils"
+    unit: ½ cup
+    section: Protein
+    serving: "½ cup cooked, no salt"
+    tags: beans dal
+    makes: 1
+    ingredients: { food: [172421, 99] }
+  - id: kidney-beans
+    name: "Kidney beans"
+    unit: ½ cup
+    section: Protein
+    serving: "½ cup cooked, no salt"
+    tags: rajma
+    makes: 1
+    ingredients: { food: [175194, 88.5] }
+  - id: pinto-beans
+    name: "Pinto beans"
+    unit: ½ cup
+    section: Protein
+    serving: "½ cup cooked, no salt"
+    makes: 1
+    ingredients: { food: [175200, 85.5] }
+  - id: edamame
+    name: "Edamame"
+    unit: ½ cup
+    section: Protein
+    serving: "½ cup shelled"
+    tags: soy beans
+    makes: 1
+    ingredients: { food: [168411, 78] }
+  - id: hummus
+    name: "Hummus"
+    unit: tbsp
+    default_servings: 2
+    section: Protein
+    serving: "1 tbsp"
+    tags: chickpeas
+    makes: 1
+    ingredients: { food: [174289, 15] }
+  - id: whey-protein
+    name: "Whey protein powder"
+    unit: scoop
+    section: Protein
+    serving: "1 scoop, about 32 g; brands vary"
+    tags: shake
+    makes: 1
+    ingredients: { food: [173180, 32] }
+  - id: brown-rice
+    name: "Brown rice"
+    unit: cup
+    section: Carbs
+    serving: "1 cup cooked"
+    makes: 1
+    ingredients: { food: [169704, 202] }
+  - id: oatmeal
+    name: "Oatmeal"
+    unit: cup
+    section: Carbs
+    serving: "1 cup cooked with water, no salt"
+    tags: oats porridge
+    makes: 1
+    ingredients: { food: [173905, 234] }
+  - id: pasta
+    name: "Pasta"
+    unit: cup
+    section: Carbs
+    serving: "1 cup cooked, no sauce"
+    tags: spaghetti macaroni noodles
+    makes: 1
+    ingredients: { food: [169737, 140] }
+  - id: egg-noodles
+    name: "Egg noodles"
+    unit: cup
+    section: Carbs
+    serving: "1 cup cooked"
+    makes: 1
+    ingredients: { food: [169732, 160] }
+  - id: quinoa
+    name: "Quinoa"
+    unit: cup
+    section: Carbs
+    serving: "1 cup cooked"
+    makes: 1
+    ingredients: { food: [168917, 185] }
+  - id: couscous
+    name: "Couscous"
+    unit: cup
+    section: Carbs
+    serving: "1 cup cooked"
+    makes: 1
+    ingredients: { food: [169700, 157] }
+  - id: white-bread
+    name: "White bread"
+    unit: slice
+    default_servings: 2
+    section: Carbs
+    serving: "1 slice, about 29 g"
+    tags: toast loaf
+    makes: 1
+    ingredients: { food: [174924, 29] }
+  - id: whole-wheat-bread
+    name: "Whole wheat bread"
+    unit: slice
+    default_servings: 2
+    section: Carbs
+    serving: "1 slice, about 32 g"
+    tags: toast
+    makes: 1
+    ingredients: { food: [172688, 32] }
+  - id: french-bread
+    name: "French or sourdough bread"
+    unit: slice
+    section: Carbs
+    serving: "1 slice, about 50 g"
+    tags: toast baguette
+    makes: 1
+    ingredients: { food: [172675, 50] }
+  - id: pita
+    name: "Pita bread"
+    unit: pita
+    section: Carbs
+    serving: "1 large, about 60 g"
+    makes: 1
+    ingredients: { food: [174915, 60] }
+  - id: burger-bun
+    name: "Hamburger or hot dog bun"
+    unit: bun
+    section: Carbs
+    serving: "1 bun, about 44 g"
+    makes: 1
+    ingredients: { food: [172796, 44] }
+  - id: bagel
+    name: "Bagel"
+    unit: bagel
+    section: Carbs
+    serving: "1 medium, about 105 g"
+    makes: 1
+    ingredients: { food: [175049, 105] }
+  - id: english-muffin
+    name: "English muffin"
+    unit: muffin
+    section: Carbs
+    serving: "1 muffin, about 57 g"
+    makes: 1
+    ingredients: { food: [175063, 57] }
+  - id: corn-tortilla
+    name: "Corn tortilla"
+    unit: tortilla
+    default_servings: 2
+    section: Carbs
+    serving: "1 small, about 24 g"
+    makes: 1
+    ingredients: { food: [175036, 24] }
+  - id: flour-tortilla
+    name: "Flour tortilla"
+    unit: tortilla
+    section: Carbs
+    serving: "1 medium, about 49 g"
+    tags: wrap
+    makes: 1
+    ingredients: { food: [167535, 49] }
+  - id: baked-potato
+    name: "Baked potato"
+    unit: potato
+    section: Carbs
+    serving: "1 medium with skin, about 173 g, plain"
+    makes: 1
+    ingredients: { food: [170093, 173] }
+  - id: mashed-potatoes
+    name: "Mashed potatoes"
+    unit: ½ cup
+    section: Carbs
+    serving: "½ cup, with milk and butter"
+    makes: 1
+    ingredients: { food: [168555, 105] }
+  - id: sweet-potato
+    name: "Sweet potato (kamote)"
+    unit: sweet potato
+    section: Carbs
+    serving: "1 medium, baked, about 114 g"
+    makes: 1
+    ingredients: { food: [168483, 114] }
+  - id: corn
+    name: "Corn"
+    unit: ear
+    section: Carbs
+    serving: "1 ear, boiled, about 100 g of kernels"
+    tags: mais
+    makes: 1
+    ingredients: { food: [169999, 100] }
+  - id: cheerios
+    name: "Cheerios"
+    unit: cup
+    section: Breakfast
+    serving: "1 cup, about 28 g, no milk"
+    tags: cereal
+    makes: 1
+    ingredients: { food: [173884, 28] }
+  - id: granola
+    name: "Granola"
+    unit: ½ cup
+    section: Breakfast
+    serving: "½ cup, about 61 g, homemade style"
+    tags: cereal oats
+    makes: 1
+    ingredients: { food: [171646, 61] }
+  - id: pancake
+    name: "Pancake"
+    unit: pancake
+    default_servings: 2
+    section: Breakfast
+    serving: "1 medium (4 inch), no syrup"
+    makes: 1
+    ingredients: { food: [175009, 38] }
+  - id: waffle
+    name: "Waffle, frozen"
+    unit: waffle
+    default_servings: 2
+    section: Breakfast
+    serving: "1 waffle, about 35 g, no syrup"
+    makes: 1
+    ingredients: { food: [175038, 35] }
+  - id: croissant
+    name: "Croissant"
+    unit: croissant
+    section: Breakfast
+    serving: "1 medium, about 57 g"
+    makes: 1
+    ingredients: { food: [174987, 57] }
+  - id: yogurt
+    name: "Yogurt, plain"
+    unit: cup
+    section: Dairy
+    serving: "1 cup, whole milk"
+    makes: 1
+    ingredients: { food: [171284, 245] }
+  - id: greek-yogurt
+    name: "Greek yogurt, plain"
+    unit: container
+    section: Dairy
+    serving: "1 container, about 170 g, nonfat"
+    makes: 1
+    ingredients: { food: [170894, 170] }
+  - id: fruit-yogurt
+    name: "Fruit yogurt"
+    unit: container
+    section: Dairy
+    serving: "1 container, about 170 g, low fat"
+    makes: 1
+    ingredients: { food: [171285, 170] }
+  - id: cottage-cheese
+    name: "Cottage cheese"
+    unit: ½ cup
+    section: Dairy
+    serving: "½ cup, 2% fat"
+    makes: 1
+    ingredients: { food: [172182, 113] }
+  - id: american-cheese
+    name: "American cheese"
+    unit: slice
+    section: Dairy
+    serving: "1 slice, about 21 g"
+    makes: 1
+    ingredients: { food: [171290, 21] }
+  - id: swiss-cheese
+    name: "Swiss cheese"
+    unit: slice
+    section: Dairy
+    serving: "1 slice, about 28 g"
+    makes: 1
+    ingredients: { food: [171251, 28] }
+  - id: parmesan
+    name: "Parmesan, grated"
+    unit: tbsp
+    section: Dairy
+    serving: "1 tbsp, about 5 g"
+    tags: cheese
+    makes: 1
+    ingredients: { food: [171247, 5] }
+  - id: feta
+    name: "Feta cheese"
+    unit: oz
+    section: Dairy
+    serving: "Per oz, about ¼ cup crumbled"
+    makes: 1
+    ingredients: { food: [173420, 28.35] }
+  - id: cream-cheese
+    name: "Cream cheese"
+    unit: tbsp
+    default_servings: 2
+    section: Dairy
+    serving: "1 tbsp, about 14.5 g"
+    makes: 1
+    ingredients: { food: [173418, 14.5] }
+  - id: sour-cream
+    name: "Sour cream"
+    unit: tbsp
+    default_servings: 2
+    section: Dairy
+    serving: "1 tbsp, about 12 g"
+    makes: 1
+    ingredients: { food: [171257, 12] }
+  - id: ice-cream
+    name: "Vanilla ice cream"
+    unit: ½ cup
+    section: Sweets
+    serving: "½ cup, about 66 g"
+    tags: dessert
+    makes: 1
+    ingredients: { food: [167575, 66] }
+  - id: banana
+    name: "Banana"
+    unit: banana
+    section: Fruits
+    serving: "1 medium, about 118 g"
+    makes: 1
+    ingredients: { food: [173944, 118] }
+  - id: mango
+    name: "Mango"
+    unit: cup
+    section: Fruits
+    serving: "1 cup of pieces, about 165 g"
+    tags: mangga
+    makes: 1
+    ingredients: { food: [169910, 165] }
+  - id: pineapple
+    name: "Pineapple"
+    unit: cup
+    section: Fruits
+    serving: "1 cup of chunks, about 165 g"
+    tags: pinya
+    makes: 1
+    ingredients: { food: [169124, 165] }
+  - id: watermelon
+    name: "Watermelon"
+    unit: cup
+    section: Fruits
+    serving: "1 cup of pieces, about 152 g"
+    tags: pakwan
+    makes: 1
+    ingredients: { food: [167765, 152] }
+  - id: pear
+    name: "Pear"
+    unit: pear
+    section: Fruits
+    serving: "1 medium, about 178 g"
+    makes: 1
+    ingredients: { food: [169118, 178] }
+  - id: peach
+    name: "Peach"
+    unit: peach
+    section: Fruits
+    serving: "1 medium, about 150 g"
+    makes: 1
+    ingredients: { food: [169928, 150] }
+  - id: plum
+    name: "Plum"
+    unit: plum
+    section: Fruits
+    serving: "1 medium, about 66 g"
+    makes: 1
+    ingredients: { food: [169949, 66] }
+  - id: cherries
+    name: "Cherries"
+    unit: cup
+    section: Fruits
+    serving: "1 cup, about 138 g without pits"
+    makes: 1
+    ingredients: { food: [171719, 138] }
+  - id: raspberries
+    name: "Raspberries"
+    unit: cup
+    section: Fruits
+    serving: "1 cup, about 123 g"
+    tags: berries
+    makes: 1
+    ingredients: { food: [167755, 123] }
+  - id: kiwi
+    name: "Kiwi"
+    unit: kiwi
+    section: Fruits
+    serving: "1 fruit, about 69 g"
+    makes: 1
+    ingredients: { food: [168153, 69] }
+  - id: tangerine
+    name: "Tangerine"
+    unit: tangerine
+    section: Fruits
+    serving: "1 medium, about 88 g"
+    tags: mandarin clementine
+    makes: 1
+    ingredients: { food: [169105, 88] }
+  - id: grapefruit
+    name: "Grapefruit"
+    unit: half
+    section: Fruits
+    serving: "Half a medium one, about 123 g"
+    makes: 1
+    ingredients: { food: [174673, 123] }
+  - id: papaya
+    name: "Papaya"
+    unit: cup
+    section: Fruits
+    serving: "1 cup of pieces, about 145 g"
+    makes: 1
+    ingredients: { food: [169926, 145] }
+  - id: avocado
+    name: "Avocado"
+    unit: half
+    section: Fruits
+    serving: "Half, about 100 g"
+    tags: guacamole
+    makes: 1
+    ingredients: { food: [171705, 100] }
+  - id: dates
+    name: "Dates"
+    unit: date
+    default_servings: 2
+    section: Fruits
+    serving: "1 Medjool date, about 24 g"
+    makes: 1
+    ingredients: { food: [168191, 24] }
+  - id: raisins
+    name: "Raisins"
+    unit: small box
+    section: Fruits
+    serving: "1 small box, about 43 g"
+    makes: 1
+    ingredients: { food: [168165, 43] }
+  - id: applesauce
+    name: "Applesauce, unsweetened"
+    unit: ½ cup
+    section: Fruits
+    serving: "½ cup, about 122 g"
+    makes: 1
+    ingredients: { food: [171695, 122] }
+  - id: broccoli
+    name: "Broccoli"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup cooked, no salt"
+    makes: 1
+    ingredients: { food: [169967, 78] }
+  - id: carrots
+    name: "Carrot"
+    unit: carrot
+    section: Vegetables
+    serving: "1 medium, raw, about 61 g"
+    makes: 1
+    ingredients: { food: [170393, 61] }
+  - id: spinach-raw
+    name: "Spinach, raw"
+    unit: cup
+    section: Vegetables
+    serving: "1 cup, about 30 g"
+    tags: salad
+    tip: "High in oxalate, which USDA has no number for."
+    makes: 1
+    ingredients: { food: [168462, 30] }
+  - id: spinach-cooked
+    name: "Spinach, cooked"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup, no salt"
+    tip: "High in oxalate, which USDA has no number for."
+    makes: 1
+    ingredients: { food: [168463, 90] }
+  - id: kale
+    name: "Kale, raw"
+    unit: cup
+    section: Vegetables
+    serving: "1 cup, about 21 g"
+    tags: salad
+    makes: 1
+    ingredients: { food: [168421, 21] }
+  - id: lettuce
+    name: "Lettuce (romaine)"
+    unit: cup
+    default_servings: 2
+    section: Vegetables
+    serving: "1 cup shredded, about 47 g"
+    tags: salad
+    makes: 1
+    ingredients: { food: [169247, 47] }
+  - id: tomato
+    name: "Tomato"
+    unit: tomato
+    section: Vegetables
+    serving: "1 medium, about 123 g"
+    makes: 1
+    ingredients: { food: [170457, 123] }
+  - id: cucumber
+    name: "Cucumber"
+    unit: cup
+    section: Vegetables
+    serving: "1 cup of slices, about 104 g"
+    tags: salad
+    makes: 1
+    ingredients: { food: [168409, 104] }
+  - id: bell-pepper
+    name: "Bell pepper"
+    unit: pepper
+    section: Vegetables
+    serving: "1 medium red, raw, about 119 g"
+    makes: 1
+    ingredients: { food: [170108, 119] }
+  - id: onion
+    name: "Onion"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup chopped, raw, about 80 g"
+    makes: 1
+    ingredients: { food: [170000, 80] }
+  - id: green-peas
+    name: "Green peas"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup cooked, no salt"
+    makes: 1
+    ingredients: { food: [170017, 80] }
+  - id: green-beans
+    name: "Green beans"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup cooked, no salt"
+    tags: baguio beans
+    makes: 1
+    ingredients: { food: [169141, 62.5] }
+  - id: cauliflower
+    name: "Cauliflower"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup cooked, no salt"
+    makes: 1
+    ingredients: { food: [170397, 62] }
+  - id: cabbage
+    name: "Cabbage"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup cooked, no salt"
+    tags: repolyo
+    makes: 1
+    ingredients: { food: [169976, 75] }
+  - id: mushrooms
+    name: "Mushrooms"
+    unit: cup
+    section: Vegetables
+    serving: "1 cup sliced, raw, about 70 g"
+    makes: 1
+    ingredients: { food: [169251, 70] }
+  - id: zucchini
+    name: "Zucchini"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup cooked, no salt"
+    tags: squash courgette
+    makes: 1
+    ingredients: { food: [169292, 90] }
+  - id: asparagus
+    name: "Asparagus"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup cooked, no salt"
+    makes: 1
+    ingredients: { food: [168390, 90] }
+  - id: brussels-sprouts
+    name: "Brussels sprouts"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup cooked, no salt"
+    makes: 1
+    ingredients: { food: [169971, 78] }
+  - id: beets
+    name: "Beets"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup cooked, no salt"
+    tip: "High in oxalate, which USDA has no number for."
+    makes: 1
+    ingredients: { food: [169146, 85] }
+  - id: celery
+    name: "Celery"
+    unit: stalk
+    default_servings: 2
+    section: Vegetables
+    serving: "1 medium stalk, about 40 g"
+    makes: 1
+    ingredients: { food: [169988, 40] }
+  - id: hamburger
+    name: "Hamburger, fast food"
+    unit: burger
+    section: Meals
+    serving: "1 small, plain"
+    tags: beef
+    makes: 1
+    ingredients: { food: [170693, 78] }
+  - id: cheeseburger
+    name: "Cheeseburger, fast food"
+    unit: burger
+    section: Meals
+    serving: "1 small, plain, about 94 g"
+    tags: beef
+    makes: 1
+    ingredients: { food: [170690, 94] }
+  - id: chicken-tenders
+    name: "Chicken tenders"
+    unit: piece
+    default_servings: 4
+    section: Meals
+    serving: "1 fast-food strip, about 45 g"
+    tags: nuggets fried
+    makes: 1
+    ingredients: { food: [173321, 45] }
+  - id: bean-burrito
+    name: "Bean and cheese burrito"
+    unit: burrito
+    section: Meals
+    serving: "1 fast-food burrito, about 185 g"
+    makes: 1
+    ingredients: { food: [172039, 185] }
+  - id: chicken-noodle-soup
+    name: "Chicken noodle soup, canned"
+    unit: cup
+    section: Soups
+    serving: "1 cup, made with water, about 241 g"
+    makes: 1
+    ingredients: { food: [172909, 241] }
+  - id: instant-noodles
+    name: "Instant noodles (ramen)"
+    unit: pack
+    section: Noodles
+    serving: "1 pack, about 85 g dry, with all the seasoning"
+    tags: mami soup
+    makes: 1
+    ingredients: { food: [171177, 85] }
+  - id: peanut-butter
+    name: "Peanut butter"
+    unit: tbsp
+    default_servings: 2
+    section: Snacks
+    serving: "1 tbsp, about 16 g"
+    tags: nuts
+    makes: 1
+    ingredients: { food: [174266, 16] }
+  - id: almond-butter
+    name: "Almond butter"
+    unit: tbsp
+    default_servings: 2
+    section: Snacks
+    serving: "1 tbsp, about 16 g"
+    tags: nuts
+    makes: 1
+    ingredients: { food: [168603, 16] }
+  - id: almonds
+    name: "Almonds"
+    unit: oz
+    section: Snacks
+    serving: "1 oz, about 23 nuts"
+    tags: nuts
+    tip: "High in oxalate, which USDA has no number for."
+    makes: 1
+    ingredients: { food: [170567, 28.35] }
+  - id: walnuts
+    name: "Walnuts"
+    unit: oz
+    section: Snacks
+    serving: "1 oz, about 14 halves"
+    tags: nuts
+    makes: 1
+    ingredients: { food: [170187, 28.35] }
+  - id: cashews
+    name: "Cashews"
+    unit: oz
+    section: Snacks
+    serving: "1 oz, raw, about 18 nuts"
+    tags: nuts kasuy
+    makes: 1
+    ingredients: { food: [170162, 28.35] }
+  - id: peanuts
+    name: "Peanuts, salted"
+    unit: oz
+    section: Snacks
+    serving: "1 oz, dry-roasted"
+    tags: nuts mani
+    makes: 1
+    ingredients: { food: [174262, 28.35] }
+  - id: pistachios
+    name: "Pistachios, salted"
+    unit: oz
+    section: Snacks
+    serving: "1 oz, about 49 nuts"
+    tags: nuts
+    makes: 1
+    ingredients: { food: [169426, 28.35] }
+  - id: sunflower-seeds
+    name: "Sunflower seeds, salted"
+    unit: oz
+    section: Snacks
+    serving: "1 oz, shelled"
+    makes: 1
+    ingredients: { food: [169418, 28.35] }
+  - id: chia-seeds
+    name: "Chia seeds"
+    unit: tbsp
+    section: Snacks
+    serving: "1 tbsp, about 12 g"
+    makes: 1
+    ingredients: { food: [170554, 12] }
+  - id: granola-bar
+    name: "Granola bar"
+    unit: bar
+    section: Snacks
+    serving: "1 bar, about 21 g"
+    tags: oats
+    makes: 1
+    ingredients: { food: [167542, 21] }
+  - id: potato-chips
+    name: "Potato chips"
+    unit: oz
+    section: Snacks
+    serving: "1 oz, a small bag"
+    tags: crisps
+    makes: 1
+    ingredients: { food: [169677, 28.35] }
+  - id: tortilla-chips
+    name: "Tortilla chips"
+    unit: oz
+    section: Snacks
+    serving: "1 oz, about 10 chips"
+    tags: nachos corn
+    makes: 1
+    ingredients: { food: [167558, 28.35] }
+  - id: pretzels
+    name: "Pretzels"
+    unit: oz
+    section: Snacks
+    serving: "1 oz, hard, salted"
+    makes: 1
+    ingredients: { food: [167555, 28.35] }
+  - id: crackers
+    name: "Saltine crackers"
+    unit: cracker
+    default_servings: 5
+    section: Snacks
+    serving: "1 cracker, about 3 g"
+    makes: 1
+    ingredients: { food: [172746, 3] }
+  - id: popcorn-plain
+    name: "Popcorn, air-popped"
+    unit: cup
+    default_servings: 3
+    section: Snacks
+    serving: "1 cup, no butter or salt"
+    makes: 1
+    ingredients: { food: [170246, 8] }
+  - id: chocolate-chip-cookie
+    name: "Chocolate chip cookie"
+    unit: cookie
+    default_servings: 2
+    section: Sweets
+    serving: "1 small, about 10 g"
+    makes: 1
+    ingredients: { food: [172716, 10] }
+  - id: glazed-doughnut
+    name: "Glazed doughnut"
+    unit: doughnut
+    section: Sweets
+    serving: "1 medium, about 60 g"
+    tags: donut
+    makes: 1
+    ingredients: { food: [172758, 60] }
+  - id: milk-chocolate
+    name: "Milk chocolate"
+    unit: bar
+    section: Sweets
+    serving: "1 bar, about 44 g"
+    tags: candy
+    makes: 1
+    ingredients: { food: [167587, 44] }
+  - id: dark-chocolate
+    name: "Dark chocolate"
+    unit: oz
+    section: Sweets
+    serving: "1 oz, 70 to 85% cacao"
+    tags: candy
+    makes: 1
+    ingredients: { food: [170273, 28.35] }
+  - id: apple-pie
+    name: "Apple pie"
+    unit: slice
+    section: Sweets
+    serving: "1 slice, about 125 g"
+    tags: dessert
+    makes: 1
+    ingredients: { food: [175011, 125] }
+  - id: olive-oil
+    name: "Olive oil"
+    unit: tbsp
+    section: Condiments
+    serving: "1 tbsp, about 13.5 g"
+    makes: 1
+    ingredients: { food: [171413, 13.5] }
+  - id: cooking-oil
+    name: "Cooking oil (canola)"
+    unit: tbsp
+    section: Condiments
+    serving: "1 tbsp, about 14 g"
+    tags: vegetable oil
+    makes: 1
+    ingredients: { food: [172336, 14] }
+  - id: butter
+    name: "Butter, salted"
+    unit: tbsp
+    section: Condiments
+    serving: "1 tbsp, about 14 g"
+    makes: 1
+    ingredients: { food: [173410, 14.2] }
+  - id: mayonnaise
+    name: "Mayonnaise"
+    unit: tbsp
+    section: Condiments
+    serving: "1 tbsp, about 14 g"
+    makes: 1
+    ingredients: { food: [171009, 13.8] }
+  - id: ketchup
+    name: "Ketchup"
+    unit: tbsp
+    section: Condiments
+    serving: "1 tbsp, about 17 g"
+    makes: 1
+    ingredients: { food: [168556, 17] }
+  - id: mustard
+    name: "Mustard"
+    unit: tsp
+    section: Condiments
+    serving: "1 tsp, about 5 g"
+    makes: 1
+    ingredients: { food: [172234, 5] }
+  - id: soy-sauce
+    name: "Soy sauce (toyo)"
+    unit: tbsp
+    section: Condiments
+    serving: "1 tbsp, about 16 g"
+    makes: 1
+    ingredients: { food: [174277, 16] }
+  - id: ranch-dressing
+    name: "Ranch dressing"
+    unit: tbsp
+    default_servings: 2
+    section: Condiments
+    serving: "1 tbsp, about 15 g"
+    tags: salad
+    makes: 1
+    ingredients: { food: [173592, 15] }
+  - id: salsa
+    name: "Salsa"
+    unit: tbsp
+    default_servings: 2
+    section: Condiments
+    serving: "1 tbsp, about 16 g"
+    makes: 1
+    ingredients: { food: [174524, 16] }
+  - id: bbq-sauce
+    name: "Barbecue sauce"
+    unit: tbsp
+    default_servings: 2
+    section: Condiments
+    serving: "1 tbsp, about 17 g"
+    makes: 1
+    ingredients: { food: [174523, 17] }
+  - id: pasta-sauce
+    name: "Pasta sauce (marinara)"
+    unit: ½ cup
+    section: Condiments
+    serving: "½ cup, about 132 g"
+    tags: tomato spaghetti
+    makes: 1
+    ingredients: { food: [171192, 132] }
+  - id: jam
+    name: "Jam"
+    unit: tbsp
+    section: Condiments
+    serving: "1 tbsp, about 20 g"
+    tags: jelly
+    makes: 1
+    ingredients: { food: [169641, 20] }
+  - id: honey
+    name: "Honey"
+    unit: tbsp
+    section: Condiments
+    serving: "1 tbsp, about 21 g"
+    makes: 1
+    ingredients: { food: [169640, 21] }
+  - id: maple-syrup
+    name: "Maple syrup"
+    unit: tbsp
+    default_servings: 2
+    section: Condiments
+    serving: "1 tbsp, about 20 g"
+    makes: 1
+    ingredients: { food: [169661, 20] }
+  - id: sugar
+    name: "Sugar"
+    unit: tsp
+    section: Condiments
+    serving: "1 tsp, about 4 g"
+    makes: 1
+    ingredients: { food: [169655, 4] }
+  - id: salt
+    name: "Salt"
+    unit: ¼ tsp
+    section: Condiments
+    serving: "¼ tsp, about 1.5 g"
+    makes: 1
+    ingredients: { food: [173468, 1.5] }
+  - id: half-and-half
+    name: "Half and half"
+    unit: tbsp
+    default_servings: 2
+    section: Condiments
+    serving: "1 tbsp, about 15 g"
+    tags: cream coffee creamer
+    makes: 1
+    ingredients: { food: [171255, 15] }
+  - id: coffee
+    name: "Coffee, black"
+    unit: cup (8 oz)
+    section: Drinks
+    serving: "1 cup, no milk or sugar"
+    tags: kape
+    makes: 1
+    fluid_oz: 8
+    ingredients: { food: [171890, 237] }
+  - id: black-tea
+    name: "Tea, black"
+    unit: cup (8 oz)
+    section: Drinks
+    serving: "1 cup, no milk or sugar"
+    makes: 1
+    fluid_oz: 8
+    ingredients: { food: [173227, 237] }
+  - id: green-tea
+    name: "Tea, green"
+    unit: cup (8 oz)
+    section: Drinks
+    serving: "1 cup, unsweetened"
+    makes: 1
+    fluid_oz: 8
+    ingredients: { food: [171917, 245] }
+  - id: skim-milk
+    name: "Skim milk"
+    unit: cup
+    section: Drinks
+    serving: "1 cup (8 oz)"
+    tags: nonfat dairy
+    makes: 1
+    fluid_oz: 8
+    ingredients: { food: [171269, 245] }
+  - id: milk-2-percent
+    name: "2% milk"
+    unit: cup
+    section: Drinks
+    serving: "1 cup (8 oz)"
+    tags: reduced fat dairy
+    makes: 1
+    fluid_oz: 8
+    ingredients: { food: [171267, 244] }
+  - id: almond-milk
+    name: "Almond milk, unsweetened"
+    unit: cup
+    section: Drinks
+    serving: "1 cup (8 oz); check your brand for calcium"
+    makes: 1
+    fluid_oz: 8
+    ingredients: { food: [174832, 244] }
+  - id: soy-milk
+    name: "Soy milk"
+    unit: cup
+    section: Drinks
+    serving: "1 cup (8 oz), without added calcium"
+    makes: 1
+    fluid_oz: 8
+    ingredients: { food: [172446, 244] }
+  - id: apple-juice
+    name: "Apple juice"
+    unit: cup
+    section: Drinks
+    serving: "1 cup (8 oz)"
+    makes: 1
+    fluid_oz: 8
+    ingredients: { food: [173933, 248] }
+  - id: cola
+    name: "Cola"
+    unit: can (12 oz)
+    section: Drinks
+    serving: "1 can, regular"
+    tags: soda soft drink coke pepsi
+    makes: 1
+    fluid_oz: 12
+    ingredients: { food: [174852, 370] }
+  - id: energy-drink
+    name: "Energy drink"
+    unit: can (8.4 oz)
+    section: Drinks
+    serving: "1 small can"
+    tags: red bull
+    makes: 1
+    fluid_oz: 8.4
+    ingredients: { food: [173210, 258] }
+  - id: red-wine
+    name: "Red wine"
+    unit: glass (5 oz)
+    section: Drinks
+    serving: "1 glass"
+    tags: alcohol
+    makes: 1
+    ingredients: { food: [173190, 147] }
+  - id: white-wine
+    name: "White wine"
+    unit: glass (5 oz)
+    section: Drinks
+    serving: "1 glass"
+    tags: alcohol
+    makes: 1
+    ingredients: { food: [174837, 147] }
+  - id: beer
+    name: "Beer, regular"
+    unit: can (12 oz)
+    section: Drinks
+    serving: "1 can"
+    tags: alcohol
+    makes: 1
+    ingredients: { food: [168746, 356] }
+Filipino foods:
   - id: chicken-adobo
     name: Chicken adobo
     unit: serving
@@ -33,7 +1312,7 @@ Filipino:
   - id: pork-sinigang
     name: Pork sinigang
     unit: bowl
-    section: Meals
+    section: Soups
     serving: "1 big bowl with broth and vegetables, no rice"
     tip: "Made with fresh tamarind. Packet mixes add a lot more salt."
     makes: 6
@@ -41,7 +1320,7 @@ Filipino:
   - id: chicken-tinola
     name: Chicken tinola
     unit: bowl
-    section: Meals
+    section: Soups
     serving: "1 big bowl with broth, no rice"
     tip: "Home-style estimate. The fish sauce is most of its salt."
     makes: 5
@@ -81,7 +1360,7 @@ Filipino:
   - id: pinakbet
     name: Pinakbet
     unit: serving
-    section: Meals
+    section: Vegetables
     serving: "About 1 cup, no rice"
     tip: "Bagoong is counted as fish sauce; it's most of the salt."
     makes: 5
@@ -89,7 +1368,7 @@ Filipino:
   - id: ginisang-munggo
     name: Ginisang munggo
     unit: bowl
-    section: Meals
+    section: Vegetables
     serving: "1 bowl of mung bean stew, no rice"
     tip: "Home-style estimate. Lots of fiber."
     makes: 5
@@ -97,7 +1376,7 @@ Filipino:
   - id: arroz-caldo
     name: Arroz caldo
     unit: bowl
-    section: Meals
+    section: Soups
     serving: "1 big bowl with chicken and half an egg"
     tip: "Home-style estimate."
     makes: 6
@@ -106,7 +1385,7 @@ Filipino:
     name: Pancit bihon
     unit: cup
     default_servings: 1.5
-    section: Meals
+    section: Noodles
     serving: "1 cup; a plate is about 1½"
     tip: "Home-style estimate; party trays are often saltier."
     makes: 9
@@ -115,7 +1394,7 @@ Filipino:
     name: Lumpiang shanghai
     unit: piece
     default_servings: 4
-    section: Meals
+    section: Snacks
     serving: "1 small roll, about 3 inches"
     tip: "Counts the oil they soak up. Dipping sauce is extra."
     makes: 40
@@ -165,7 +1444,7 @@ Filipino:
   - id: turon
     name: Turon
     unit: piece
-    section: Snacks
+    section: Sweets
     serving: "1 roll with half a saba banana"
     tip: "Counts the oil and the caramel sugar."
     makes: 10
@@ -173,7 +1452,7 @@ Filipino:
   - id: leche-flan
     name: Leche flan
     unit: slice
-    section: Snacks
+    section: Sweets
     serving: "1 slice, about 80 g"
     tip: "Rich: egg yolks and condensed milk. Mostly added sugar."
     makes: 12
@@ -182,7 +1461,7 @@ Filipino:
     name: Puto (steamed rice cake)
     unit: oz
     default_servings: 2
-    section: Snacks
+    section: Sweets
     serving: "2 oz is about 2 small cakes"
     tip: "USDA's entry for rice cakes, which are made with coconut milk."
     makes: 1
@@ -196,3 +1475,833 @@ Filipino:
     makes: 1
     fluid_oz: 8
     ingredients: { calamansi (as lime juice): [168156, 45], sugar: [169655, 20] }
+  - id: chicken-inasal
+    name: Chicken inasal
+    unit: piece
+    section: Meals
+    serving: "1 leg quarter with skin, no rice"
+    tip: "Home-style estimate."
+    makes: 5
+    ingredients: { chicken leg with skin: [172378, 1000], calamansi (as lime juice): [168156, 60], vinegar: [172237, 60], garlic: [169230, 20], brown sugar: [168833, 15], salt: [173468, 10], oil: [172336, 20] }
+  - id: chicken-afritada
+    name: Chicken afritada
+    unit: serving
+    section: Meals
+    serving: "About 1¼ cups, no rice"
+    tip: "Home-style estimate."
+    makes: 6
+    ingredients: { chicken thigh with skin: [172385, 900], potato: [170026, 250], carrot: [170393, 150], tomato sauce: [170054, 250], bell pepper: [170108, 80], green peas: [170419, 60], onion: [170000, 100], garlic: [169230, 12], fish sauce: [2706457, 27], oil: [172336, 14] }
+  - id: ginataang-manok
+    name: Ginataang manok (chicken in coconut milk)
+    unit: serving
+    section: Meals
+    serving: "About 1¼ cups, no rice"
+    tip: "Home-style estimate."
+    makes: 6
+    ingredients: { chicken thigh with skin: [172385, 900], coconut milk: [170173, 400], green papaya (as chayote): [170402, 300], onion: [170000, 100], garlic: [169230, 12], ginger: [169231, 25], fish sauce: [2706457, 36], oil: [172336, 14] }
+  - id: chicken-curry-filipino
+    name: Filipino chicken curry
+    unit: serving
+    section: Meals
+    serving: "About 1¼ cups, no rice"
+    tip: "Home-style estimate."
+    makes: 6
+    ingredients: { chicken thigh with skin: [172385, 900], coconut milk: [170173, 400], potato: [170026, 250], carrot: [170393, 150], bell pepper: [170108, 80], onion: [170000, 100], garlic: [169230, 12], fish sauce: [2706457, 36], oil: [172336, 14] }
+  - id: beef-caldereta
+    name: Beef caldereta
+    unit: serving
+    section: Meals
+    serving: "About 1 cup, no rice"
+    tip: "Home-style estimate."
+    makes: 6
+    ingredients: { beef chuck: [170834, 700], potato: [170026, 250], carrot: [170393, 150], tomato sauce: [170054, 250], liver spread: [172930, 60], processed cheese: [171290, 40], bell pepper: [170108, 80], onion: [170000, 100], garlic: [169230, 12], soy sauce: [174277, 16], oil: [172336, 14] }
+  - id: beef-mechado
+    name: Beef mechado
+    unit: serving
+    section: Meals
+    serving: "About 1 cup, no rice"
+    tip: "Home-style estimate."
+    makes: 6
+    ingredients: { beef chuck: [170834, 700], potato: [170026, 200], carrot: [170393, 150], tomato sauce: [170054, 200], soy sauce: [174277, 60], calamansi (as lime juice): [168156, 30], onion: [170000, 100], garlic: [169230, 12], oil: [172336, 28] }
+  - id: beef-pares
+    name: Beef pares
+    unit: serving
+    section: Meals
+    serving: "Beef and sauce only, no rice or soup"
+    tip: "Home-style estimate."
+    makes: 6
+    ingredients: { beef brisket: [168743, 800], soy sauce: [174277, 96], brown sugar: [168833, 60], onion: [170000, 100], garlic: [169230, 15], ginger: [169231, 15], oil: [172336, 14] }
+  - id: bicol-express
+    name: Bicol express
+    unit: serving
+    section: Meals
+    serving: "About ¾ cup, no rice"
+    tip: "Bagoong is counted as fish sauce."
+    makes: 5
+    ingredients: { pork shoulder: [167843, 350], pork belly: [167812, 250], coconut milk: [170173, 400], green chili: [170497, 80], onion: [170000, 100], garlic: [169230, 12], ginger: [169231, 15], fish sauce (for bagoong): [2706457, 36] }
+  - id: pork-humba
+    name: Pork humba
+    unit: serving
+    section: Meals
+    serving: "About ¾ cup with sauce, no rice"
+    tip: "Home-style estimate."
+    makes: 6
+    ingredients: { pork shoulder: [167843, 400], pork belly: [167812, 400], soy sauce: [174277, 64], vinegar: [172237, 80], brown sugar: [168833, 60], garlic: [169230, 20], onion: [170000, 80] }
+  - id: pork-hamonado
+    name: Pork hamonado
+    unit: serving
+    section: Meals
+    serving: "About 1 cup with sauce, no rice"
+    tip: "Sweet: most of its sugar is added."
+    makes: 6
+    ingredients: { pork shoulder: [167843, 900], pineapple juice: [168187, 240], soy sauce: [174277, 64], brown sugar: [168833, 75], onion: [170000, 100], garlic: [169230, 15] }
+  - id: paksiw-na-lechon
+    name: Paksiw na lechon
+    unit: serving
+    section: Meals
+    serving: "About 1 cup with sauce, no rice"
+    tip: "Home-style estimate."
+    makes: 5
+    ingredients: { pork shoulder: [167843, 700], liver spread: [172930, 80], vinegar: [172237, 120], brown sugar: [168833, 50], soy sauce: [174277, 48], onion: [170000, 80], garlic: [169230, 15] }
+  - id: lechon-kawali
+    name: Lechon kawali
+    unit: serving
+    section: Meals
+    serving: "About 110 g of belly before frying, no sauce"
+    tip: "Counts all of the belly's fat; some cooks out."
+    makes: 5
+    ingredients: { pork belly: [167812, 550], salt: [173468, 8], garlic: [169230, 10], oil soaked up: [172336, 20] }
+  - id: lechon
+    name: Lechon (roast pork)
+    unit: serving
+    section: Meals
+    serving: "About 150 g before roasting, no sauce"
+    tip: "Based on pork shoulder; skin adds more fat."
+    makes: 6
+    ingredients: { pork shoulder: [167843, 900], salt: [173468, 12], garlic: [169230, 20], onion: [170000, 50] }
+  - id: pork-giniling
+    name: Pork giniling (picadillo)
+    unit: serving
+    section: Meals
+    serving: "About 1 cup, no rice"
+    tip: "Home-style estimate."
+    makes: 5
+    ingredients: { ground pork: [167902, 500], potato: [170026, 250], carrot: [170393, 150], green peas: [170419, 80], raisins: [168165, 40], tomato sauce: [170054, 120], soy sauce: [174277, 32], onion: [170000, 100], garlic: [169230, 12], oil: [172336, 14] }
+  - id: pork-embutido
+    name: Pork embutido
+    unit: slice
+    default_servings: 2
+    section: Meals
+    serving: "1 slice, about 70 g"
+    tip: "Home-style estimate."
+    makes: 16
+    ingredients: { ground pork: [167902, 500], egg: [171287, 150], carrot: [170393, 100], sweet relish: [168561, 80], processed cheese: [171290, 80], breadcrumbs: [174928, 60], raisins: [168165, 60], onion: [170000, 60], salt: [173468, 5] }
+  - id: pork-barbecue
+    name: Pork barbecue
+    unit: stick
+    default_servings: 2
+    section: Meals
+    serving: "1 stick, about 75 g of pork before grilling"
+    tip: "Counts the marinade that stays on. Sweet."
+    makes: 12
+    ingredients: { pork shoulder: [167843, 900], soy sauce: [174277, 70], ketchup: [168556, 60], brown sugar: [168833, 60], calamansi (as lime juice): [168156, 30], garlic: [169230, 15], oil: [172336, 14] }
+  - id: tokwat-baboy
+    name: "Tokwa't baboy"
+    unit: serving
+    section: Meals
+    serving: "About 1 cup with some sauce"
+    tip: "Home-style estimate."
+    makes: 5
+    ingredients: { tofu: [172476, 400], pork belly: [167812, 300], soy sauce: [174277, 64], vinegar: [172237, 120], onion: [170000, 100], oil soaked up: [172336, 40] }
+  - id: adobong-pusit
+    name: Adobong pusit (squid)
+    unit: serving
+    section: Meals
+    serving: "About 1 cup with sauce, no rice"
+    tip: "Home-style estimate."
+    makes: 4
+    ingredients: { squid: [174223, 700], soy sauce: [174277, 40], vinegar: [172237, 60], tomato: [170457, 100], onion: [170000, 100], garlic: [169230, 15], oil: [172336, 28] }
+  - id: ginataang-hipon
+    name: Ginataang hipon at kalabasa
+    unit: serving
+    section: Meals
+    serving: "About 1¼ cups, no rice"
+    tip: "Shrimp and squash in coconut milk."
+    makes: 5
+    ingredients: { shrimp: [175179, 600], coconut milk: [170173, 400], squash: [170489, 300], green beans: [169961, 150], onion: [170000, 100], garlic: [169230, 12], ginger: [169231, 15], fish sauce: [2706457, 27], oil: [172336, 14] }
+  - id: fried-tilapia
+    name: Fried tilapia
+    unit: serving
+    section: Meals
+    serving: "About 150 g of fish before frying"
+    tip: "Home-style estimate."
+    makes: 1
+    ingredients: { tilapia: [175176, 150], oil soaked up: [172336, 10], salt: [173468, 1] }
+  - id: escabeche
+    name: Fish escabeche
+    unit: serving
+    section: Meals
+    serving: "1 piece with sweet-sour sauce, no rice"
+    tip: "Home-style estimate."
+    makes: 4
+    ingredients: { snapper: [173698, 600], vinegar: [172237, 90], sugar: [169655, 40], carrot: [170393, 80], bell pepper: [170108, 80], onion: [170000, 80], ginger: [169231, 20], garlic: [169230, 12], soy sauce: [174277, 24], cornstarch: [169698, 8], oil: [172336, 45] }
+  - id: paksiw-na-isda
+    name: Paksiw na isda (bangus)
+    unit: serving
+    section: Meals
+    serving: "1 piece with vegetables, no rice"
+    tip: "Home-style estimate."
+    makes: 4
+    ingredients: { milkfish: [173675, 600], vinegar: [172237, 120], eggplant: [169228, 150], cooked bitter melon (ampalaya): [168394, 100], ginger: [169231, 25], garlic: [169230, 15], fish sauce: [2706457, 27], salt: [173468, 2] }
+  - id: kinilaw
+    name: Kinilaw na tuna
+    unit: serving
+    section: Meals
+    serving: "About ¾ cup"
+    tip: "Raw fish cured in vinegar."
+    makes: 5
+    ingredients: { tuna: [175159, 500], vinegar: [172237, 120], calamansi (as lime juice): [168156, 45], onion: [170000, 80], ginger: [169231, 30], green chili: [170497, 10], salt: [173468, 6] }
+  - id: ginisang-sardinas
+    name: Ginisang sardinas
+    unit: serving
+    section: Meals
+    serving: "Half a 155 g can, no rice"
+    tip: "Home-style estimate."
+    makes: 2
+    ingredients: { sardines in tomato sauce: [175140, 155], onion: [170000, 60], garlic: [169230, 6], tomato: [170457, 60], oil: [172336, 10] }
+  - id: nilagang-baka
+    name: Nilagang baka
+    unit: bowl
+    section: Soups
+    serving: "1 big bowl with broth, no rice"
+    tip: "Home-style estimate."
+    makes: 6
+    ingredients: { beef shank: [169441, 700], potato: [170026, 300], cabbage: [169975, 300], sweet corn: [169998, 200], green beans: [169961, 100], onion: [170000, 100], fish sauce: [2706457, 45] }
+  - id: bulalo
+    name: Bulalo
+    unit: bowl
+    section: Soups
+    serving: "1 big bowl with broth, no rice"
+    tip: "Bone marrow isn't counted; it adds a lot of fat."
+    makes: 6
+    ingredients: { beef shank: [169441, 600], beef short ribs: [169439, 300], sweet corn: [169998, 300], cabbage: [169975, 200], pechay: [170390, 150], onion: [170000, 100], fish sauce: [2706457, 45] }
+  - id: sinigang-na-hipon
+    name: Sinigang na hipon (shrimp)
+    unit: bowl
+    section: Soups
+    serving: "1 big bowl with broth, no rice"
+    tip: "Made with fresh tamarind. Packet mixes add a lot more salt."
+    makes: 5
+    ingredients: { shrimp: [175179, 500], white radish: [168451, 200], water spinach (kangkong): [169301, 150], green beans: [169961, 100], tomato: [170457, 150], onion: [170000, 100], tamarind: [167763, 50], fish sauce: [2706457, 45] }
+  - id: sinigang-na-bangus
+    name: Sinigang na bangus
+    unit: bowl
+    section: Soups
+    serving: "1 big bowl with broth, no rice"
+    tip: "Made with fresh tamarind. Packet mixes add a lot more salt."
+    makes: 5
+    ingredients: { milkfish: [173675, 600], white radish: [168451, 200], water spinach (kangkong): [169301, 150], green beans: [169961, 100], tomato: [170457, 150], onion: [170000, 100], tamarind: [167763, 50], fish sauce: [2706457, 45] }
+  - id: lugaw
+    name: Lugaw (plain rice porridge)
+    unit: bowl
+    section: Soups
+    serving: "1 big bowl, no egg or meat"
+    tip: "Home-style estimate."
+    makes: 5
+    ingredients: { rice (dry): [168877, 200], ginger: [169231, 40], garlic: [169230, 20], onion: [170000, 80], fish sauce: [2706457, 27], oil: [172336, 14] }
+  - id: sopas
+    name: Sopas
+    unit: bowl
+    section: Soups
+    serving: "1 big bowl of creamy macaroni soup"
+    tip: "Home-style estimate."
+    makes: 7
+    ingredients: { pasta (dry): [169736, 200], chicken breast with skin: [171474, 300], evaporated milk: [171276, 354], pork hot dogs: [172964, 100], cabbage: [169975, 150], carrot: [170393, 120], celery: [169988, 60], onion: [170000, 100], garlic: [169230, 10], butter: [173430, 28], salt: [173468, 8] }
+  - id: lomi
+    name: Lomi
+    unit: bowl
+    section: Soups
+    serving: "1 big bowl"
+    tip: "Home-style estimate."
+    makes: 5
+    ingredients: { egg noodles (dry): [169731, 250], pork shoulder: [167843, 150], pork liver: [167862, 60], egg: [171287, 100], cabbage: [169975, 150], carrot: [170393, 80], onion: [170000, 80], garlic: [169230, 15], soy sauce: [174277, 32], fish sauce: [2706457, 18], cornstarch: [169698, 24], oil: [172336, 14] }
+  - id: batchoy
+    name: La Paz batchoy
+    unit: bowl
+    section: Soups
+    serving: "1 big bowl"
+    tip: "Counts pork and liver; restaurant bowls can be saltier."
+    makes: 5
+    ingredients: { egg noodles (dry): [169731, 250], pork shoulder: [167843, 200], pork liver: [167862, 100], pork skins: [167961, 30], onion: [170000, 80], garlic: [169230, 25], fish sauce: [2706457, 45], oil: [172336, 10] }
+  - id: almondigas
+    name: Almondigas (meatball soup)
+    unit: bowl
+    section: Soups
+    serving: "1 bowl with misua noodles"
+    tip: "Misua is counted as pasta."
+    makes: 5
+    ingredients: { ground pork: [167902, 400], pasta (dry): [169736, 80], egg: [171287, 50], carrot: [170393, 60], onion: [170000, 80], garlic: [169230, 15], fish sauce: [2706457, 36], oil: [172336, 14] }
+  - id: sotanghon-soup
+    name: Chicken sotanghon soup
+    unit: bowl
+    section: Soups
+    serving: "1 big bowl"
+    tip: "Home-style estimate."
+    makes: 6
+    ingredients: { mung bean noodles (dry): [174258, 150], chicken thigh with skin: [172385, 400], carrot: [170393, 120], cabbage: [169975, 150], celery: [169988, 60], onion: [170000, 100], garlic: [169230, 20], fish sauce: [2706457, 45], oil: [172336, 14] }
+  - id: laing
+    name: Laing
+    unit: serving
+    section: Vegetables
+    serving: "About ¾ cup, no rice"
+    tip: "Bagoong is counted as fish sauce. Taro leaves are high in oxalate."
+    makes: 5
+    ingredients: { taro leaves: [168487, 350], coconut milk: [170173, 500], pork shoulder: [167843, 100], green chili: [170497, 30], onion: [170000, 80], garlic: [169230, 12], ginger: [169231, 20], fish sauce (for bagoong): [2706457, 36] }
+  - id: dinengdeng
+    name: Dinengdeng
+    unit: bowl
+    section: Vegetables
+    serving: "1 bowl, no rice"
+    tip: "Bagoong is counted as fish sauce; it's most of the salt."
+    makes: 5
+    ingredients: { squash: [170489, 200], eggplant: [169228, 150], okra: [169260, 100], cooked bitter melon (ampalaya): [168394, 100], green beans: [169961, 100], tomato: [170457, 100], onion: [170000, 80], milkfish: [173675, 150], fish sauce (for bagoong): [2706457, 36] }
+  - id: chopsuey
+    name: Chopsuey
+    unit: serving
+    section: Vegetables
+    serving: "About 1¼ cups, no rice"
+    tip: "Home-style estimate."
+    makes: 6
+    ingredients: { cauliflower: [169986, 200], cabbage: [169975, 200], carrot: [170393, 150], snow peas: [170010, 100], bell pepper: [170108, 80], mushrooms: [169251, 50], pork shoulder: [167843, 150], shrimp: [175179, 120], onion: [170000, 80], garlic: [169230, 12], soy sauce: [174277, 32], cornstarch: [169698, 10], oil: [172336, 28] }
+  - id: adobong-kangkong
+    name: Adobong kangkong
+    unit: serving
+    section: Vegetables
+    serving: "About ¾ cup, no rice"
+    tip: "Home-style estimate."
+    makes: 4
+    ingredients: { water spinach (kangkong): [169301, 500], soy sauce: [174277, 40], vinegar: [172237, 45], onion: [170000, 60], garlic: [169230, 20], oil: [172336, 28] }
+  - id: ginisang-ampalaya
+    name: Ginisang ampalaya with egg
+    unit: serving
+    section: Vegetables
+    serving: "About 1 cup, no rice"
+    tip: "Home-style estimate."
+    makes: 4
+    ingredients: { cooked bitter melon (ampalaya): [168394, 400], egg: [171287, 150], tomato: [170457, 100], onion: [170000, 100], garlic: [169230, 12], fish sauce: [2706457, 18], oil: [172336, 28] }
+  - id: ginisang-sayote
+    name: Ginisang sayote
+    unit: serving
+    section: Vegetables
+    serving: "About 1 cup, no rice"
+    tip: "Home-style estimate."
+    makes: 4
+    ingredients: { chayote: [170402, 600], ground pork: [167902, 100], tomato: [170457, 100], onion: [170000, 80], garlic: [169230, 12], fish sauce: [2706457, 18], oil: [172336, 14] }
+  - id: ginisang-togue
+    name: Ginisang togue
+    unit: serving
+    section: Vegetables
+    serving: "About 1 cup, no rice"
+    tip: "Home-style estimate."
+    makes: 4
+    ingredients: { mung bean sprouts: [169957, 400], tofu: [172476, 150], shrimp: [175179, 80], carrot: [170393, 80], onion: [170000, 80], garlic: [169230, 12], soy sauce: [174277, 16], fish sauce: [2706457, 9], oil: [172336, 21] }
+  - id: tortang-talong
+    name: Tortang talong
+    unit: piece
+    section: Vegetables
+    serving: "1 eggplant omelet"
+    tip: "Home-style estimate."
+    makes: 4
+    ingredients: { eggplant: [169228, 500], egg: [171287, 200], salt: [173468, 3], oil soaked up: [172336, 40] }
+  - id: ensaladang-talong
+    name: Ensaladang talong
+    unit: serving
+    section: Vegetables
+    serving: "About ¾ cup"
+    tip: "Home-style estimate."
+    makes: 4
+    ingredients: { eggplant: [169228, 500], tomato: [170457, 150], onion: [170000, 80], vinegar: [172237, 45], salt: [173468, 3] }
+  - id: atchara
+    name: Atchara
+    unit: ¼ cup
+    section: Vegetables
+    serving: "¼ cup, drained"
+    tip: "Mostly added sugar."
+    makes: 12
+    ingredients: { green papaya (as chayote): [170402, 500], carrot: [170393, 80], bell pepper: [170108, 40], ginger: [169231, 15], vinegar: [172237, 120], sugar: [169655, 90], salt: [173468, 8] }
+  - id: pancit-canton
+    name: Pancit canton
+    unit: cup
+    default_servings: 1.5
+    section: Noodles
+    serving: "1 cup; a plate is about 1½"
+    tip: "Home-style, not the instant packets."
+    makes: 9
+    ingredients: { egg noodles (dry): [169731, 250], chicken thigh with skin: [172385, 200], pork shoulder: [167843, 150], shrimp: [175179, 100], cabbage: [169975, 200], carrot: [170393, 120], snow peas: [170010, 80], onion: [170000, 100], garlic: [169230, 15], soy sauce: [174277, 64], oil: [172336, 35] }
+  - id: pancit-palabok
+    name: Pancit palabok
+    unit: plate
+    section: Noodles
+    serving: "1 plate with sauce and toppings"
+    tip: "Home-style estimate."
+    makes: 7
+    ingredients: { rice noodles (dry): [169742, 340], shrimp: [175179, 250], ground pork: [167902, 200], tofu: [172476, 100], egg: [171287, 150], pork skins: [167961, 40], cornstarch: [169698, 40], garlic: [169230, 25], onion: [170000, 80], fish sauce: [2706457, 63], oil: [172336, 28] }
+  - id: sotanghon-guisado
+    name: Sotanghon guisado
+    unit: cup
+    default_servings: 1.5
+    section: Noodles
+    serving: "1 cup; a plate is about 1½"
+    tip: "Home-style estimate."
+    makes: 8
+    ingredients: { mung bean noodles (dry): [174258, 250], chicken thigh with skin: [172385, 300], carrot: [170393, 120], cabbage: [169975, 200], green beans: [169961, 100], onion: [170000, 100], garlic: [169230, 15], soy sauce: [174277, 48], fish sauce: [2706457, 18], oil: [172336, 28] }
+  - id: filipino-spaghetti
+    name: Filipino spaghetti
+    unit: plate
+    section: Noodles
+    serving: "1 plate, about 1½ cups"
+    tip: "Sweet-style sauce."
+    makes: 8
+    ingredients: { pasta (dry): [169736, 450], ground pork: [167902, 300], pork hot dogs: [172964, 250], tomato sauce: [170054, 500], ketchup: [168556, 200], brown sugar: [168833, 60], processed cheese: [171290, 80], onion: [170000, 100], garlic: [169230, 15], oil: [172336, 14] }
+  - id: beef-tapa
+    name: Beef tapa
+    unit: serving
+    section: Breakfast
+    serving: "About 100 g before cooking, no rice or egg"
+    tip: "Home-style estimate."
+    makes: 5
+    ingredients: { beef top round: [169532, 500], soy sauce: [174277, 40], calamansi (as lime juice): [168156, 30], sugar: [169655, 25], garlic: [169230, 20], oil: [172336, 20] }
+  - id: corned-beef-guisado
+    name: Corned beef guisado
+    unit: serving
+    section: Breakfast
+    serving: "About ¾ cup with potatoes, no rice"
+    tip: "Home-style estimate."
+    makes: 4
+    ingredients: { canned corned beef: [170602, 340], potato: [170026, 150], onion: [170000, 100], garlic: [169230, 12], oil: [172336, 14] }
+  - id: champorado
+    name: Champorado
+    unit: bowl
+    section: Breakfast
+    serving: "1 bowl with evaporated milk"
+    tip: "Home-style estimate."
+    makes: 4
+    ingredients: { sticky rice (dry): [168883, 150], cocoa: [169593, 35], sugar: [169655, 75], evaporated milk: [171276, 120] }
+  - id: lumpiang-gulay
+    name: Lumpiang gulay (fried)
+    unit: roll
+    default_servings: 2
+    section: Snacks
+    serving: "1 vegetable roll"
+    tip: "Counts the oil it soaks up."
+    makes: 12
+    ingredients: { mung bean sprouts: [169957, 300], carrot: [170393, 100], sweet potato: [168482, 100], green beans: [169961, 80], ground pork: [167902, 150], onion: [170000, 80], garlic: [169230, 12], fish sauce: [2706457, 18], wrapper flour: [168894, 160], wrapper salt: [173468, 3], oil soaked up: [172336, 60] }
+  - id: lumpiang-sariwa
+    name: Lumpiang sariwa
+    unit: roll
+    section: Snacks
+    serving: "1 fresh roll with peanut sauce"
+    tip: "Home-style estimate."
+    makes: 10
+    ingredients: { wrapper flour: [168894, 100], egg: [171287, 100], milk: [171265, 120], cabbage: [169975, 200], carrot: [170393, 150], sweet potato: [168482, 200], green beans: [169961, 150], shrimp: [175179, 100], pork shoulder: [167843, 100], peanuts: [173806, 60], brown sugar: [168833, 60], soy sauce: [174277, 40], cornstarch: [169698, 16], garlic: [169230, 20], oil: [172336, 28] }
+  - id: siomai
+    name: Pork siomai
+    unit: piece
+    default_servings: 4
+    section: Snacks
+    serving: "1 piece, without sauce"
+    tip: "Home-style estimate."
+    makes: 24
+    ingredients: { ground pork: [167902, 400], shrimp: [175179, 100], carrot: [170393, 80], onion: [170000, 60], egg: [171287, 50], soy sauce: [174277, 24], cornstarch: [169698, 15], wrapper flour: [168894, 130], wrapper salt: [173468, 2.4] }
+  - id: siopao-asado
+    name: Siopao asado
+    unit: piece
+    section: Snacks
+    serving: "1 bun, about 130 g"
+    tip: "Home-style estimate."
+    makes: 10
+    ingredients: { flour: [168894, 500], milk: [171265, 250], sugar: [169655, 80], oil: [172336, 45], yeast: [175043, 7], baking powder: [172803, 8], pork shoulder: [167843, 500], soy sauce: [174277, 48], brown sugar: [168833, 30], cornstarch: [169698, 12], onion: [170000, 60], garlic: [169230, 12] }
+  - id: empanada
+    name: Empanada (fried)
+    unit: piece
+    section: Snacks
+    serving: "1 piece, about 80 g"
+    tip: "Counts the oil it soaks up."
+    makes: 14
+    ingredients: { flour: [168894, 400], butter: [173430, 115], egg: [171287, 50], sugar: [169655, 30], salt: [173468, 4], ground pork: [167902, 250], potato: [170026, 120], carrot: [170393, 60], raisins: [168165, 40], green peas: [170419, 40], onion: [170000, 60], soy sauce: [174277, 24], oil soaked up: [172336, 60] }
+  - id: ukoy
+    name: Ukoy (shrimp fritter)
+    unit: piece
+    default_servings: 2
+    section: Snacks
+    serving: "1 fritter"
+    tip: "Counts the oil it soaks up."
+    makes: 8
+    ingredients: { sweet potato: [168482, 250], shrimp: [175179, 120], mung bean sprouts: [169957, 80], flour: [168894, 80], cornstarch: [169698, 50], egg: [171287, 50], onion: [170000, 50], salt: [173468, 4], oil soaked up: [172336, 60] }
+  - id: kwek-kwek
+    name: Kwek-kwek
+    unit: piece
+    default_servings: 4
+    section: Snacks
+    serving: "1 battered quail egg, without sauce"
+    tip: "Home-style estimate."
+    makes: 12
+    ingredients: { quail eggs: [172191, 108], flour: [168894, 70], cornstarch: [169698, 20], salt: [173468, 2], oil soaked up: [172336, 25] }
+  - id: fish-balls
+    name: Fish balls
+    unit: piece
+    default_servings: 6
+    section: Snacks
+    serving: "1 fried ball, without sauce"
+    tip: "Street sauces add sugar and salt."
+    makes: 20
+    ingredients: { fish paste (surimi): [173702, 110], flour: [168894, 30], cornstarch: [169698, 20], salt: [173468, 3], oil soaked up: [172336, 10] }
+  - id: chicharon
+    name: Chicharon
+    unit: oz
+    default_servings: 0.5
+    section: Snacks
+    serving: "1 oz is about 2 cups"
+    tip: "USDA's entry for plain pork skins."
+    makes: 1
+    ingredients: { pork skins: [167961, 28.35] }
+  - id: banana-cue
+    name: Banana cue
+    unit: stick
+    section: Snacks
+    serving: "1 stick, about 100 g of saba"
+    tip: "Home-style estimate."
+    makes: 5
+    ingredients: { saba banana (as plantain): [169130, 500], brown sugar: [168833, 100], oil soaked up: [172336, 30] }
+  - id: kamote-cue
+    name: Kamote cue
+    unit: stick
+    section: Snacks
+    serving: "1 stick, about 100 g of sweet potato"
+    tip: "Home-style estimate."
+    makes: 5
+    ingredients: { sweet potato: [168482, 500], brown sugar: [168833, 90], oil soaked up: [172336, 30] }
+  - id: halo-halo
+    name: Halo-halo
+    unit: glass
+    section: Sweets
+    serving: "1 tall glass with a small scoop of ice cream"
+    tip: "Varies a lot with toppings."
+    makes: 1
+    ingredients: { evaporated milk: [171276, 80], red beans: [174285, 30], saba banana (as plantain): [169130, 40], jackfruit: [174687, 20], coconut meat: [170169, 15], gelatin dessert: [169596, 40], sugar: [169655, 25], ice cream: [167575, 50] }
+  - id: bibingka
+    name: Bibingka
+    unit: piece
+    section: Sweets
+    serving: "1 cake, about 110 g"
+    tip: "Without salted egg."
+    makes: 10
+    ingredients: { rice flour: [169714, 300], coconut milk: [170173, 400], egg: [171287, 150], sugar: [169655, 150], butter: [173430, 56], baking powder: [172803, 14], cheddar: [170899, 60] }
+  - id: biko
+    name: Biko
+    unit: square
+    section: Sweets
+    serving: "1 square, about 90 g"
+    tip: "Home-style estimate."
+    makes: 15
+    ingredients: { sticky rice (dry): [168883, 400], coconut milk: [170173, 800], brown sugar: [168833, 300], salt: [173468, 2] }
+  - id: suman
+    name: Suman
+    unit: piece
+    section: Sweets
+    serving: "1 piece, about 100 g"
+    tip: "Without added sugar on top."
+    makes: 10
+    ingredients: { sticky rice (dry): [168883, 400], coconut milk: [170173, 400], sugar: [169655, 60], salt: [173468, 5] }
+  - id: kutsinta
+    name: Kutsinta
+    unit: piece
+    default_servings: 3
+    section: Sweets
+    serving: "1 small cake with grated coconut"
+    tip: "Home-style estimate."
+    makes: 20
+    ingredients: { rice flour: [169714, 100], flour: [168894, 100], brown sugar: [168833, 180], coconut meat: [170169, 60] }
+  - id: palitaw
+    name: Palitaw
+    unit: piece
+    default_servings: 3
+    section: Sweets
+    serving: "1 piece with coconut and sugar"
+    tip: "Home-style estimate."
+    makes: 15
+    ingredients: { rice flour: [169714, 225], coconut meat: [170169, 100], sugar: [169655, 60], sesame seeds: [170150, 15] }
+  - id: maja-blanca
+    name: Maja blanca
+    unit: square
+    section: Sweets
+    serving: "1 square, about 110 g"
+    tip: "Home-style estimate."
+    makes: 16
+    ingredients: { coconut milk: [170173, 800], evaporated milk: [171276, 354], cream-style corn: [169346, 400], cornstarch: [169698, 120], sugar: [169655, 150] }
+  - id: ginataang-bilo-bilo
+    name: Ginataang bilo-bilo
+    unit: bowl
+    section: Sweets
+    serving: "1 bowl, about 1 cup"
+    tip: "Home-style estimate."
+    makes: 8
+    ingredients: { coconut milk: [170173, 800], rice flour: [169714, 150], sweet potato: [168482, 200], saba banana (as plantain): [169130, 200], jackfruit: [174687, 100], tapioca pearls (dry): [169717, 50], sugar: [169655, 120] }
+  - id: cassava-cake
+    name: Cassava cake
+    unit: square
+    section: Sweets
+    serving: "1 square, about 110 g"
+    tip: "Home-style estimate."
+    makes: 16
+    ingredients: { cassava: [169985, 900], coconut milk: [170173, 400], condensed milk: [171275, 397], evaporated milk: [171276, 180], egg: [171287, 150], butter: [173430, 40] }
+  - id: ube-halaya
+    name: Ube halaya
+    unit: ¼ cup
+    section: Sweets
+    serving: "¼ cup"
+    tip: "Home-style estimate."
+    makes: 14
+    ingredients: { purple yam (as yam): [170071, 500], condensed milk: [171275, 397], evaporated milk: [171276, 180], butter: [173430, 56], sugar: [169655, 50] }
+  - id: ensaymada
+    name: Ensaymada
+    unit: piece
+    section: Sweets
+    serving: "1 bun, about 95 g, with cheese and sugar"
+    tip: "Home-style estimate."
+    makes: 12
+    ingredients: { flour: [168894, 500], milk: [171265, 180], butter: [173430, 170], egg yolks: [172184, 100], sugar: [169655, 110], cheddar: [170899, 100], yeast: [175043, 8], salt: [173468, 5] }
+  - id: buko-pandan
+    name: Buko pandan
+    unit: ½ cup
+    section: Sweets
+    serving: "½ cup"
+    tip: "Mature coconut is counted; young coconut has less fat."
+    makes: 10
+    ingredients: { coconut meat: [170169, 200], gelatin dessert: [169596, 500], cream: [170859, 250], condensed milk: [171275, 250] }
+  - id: taho
+    name: Taho
+    unit: cup
+    section: Sweets
+    serving: "1 small cup, about 8 oz"
+    tip: "Home-style estimate."
+    makes: 1
+    ingredients: { soft tofu: [172449, 200], brown sugar: [168833, 30], tapioca pearls (dry): [169717, 8] }
+  - id: polvoron
+    name: Polvoron
+    unit: piece
+    default_servings: 2
+    section: Sweets
+    serving: "1 piece, about 20 g"
+    tip: "Home-style estimate."
+    makes: 30
+    ingredients: { flour: [168894, 200], powdered milk: [170876, 120], sugar: [169655, 120], butter: [173430, 170] }
+  - id: mango-float
+    name: Mango float
+    unit: square
+    section: Sweets
+    serving: "1 square, about 120 g"
+    tip: "Home-style estimate."
+    makes: 12
+    ingredients: { cream: [170859, 480], condensed milk: [171275, 300], graham crust: [167520, 250], mango: [169910, 450] }
+  - id: buko-juice
+    name: Buko juice (coconut water)
+    unit: glass (8 oz)
+    section: Drinks
+    serving: "1 glass, unsweetened"
+    tip: "Home-style estimate."
+    makes: 1
+    fluid_oz: 8
+    ingredients: { coconut water: [170174, 240] }
+  - id: sagot-gulaman
+    name: "Sago't gulaman"
+    unit: glass (8 oz)
+    section: Drinks
+    serving: "1 glass with pearls and jelly"
+    tip: "Almost all added sugar."
+    makes: 1
+    fluid_oz: 8
+    ingredients: { brown sugar: [168833, 35], tapioca pearls (dry): [169717, 10] }
+  - id: kangkong
+    name: "Kangkong (water spinach), cooked"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup boiled, no salt"
+    makes: 1
+    ingredients: { food: [169302, 49] }
+  - id: malunggay
+    name: "Malunggay (moringa), cooked"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup boiled leaves, no salt"
+    tags: drumstick leaves
+    makes: 1
+    ingredients: { food: [168417, 21] }
+  - id: ampalaya
+    name: "Ampalaya (bitter melon), cooked"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup boiled, no salt"
+    tags: bitter gourd
+    makes: 1
+    ingredients: { food: [168394, 62] }
+  - id: sitaw
+    name: "Sitaw (long beans), cooked"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup boiled, no salt"
+    tags: yardlong
+    makes: 1
+    ingredients: { food: [169223, 52] }
+  - id: pechay
+    name: "Pechay (bok choy), cooked"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup boiled, no salt"
+    makes: 1
+    ingredients: { food: [170391, 85] }
+  - id: talong
+    name: "Talong (eggplant), cooked"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup boiled, no salt"
+    makes: 1
+    ingredients: { food: [169229, 50] }
+  - id: okra
+    name: "Okra, cooked"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup boiled, no salt"
+    makes: 1
+    ingredients: { food: [169261, 80] }
+  - id: sayote
+    name: "Sayote (chayote), cooked"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup boiled, no salt"
+    makes: 1
+    ingredients: { food: [170403, 80] }
+  - id: kalabasa
+    name: "Kalabasa (squash), cooked"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup baked, no salt"
+    tags: pumpkin
+    makes: 1
+    ingredients: { food: [170490, 102] }
+  - id: gabi
+    name: "Gabi (taro), cooked"
+    unit: ½ cup
+    section: Vegetables
+    serving: "½ cup boiled, no salt"
+    makes: 1
+    ingredients: { food: [168486, 66] }
+  - id: munggo
+    name: "Munggo (mung beans), cooked"
+    unit: ½ cup
+    section: Protein
+    serving: "½ cup boiled, no salt"
+    tags: monggo
+    makes: 1
+    ingredients: { food: [174257, 101] }
+  - id: bangus
+    name: "Bangus (milkfish), baked"
+    unit: oz
+    default_servings: 3
+    section: Protein
+    serving: "Per oz cooked, no salt"
+    tags: fish
+    makes: 1
+    ingredients: { food: [171995, 28.35] }
+  - id: sardines-tomato
+    name: "Sardines in tomato sauce"
+    unit: can
+    default_servings: 0.5
+    section: Protein
+    serving: "1 can, about 155 g"
+    tags: fish
+    makes: 1
+    ingredients: { food: [175140, 155] }
+  - id: corned-beef-canned
+    name: "Corned beef, canned"
+    unit: oz
+    default_servings: 3
+    section: Protein
+    serving: "Per oz"
+    makes: 1
+    ingredients: { food: [170602, 28.35] }
+  - id: spam
+    name: "Spam (luncheon meat)"
+    unit: slice
+    default_servings: 2
+    section: Protein
+    serving: "1 slice, about 28 g"
+    tags: pork
+    makes: 1
+    ingredients: { food: [2706211, 28] }
+  - id: saba
+    name: "Saba banana"
+    unit: banana
+    section: Fruits
+    serving: "1 medium, about 80 g; counted as plantain"
+    tags: plantain
+    makes: 1
+    ingredients: { food: [169130, 80] }
+  - id: langka
+    name: "Langka (jackfruit)"
+    unit: ½ cup
+    section: Fruits
+    serving: "½ cup of ripe pieces, about 83 g"
+    makes: 1
+    ingredients: { food: [174687, 82.5] }
+  - id: suha
+    name: "Suha (pomelo)"
+    unit: cup
+    section: Fruits
+    serving: "1 cup of sections, about 190 g"
+    tags: pummelo
+    makes: 1
+    ingredients: { food: [167754, 190] }
+  - id: bayabas
+    name: "Bayabas (guava)"
+    unit: guava
+    section: Fruits
+    serving: "1 fruit, about 55 g"
+    makes: 1
+    ingredients: { food: [173044, 55] }
+  - id: longan
+    name: "Longan"
+    unit: piece
+    default_servings: 10
+    section: Fruits
+    serving: "1 fruit, about 3 g"
+    makes: 1
+    ingredients: { food: [169089, 3.2] }
+  - id: niyog
+    name: "Niyog (fresh coconut meat)"
+    unit: oz
+    section: Fruits
+    serving: "Per oz, mature"
+    makes: 1
+    ingredients: { food: [170169, 28.35] }
+  - id: patis
+    name: "Patis (fish sauce)"
+    unit: tsp
+    section: Condiments
+    serving: "1 tsp, about 6 g"
+    makes: 1
+    ingredients: { food: [2706457, 6] }
+  - id: gata
+    name: "Gata (coconut milk)"
+    unit: ¼ cup
+    section: Condiments
+    serving: "¼ cup, canned, about 57 g"
+    makes: 1
+    ingredients: { food: [170173, 56.5] }
+  - id: suka
+    name: "Suka (vinegar)"
+    unit: tbsp
+    section: Condiments
+    serving: "1 tbsp, about 15 g"
+    makes: 1
+    ingredients: { food: [172237, 15] }

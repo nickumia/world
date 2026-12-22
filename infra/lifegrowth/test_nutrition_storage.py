@@ -501,14 +501,23 @@ class FoodsTest(Base):
         self.assertEqual(v['favorites'], ['tofu', 'milk'])     # archived ones aren't listed
         self.assertNotIn('own', v['items'][0])
 
-    def test_a_cuisines_dishes_wait_to_be_starred(self):
-        dish = {'id': 'adobo', 'name': 'Adobo', 'unit': 'serving', 'cuisine': 'Filipino', 'nutrients': {'protein_g': 30}}
+    def test_foods_in_a_group_wait_to_be_starred(self):
+        dish = {'id': 'adobo', 'name': 'Adobo', 'unit': 'serving', 'group': 'Filipino foods', 'tags': 'chicken', 'nutrients': {'protein_g': 30}}
         self.s3.objects[lf.KNOWLEDGE_FILE] = json.dumps(dict(KNOWLEDGE, items=[*KNOWLEDGE['items'], dish])).encode()
         before = self.get(OWNER)[1]
         self.assertNotIn('adobo', before['favorites'])
         self.assertIn('adobo', [i['id'] for i in before['items']])
         self.post(OWNER, {'action': 'favorite', 'item_id': 'adobo', 'on': True})
         self.assertEqual(self.get(OWNER)[1]['favorites'], [*before['favorites'], 'adobo'])
+        # a save's reply leaves the group's foods out only when the page asks
+        full = json.loads(self.log(OWNER)['body'])
+        self.assertIn('adobo', [i['id'] for i in full['items']])
+        self.assertNotIn('brief', full)
+        r = json.loads(self.post(OWNER, {'action': 'log', 'date': '2026-12-10', 'item_id': 'adobo', 'servings': 1, 'at': None, 'brief': True})['body'])
+        self.assertTrue(r['brief'])
+        self.assertEqual([i['id'] for i in r['items']], [i['id'] for i in full['items'] if i['id'] != 'adobo'])
+        self.assertIn('adobo', r['favorites'])
+        self.assertEqual(r['days']['2026-12-10']['entries']['adobo']['servings'], 1)
 
     def test_new_person_starts_with_no_favorites(self):
         _, v = self.get(SAM)
