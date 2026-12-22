@@ -15,6 +15,11 @@ Two routes (HTTP API, payload format 2.0):
     POST {action: "create", title, days?, cap?}
     POST {action: "update", t, open?, days?}
     POST {action: "delete", t}
+    GET  ?export=1          -> every talk they host, with its sign-ups
+    POST {action: "delete_all_data", confirm: "delete"}
+  The last two also work for a member whose access to talks ended, the same
+  as the other tools (infra/lifegrowth): what they saved stays theirs to
+  take or delete. Nothing else does, and their sign-up forms are closed.
 
 Abuse limits on the public route (API Gateway also throttles the stage):
   - the talk must exist, be open and not past its closing time; slugs end
@@ -77,6 +82,7 @@ class DynamoStore:
             'count': int(item['count']['N']),
             'cap': int(item['cap']['N']),
             'host': item.get('host', {}).get('S'),   # Google account ID; None = from before hosts (owners')
+            'host_email': item.get('host_email', {}).get('S'),   # finds the host's invite (see host_active)
         }
 
     def get_talk(self, slug):
@@ -101,7 +107,7 @@ class DynamoStore:
                     'slug': {'S': talk['slug']}, 'title': {'S': talk['title']},
                     'created_at': {'N': str(talk['created_at'])}, 'closes_at': {'N': str(talk['closes_at'])},
                     'open': {'BOOL': talk['open']}, 'count': {'N': '0'}, 'cap': {'N': str(talk['cap'])},
-                    'host': {'S': talk['host']},
+                    'host': {'S': talk['host']}, 'host_email': {'S': talk['host_email']},
                 },
                 ConditionExpression='attribute_not_exists(slug)',
             )
@@ -113,7 +119,7 @@ class DynamoStore:
         sets, values, names = [], {}, {}
         for k, v in fields.items():
             names['#' + k] = k
-            values[':' + k] = {'BOOL': v} if isinstance(v, bool) else {'N': str(v)}
+            values[':' + k] = {'BOOL': v} if isinstance(v, bool) else {'S': v} if isinstance(v, str) else {'N': str(v)}
             sets.append(f'#{k} = :{k}')
         try:
             self.db.update_item(
@@ -395,7 +401,9 @@ def bind_member(email, sub):
 
 
 def resolve_user(identity):
-    """{email, sub, role} if they may host talks, else (status, message, end_session)."""
+    """{email, sub, role} if they may host talks, else (status, message, end_session).
+    A member without talks (never had it, or their access ended) also carries
+    who they are as a fourth part: they may still take or delete their own data."""
     email, sub = identity['email'], identity['sub']
     if email in ALLOWED_EMAILS:
         return {'email': email, 'sub': sub, 'role': 'owner'}
@@ -409,12 +417,12 @@ def resolve_user(identity):
     if identity.get('iat', 0) < item['tokens_after']:
         return 401, 'You were signed out. Sign in again.', True
     if 'talks' not in item['tools']:
-        return 403, 'This account cannot use talks', False
+        return 403, 'This account cannot use talks', False, {'email': email, 'sub': sub, 'role': 'member'}
     return {'email': email, 'sub': sub, 'role': 'member'}
 
 
 def authenticate(event):
-    """(user, None) if they may host talks, else (None, (status, message, end_session))."""
+    """(user, None) if they may host talks, else (None, the refusal from resolve_user)."""
     if not GOOGLE_CLIENT_ID or not ALLOWED_EMAILS:
         print('Auth not configured: set GOOGLE_CLIENT_ID and ALLOWED_EMAILS')
         return None, (500, 'Sign-in is not configured', False)
@@ -458,6 +466,18 @@ def authenticate(event):
 def hosts(user, talk):
     """Whether this person hosts the talk. Talks from before hosts belong to the owners."""
     return talk['host'] == user['sub'] if talk.get('host') else user['role'] == 'owner'
+
+
+def host_active(talk):
+    """Whether the talk's host can still use talks. Once their access ends the
+    form stops taking emails: nobody should leave one for someone who can't
+    look after the list. It opens again if they come back in time. Talks from
+    before host_email count as active until their host next opens the tool."""
+    email = talk.get('host_email')
+    if not email or not USERS_TABLE or email in ALLOWED_EMAILS:
+        return True
+    item = get_member(email)
+    return bool(item and not item['disabled'] and 'talks' in item['tools'])
 
 # ---------------------------------------------------------------- helpers
 
@@ -526,6 +546,46 @@ def bounded_int(value, default, low, high):
         return None
     return n if low <= n <= high else None
 
+# ---------------------------------------------------------------- their data
+# Like the other tools: a host can take everything or delete everything, and
+# still can after their access ends (privacy policy).
+
+DELETE_CONFIRM = 'delete'
+
+
+def own_talks(user):
+    return sorted((t for t in get_store().list_talks() if hosts(user, t)), key=lambda t: t['created_at'], reverse=True)
+
+
+def export_data(user):
+    fields = ('title', 'slug', 'created_at', 'closes_at', 'open', 'cap')
+    return {'talks': [{**{k: t[k] for k in fields},
+                       'signups': sorted(get_store().list_signups(t['slug']), key=lambda s: s['created_at'])}
+                      for t in own_talks(user)]}
+
+
+def delete_all(user, data):
+    """Every talk they host and its list. Safe to repeat if it stops partway."""
+    if data.get('confirm') != DELETE_CONFIRM:
+        return reply(400, {'error': f'Type "{DELETE_CONFIRM}" to confirm'})
+    for talk in own_talks(user):
+        get_store().delete_talk(talk['slug'])
+    return reply(200, {'ok': True})
+
+
+def after_access(event, method, params, user):
+    """The answer for a member without talks: their own download or delete, or None."""
+    if method == 'GET' and params.get('export'):
+        data = export_data(user)
+        if not data['talks']:
+            return reply(404, {'error': 'Nothing is saved here for this account', 'no_access': True})
+        return reply(200, data)
+    if method == 'POST':
+        data = read_json(event)
+        if data and data.get('action') == 'delete_all_data':
+            return delete_all(user, data)
+    return None
+
 # ---------------------------------------------------------------- routes
 
 
@@ -540,7 +600,7 @@ def handle_signup(event, method, params):
         talk = get_store().get_talk(slug) if SLUG_RE.match(slug) else None
         if not talk:
             return reply(404, {'error': 'No talk at this link. Check the address on the slide.'})
-        out = {'title': talk['title'], 'open': is_open(talk, now)}
+        out = {'title': talk['title'], 'open': is_open(talk, now) and host_active(talk)}
         if out['open']:
             out['ticket'] = make_ticket(slug, now)
         return reply(200, out)
@@ -564,11 +624,10 @@ def handle_signup(event, method, params):
         return reply(400, {'error': 'That email address doesn\'t look right.'})
     name = clean_text(data.get('name'), 100)
 
-    result = get_store().add_signup(slug, email, name, now)
-    if result == 'refused':
-        talk = get_store().get_talk(slug)
-        if not talk:
-            return reply(404, {'error': 'No talk at this link.'})
+    talk = get_store().get_talk(slug)
+    if not talk:
+        return reply(404, {'error': 'No talk at this link.'})
+    if not host_active(talk) or get_store().add_signup(slug, email, name, now) == 'refused':
         return reply(410, {'error': 'Sign-ups for this talk are closed.'})
     return reply(200, {'ok': True})  # added and duplicate look the same
 
@@ -576,12 +635,16 @@ def handle_signup(event, method, params):
 def handle_talks(event, method, params):
     user, denied = authenticate(event)
     if denied:
-        status, message, end_session = denied
+        status, message, end_session = denied[:3]
+        if len(denied) > 3:
+            answer = after_access(event, method, params, denied[3])
+            if answer:
+                return answer
         # A signed-in member without talks gets no_access, so the page shows
         # "Request access" in place of the tool.
         body = {'error': message, 'signed_out': True} if end_session else {'error': message}
         if status == 403 and not end_session:
-            body['no_access'] = True
+            body.update(no_access=True, can_export=True, can_delete=True)
         return reply(status, body)
     now = int(time.time())
     db = get_store()
@@ -592,6 +655,8 @@ def handle_talks(event, method, params):
         return talk if talk and hosts(user, talk) else None
 
     if method == 'GET':
+        if params.get('export'):
+            return reply(200, export_data(user))
         slug = params.get('t')
         if slug:
             talk = own_talk(slug)
@@ -599,7 +664,10 @@ def handle_talks(event, method, params):
                 return reply(404, {'error': 'No such talk'})
             signups = sorted(db.list_signups(slug), key=lambda r: r['created_at'])
             return reply(200, {'talk': talk, 'signups': signups, 'now': now})
-        talks = sorted((t for t in db.list_talks() if hosts(user, t)), key=lambda t: t['created_at'], reverse=True)
+        talks = own_talks(user)
+        for t in talks:   # talks from before host_email, or a changed address
+            if t.get('host') and t.get('host_email') != user['email']:
+                db.update_talk(t['slug'], {'host_email': user['email']})
         return reply(200, {'talks': talks, 'now': now})
 
     if method != 'POST':
@@ -608,6 +676,9 @@ def handle_talks(event, method, params):
     if data is None:
         return reply(400, {'error': 'Bad request'})
     action = data.get('action')
+
+    if action == 'delete_all_data':
+        return delete_all(user, data)
 
     if action == 'create':
         title = clean_text(data.get('title'), 120)
@@ -619,7 +690,8 @@ def handle_talks(event, method, params):
             return reply(400, {'error': f'Days must be 1-{MAX_DAYS}, cap 1-{MAX_CAP}'})
         for _ in range(5):
             talk = {'slug': new_slug(title), 'title': title, 'created_at': now,
-                    'closes_at': now + days * 86400, 'open': True, 'cap': cap, 'count': 0, 'host': user['sub']}
+                    'closes_at': now + days * 86400, 'open': True, 'cap': cap, 'count': 0,
+                    'host': user['sub'], 'host_email': user['email']}
             if db.create_talk(talk):
                 return reply(200, {'talk': talk})
         return reply(500, {'error': 'Could not pick a free link, try again'})

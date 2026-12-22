@@ -141,10 +141,11 @@ const noAccessPanel = (title: string, ownerOnly: boolean) =>
     : `<p class="max-w-md">This account doesn't have access to ${title} yet.</p>` +
       `<a href="${subscribeHref(title)}" class="px-4 py-2 rounded-lg text-white font-medium" style="background:#8a6500">Subscribe</a>` +
       (toolByName(title) ? `<p class="text-sm">Curious first? <a href="${guideHref(toolByName(title)!)}" class="underline">See how ${title} works</a>.</p>` : '') +
-      // Shown only when the API says a download is possible (access ended,
-      // data kept): what they saved here stays theirs to take.
+      // Shown only when the API says so (access ended, data kept): what they
+      // saved here stays theirs to take, or to delete for good.
       `<p id="no-access-export" hidden class="max-w-md text-sm text-stone-600">Used ${title} before? Your data is kept. ` +
       `<button type="button" class="underline hover:text-stone-900" data-file="${title.toLowerCase()}">Download what you saved</button>` +
+      `<span id="no-access-delete" hidden> or <button type="button" class="underline hover:text-stone-900">delete it for good</button></span>.` +
       `<span class="block mt-1" role="status"></span></p>`) +
   `</div>`;
 // The tool stays hidden (tool-checking) until the API's first answer says
@@ -186,17 +187,18 @@ const noAccessScript = `<style>
     if (res.status === 403) {
       const body = await res.clone().json().catch(() => ({}));
       if (body.no_access) root.classList.add('no-access');
-      if (body.can_export) offerExport(res.url);
+      if (body.can_export) offerExport(res.url, body.can_delete);
     }
     done();
   };
-  function offerExport(apiUrl) {
+  function offerExport(apiUrl, canDelete) {
     const box = document.getElementById('no-access-export');
     if (!box || !box.hidden) return;
     const btn = box.querySelector('button'), say = box.querySelector('[role=status]');
     const url = new URL(apiUrl);
     url.search = '?export=1';
     box.hidden = false;
+    if (canDelete) offerDelete(url.origin + url.pathname, say);
     btn.addEventListener('click', async () => {
       say.textContent = 'One moment…';
       try {
@@ -209,6 +211,27 @@ const noAccessScript = `<style>
         a.click();
         URL.revokeObjectURL(a.href);
         say.textContent = '';
+      } catch {
+        say.textContent = 'Could not reach the server. Try again in a moment.';
+      }
+    });
+  }
+  function offerDelete(apiUrl, say) {
+    const box = document.getElementById('no-access-delete');
+    box.hidden = false;
+    box.querySelector('button').addEventListener('click', async () => {
+      const typed = prompt('This deletes everything you saved here, for good. Download a copy first if you want one.\\n\\nType "delete" to confirm:');
+      if (typed == null) return;
+      say.textContent = 'One moment…';
+      try {
+        const res = await window.authFetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete_all_data', confirm: typed.trim().toLowerCase() }) });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          try { localStorage.removeItem('tool_cache:' + page); } catch {}
+          say.parentElement.replaceChildren(say);   // nothing left to download or delete
+        }
+        say.textContent = res.ok ? 'Everything you saved here was deleted.' : data.error || 'Could not delete it.';
       } catch {
         say.textContent = 'Could not reach the server. Try again in a moment.';
       }

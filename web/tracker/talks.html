@@ -57,6 +57,7 @@
                 <button class="btn btn-main" type="submit">Create</button>
             </form>
             <div id="talks" class="card"><p class="p-4 text-sm text-stone-500">Loading…</p></div>
+            <p class="text-center text-xs text-stone-400"><button id="export-data" class="hover:text-stone-700 underline">Download my talks and lists</button> · <button id="delete-data" class="hover:text-red-700 underline">Delete all my data…</button></p>
         </section>
 
         <!-- Detail view -->
@@ -200,6 +201,22 @@
                 $('new-title').value = '';
                 showTalk(talk.slug);
             } catch (err) { toast(err.message); }
+        });
+
+        // ---- Your data: every talk with its list, in one file / delete everything
+        $('export-data').addEventListener('click', async () => {
+            try {
+                const data = await api(null, { export: '1' });
+                const a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+                a.download = 'looseleaf-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+                setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+            } catch (e) { toast(e.message); }
+        });
+        $('delete-data').addEventListener('click', async () => {
+            const typed = prompt('This deletes every talk and every email on their lists, for good. Their links and QR codes stop working. Download a copy first if you want one.\n\nType "delete" to confirm:');
+            if (typed == null) return;
+            try { await api({ action: 'delete_all_data', confirm: typed.trim().toLowerCase() }); toast('All your data was deleted'); showList(); }
+            catch (e) { toast(e.message); }
         });
 
         // ---------------------------------------------------------------- detail

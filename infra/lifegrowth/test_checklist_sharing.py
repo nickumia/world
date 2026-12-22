@@ -17,6 +17,10 @@ class FakeTable:
     def scan(self, **_):
         return {'Items': [dict(i) for i in self.items]}
 
+    def get_item(self, Key, **_):
+        found = [dict(i) for i in self.items if i['email'] == Key['email']]
+        return {'Item': found[0]} if found else {}
+
 
 class ChecklistTest(unittest.TestCase):
     def setUp(self):
@@ -24,7 +28,7 @@ class ChecklistTest(unittest.TestCase):
         table = FakeTable([{'email': 'mom@example.com', 'name': 'Mom', 'tools': ['checklist']},
                            {'email': 'sam@example.com', 'name': 'Sam', 'tools': ['nutrition']}])
         for p in (mock.patch.object(lf, 's3', self.s3), mock.patch.object(lf, '_users_table', table),
-                  mock.patch.dict(lf._people_cache, {'at': 0, 'people': None})):
+                  mock.patch.dict(lf._people_cache, {'at': 0, 'people': None}), mock.patch.dict(lf._members, clear=True)):
             p.start()
             self.addCleanup(p.stop)
         # Mom has said yes to seeing what the owner shares (see test_new_sharers_wait_for_a_yes).
@@ -58,6 +62,37 @@ class ChecklistTest(unittest.TestCase):
         _, hers = self.get(MOM)
         self.assertEqual([i['name'] for i in mine['items']], ['Old'])
         self.assertEqual([i['name'] for i in hers['items']], ['Water plants'])   # no migration for members
+
+    def shared_with(self, user):
+        return [i['name'] for f in self.get(user)[1]['shared_with_me'] for i in f['items']]
+
+    def test_shared_items_stop_showing_when_the_sharers_access_ends(self):
+        self.add(MOM, 'Water plants', share=[{'email': 'owner@example.com'}])
+        self.post(OWNER, {'action': 'share_from', 'from': MOM['sub'], 'choice': 'shown'})
+        self.assertEqual(self.shared_with(OWNER), ['Water plants'])
+        for change in ({'tools': ['nutrition']}, {'disabled': True}):
+            with mock.patch.dict(lf._users_table.items[0], change):
+                lf._members.clear()
+                self.assertEqual(self.shared_with(OWNER), [])
+        lf._members.clear()
+        self.assertEqual(self.shared_with(OWNER), ['Water plants'])   # back once they have access again
+
+    def test_delete_all_clears_the_list_and_what_was_shared(self):
+        self.add(OWNER, 'Pool filter', share=[{'email': 'mom@example.com'}])
+        self.add(MOM, 'Water plants')
+        self.assertEqual(self.post(OWNER, {'action': 'delete_all_data'})[0], 400)   # not confirmed
+        self.assertEqual(self.shared_with(MOM), ['Pool filter'])
+        status, doc = self.post(OWNER, {'action': 'delete_all_data', 'confirm': 'delete'})
+        self.assertEqual((status, doc['items'], doc['contacts']), (200, [], []))
+        self.assertEqual(self.shared_with(MOM), [])
+        self.assertNotIn(b'Pool filter', b''.join(self.s3.objects.values()))
+        self.assertEqual([i['name'] for i in self.get(MOM)[1]['items']], ['Water plants'])
+
+    def test_delete_all_keeps_the_list_if_a_shared_copy_cannot_be_cleared(self):
+        self.add(OWNER, 'Pool filter', share=[{'email': 'mom@example.com'}])
+        with mock.patch.object(lf, 'sync_shares', return_value=False):
+            self.assertEqual(self.post(OWNER, {'action': 'delete_all_data', 'confirm': 'delete'})[0], 409)
+        self.assertEqual([i['name'] for i in self.get(OWNER)[1]['items']], ['Pool filter'])   # so it can be tried again
 
     def test_nobody_sees_who_else_uses_the_checklist(self):
         _, doc = self.get(MOM)
