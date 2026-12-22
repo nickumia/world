@@ -319,6 +319,7 @@ resource "aws_api_gateway_method_response" "life_tracker_options_method_response
     "method.response.header.Access-Control-Allow-Headers" = true
     "method.response.header.Access-Control-Allow-Methods" = true
     "method.response.header.Access-Control-Allow-Origin"  = true
+    "method.response.header.Access-Control-Max-Age"       = true
   }
 }
 
@@ -332,6 +333,9 @@ resource "aws_api_gateway_integration_response" "life_tracker_options_response" 
     "method.response.header.Access-Control-Allow-Headers" = "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,X-Amz-User-Agent'"
     "method.response.header.Access-Control-Allow-Methods" = "'GET,POST,OPTIONS'"
     "method.response.header.Access-Control-Allow-Origin"  = "'*'"
+    # Browsers keep this answer 2 hours (Chrome's cap), so each request
+    # after the first skips the extra OPTIONS round trip before it.
+    "method.response.header.Access-Control-Max-Age" = "'7200'"
   }
 
   # Ensure this is created after the method response
@@ -381,6 +385,7 @@ resource "aws_api_gateway_method_response" "nutrition_options" {
     "method.response.header.Access-Control-Allow-Headers" = true
     "method.response.header.Access-Control-Allow-Methods" = true
     "method.response.header.Access-Control-Allow-Origin"  = true
+    "method.response.header.Access-Control-Max-Age"       = true
   }
 }
 
@@ -393,6 +398,9 @@ resource "aws_api_gateway_integration_response" "nutrition_options" {
     "method.response.header.Access-Control-Allow-Headers" = "'Content-Type,Authorization'"
     "method.response.header.Access-Control-Allow-Methods" = "'GET,POST,OPTIONS'"
     "method.response.header.Access-Control-Allow-Origin"  = "'*'"
+    # Browsers keep this answer 2 hours (Chrome's cap), so each request
+    # after the first skips the extra OPTIONS round trip before it.
+    "method.response.header.Access-Control-Max-Age" = "'7200'"
   }
   depends_on = [aws_api_gateway_method_response.nutrition_options, aws_api_gateway_integration.nutrition_options]
 }
@@ -453,6 +461,7 @@ resource "aws_api_gateway_method_response" "tool_options" {
     "method.response.header.Access-Control-Allow-Headers" = true
     "method.response.header.Access-Control-Allow-Methods" = true
     "method.response.header.Access-Control-Allow-Origin"  = true
+    "method.response.header.Access-Control-Max-Age"       = true
   }
 }
 
@@ -466,6 +475,9 @@ resource "aws_api_gateway_integration_response" "tool_options" {
     "method.response.header.Access-Control-Allow-Headers" = "'Content-Type,Authorization'"
     "method.response.header.Access-Control-Allow-Methods" = "'GET,POST,OPTIONS'"
     "method.response.header.Access-Control-Allow-Origin"  = "'*'"
+    # Browsers keep this answer 2 hours (Chrome's cap), so each request
+    # after the first skips the extra OPTIONS round trip before it.
+    "method.response.header.Access-Control-Max-Age" = "'7200'"
   }
   depends_on = [aws_api_gateway_method_response.tool_options, aws_api_gateway_integration.tool_options]
 }
@@ -497,6 +509,11 @@ resource "aws_api_gateway_deployment" "life_tracker_deployment" {
       values(aws_api_gateway_integration.tool_options)[*].id,
       values(aws_api_gateway_method_response.tool_options)[*].id,
       values(aws_api_gateway_integration_response.tool_options)[*].id,
+      # Changing a header on a response keeps its id, so the headers
+      # themselves are here too, or the change never reaches the stage.
+      aws_api_gateway_integration_response.life_tracker_options_response.response_parameters,
+      aws_api_gateway_integration_response.nutrition_options.response_parameters,
+      values(aws_api_gateway_integration_response.tool_options)[*].response_parameters,
     ]))
   }
 
