@@ -175,6 +175,9 @@ const noAccessScript = `<style>
   html:not(.no-access) #no-access { display: none; }
   html.no-access body > .container, html.tool-checking body > .container { display: none; }
   html:not(.tool-checking) #tool-loading, html.signed-out #tool-loading, html.no-access #tool-loading { display: none; }
+  /* While "Opening <tool>…" holds the page, the footer waits too, so the
+     page is just the header and that line rather than a footer mid-screen. */
+  html.tool-checking:not(.signed-out):not(.no-access) body > footer { display: none; }
 </style>
 <script>
 (() => {
