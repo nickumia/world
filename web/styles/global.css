@@ -6,24 +6,42 @@
  */
 
 :root {
-  /* Gold: --primary is for text and links (5.3:1 on white, so it reads),
-     --gold for lines, frames and fills that only decorate. Dark mode swaps
-     both for brighter golds that hold up on black (see the end of this file). */
+  /* Heirloom palette (#240). Gold is Setsuna's own color: --primary for
+     text, links and buttons (5.2:1 on the page, white on it 5.3:1), --gold
+     for frames, rules and fills under dark text, never for text. Every text
+     pair below passes WCAG AA (4.5:1); --border-strong, which outlines
+     form fields, passes the 3:1 that fields need. Dark mode swaps these at
+     the end of this file. */
   --primary: #8a6500;
+  --primary-hover: #6f5100;
   --primary-light: #c9a227;
   --gold: #b8860b;
   --secondary: #ffe396;
-  --text: #212529;
-  --text-secondary: rgba(0, 0, 0, 0.62);
-  --divider: rgba(0, 0, 0, 0.12);
-  --link: #0d6efd;
+  --text: #231f1a;
+  --text-secondary: #5f574c;
+  --divider: rgba(35, 31, 26, 0.12);
+  --border-strong: #94836a;
+  --link: var(--primary);
+  /* The two doors on the home page: dusk indigo for the Commons, clay for
+     the Notebook. */
+  --accent-commons: #3a3f78;
+  --accent-notebook: #9a4f3c;
+  --success: #2f6f3a;
+  --danger: #a33a2a;
+  /* Each tool's own color (web/data/tools.ts): its icon, main button and
+     labels. Gold stays the site's. */
+  --tool-checklist: #1d6b5a;
+  --tool-talks: #3a3f78;
+  --tool-nutrition: #7a3b69;
+  --tool-energy: #5b4b9a;
+  --tool-reach: #2a6886;
   /* Surfaces: the page, cards on it, and the warm shading the header and
      footer share. */
-  --page-bg: #fff;
+  --page-bg: #fffdf8;
   --card-bg: #fff;
-  --shade: #f8f2e5;
+  --shade: #f7f0e1;
   --shade-strong: #f1e7d2;
-  --shade-line: rgba(138, 101, 0, 0.18);
+  --shade-line: rgba(138, 101, 0, 0.22);
   --ui-font: Karla, Mirza, Muli, 'Noto Sans', 'Hind Guntur', Arial, sans-serif;
   --body-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans',
     'Liberation Sans', Arial, sans-serif;
@@ -57,6 +75,9 @@ img, svg { vertical-align: middle; }
 img { max-width: 100%; }
 button { font: inherit; cursor: pointer; }
 hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
+/* A clear keyboard focus ring everywhere (WCAG 2.4.7, 3:1 against the page).
+   Only for keyboard focus, so a tap or click shows nothing new. */
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 2px; }
 
 /* Bootstrap utilities used inside posts */
 .container { width: 100%; margin-inline: auto; padding-inline: 0.75rem; }
@@ -69,7 +90,7 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
 .w-100 { width: 100% !important; }
 .img-fluid { max-width: 100%; height: auto; }
 .text-center { text-align: center !important; }
-.text-muted { color: rgba(33, 37, 41, 0.75) !important; }
+.text-muted { color: var(--text-secondary) !important; }
 .sr-only, .visually-hidden {
   position: absolute !important; width: 1px !important; height: 1px !important;
   padding: 0 !important; margin: -1px !important; overflow: hidden !important;
@@ -96,12 +117,13 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
 }
 /* The nav fills the header's height so the pointer stays over a group while
    it moves down into that group's row. */
-.site-nav { display: flex; gap: 4px; align-self: stretch; }
+.site-nav { display: flex; gap: 2px; align-self: stretch; }
 .nav-group { display: flex; }
 .nav-top {
-  display: flex; align-items: center; padding: 0 12px;
+  display: flex; align-items: center; padding: 0 8px;
   color: var(--text); text-decoration: none; font-weight: 600;
 }
+@media (min-width: 600px) { .nav-top { padding: 0 12px; } }
 .nav-top:hover, .nav-group:hover .nav-top, .nav-group:focus-within .nav-top { color: var(--primary); }
 .nav-top[aria-current] { color: var(--primary); box-shadow: inset 0 -2px 0 var(--gold); }
 
@@ -260,16 +282,27 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
 @media (prefers-color-scheme: dark) {
   html[data-theme='auto'] {
     color-scheme: dark;
-    --primary: #e0b84f;
+    --primary: #e3bb52;
+    --primary-hover: #f0cd6e;
     --primary-light: #c9a227;
     --gold: #d4a72c;
-    --text: #ece6da;
-    --text-secondary: rgba(236, 230, 218, 0.7);
-    --divider: rgba(255, 255, 255, 0.12);
-    --page-bg: #121110;
-    --card-bg: #1b1916;
-    --shade: #1d1a15;
-    --shade-strong: #17140f;
-    --shade-line: rgba(224, 184, 79, 0.2);
+    --text: #efe8da;
+    --text-secondary: #b8ad9a;
+    --divider: rgba(239, 232, 218, 0.14);
+    --border-strong: #6f6553;
+    --accent-commons: #9fa6e6;
+    --accent-notebook: #e39a83;
+    --success: #7fcf8f;
+    --danger: #f08a78;
+    --tool-checklist: #6fd0b6;
+    --tool-talks: #9fa6e6;
+    --tool-nutrition: #e3a3d0;
+    --tool-energy: #b9a8f0;
+    --tool-reach: #7fc3e0;
+    --page-bg: #13110e;
+    --card-bg: #1c1915;
+    --shade: #221e17;
+    --shade-strong: #1a1712;
+    --shade-line: rgba(227, 187, 82, 0.2);
   }
 }

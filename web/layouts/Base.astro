@@ -60,6 +60,8 @@ const issueTerm = commentsKey ?? `[${path}]`;
 const id = path.replace(/^\//, '');
 const siteWide = ['index', 'tools', 'privacy', 'error', '404', 'talk', 'request', 'join', 'manage'];
 const side = id === 'commons' || id.startsWith('commons/') ? 'commons' : siteWide.includes(id) || id.startsWith('tools/') ? undefined : 'notebook';
+// The Desk and the pages that belong to it, to underline Desk in the header.
+const desk = id === 'tools' || id.startsWith('tools/') || ['request', 'join', 'manage', 'invite'].includes(id);
 const current =
   side === 'notebook'
     ? notebookSection(id)
@@ -88,7 +90,7 @@ const year = new Date().getFullYear();
     <slot name="head" />
   </head>
   <body>
-    <Navbar side={side} current={current} />
+    <Navbar side={side} current={current} desk={desk} />
     {side && <SectionNav side={side} current={current} />}
     <div class="page">
       <slot />

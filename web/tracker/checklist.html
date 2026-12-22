@@ -19,9 +19,12 @@
            they're the ones that catch the eye. Everything in good standing
            (waiting for its next cycle, or a one-off with no date) is green.
            Checking off sweeps the whole row green. Nothing turns red. */
-        :root { --fresh: #6fae78; --fresh-bg: #edf6ee;
-                --open: #c89b45; --open-bg: #fdf8ee;
-                --sand: #c7a97b; --page: #faf7f2;
+        /* Heirloom (#240): Checklist's own color is jade (--sand, its buttons;
+           --fresh, done). Amber marks what has come around (--open) and what's
+           overdue. Rings and edges reach 3:1, text 4.5:1. */
+        :root { --fresh: #1d6b5a; --fresh-bg: #edf6ee;
+                --open: #b07a12; --open-bg: #fdf8ee;
+                --sand: #1d6b5a; --sand-hover: #155246; --page: #fffdf8;
                 --obe: #8a83bd; --obe-bg: #f2f0fa; }
         body { background: var(--page); }
         .card { background: #fff; border: 1px solid #ece6dc; border-radius: .75rem; }
@@ -125,9 +128,9 @@
         .space-row { width: 100%; text-align: left; cursor: pointer; }
         .space-row:hover { background: #fbf8f3; }
         .space-icon { flex: none; width: 2.1rem; height: 2.1rem; border-radius: .6rem; display: grid; place-items: center;
-                      background: #f5efe5; color: #a8957a; font-weight: 600; }
+                      background: #f5efe5; color: #6f6150; font-weight: 600; }
         .soon-dot { display: inline-block; width: .45rem; height: .45rem; border-radius: 999px; background: var(--sand); margin-left: .35rem; vertical-align: middle; }
-        .code-tag { flex: none; font-size: .72rem; font-weight: 600; color: #a8957a; letter-spacing: .02em; }
+        .code-tag { flex: none; font-size: .72rem; font-weight: 600; color: #6f6150; letter-spacing: .02em; }
         .status-tag { font-size: .72rem; font-weight: 600; border-radius: 999px; padding: .05rem .5rem; }
         .status-tag.in_progress { color: #4f7f8a; background: #eaf3f4; }
         .status-tag.waiting { color: #8a7346; background: #f6f0e3; }
@@ -156,7 +159,7 @@
         <div class="flex items-end justify-between gap-4 mb-5">
             <div class="min-w-0">
                 <h1 class="text-2xl font-semibold text-stone-900 flex items-center gap-2"><span id="page-title">Checklist</span>
-                    <button id="space-edit" class="hidden p-1 text-base font-normal rounded-md text-stone-400 hover:text-stone-700" aria-label="Edit this space">✎</button></h1>
+                    <button id="space-edit" class="hidden p-1 text-base font-normal rounded-md text-stone-500 hover:text-stone-700" aria-label="Edit this space">✎</button></h1>
                 <p id="summary" class="text-stone-600 mt-1">&nbsp;</p>
             </div>
             <button id="add" class="shrink-0 px-4 py-2 rounded-lg text-white font-medium" style="background:var(--sand)">+ Add</button>
@@ -227,7 +230,7 @@
 
         <section id="shared-wrap" class="hidden mt-8">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-1">Shared with you</h2>
-            <p class="text-xs text-stone-400 mb-2">To keep you in the loop. Only the person who shared them can check them off.</p>
+            <p class="text-xs text-stone-500 mb-2">To keep you in the loop. Only the person who shared them can check them off.</p>
             <div id="shared"></div>
         </section>
 
@@ -235,7 +238,7 @@
             <summary class="text-sm text-stone-500"><span class="caret">▸</span> Archived (<span id="archived-count"></span>)</summary>
             <div id="archived" class="card mt-2"></div>
         </details>
-        <p class="mt-10 text-center"><button id="export" class="text-xs text-stone-400 hover:text-stone-700 underline">Download my checklist</button><span class="text-xs text-stone-400"> · </span><button id="delete-data" class="text-xs text-stone-400 hover:text-red-700 underline">Delete all my data…</button></p>
+        <p class="mt-10 text-center"><button id="export" class="text-xs text-stone-500 hover:text-stone-700 underline">Download my checklist</button><span class="text-xs text-stone-500"> · </span><button id="delete-data" class="text-xs text-stone-500 hover:text-red-700 underline">Delete all my data…</button></p>
         </div>
 
         <div id="panel-history" class="panel">
@@ -317,7 +320,7 @@
                             <input id="f-share-email" type="email" autocomplete="off" placeholder="Their email" class="flex-1 min-w-0">
                             <button type="button" id="f-share-add" class="!w-auto px-3 rounded-lg border border-stone-300 text-sm text-stone-700 hover:bg-stone-50">Add</button>
                         </div>
-                        <p class="text-xs text-stone-400 mt-1">It's shared only if that email uses the checklist.</p>
+                        <p class="text-xs text-stone-500 mt-1">It's shared only if that email uses the checklist.</p>
                         <div id="f-share-picks" class="flex flex-wrap items-center gap-1.5 mt-1 text-xs text-stone-500"></div>
                     </div>
                 </div>
@@ -591,11 +594,11 @@
                 <button class="check ${doneToday ? 'on' : ''}" data-check="${it.id}" aria-label="Check off ${esc(it.name)}">${checkSvg}</button>
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-1.5 min-w-0">${codeTag(it)}<div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>${sharedIcon(it)}${infoBtn(it)}</div>
-                    <div class="text-sm ${s.overdue ? 'text-overdue' : 'text-stone-600'}">${esc(s.text)}${s.sub ? ` <span class="text-stone-400">· ${esc(s.sub)}</span>` : ''}</div>
+                    <div class="text-sm ${s.overdue ? 'text-overdue' : 'text-stone-600'}">${esc(s.text)}${s.sub ? ` <span class="text-stone-500">· ${esc(s.sub)}</span>` : ''}</div>
                     ${noteText(it)}${linkChips(it.links)}
                     <div class="bar"><span style="width:${Math.round((s.fill ?? 0) * 100)}%"></span></div>
                 </div>
-                <button class="p-2 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
+                <button class="p-2 rounded-md text-stone-500 hover:text-stone-700 hover:bg-stone-100" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
             </div>`;
         }
 
@@ -608,11 +611,11 @@
                 <button class="check" data-check="${it.id}" aria-label="Check off ${esc(it.name)}">${checkSvg}</button>
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-1.5 min-w-0">${codeTag(it)}<div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>${sharedIcon(it)}${infoBtn(it)}</div>
-                    <div class="text-sm ${s.overdue ? 'text-red-700' : 'text-stone-500'}">${statusTag(it)}${esc(s.text)}${s.sub ? ` <span class="text-stone-400">· ${esc(s.sub)}</span>` : ''}</div>
+                    <div class="text-sm ${s.overdue ? 'text-red-700' : 'text-stone-500'}">${statusTag(it)}${esc(s.text)}${s.sub ? ` <span class="text-stone-500">· ${esc(s.sub)}</span>` : ''}</div>
                     ${noteText(it)}${linkChips(it.links)}
                 </div>
                 <button class="obe-btn" data-obe="${it.id}" title="Overcome by events: let it go without doing it" aria-label="Let ${esc(it.name)} go (OBE)">OBE</button>
-                <button class="p-2 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-100" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
+                <button class="p-2 rounded-md text-stone-500 hover:text-stone-700 hover:bg-stone-100" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
             </div>`;
         }
 
@@ -633,7 +636,7 @@
                 const often = rec.type === 'interval' ? `every ${plural(rec.days, 'day')}` : rec.type === 'daily' ? 'daily'
                     : rec.type === 'monthly' || rec.type === 'window' ? cycleLabel(rec) : 'one-off';
                 mark = `<span class="seen ${ready ? '' : 'fresh'}" aria-hidden="true">${ready ? '' : '✓'}</span>`;
-                text = `${last === null ? 'not done yet' : `last done ${esc(fmtDay(last))}`} <span class="text-stone-400">· ${esc(often)}</span>`
+                text = `${last === null ? 'not done yet' : `last done ${esc(fmtDay(last))}`} <span class="text-stone-500">· ${esc(often)}</span>`
                     + (s.overdue ? ` <span class="text-overdue">· ${esc(s.text)}</span>` : '');
             }
             const hist = it.sharedHistory && it.done.length ? `<details class="mt-1 text-xs text-stone-500">
@@ -653,7 +656,7 @@
                 <button class="check ${on ? 'on' : ''}" data-check="${it.id}" aria-label="Touch ${esc(it.name)}">${checkSvg}</button>
                 <div class="flex-1 min-w-0"><div class="flex items-center gap-1.5 min-w-0">${codeTag(it)}<div class="font-medium name-scroll">${esc(it.name)}</div>${infoBtn(it)}</div>
                     <div class="text-xs text-stone-500">${esc(s.text)}</div>${noteText(it)}${linkChips(it.links)}</div>
-                <button class="p-1 text-stone-400 hover:text-stone-700" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
+                <button class="p-1 text-stone-500 hover:text-stone-700" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
             </div>`;
         }
 
@@ -681,7 +684,7 @@
                 <span class="space-icon" aria-hidden="true">${esc(sp.name.trim().charAt(0).toUpperCase())}</span>
                 <span class="flex-1 min-w-0"><span class="block font-medium text-stone-900 name-scroll">${esc(sp.name)}${soon ? '<span class="soon-dot" title="Something is due soon"></span>' : ''}</span>
                     <span class="block text-sm text-stone-500">${esc(bits.join(' · '))}</span></span>
-                <span class="text-stone-400" aria-hidden="true">›</span></button>`;
+                <span class="text-stone-500" aria-hidden="true">›</span></button>`;
         }
 
         // Header: the checklist's own, or the open space's name, description and links.
@@ -717,7 +720,7 @@
             const dailyDone = daily.filter((it) => lastDay(it) === today() && it.done.length).length;
             $('summary').innerHTML = main.length
                 ? (openCount ? `${openCount} open · ${fresh} done` : `<span style="color:var(--fresh)">✓</span> All ${main.length} done`)
-                  + (daily.length ? ` <span class="text-stone-400">·</span> daily ${dailyDone} of ${daily.length} today` : '')
+                  + (daily.length ? ` <span class="text-stone-500">·</span> daily ${dailyDone} of ${daily.length} today` : '')
                 : (once.length || daily.length ? '' : query ? 'Nothing matches.' : 'Nothing here yet. Add the first thing to keep in view.');
 
             // One-offs: dated ones that are due soon (or overdue) first, soonest on
@@ -748,7 +751,7 @@
                     return `<details class="mb-3" data-area="${esc(a)}" ${vp().collapsed.includes(a) ? '' : 'open'}>
                         <summary class="flex items-center gap-2 px-1 py-1 text-sm font-semibold text-stone-700">
                             <span class="caret">▸</span>${esc(a)}
-                            <span class="font-normal text-stone-400">${g.length}${open ? ` · ${open} open` : ''}</span></summary>
+                            <span class="font-normal text-stone-500">${g.length}${open ? ` · ${open} open` : ''}</span></summary>
                         <div class="card mt-1">${g.map(row).join('')}</div></details>`;
                 }).join('');
             } else {
@@ -773,15 +776,15 @@
             $('archived-wrap').classList.toggle('hidden', !archived.length && !closedSpaces.length);
             $('archived-count').textContent = archived.length + closedSpaces.length;
             $('archived').innerHTML = closedSpaces.map((sp) =>
-                `<div class="row"><div class="flex-1 text-stone-600">${esc(sp.name)} <span class="text-xs text-stone-400">· space</span></div>
+                `<div class="row"><div class="flex-1 text-stone-600">${esc(sp.name)} <span class="text-xs text-stone-500">· space</span></div>
                  <button class="text-sm px-3 py-1 rounded-md hover:bg-stone-100" data-unarchive-space="${esc(sp.id)}">Unarchive</button></div>`).join('')
               + archived.sort((a, b) => a.name.localeCompare(b.name)).map((it) =>
                 `<div class="row"><div class="flex-1 text-stone-600">${esc(it.name)}${it.recurrence.type === 'once' && it.obe_at
                     ? ` <span class="text-xs obe-tag">· OBE ${shortDate(it.obe_at)}</span>`
                     : it.recurrence.type === 'once' && it.done.length
-                    ? ` <span class="text-xs text-stone-400">· one-off, done ${shortDate(it.done[it.done.length - 1])}</span>` : ''}</div>
+                    ? ` <span class="text-xs text-stone-500">· one-off, done ${shortDate(it.done[it.done.length - 1])}</span>` : ''}</div>
                  <button class="text-sm px-3 py-1 rounded-md hover:bg-stone-100" data-unarchive="${it.id}">Unarchive</button>
-                 <button class="p-2 rounded-md text-stone-400 hover:text-stone-700" data-edit="${it.id}" aria-label="Edit">✎</button></div>`).join('');
+                 <button class="p-2 rounded-md text-stone-500 hover:text-stone-700" data-edit="${it.id}" aria-label="Edit">✎</button></div>`).join('');
 
             document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.view === vp().view));
             if ($('panel-history').classList.contains('active')) renderHistory();
@@ -979,7 +982,7 @@
         const linkEditRow = (l = {}) => `<div class="link-edit">
             <input class="l-label border border-stone-300 rounded-md px-2 py-1 text-sm" maxlength="80" placeholder="Label" value="${esc(l.label || '')}">
             <input class="l-url border border-stone-300 rounded-md px-2 py-1 text-sm" type="url" maxlength="500" placeholder="https://…" value="${esc(l.url || '')}">
-            <button type="button" class="px-2 text-stone-400 hover:text-stone-700" data-link-remove aria-label="Remove link">✕</button></div>`;
+            <button type="button" class="px-2 text-stone-500 hover:text-stone-700" data-link-remove aria-label="Remove link">✕</button></div>`;
         const renderLinks = (el, links) => { el.innerHTML = links.map(linkEditRow).join(''); };
         const addLinkRow = (el) => el.insertAdjacentHTML('beforeend', linkEditRow());
         const linksFrom = (el) => [...el.querySelectorAll('.link-edit')]
@@ -1032,7 +1035,7 @@
         const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
         const shareRow = (email, sh) => `<div data-person="${esc(email)}">
                 <label class="!flex items-center gap-2 !font-normal !text-sm !text-stone-700 !mb-0">
-                    <input type="checkbox" class="share-on !w-auto" ${sh ? 'checked' : ''}> ${esc(personName(email))}${personName(email) !== email ? ` <span class="text-xs text-stone-400">${esc(email)}</span>` : ''}</label>
+                    <input type="checkbox" class="share-on !w-auto" ${sh ? 'checked' : ''}> ${esc(personName(email))}${personName(email) !== email ? ` <span class="text-xs text-stone-500">${esc(email)}</span>` : ''}</label>
                 <div class="share-opts ${sh ? '' : 'hidden'}">They'll see the name and whether it's open. Also share:
                     <br><label><input type="checkbox" class="share-notes !w-auto" ${sh?.notes ? 'checked' : ''}> notes</label>
                     <label><input type="checkbox" class="share-history !w-auto" ${sh?.history ? 'checked' : ''}> check-off history</label></div>
@@ -1048,7 +1051,7 @@
             const picks = contacts.filter((c) => !listed.has(c.email));
             $('f-share-picks').innerHTML = picks.length ? '<span>Shared with before:</span>' + picks.map((c) =>
                 `<span class="chip !py-0.5 inline-flex items-center gap-1"><button type="button" data-pick="${esc(c.email)}" title="${esc(c.email)}">${esc(personName(c.email))}</button>`
-                + `<button type="button" data-forget="${esc(c.email)}" class="text-stone-400 hover:text-stone-700" title="Don't suggest ${esc(c.email)} again" aria-label="Don't suggest ${esc(personName(c.email))} again">×</button></span>`).join('') : '';
+                + `<button type="button" data-forget="${esc(c.email)}" class="text-stone-500 hover:text-stone-700" title="Don't suggest ${esc(c.email)} again" aria-label="Don't suggest ${esc(personName(c.email))} again">×</button></span>`).join('') : '';
         }
         // Adds (or re-ticks) a person; false if the email doesn't look like one.
         function addShare(raw) {
@@ -1210,7 +1213,7 @@
             const count = (k) => rows.filter((r) => r.kind === k).length;
             $('i-preview').innerHTML = `<p class="text-sm text-stone-600 mb-1">${count('New')} new · ${count('Changes')} changed · ${count('Same')} unchanged. Nothing is deleted.</p>
                 <table class="import-table">${rows.map((r) => `<tr><td class="text-stone-500">${r.kind}</td><td class="code-tag">${esc(r.e.code || '')}</td>
-                    <td>${esc(r.e.name || '')}${r.changed?.length ? ` <span class="text-stone-400">· ${esc(r.changed.join(', '))}</span>` : ''}</td></tr>`).join('')}</table>`;
+                    <td>${esc(r.e.name || '')}${r.changed?.length ? ` <span class="text-stone-500">· ${esc(r.changed.join(', '))}</span>` : ''}</td></tr>`).join('')}</table>`;
             $('i-preview').classList.remove('hidden');
             importing = rows.some((r) => r.kind !== 'Same') ? list : null;
             $('i-go').classList.toggle('hidden', !importing);

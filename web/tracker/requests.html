@@ -6,14 +6,14 @@
     <meta name="robots" content="noindex">
     <title>Requests</title>
     <style>
-        :root { --sand: #c7a97b; --page: #faf7f2; }
+        :root { --sand: #8a6500; --page: #fffdf8; }   /* the owner's page wears Setsuna's gold (#240) */
         body { background: var(--page); }
         .card { background: #fff; border: 1px solid #ece6dc; border-radius: .75rem; }
         .btn { border: 1px solid #ddd5c8; border-radius: .5rem; padding: .35rem .75rem; font-size: .875rem; background: #fff; color: #292524; }
         .btn:hover { background: #f5efe5; }
         .btn:disabled { opacity: .5; cursor: wait; }
         .btn-main { background: var(--sand); border-color: var(--sand); color: #fff; font-weight: 600; }
-        .btn-main:hover { background: #b8986a; }
+        .btn-main:hover { background: #6f5100; border-color: #6f5100; }
         .btn-danger { color: #a33a2a; border-color: #e7c4bd; }
         .btn-danger:hover { background: #fbeeeb; }
         .tab { padding: .35rem .8rem; border-radius: 999px; font-size: .875rem; color: #57534e; }
@@ -135,7 +135,7 @@
             const bits = [];
             if (since) bits.push('On the list since ' + date(since / 1000));
             if (!p.owner && !asked) bits.push('no request, so added by hand');
-            if (bits.length) row.append(el('p', 'text-xs text-stone-400', bits.join(' \u00b7 ')));
+            if (bits.length) row.append(el('p', 'text-xs text-stone-500', bits.join(' \u00b7 ')));
             return row;
         }
 
@@ -341,7 +341,7 @@
             if (r.decided_at && r.status !== 'approved') when += ' \u00b7 decided ' + date(r.decided_at);
             if (r.allowed_again_at) when += ' \u00b7 allowed to ask again ' + date(r.allowed_again_at);
             if (r.refunded) when += ` \u00b7 refunded $${(r.refunded / 100).toFixed(2)}`;
-            part.append(el('p', 'text-xs text-stone-400', when));
+            part.append(el('p', 'text-xs text-stone-500', when));
             const acts = (ACTIONS[r.status] || []).filter(([action]) => !(action === 'allow' && r.allowed_again_at));
             if (acts.length) {
                 const bar = el('div', 'flex flex-wrap gap-2 pt-1');
@@ -378,7 +378,7 @@
                 } else {
                     const head = el('div', 'flex flex-wrap items-center gap-2');
                     head.append(el('span', 'font-semibold', list[0].name), el('span', 'text-sm text-stone-500', list[0].email),
-                                el('span', 'text-xs text-stone-400', `${list.length} requests`));
+                                el('span', 'text-xs text-stone-500', `${list.length} requests`));
                     row.append(head);
                     for (const r of list) {
                         const part = requestBlock(r, false);

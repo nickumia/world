@@ -9,7 +9,7 @@
         /* Steps run cool -> neutral -> warm (two hues and a sand midpoint);
            nothing red. One line hue for the timeline. */
         :root { --m2: #5b7fc7; --m1: #93b2e2; --z0: #d9cdbb; --p1: #e8c47c; --p2: #d39a35;
-                --line: #4f6fa8; --flow: #4fa79b; --page: #faf7f2; --sand: #c7a97b; }
+                --line: #4f6fa8; --flow: #4fa79b; --page: #fffdf8; --sand: #5b4b9a; }   /* Energy's own color, violet (#240) */
         body { background: var(--page); }
         .card { background: #fff; border: 1px solid #ece6dc; border-radius: 1rem; }
         .tab[aria-selected="true"] { background: #fff; color: #1c1917; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
@@ -99,7 +99,7 @@
                     <button class="step s-p1" data-step="1"><span class="n">+1</span><span class="w">more</span></button>
                     <button class="step s-p2" data-step="2"><span class="n">+2</span><span class="w">much more</span></button>
                 </div>
-                <p class="text-center text-xs text-stone-400 mt-3">One tap saves. Flow and notes are set before you tap.</p>
+                <p class="text-center text-xs text-stone-500 mt-3">One tap saves. Flow and notes are set before you tap.</p>
             </div>
         </section>
 
@@ -368,7 +368,7 @@
                             ${p.texture ? `<div class="text-stone-600 italic mt-0.5">${esc(p.texture)}</div>` : ''}
                         </div>
                         <span class="shrink-0 text-xs">
-                            <button class="px-2 py-1 rounded text-stone-400 hover:text-stone-700 hover:bg-stone-100" data-del="${p.id}">Delete</button>
+                            <button class="px-2 py-1 rounded text-stone-500 hover:text-stone-700 hover:bg-stone-100" data-del="${p.id}">Delete</button>
                             <span class="hidden" data-confirm="${p.id}">Delete?
                                 <button class="ml-1 px-2 py-1 rounded bg-stone-700 text-white" data-del-yes="${p.id}">Yes</button>
                                 <button class="px-2 py-1 rounded hover:bg-stone-100" data-del-no="${p.id}">Keep</button></span>

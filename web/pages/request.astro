@@ -55,6 +55,6 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
   .req-member a { color: inherit; text-underline-offset: .15em; }
   .req-member a:hover { color: var(--text); }
   .req-state { margin-top: 1rem; font-weight: 600; }
-  .req-state[data-kind="ok"] { color: #2f7a3e; }
-  .req-state[data-kind="error"] { color: #a33a2a; }
+  .req-state[data-kind="ok"] { color: var(--success); }
+  .req-state[data-kind="error"] { color: var(--danger); }
 </style>
