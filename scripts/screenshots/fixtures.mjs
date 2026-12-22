@@ -1,10 +1,11 @@
-// Sample data for the guide screenshots: the checklist, talks and energy of Mia,
+// Sample data for the guide screenshots: the checklist, talks, energy and nutrition of Mia,
 // Setsuna's guide (named after Mia Townsend, who shows you around the city
 // in Need for Speed: Most Wanted), written into a throwaway data folder
 // for scripts/dev-api.py. Every date counts from NOW, the clock the
 // screenshots run at, so the pictures come out the same on every run. Nothing here is anyone's real data.
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parse as parseYaml } from 'yaml';
 
 // 10 AM in New York on a Monday. The browser and the talks API both run here.
 export const NOW = '2027-03-15T14:00:00Z';
@@ -117,10 +118,60 @@ function energy() {
   return { version: 1, checkins, total, metadata: { created_at: daysAgo(14) } };
 }
 
+// A month of food logs, up to breakfast this morning. Shared foods come from
+// content/nutrition/plan.yaml; the my- ones are Mia's own, with round
+// made-up numbers. Two days are missing, as they would be.
+function nutrition() {
+  const plan = parseYaml(readFileSync(new URL('../../content/nutrition/plan.yaml', import.meta.url), 'utf8'));
+  const own = (name, unit, section, nutrients) => ({ name, unit, default_servings: 1, section, serving: '', tip: '', notes: '', nutrients });
+  const custom = {
+    'my-oatmeal': own('Oatmeal with walnuts', 'bowl', 'Breakfast', { protein_g: 11, calcium_mg: 190, sodium_mg: 120, sugar_g: 9, added_sugar_g: 2, fiber_g: 6, calories_kcal: 340 }),
+    'my-coffee': own('Coffee', 'cup', 'Breakfast', { sodium_mg: 5, calories_kcal: 2, fluid_oz: 8 }),
+    'my-lentil-soup': own('Lentil soup', 'bowl', 'Meals', { protein_g: 18, calcium_mg: 60, sodium_mg: 480, sugar_g: 5, fiber_g: 13, calories_kcal: 290 }),
+    'my-veggie-stir-fry': own('Tofu stir-fry', 'plate', 'Meals', { protein_g: 24, calcium_mg: 380, sodium_mg: 620, sugar_g: 7, added_sugar_g: 2, fiber_g: 7, calories_kcal: 430 }),
+    'my-bean-tacos': own('Black bean tacos', 'plate', 'Meals', { protein_g: 20, calcium_mg: 260, sodium_mg: 690, sugar_g: 4, fiber_g: 14, calories_kcal: 460 }),
+    'my-trail-mix': own('Trail mix', 'handful', 'Snacks', { protein_g: 5, calcium_mg: 30, sodium_mg: 50, sugar_g: 9, added_sugar_g: 4, fiber_g: 2, calories_kcal: 170 }),
+  };
+  const food = (fid) => custom[fid] || plan.items.find((i) => i.id === fid);
+  const days = {};
+  const log = (day, hour, fid, servings = 1) => {
+    const at = iso(day + hour * 3600e3), date = iso(day).slice(0, 10), f = food(fid);
+    const { entries } = days[date] ??= { entries: {}, note: '' };
+    const e = entries[fid] ??= { servings: 0, per: { ...f.nutrients }, name: f.name, unit: f.unit, logged_at: at, events: [] };
+    e.servings += servings;
+    e.events.push({ at, servings });
+  };
+  const today = now - 10 * 3600e3;   // midnight in New York (NOW is 10 AM there)
+  const dinners = ['my-veggie-stir-fry', 'my-bean-tacos', 'my-lentil-soup'];
+  for (let d = 29; d >= 0; d--) {
+    if (d === 12 || d === 21) continue;
+    const day = today - d * DAY;
+    log(day, 8, 'my-oatmeal'); log(day, 8, 'my-coffee'); log(day, 8.1, 'blueberries');
+    log(day, 9.5, 'water');
+    if (d === 0) continue;             // the rest of today is still to come
+    log(day, 12.5, dinners[(d + 1) % 3]); log(day, 12.5, 'water', d % 4 ? 2 : 1);
+    log(day, 15.5, d % 3 ? 'apple' : 'my-trail-mix'); log(day, 15.5, 'water');
+    log(day, 19, dinners[d % 3]); log(day, 19, d % 2 ? 'milk' : 'water');
+    if (d % 5 < 2) log(day, 19.1, 'white-cheddar');
+  }
+  return {
+    version: 5, days, profile: { weight_lb: 140 },
+    settings: {
+      preset: { base: 'woman', goals: [] }, targets: {}, modules: {},
+      tracking: { potassium_mg: false, vitamin_c_mg: false, b12_mcg: false, magnesium_mg: false, calories_kcal: false },
+      ui: { onboarded: true, order: ['protein_g', 'fiber_g', 'fluid_oz', 'calcium_mg', 'sodium_mg', 'sugar_g'],
+            chart: ['protein_g', 'fiber_g', 'calcium_mg', 'fluid_oz'], weight_unit: 'lb', fluid_unit: 'oz' },
+    },
+    foods: { favorites: [...Object.keys(custom), 'blueberries', 'apple', 'white-cheddar', 'water', 'milk'], custom },
+    metadata: { created_at: daysAgo(30) },
+  };
+}
+
 // Writes the sample data into dir, laid out the way dev-api.py reads it.
 export function writeFixtures(dir) {
   mkdirSync(join(dir, 'users', 'dev'), { recursive: true });
   writeFileSync(join(dir, 'users', 'dev', 'checklist.json'), JSON.stringify(checklist(), null, 1));
+  writeFileSync(join(dir, 'users', 'dev', 'nutrition.json'), JSON.stringify(nutrition(), null, 1));
   writeFileSync(join(dir, 'email-query.json'), JSON.stringify(talks(), null, 1));
   writeFileSync(join(dir, 'energy_data.json'), JSON.stringify(energy(), null, 1));
 }

@@ -19,6 +19,9 @@ async function energyTimeline(page) {   // every check-in so far
   await page.waitForSelector('#chart circle');
 }
 
+// The nutrition page, once the log has loaded and the bar is drawn.
+const nutritionReady = (page) => page.waitForFunction(() => /\d+\s*\/ 100/.test(document.getElementById('hp')?.textContent || ''));
+
 export const scenes = [
   {
     tool: 'checklist', name: 'list', size: 'desktop', path: '/checklist', fullPage: true,
@@ -84,6 +87,46 @@ export const scenes = [
     tool: 'energy', name: 'timeline', size: 'desktop', path: '/energy',
     note: 'Two weeks of check-ins as a running total, with the stretches in flow shaded.',
     setup: energyTimeline,
+  },
+  {
+    tool: 'nutrition', name: 'today-phone', size: 'phone', path: '/nutrition',
+    note: 'Today: the bar, fluids, and what is running low.',
+    setup: nutritionReady,
+  },
+  {
+    tool: 'nutrition', name: 'status', size: 'desktop', path: '/nutrition', clip: '#tab-today > div:has(#hp)',
+    note: 'The bar with its numbers open.',
+    setup: async (page) => {
+      await nutritionReady(page);
+      await page.click('#hp-toggle');
+      await page.waitForSelector('#totals:not(.hidden)');
+    },
+  },
+  {
+    tool: 'nutrition', name: 'targets', size: 'desktop', path: '/nutrition', clip: '#targets-list',
+    note: "Daily targets in the person's own order, the rest switched off.",
+    setup: async (page) => {
+      await nutritionReady(page);
+      await page.click('[data-tab="plan"]');
+      await page.waitForSelector('#targets-list [data-edit]');
+    },
+  },
+  {
+    // Last: going through setup saves as it goes (the same units and body).
+    tool: 'nutrition', name: 'setup', size: 'phone', path: '/nutrition',
+    note: 'Setup, step 3: which nutrients to follow.',
+    setup: async (page) => {
+      await nutritionReady(page);
+      await page.click('[data-tab="plan"]');
+      await page.waitForSelector('#targets-list [data-edit]');
+      await page.$eval('#rerun-setup', (e) => e.click());
+      for (const step of [2, 3]) {
+        await page.$eval('#setup-next', (e) => e.click());
+        await page.waitForFunction((n) => document.getElementById('setup-step').textContent.startsWith(`Step ${n} `)
+          && !document.getElementById('setup-next').disabled, {}, step);
+      }
+      await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
+    },
   },
 ];
 
