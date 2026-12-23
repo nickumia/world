@@ -217,6 +217,36 @@
             </form>
         </dialog>
 
+        <!-- Add / edit a recipe: one of your own foods, made of others (#208) -->
+        <dialog id="recipe-dialog" aria-labelledby="recipe-title" class="rounded-lg shadow-xl p-0 w-full max-w-md">
+            <form method="dialog" id="recipe-form" class="flex flex-col max-h-[85vh] text-sm">
+                <div class="px-4 pt-4 pb-3 border-b"><h2 id="recipe-title" class="font-semibold text-stone-900">Add a recipe</h2></div>
+                <div class="px-4 py-3 space-y-3 overflow-y-auto flex-1">
+                    <label class="block text-stone-700">Name <input name="name" required maxlength="80" autocomplete="off" class="w-full border rounded-md p-2 text-base sm:text-sm"></label>
+                    <div class="flex gap-2">
+                        <label class="w-28 text-stone-700">It all makes <input name="servings" type="number" min="0.01" max="1000" step="any" required class="w-full border rounded-md p-2 text-base sm:text-sm"></label>
+                        <label class="flex-1 text-stone-700">Unit <input name="unit" maxlength="30" autocomplete="off" placeholder="serving, bowl, glass" class="w-full border rounded-md p-2 text-base sm:text-sm"></label>
+                    </div>
+                    <div>
+                        <h3 class="font-medium text-stone-700">What goes in</h3>
+                        <ul id="recipe-parts" class="divide-y"></ul>
+                        <input id="recipe-search" type="search" autocomplete="off" placeholder="Search foods to add" aria-label="Search foods to add" class="w-full border rounded-md px-3 py-2 mt-2 text-base sm:text-sm">
+                        <ul id="recipe-found" class="divide-y" aria-live="polite"></ul>
+                    </div>
+                    <div class="bg-stone-50 rounded-md p-3 text-xs text-stone-600" id="recipe-sum" aria-live="polite"></div>
+                    <label class="block text-stone-700">Listed under <span class="text-stone-500">(optional)</span> <input name="section" maxlength="30" list="food-sections" autocomplete="off" placeholder="My foods" class="w-full border rounded-md p-2 text-base sm:text-sm"></label>
+                    <label class="block text-stone-700">Notes <span class="text-stone-500">(optional)</span> <textarea name="notes" rows="2" maxlength="4000" class="w-full border rounded-md p-2 text-base sm:text-sm"></textarea></label>
+                </div>
+                <p id="recipe-error" role="alert" class="hidden px-4 py-2 text-red-700"></p>
+                <div class="px-4 py-3 border-t flex items-center gap-2">
+                    <button type="button" id="recipe-delete" class="px-3 py-2 text-red-700 rounded-md hover:bg-red-50">Delete</button>
+                    <span class="flex-1"></span>
+                    <button type="button" id="recipe-cancel" class="px-3 py-2 rounded-md text-stone-700 hover:bg-stone-100">Cancel</button>
+                    <button type="submit" id="recipe-save" class="px-3 py-2 bg-[#7a3b69] text-white rounded-md hover:bg-[#5f2d52] disabled:opacity-40">Save</button>
+                </div>
+            </form>
+        </dialog>
+
         <!-- History -->
         <section id="tab-history" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-history">
             <div class="flex items-center justify-between mb-3">
@@ -327,9 +357,12 @@
             <div id="targets-list" class="bg-white rounded-lg shadow-sm divide-y mb-6 text-sm"></div>
             <div class="flex items-center justify-between mb-1">
                 <h2 class="text-lg font-semibold text-stone-900">Foods</h2>
-                <button id="add-food" type="button" class="px-3 py-2 text-sm text-[#7a3b69] rounded-md hover:bg-[#f8eff5]">+ Add a food</button>
+                <div class="flex">
+                    <button id="add-recipe" type="button" class="hidden px-3 py-2 text-sm text-[#7a3b69] rounded-md hover:bg-[#f8eff5]">+ Add a recipe</button>
+                    <button id="add-food" type="button" class="px-3 py-2 text-sm text-[#7a3b69] rounded-md hover:bg-[#f8eff5]">+ Add a food</button>
+                </div>
             </div>
-            <p class="text-xs text-stone-500 mb-2">Only your foods are listed here: the ones you've starred, and the ones you've added. ★ keeps a food on Today. To find more, search on Today: it covers these, the shared everyday foods and dishes, and about 7,400 foods from USDA FoodData Central (no oxalate data). Foods you add, or pick from USDA, are yours to edit; days you've logged keep the amounts they were logged with.</p>
+            <p class="text-xs text-stone-500 mb-2">Only your foods are listed here: the ones you've starred, and the ones you've added. ★ keeps a food on Today. To find more, search on Today: it covers these, the shared everyday foods and dishes, and about 7,400 foods from USDA FoodData Central (no oxalate data). Foods you add, or pick from USDA, are yours to edit; days you've logged keep the amounts they were logged with. A recipe adds up the foods in it, and follows them when you edit one.</p>
             <div id="plan-list" class="space-y-2 mb-6"></div>
             <h2 class="text-lg font-semibold text-stone-900 mb-2">On your phone</h2>
             <div class="bg-white rounded-lg shadow-sm p-4 mb-6 text-sm">
@@ -1309,6 +1342,7 @@
                 if (!doc) return;
                 renderChecklist();
                 if ($('meal-dialog').open) renderMealDialog();
+                if ($('recipe-dialog').open) renderRecipeFound();
                 renderSetupFoods();
             });
         }
@@ -1423,15 +1457,18 @@
             return out;
         }
         const unknownText = (item) => unknownOf(item).filter((k) => isTracked(k)).map((k) => meta[k]?.label || k).join(', ');
+        const noData = (item) => `${item.recipe ? 'Some of it has no data' : 'No data'} for ${esc(unknownText(item).toLowerCase())}`;
+        // "Makes 2 glass: 1.5 cup Milk, 1 medium Banana"
+        const madeWith = (item) => (item.recipe ? `Makes ${fmt2(item.recipe.servings)} ${item.unit || 'serving'}: ${item.recipe.parts.map((p) => `${fmt2(p.amount)} ${p.unit} ${p.name}`.replace(/\s+/g, ' ')).join(', ')}` : '');
         const starBtn = (item) => { const on = isFavorite(item.id); return `<button type="button" class="fav" aria-pressed="${on}" aria-label="${on ? 'Take ' + esc(item.name) + ' off Today' : 'Keep ' + esc(item.name) + ' on Today'}" title="${on ? 'On Today (tap to remove)' : 'Keep on Today'}">${on ? '★' : '☆'}</button>`; };
-        const sourceTag = (item) => (item.catalog || item.source ? ' <span class="text-xs font-normal text-stone-500">USDA</span>' : item.own ? ' <span class="text-xs font-normal text-[#7a3b69]">yours</span>' : '');
+        const sourceTag = (item) => (item.catalog || item.source ? ' <span class="text-xs font-normal text-stone-500">USDA</span>' : item.recipe ? ' <span class="text-xs font-normal text-[#7a3b69]">recipe</span>' : item.own ? ' <span class="text-xs font-normal text-[#7a3b69]">yours</span>' : '');
         function itemRow(item, entry, { star = false } = {}) {
             const checked = !!entry;
             const servings = entry ? entry.servings : item.default_servings;
             const isHabit = item.kind === 'habit';
             if (item.missing) return `<li class="px-4 py-3 text-sm text-stone-500" data-id="${esc(item.id)}">${esc(item.name)} · ${fmt(servings)} ${esc(item.unit)} <span class="text-xs">(no longer in your foods)</span></li>`;
             const summary = isHabit ? '' : nutrientSummary(item.nutrients || {}), infoId = 'info-item-' + item.id, unknown = unknownText(item);
-            const hasInfo = summary || item.serving || item.tip || unknown;
+            const hasInfo = summary || item.recipe || item.serving || item.tip || unknown;
             // Search results that aren't logged yet: the checkbox logs one
             // serving (no stepper, so there's room for ☆ on a phone).
             const stepper = !isHabit && !(star && !checked);
@@ -1455,7 +1492,8 @@
                 ${hasInfo ? `<div id="${esc(infoId)}" class="${infoHidden(infoId)} mt-1 mb-1.5 ml-9 text-xs text-stone-600 space-y-0.5">
                     ${item.serving ? `<div><span class="text-stone-500">Serving</span> ${esc(item.serving)}</div>` : ''}
                     ${summary ? `<div class="text-stone-500">Per ${esc(item.unit || 'serving')}: ${esc(summary)}</div>` : ''}
-                    ${unknown ? `<div class="text-amber-700">No data for ${esc(unknown.toLowerCase())} (counts as 0)</div>` : ''}
+                    ${item.recipe ? `<div>${esc(madeWith(item))}</div>` : ''}
+                    ${unknown ? `<div class="text-amber-700">${noData(item)} (counts as 0)</div>` : ''}
                     ${item.tip ? `<div>${esc(item.tip)}</div>` : ''}
                     ${item.catalog || item.source ? '<div class="text-stone-500">USDA FoodData Central</div>' : ''}</div>` : ''}
             </li>`;
@@ -1731,12 +1769,14 @@
             // Your favorites first (in Today's order), then your others; archived last.
             const favs = favorites(), favIds = new Set(favs.map((i) => i.id)), order = byListOrder(favs);
             const items = doc.items.filter(inMyFoods).sort((a, b) => a.archived - b.archived || favIds.has(b.id) - favIds.has(a.id) || order(a, b));
+            $('add-recipe').classList.toggle('hidden', !doc.recipe_parts);   // once the server knows recipes
             $('plan-list').innerHTML = items.length ? `<div class="bg-white rounded-lg shadow-sm"><ul class="divide-y">${items.map((i) => `<li class="px-2 py-1 text-sm flex items-start gap-1 ${i.archived ? 'opacity-50' : ''}" data-id="${esc(i.id)}">
                 ${i.archived ? '<span class="w-10 shrink-0"></span>' : starBtn(i)}
                 <div class="flex-1 min-w-0 py-2">
                     <div class="font-medium">${esc(i.name)}${sourceTag(i)}${i.archived ? ' <span class="text-xs text-stone-500">(archived)</span>' : ''}</div>
                     <div class="text-xs text-stone-500">${i.kind === 'habit' ? 'habit' : `${fmt(i.default_servings)} ${esc(i.unit)} · ${esc(nutrientSummary(i.nutrients || {})) || 'no nutrients set'}`}</div>
-                    ${unknownText(i) ? `<div class="text-xs text-amber-700">No data for ${esc(unknownText(i).toLowerCase())}</div>` : ''}
+                    ${i.recipe ? `<div class="text-xs text-stone-500">${esc(madeWith(i))}</div>` : ''}
+                    ${unknownText(i) ? `<div class="text-xs text-amber-700">${noData(i)}</div>` : ''}
                     ${i.notes ? `<details class="mt-1"><summary class="text-xs text-[#7a3b69] cursor-pointer">${i.own ? 'Notes' : 'Why'}</summary><div class="text-xs text-stone-600 whitespace-pre-wrap mt-1">${esc(i.notes)}</div></details>` : ''}
                 </div>
                 ${i.own ? '<button type="button" data-edit-food class="px-3 py-2 text-[#7a3b69] hover:underline shrink-0">Edit</button>' : ''}
@@ -1920,7 +1960,7 @@
             const li = e.target.closest('li[data-id]');
             if (!li) return;
             if (e.target.closest('.fav')) toggleFavorite(li.dataset.id);
-            else if (e.target.closest('[data-edit-food]')) openFoodDialog(li.dataset.id);
+            else if (e.target.closest('[data-edit-food]')) (findItem(li.dataset.id)?.recipe ? openRecipeDialog : openFoodDialog)(li.dataset.id);
         });
         $('add-food').addEventListener('click', () => openFoodDialog(null));
         function foodNutrientKeys() {
@@ -1928,6 +1968,9 @@
             const at = keys.indexOf('sugar_g');
             if (at >= 0) keys.splice(at + 1, 0, 'added_sugar_g');   // decides sugar's color
             return keys;
+        }
+        function fillSections() {
+            $('food-sections').innerHTML = [...new Set(doc.items.filter(inMyFoods).map(sectionOf))].map((x) => `<option value="${esc(x)}">`).join('');
         }
         function openFoodDialog(id) {
             const f = id ? doc.items.find((i) => i.id === id && i.own) : null;
@@ -1940,7 +1983,7 @@
             for (const k of ['name', 'unit', 'section', 'serving', 'notes']) form.elements[k].value = f?.[k] || '';
             form.elements.default_servings.value = f?.default_servings ?? 1;
             $('food-per-unit').textContent = f?.unit || 'serving';
-            $('food-sections').innerHTML = [...new Set(doc.items.filter(inMyFoods).map(sectionOf))].map((x) => `<option value="${esc(x)}">`).join('');
+            fillSections();
             const n = f?.nutrients || {}, unknown = new Set(f ? unknownOf(f) : []);
             $('food-nutrients').innerHTML = foodNutrientKeys().map((k) => {
                 const label = k === 'added_sugar_g' ? 'Added sugar' : meta[k].label, unit = k === 'added_sugar_g' ? 'g' : unitOf(k);
@@ -1988,8 +2031,129 @@
         });
         $('food-delete').addEventListener('click', () => {
             const f = doc.items.find((i) => i.id === editingFood);
-            if (!f || !confirm(`Delete "${f.name}"? Days you logged it keep it as it was.`)) return;
+            const used = f && doc.items.some((i) => i.recipe?.parts.some((p) => p.item_id === f.id));
+            if (!f || !confirm(`Delete "${f.name}"? Days you logged it keep it as it was${used ? ', and so do your recipes with it' : ''}.`)) return;
             post({ action: 'delete_food', item_id: f.id }).then(() => { $('food-dialog').close(); renderAll(); status(`${f.name} deleted`, 'ok'); }, () => {});
+        });
+
+        // ---- Recipes (#208): one of your own foods, made of others. The page
+        // sends what goes in and how much; the server adds it up (the same sum
+        // as recipeSum, which is only the preview while typing).
+        let recipe = null;   // {id, parts: [{item_id, amount}], saved: Map(item_id -> part as saved)}
+        // The food as it is now; else as the recipe last saved it (deleted, or
+        // a USDA food whose list isn't loaded).
+        function partFood(id) {
+            const now = findItem(id), was = recipe.saved.get(id);
+            return now || (was && { id, name: was.name, unit: was.unit, nutrients: was.per, unknown: was.unknown, kind: 'food' });
+        }
+        function recipeSum() {
+            const nutrients = {}, unknown = new Set(), servings = +$('recipe-form').elements.servings.value;
+            for (const p of recipe.parts) {
+                const f = partFood(p.item_id);
+                for (const [k, v] of Object.entries(f.nutrients || {})) nutrients[k] = (nutrients[k] || 0) + v * p.amount / servings;
+                unknownOf(f).forEach((k) => unknown.add(k));
+            }
+            return { nutrients, unknown: [...unknown] };
+        }
+        function paintRecipeSum() {
+            const form = $('recipe-form'), unit = form.elements.unit.value.trim() || 'serving';
+            const ok = recipe.parts.length && +form.elements.servings.value > 0 && recipe.parts.every((p) => p.amount > 0);
+            const sum = ok ? { recipe: true, ...recipeSum() } : null;
+            $('recipe-sum').innerHTML = sum
+                ? `<b>Per 1 ${esc(unit)}</b> ${esc(nutrientSummary(sum.nutrients)) || 'nothing you track'}${unknownText(sum) ? `<div class="text-amber-700 mt-1">${noData(sum)} (counts as 0)</div>` : ''}`
+                : 'Add what goes in, and what one serving has shows here.';
+            $('recipe-save').disabled = !ok;
+        }
+        function paintRecipeParts() {
+            $('recipe-parts').innerHTML = recipe.parts.map((p) => {
+                const f = partFood(p.item_id);
+                return `<li class="py-2 flex items-center gap-2" data-id="${esc(p.item_id)}">
+                    <span class="flex-1 min-w-0 break-words text-stone-900">${esc(f.name)}</span>
+                    <input type="number" min="0.001" max="10000" step="any" value="${p.amount}" aria-label="Amount of ${esc(f.name)}${f.unit ? ` in ${esc(f.unit)}` : ''}" class="w-20 border rounded-md p-2 text-base sm:text-sm">
+                    <span class="w-16 break-words text-xs text-stone-500">${esc(f.unit)}</span>
+                    <button type="button" class="remove w-10 h-10 shrink-0 rounded-md text-stone-500 hover:bg-stone-100" aria-label="Take out ${esc(f.name)}">✕</button></li>`;
+            }).join('');
+            paintRecipeSum();
+        }
+        function renderRecipeFound() {
+            const q = $('recipe-search').value.trim().toLowerCase(), inIt = new Set(recipe.parts.map((p) => p.item_id));
+            if (!q) { $('recipe-found').innerHTML = ''; return; }
+            if (recipe.parts.length >= doc.recipe_parts) { $('recipe-found').innerHTML = `<li class="py-2 text-stone-500">A recipe can have up to ${doc.recipe_parts} foods.</li>`; return; }
+            const mine = new Set(doc.items.filter(inMyFoods).map((i) => i.id));
+            const order = byListOrder(favorites());   // your own foods first, then the shared ones
+            const list = mealItems().filter((i) => !i.recipe && !inIt.has(i.id) && matches(i, q)).sort(byMatch(q, (a, b) => mine.has(b.id) - mine.has(a.id) || order(a, b))).slice(0, CATALOG_SHOWN);
+            let note = '';
+            if (q.length >= 2) {
+                if (catalogState === 'idle') loadCatalog();
+                if (catalogState === 'ready') list.push(...searchCatalog(q, new Set([...doc.items.map((i) => i.id), ...inIt]), CATALOG_SHOWN).list);
+                else note = `<li class="py-2 text-stone-500">${catalogState === 'failed' ? 'Couldn\'t load the USDA list.' : 'Loading the USDA list…'}</li>`;
+            }
+            $('recipe-found').innerHTML = list.map((i) => `<li data-id="${esc(i.id)}"><button type="button" class="w-full text-left py-2.5 px-1 hover:bg-stone-50"><span class="text-[#7a3b69]" aria-hidden="true">+</span> ${esc(i.name)}${sourceTag(i)}</button></li>`).join('')
+                + note || `<li class="py-2 text-stone-500">Nothing matches "${esc(q)}".</li>`;
+        }
+        function openRecipeDialog(id) {
+            const f = id ? doc.items.find((i) => i.id === id && i.recipe) : null;
+            if (id && !f) return;
+            recipe = { id: f?.id, parts: (f?.recipe.parts || []).map((p) => ({ item_id: p.item_id, amount: p.amount })), saved: new Map((f?.recipe.parts || []).map((p) => [p.item_id, p])) };
+            const form = $('recipe-form');
+            form.reset();
+            $('recipe-title').textContent = f ? 'Edit recipe' : 'Add a recipe';
+            $('recipe-delete').classList.toggle('hidden', !f);
+            $('recipe-error').classList.add('hidden');
+            for (const k of ['name', 'unit', 'section', 'notes']) form.elements[k].value = f?.[k] || '';
+            form.elements.servings.value = f?.recipe.servings ?? 1;
+            fillSections();
+            paintRecipeParts();
+            renderRecipeFound();
+            $('recipe-dialog').showModal();
+            form.elements.name.focus();
+        }
+        $('add-recipe').addEventListener('click', () => openRecipeDialog(null));
+        $('recipe-search').addEventListener('input', renderRecipeFound);
+        $('recipe-search').addEventListener('focus', loadCatalog);
+        $('recipe-search').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });   // don't save the recipe
+        $('recipe-found').addEventListener('click', (e) => {
+            const li = e.target.closest('li[data-id]'), item = li && findItem(li.dataset.id);
+            if (!item) return;
+            recipe.parts.push({ item_id: item.id, amount: baseOf(item) });
+            $('recipe-search').value = '';
+            paintRecipeParts();
+            renderRecipeFound();
+            $('recipe-parts').querySelector('li:last-child input').select();   // the amount is next
+        });
+        $('recipe-parts').addEventListener('input', (e) => {
+            recipe.parts.find((p) => p.item_id === e.target.closest('li').dataset.id).amount = +e.target.value;
+            paintRecipeSum();
+        });
+        $('recipe-parts').addEventListener('click', (e) => {
+            if (!e.target.closest('.remove')) return;
+            const id = e.target.closest('li').dataset.id;
+            recipe.parts = recipe.parts.filter((p) => p.item_id !== id);
+            paintRecipeParts();
+            renderRecipeFound();
+            $('recipe-search').focus();
+        });
+        for (const k of ['servings', 'unit']) $('recipe-form').elements[k].addEventListener('input', paintRecipeSum);
+        const recipeError = (msg) => { $('recipe-error').textContent = msg; $('recipe-error').classList.remove('hidden'); $('recipe-save').disabled = false; };
+        $('recipe-cancel').addEventListener('click', () => $('recipe-dialog').close());
+        $('recipe-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const text = (k) => e.target.elements[k].value.trim(), f = recipe.id ? doc.items.find((i) => i.id === recipe.id) : null;
+            if (!text('name')) { recipeError('A recipe needs a name'); return; }
+            const parts = recipe.parts.map((p) => (needsRecord(p.item_id) && findItem(p.item_id) ? { ...p, food: foodRecord(findItem(p.item_id)) } : p));
+            const food = { ...(recipe.id ? { id: recipe.id } : {}), name: text('name'), unit: text('unit') || 'serving', section: text('section'), notes: text('notes'),
+                default_servings: f?.default_servings ?? 1, serving: f?.serving || '', tip: f?.tip || '', recipe: { servings: +text('servings'), parts } };
+            $('recipe-save').disabled = true;
+            post({ action: 'save_food', food }).then(() => {
+                $('recipe-dialog').close();
+                renderAll();
+                status(recipe.id ? `${food.name} saved` : `${food.name} added to Today`, 'ok');
+            }, (err) => recipeError(err.message));
+        });
+        $('recipe-delete').addEventListener('click', () => {
+            const f = doc.items.find((i) => i.id === recipe.id);
+            if (!f || !confirm(`Delete "${f.name}"? Days you logged it keep it as it was.`)) return;
+            post({ action: 'delete_food', item_id: f.id }).then(() => { $('recipe-dialog').close(); renderAll(); status(`${f.name} deleted`, 'ok'); }, (err) => recipeError(err.message));
         });
 
         // ---- First-run setup (#194): four short steps, each saved on Next,
