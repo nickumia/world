@@ -36,6 +36,26 @@
         .tb-talks { --tb: #3a3f78; --tb-bg: #f2f3fa; --tb-line: #d6d8ea; }
         .tb-nutrition { --tb: #7a3b69; --tb-bg: #f8eff5; --tb-line: #e8d3e1; }
         .tb-other { --tb: #5f574c; --tb-bg: #f7f4ef; --tb-line: #e7e0d5; }
+        /* Everyone with access: one row each, with the person's column held in
+           place while the rest scrolls on a phone. relative keeps the
+           screen-reader words inside the scroll box. Wide screens give the
+           table more room than the page's text column. */
+        .people-box { position: relative; overflow-x: auto; }
+        .people { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .875rem; }
+        .people th, .people td { padding: .6rem .75rem; text-align: left; white-space: nowrap; border-top: 1px solid #f1ece4; }
+        .people thead th { font-size: .75rem; font-weight: 600; color: #57534e; background: #fdfbf7; }
+        .people tbody th { position: sticky; left: 0; z-index: 1; background: #fff; font-weight: 400; white-space: normal; overflow-wrap: anywhere;
+                           min-width: 9.5rem; max-width: 15rem; box-shadow: 1px 0 0 #f1ece4; }
+        .people thead th:first-child { position: sticky; left: 0; z-index: 2; box-shadow: 1px 0 0 #f1ece4; }
+        .people .mid { text-align: center; padding-inline: .5rem; }
+        .people small { display: block; font-size: .75rem; color: #57534e; }
+        .people td small { white-space: normal; max-width: 10.5rem; }
+        .people tbody tr:hover > * { background: #fdfbf7; }
+        .people .is-off { color: #57534e; }
+        .yes, .no { font-size: 1rem; font-weight: 700; line-height: 1; }
+        .yes { color: var(--tb, #2f7a3e); }
+        .no { color: #857b6f; font-weight: 400; }
+        @media (min-width: 72rem) { #list.wide { width: 68rem; margin-left: calc(50% - 34rem); } .people tbody th { min-width: 14rem; } }
         /* How much a tool is used: three numbers side by side. */
         .usage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid #ece6dc; border-radius: .5rem; background: #fdfbf7; }
         .usage > div { padding: .5rem .75rem; }
@@ -145,40 +165,96 @@
             return box;
         }
 
-        function personRow(p) {
-            const row = el('div', 'row p-4 space-y-2');
-            const top = el('div', 'flex flex-wrap items-center gap-2');
-            if (p.name) top.append(el('span', 'font-semibold', p.name));
-            top.append(el('span', p.name ? 'text-sm text-stone-500' : 'font-semibold', p.email));
-            if (p.owner) top.append(el('span', 'pill approved', 'Owner'));
-            if (p.disabled) top.append(el('span', 'pill denied', 'Disabled'));
-            else if (p.signed_in !== null) top.append(el('span', 'pill ' + (p.signed_in ? 'on' : ''), p.signed_in ? 'Has signed in' : 'Not signed in yet'));
-            row.append(top);
-            if (p.owner) row.append(el('p', 'text-sm text-stone-600', 'Every tool, from the owner setting.'));
-            else if (!p.tools.length) row.append(el('p', 'text-sm text-stone-600', 'No tools right now.'));
-            else {
-                const badges = el('div', 'flex flex-wrap gap-2');
-                for (const t of p.tools) {
-                    const b = el('span', 'tool-badge tb-' + (TOOL_COLORS.includes(t) ? t : 'other'));
-                    b.append(el('b', '', toolName(t)), el('span', '', p.billed.includes(t) ? 'Paid' : 'Free, given by hand'));
-                    badges.append(b);
-                }
-                row.append(badges);
+        // Looseleaf first, as on the Desk; then any other tool someone has.
+        const DESK = [['talks', 'Looseleaf'], ['nutrition', 'Nutrition'], ['checklist', 'Checklist'], ['energy', 'Energy']];
+        function toolColumns() {
+            const known = DESK.map(([id]) => id);
+            const more = new Set([...codeTools.map((t) => t.id), ...people.flatMap((p) => p.tools)].filter((id) => !known.includes(id)));
+            return [...DESK, ...[...more].map((id) => [id, toolName(id)])];
+        }
+        const toolLabel = (id) => (DESK.find((t) => t[0] === id) || [])[1] || toolName(id);
+        // Dates saved without a time zone are UTC.
+        const seconds = (iso) => { const t = Date.parse(/(Z|[+-]\d\d:\d\d)$/.test(iso) ? iso : iso + 'Z'); return t ? t / 1000 : 0; };
+
+        // The request that put them on the list, if one did: the first that
+        // opened a tool, unless they were already on it by then.
+        function firstRequest(p) {
+            const opened = rows.filter((r) => r.email === p.email && Object.keys(r.subs).length).sort((a, b) => a.created_at - b.created_at)[0];
+            const invited = seconds(p.invited_at);
+            return opened && !(invited && invited < opened.created_at) ? opened : null;
+        }
+        // [how, detail]
+        function invitedBy(p) {
+            if (p.owner) return ['Owner', ''];
+            const r = firstRequest(p);
+            if (!r) return ['By hand', ''];
+            if (!r.via) return ['Request form', ''];
+            return [r.reason === 'Group code' ? 'Group code' : 'Personal link', r.note || ''];
+        }
+        // [paying or not, detail]: the plan, when it ends, and tools they have free besides.
+        function paying(p) {
+            if (p.owner) return [null, ''];
+            if (!p.billed.length) return [false, ''];
+            const subs = rows.filter((r) => r.email === p.email).flatMap((r) => Object.values(r.subs)).filter((x) => x.status === 'active');
+            const plans = [...new Set(subs.map((x) => x.plan === 'year' ? 'Yearly' : 'Monthly'))].join(' + ');
+            const ends = Math.min(...subs.map((x) => x.ends_at || Infinity));
+            const free = p.tools.filter((t) => !p.billed.includes(t)).map(toolLabel);
+            return [true, [plans + (plans && ends < Infinity ? `, ends ${date(ends)}` : ''), free.length ? `${free.join(', ')} free` : ''].filter(Boolean).join(' \u00b7 ')];
+        }
+
+        function mark(on, title) {
+            const box = el('span', on ? 'yes' : 'no'), sign = el('span', '', on ? '\u2713' : '\u2717');
+            sign.setAttribute('aria-hidden', 'true');
+            box.append(sign, el('span', 'sr-only', on ? 'Yes' : 'No'));
+            if (title) box.title = title;
+            return box;
+        }
+        function cell(content, small, cls) {
+            const td = el('td', cls);
+            td.append(content);
+            if (small) td.append(el('small', '', small));
+            return td;
+        }
+
+        function personRow(p, tools) {
+            const tr = el('tr', p.disabled ? 'is-off' : '');
+            const who = el('th');
+            who.scope = 'row';
+            who.append(el('span', 'font-semibold', p.name || p.email));
+            if (p.owner) who.append(' ', el('span', 'pill approved', 'Owner'));
+            if (p.disabled) who.append(' ', el('span', 'pill denied', 'Disabled'));
+            if (p.name) who.append(el('small', '', p.email));
+            const [pays, plan] = paying(p);
+            const signedIn = p.owner ? !!p.last_used_at : p.signed_in;
+            tr.append(who, cell(pays === null ? '\u2013' : el('span', 'pill ' + (pays ? 'on' : ''), pays ? 'Paying' : 'Free'), plan),
+                cell(mark(signedIn), '', 'mid'));
+            for (const [id] of tools) {
+                const has = p.owner || p.tools.includes(id);
+                tr.append(cell(mark(has, !has ? '' : p.owner ? 'Owner' : p.billed.includes(id) ? 'Paid' : 'Free'), '', 'mid tb-' + (TOOL_COLORS.includes(id) ? id : 'other')));
             }
-            row.append(el('p', 'text-sm text-stone-600', p.last_used_at ? 'Last used ' + ago(p.last_used_at).replace('Just', 'just') : 'No use recorded yet'));
-            const since = Date.parse(p.invited_at);
-            const asked = rows.some((r) => r.email === p.email);
-            const bits = [];
-            if (since) bits.push('On the list since ' + date(since / 1000));
-            if (!p.owner && !asked) bits.push('no request, so added by hand');
-            if (bits.length) row.append(el('p', 'text-xs text-stone-500', bits.join(' \u00b7 ')));
-            return row;
+            const used = cell(p.last_used_at ? ago(p.last_used_at) : 'Not yet');
+            if (p.last_used_at) used.title = new Date(p.last_used_at * 1000).toLocaleString();
+            const invited = seconds(p.invited_at), [how, detail] = invitedBy(p);
+            tr.append(used, cell(invited ? date(invited) : '\u2013'), cell(how, detail));
+            return tr;
         }
 
         function drawPeople() {
             const box = $('list');
             if (!people) { box.replaceChildren(el('p', 'p-4 text-sm text-red-700', 'The list of people couldn\u2019t be read. Reload to try again.')); return; }
-            box.replaceChildren(...people.map(personRow));
+            const tools = toolColumns(), guests = people.filter((p) => !p.owner);
+            const table = el('table', 'people'), head = el('tr'), body = el('tbody'), thead = el('thead');
+            for (const [name, cls] of [['Person'], ['Paying?'], ['Signed in', 'mid'], ...tools.map((t) => [t[1], 'mid']), ['Last used'], ['Invited'], ['How']]) {
+                const th = el('th', cls, name);
+                th.scope = 'col';
+                head.append(th);
+            }
+            thead.append(head);
+            body.append(...people.map((p) => personRow(p, tools)));
+            table.append(el('caption', 'sr-only', 'Everyone with access, owners first, then most recently used'), thead, body);
+            const scroll = el('div', 'people-box');
+            scroll.append(table);
+            box.replaceChildren(el('p', 'px-3 py-3 text-sm text-stone-600', `${guests.length} invited \u00b7 ${guests.filter((p) => p.billed.length).length} paying \u00b7 ${guests.filter((p) => p.signed_in).length} signed in`), scroll);
         }
 
         function drawUsage() {
@@ -407,6 +483,7 @@
 
         function draw() {
             drawTabs();
+            $('list').classList.toggle('wide', tab === 'people');
             if (tab === 'invites') { drawInvites(); return; }
             if (tab === 'people') { drawPeople(); return; }
             if (tab === 'usage') { drawUsage(); return; }
