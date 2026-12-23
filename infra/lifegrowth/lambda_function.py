@@ -773,6 +773,7 @@ def _normalize(doc, user):
 #              logged (fdc-<FDC id>; the page sends the record, the lambda
 #              never reads the catalog). Editing or deleting one leaves logged
 #              days as they were: entries keep the values they were logged with.
+#              A food with `recipe` is a recipe (#208), see below.
 CUSTOM_ID_RE = re.compile(r'^my-[a-z0-9-]{1,60}$')
 CATALOG_ID_RE = re.compile(r'^fdc-(\d{1,10})$')
 MAX_OWN_FOODS = 500
@@ -792,7 +793,8 @@ def _read_foods(foods):
     foods = _dict(foods)
     fav = foods.get('favorites')
     favorites = list(dict.fromkeys(f for f in fav if isinstance(f, str)))[:MAX_FAVORITES] if isinstance(fav, list) else None
-    custom = {k: v for k, v in _dict(foods.get('custom')).items() if _own_id(k) and isinstance(v, dict) and isinstance(v.get('name'), str)}
+    custom = {k: v for k, v in _dict(foods.get('custom')).items() if _own_id(k) and isinstance(v, dict) and isinstance(v.get('name'), str)
+              and ('recipe' not in v or _is_recipe(v['recipe']))}
     return {'favorites': favorites, 'custom': custom}
 
 
@@ -845,8 +847,103 @@ def _clean_food(knowledge, raw, food_id):
     return out
 
 
-def _own_item(food_id, food):
+# ---- Recipes (#208): an own food made of other foods
+# recipe: {servings, parts: [{item_id, amount, name, unit, per, unknown}]}
+#   servings   how many of the recipe's unit it all makes
+#   amount     of that food's own unit (1.5 cups)
+#   per, ...   the food as it was when the recipe was saved
+# The nutrients aren't saved: they're added up on every read from the foods as
+# they are now, so editing a food changes the recipes it's in, but never a
+# logged day (entries keep their own values). `per` stands in for a food that
+# can't be looked up: a USDA food that isn't yours, or one deleted since.
+# A recipe can't be part of another recipe.
+MAX_RECIPE_PARTS = 30
+FAT_KEYS = ('fat_g', 'saturated_fat_g', 'unsaturated_fat_g', 'trans_fat_g')
+
+
+def _is_recipe(r):
+    return isinstance(r, dict) and _is_num(r.get('servings')) and r['servings'] > 0 and isinstance(r.get('parts'), list) and \
+        all(isinstance(p, dict) and isinstance(p.get('item_id'), str) and _is_num(p.get('amount')) for p in r['parts'])
+
+
+def _part_now(shared, doc, item_id):
+    """{name, unit, per, unknown} of a food as it is now, or None if it's gone
+    (or can't be in a recipe). shared: {id: item}."""
+    food = doc['foods']['custom'].get(item_id) or shared.get(item_id)
+    if not food or 'recipe' in food or food.get('kind') == 'habit':
+        return None
+    per = dict(_dict(food.get('nutrients')))
+    unknown = list(food.get('unknown') or [])
+    if per.get('fat_g') is None:   # no number for total fat: none for its kinds (as on the page)
+        unknown += [k for k in FAT_KEYS if k not in unknown and k not in per]
+    return {'name': food['name'], 'unit': food.get('unit', ''), 'per': per, **({'unknown': unknown} if unknown else {})}
+
+
+def _recipe_now(shared, doc, recipe):
+    """The recipe with its parts as they are now, and its nutrients per serving."""
+    parts = [{**p, **(_part_now(shared, doc, p['item_id']) or {'gone': True})} for p in recipe['parts']]
+    total, unknown = {}, []
+    varies = any('oxalate_max_mg' in _dict(p.get('per')) for p in parts)
+    for p in parts:
+        per = dict(_dict(p.get('per')))
+        if varies:   # worst case: each part at its own, or at its usual number
+            per.setdefault('oxalate_max_mg', per.get('oxalate_mg', 0))
+        for k, v in per.items():
+            total[k] = total.get(k, 0) + v * p['amount']
+        unknown += [k for k in p.get('unknown') or [] if k not in unknown]
+    return {'servings': recipe['servings'], 'parts': parts}, {k: round(v / recipe['servings'], 4) for k, v in total.items()}, unknown
+
+
+def _clean_recipe(knowledge, doc, raw, old):
+    """A recipe as typed. A part can carry `food`, the page's record of a USDA
+    food that isn't the person's own; `old` is the recipe being edited, whose
+    parts may be foods that are gone by now. Raises ValueError."""
+    if not isinstance(raw, dict) or any(k not in ('servings', 'parts') for k in raw):
+        raise ValueError('recipe must be {servings, parts}')
+    servings = _num(raw.get('servings'), 'servings', 0.01, 1000)
+    parts = raw.get('parts')
+    if not isinstance(parts, list) or not 1 <= len(parts) <= MAX_RECIPE_PARTS:
+        raise ValueError(f'A recipe needs 1 to {MAX_RECIPE_PARTS} foods')
+    shared = {i['id']: i for i in knowledge['items']}
+    before = {p['item_id']: p for p in _dict(old).get('parts', [])}
+    out = {}
+    for p in parts:
+        if not isinstance(p, dict) or not isinstance(p.get('item_id'), str):
+            raise ValueError('each part of a recipe must be a food')
+        item_id = p['item_id']
+        if item_id in out:
+            raise ValueError('Each food can be in a recipe once; change its amount instead')
+        if 'recipe' in doc['foods']['custom'].get(item_id, {}):
+            raise ValueError("A recipe can't be part of another recipe")
+        food = _part_now(shared, doc, item_id)
+        if food is None and CATALOG_ID_RE.match(item_id) and p.get('food') is not None:
+            clean = _clean_food(knowledge, p['food'], item_id)
+            food = _part_now({item_id: clean}, doc, item_id)
+        if food is None and item_id in before:
+            food = {k: before[item_id][k] for k in ('name', 'unit', 'per', 'unknown') if k in before[item_id]}
+        if food is None:
+            raise ValueError('Unknown item')
+        out[item_id] = {'item_id': item_id, 'amount': _num(p.get('amount'), 'amount', 0.001, 10000), **food}
+    return {'servings': servings, 'parts': list(out.values())}
+
+
+def _keep_in_recipes(doc, food_id):
+    """Before a food is deleted: the recipes it's in keep it as it is now."""
+    now = _part_now({}, doc, food_id)
+    for food in doc['foods']['custom'].values():
+        for p in _dict(food.get('recipe')).get('parts', []):
+            if now and p['item_id'] == food_id:
+                p.pop('unknown', None)
+                p.update(now)
+
+
+def _own_item(knowledge, doc, food_id, food, shared=None):
     """An own food in the shape of a plan.yaml item (what the page and logging use)."""
+    if 'recipe' in food:
+        shared = shared if shared is not None else {i['id']: i for i in knowledge['items']}
+        recipe, nutrients, unknown = _recipe_now(shared, doc, food['recipe'])
+        plain = {k: v for k, v in food.items() if k != 'recipe'}
+        return {**_own_item(knowledge, doc, food_id, {**plain, 'nutrients': nutrients, 'unknown': unknown}), 'recipe': recipe}
     return {'id': food_id, 'name': food['name'], 'kind': 'food', 'unit': food.get('unit', ''),
             'default_servings': food.get('default_servings', 1), 'section': food.get('section', ''), 'order': OWN_ORDER,
             'nutrients': dict(_dict(food.get('nutrients'))), 'serving': food.get('serving', ''), 'tip': food.get('tip', ''),
@@ -871,11 +968,11 @@ def _food_item(knowledge, doc, item_id, food=None):
         return item
     own = doc['foods']['custom'].get(item_id)
     if own:
-        return _own_item(item_id, own)
+        return _own_item(knowledge, doc, item_id, own)
     if CATALOG_ID_RE.match(item_id) and food is not None:
         clean = _clean_food(knowledge, food, item_id)
         _add_own(doc, item_id, clean)
-        return _own_item(item_id, clean)
+        return _own_item(knowledge, doc, item_id, clean)
     raise ValueError('Unknown item')
 
 
@@ -1298,15 +1395,28 @@ def apply_nutrition_action(doc, knowledge, body):
     elif action == 'save_food':
         # A new food (no id) of the person's own, which goes on Today, or an
         # edit of one they have. Shared (plan.yaml) foods can't be edited.
+        # With `recipe`, a food made of others: its nutrients are worked out.
         food = body.get('food')
         food_id = food.get('id') if isinstance(food, dict) else None
+        old = doc['foods']['custom'].get(food_id) if isinstance(food_id, str) else None
+        recipe = None
+        if isinstance(food, dict) and 'recipe' in food:
+            food = dict(food)
+            recipe = _clean_recipe(knowledge, doc, food.pop('recipe'), _dict(old).get('recipe'))
+            if food.get('nutrients') or food.get('unknown'):
+                raise ValueError("A recipe's nutrients come from its foods")
+        if old and ('recipe' in old) != (recipe is not None):
+            # Also what a page loaded before recipes existed would send.
+            raise ValueError('That one is a recipe; reload the page to edit it' if 'recipe' in old else "A food can't be turned into a recipe; add a new one")
         if food_id in (None, ''):
             clean = _clean_food(knowledge, food, None)
+            if recipe:
+                clean['recipe'] = recipe
             food_id = _new_food_id(clean['name'])
             _add_own(doc, food_id, clean)
             _set_favorite(knowledge, doc, food_id, True)
-        elif food_id in doc['foods']['custom']:
-            doc['foods']['custom'][food_id] = _clean_food(knowledge, food, food_id)
+        elif old:
+            doc['foods']['custom'][food_id] = {**_clean_food(knowledge, food, food_id), **({'recipe': recipe} if recipe else {})}
         else:
             raise ValueError('Only your own foods can be edited')
 
@@ -1315,6 +1425,7 @@ def apply_nutrition_action(doc, knowledge, body):
         food_id = body.get('item_id')
         if food_id not in doc['foods']['custom']:
             raise ValueError('Only your own foods can be deleted')
+        _keep_in_recipes(doc, food_id)
         del doc['foods']['custom'][food_id]
         if doc['foods']['favorites'] is not None:
             doc['foods']['favorites'] = [f for f in doc['foods']['favorites'] if f != food_id]
@@ -1388,12 +1499,14 @@ def nutrition_notes(doc, knowledge, user):
     return out
 
 
-def _items_for(knowledge, doc, user):
+def _items_for(knowledge, doc, user, full=None):
     # Each shared food's long notes are the owner's own (who it's for, what
     # was tried); everyone else gets the short serving and tip lines. Then the
-    # person's own foods (own: true).
+    # person's own foods (own: true). full: every shared food, when knowledge
+    # has fewer (a brief reply), for the recipes that use one of the rest.
+    every = {i['id']: i for i in (full or knowledge)['items']}
     shared = knowledge['items'] if user['role'] == 'owner' else [{k: v for k, v in item.items() if k != 'notes'} for item in knowledge['items']]
-    return shared + [_own_item(k, v) for k, v in doc['foods']['custom'].items()]
+    return shared + [_own_item(knowledge, doc, k, v, every) for k, v in doc['foods']['custom'].items()]
 
 
 def nutrition_response(doc, knowledge, user, brief=False):
@@ -1402,7 +1515,7 @@ def nutrition_response(doc, knowledge, user, brief=False):
     # and the page already has them), when the page asks for that.
     if brief:
         full, knowledge = knowledge, {**knowledge, 'items': [i for i in knowledge['items'] if not i.get('group')]}
-        return {**nutrition_response(doc, full, user), 'items': _items_for(knowledge, doc, user), 'brief': True}
+        return {**nutrition_response(doc, full, user), 'items': _items_for(knowledge, doc, user, full), 'brief': True}
     eff = effective_settings(knowledge, doc)
     s = doc['settings']
     return {'items': _items_for(knowledge, doc, user), 'favorites': _favorites(knowledge, doc), 'targets': eff['targets'], 'preset_targets': eff['preset_targets'],
@@ -1413,7 +1526,8 @@ def nutrition_response(doc, knowledge, user, brief=False):
                         'goals': {k: {'label': v.get('label', k), 'about': v.get('about', ''), 'modules': v.get('modules', [])} for k, v in knowledge['goals'].items()},
                         'modules': {k: {'label': _dict(v).get('label', k), 'about': _dict(v).get('about', '')} for k, v in knowledge['modules'].items()}},
             'days': doc['days'], 'profile': doc['profile'], 'ui': s['ui'], 'owner': user['role'] == 'owner',
-            'log_many': MAX_LOG_MANY}   # tells the page it may send several changes in one save
+            'log_many': MAX_LOG_MANY,   # tells the page it may send several changes in one save
+            'recipe_parts': MAX_RECIPE_PARTS}   # ... and that it may offer recipes
 
 
 DELETE_CONFIRM = 'delete'

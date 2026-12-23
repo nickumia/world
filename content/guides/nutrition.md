@@ -56,6 +56,7 @@ I hope that adds up to less to think about. I can't promise it does, and that's 
 ## The everyday parts
 
 - **Something isn't on your list.** Search finds it among about 7,400 foods from USDA, the US government's food database. If it isn't there, add it yourself from the label under **My Plan → Foods**.
+- **You make the same thing often.** A smoothie or a mixed plate can be a recipe: under **My Plan → Foods**, tap **+ Add a recipe**, say what goes in and how many servings it makes, and log it like any food.
 - **You forgot to log a meal.** A tick means "I'm having this now." To add lunch at dinner time, switch on **Add past meals** under **My Plan**, and a **+ Past meal** button appears on Today.
 - **You missed a day.** Nothing happens. There's no streak to lose.
 - **You want to look back.** **History** shows up to a year: a chart of the last 30 days, your averages, and each day to open again.
@@ -82,10 +83,7 @@ You're one of the first people to use this besides me, so some of it will be con
 
 Send it to [hello@setsunaya.com](mailto:hello@setsunaya.com), in as few words as you like.
 
-Two things I already know about:
-
-- **No recipes yet.** For a smoothie or a mixed plate, log the parts, or add the whole thing as one food with your own numbers.
-- **Some foods have gaps.** A food shows "no data" when its source has no number for something, and that counts as 0 in your totals. USDA foods never have oxalate.
+One thing I already know about: **some foods have gaps.** A food shows "no data" when its source has no number for something, and that counts as 0 in your totals. USDA foods never have oxalate.
 
 ## Before you rely on it
 

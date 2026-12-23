@@ -466,8 +466,7 @@ class MigrationTest(Base):
         self.assertNotIn('oxalate_mg', v['targets'])
 
 
-class FoodsTest(Base):
-    """Favorites and each person's own foods (#191)."""
+class FoodsBase(Base):
     APPLE = {'name': 'Apples, raw, with skin', 'unit': 'medium', 'default_servings': 1, 'section': 'Fruits',
              'serving': '1 medium = 182 g', 'nutrients': {'calcium_mg': 11, 'fiber_g': 4.4}, 'unknown': ['oxalate_mg']}
 
@@ -494,6 +493,9 @@ class FoodsTest(Base):
     def saved_foods(self, user):
         return self.s3.doc(lf.user_doc_key(user))['foods']
 
+
+class FoodsTest(FoodsBase):
+    """Favorites and each person's own foods (#191)."""
     # -- favorites
     def test_file_from_before_favorites_lists_every_shared_food(self):
         self.put(OWNER, {'version': 4, 'days': {}, 'profile': {}, 'settings': {}})
@@ -694,6 +696,92 @@ class FoodsTest(Base):
         self.assertEqual(v['days']['2026-12-01']['entries']['tofu']['per'], {'protein_g': 11})
         self.assertIn('fat_g', v['tracked'])
         self.ok(SAM, {'action': 'log', 'date': '2026-12-02', 'item_id': 'my-oats-1', 'servings': 1})
+
+
+class RecipesTest(FoodsBase):
+    """Own foods made of other foods (#208)."""
+    def recipe(self, v, name='Smoothie'):
+        return next(i for i in v['items'] if i['name'] == name)
+
+    def smoothie(self, **over):
+        return {'action': 'save_food', 'food': {'name': 'Smoothie', 'unit': 'glass', 'recipe': {
+            'servings': 2, 'parts': [{'item_id': 'milk', 'amount': 1.5}, {'item_id': 'tofu', 'amount': 1}]}, **over}}
+
+    def test_nutrients_are_the_sum_per_serving(self):
+        v = self.ok(SAM, self.smoothie())
+        item = self.recipe(v)
+        self.assertEqual(item['nutrients'], {'calcium_mg': 225, 'fluid_oz': 6, 'protein_g': 5.5, 'oxalate_mg': 6.5})
+        self.assertEqual(v['favorites'], [item['id']])                # on Today, like any new food
+        self.assertNotIn('nutrients', self.saved_foods(SAM)['custom'][item['id']]['recipe'])
+        v = self.ok(SAM, {'action': 'log', 'date': '2026-12-10', 'item_id': item['id'], 'servings': 2})
+        self.assertEqual(v['days']['2026-12-10']['entries'][item['id']]['per'], item['nutrients'])
+
+    def test_editing_a_part_changes_the_recipe_but_not_logged_days(self):
+        pea = self.ok(SAM, {'action': 'save_food', 'food': {'name': 'Pea milk', 'unit': 'cup', 'nutrients': {'protein_g': 8}}})['favorites'][0]
+        rid = self.recipe(self.ok(SAM, self.smoothie(recipe={'servings': 1, 'parts': [{'item_id': pea, 'amount': 2}]})))['id']
+        self.ok(SAM, {'action': 'log', 'date': '2026-12-10', 'item_id': rid, 'servings': 1})
+        v = self.ok(SAM, {'action': 'save_food', 'food': {'id': pea, 'name': 'Pea milk 2', 'unit': 'cup', 'nutrients': {'protein_g': 10}}})
+        self.assertEqual(self.recipe(v)['nutrients'], {'protein_g': 20})
+        self.assertEqual(self.recipe(v)['recipe']['parts'][0]['name'], 'Pea milk 2')
+        self.assertEqual(v['days']['2026-12-10']['entries'][rid]['per'], {'protein_g': 16})
+        # Deleted: the recipe keeps it as it last was, and can still be edited.
+        v = self.ok(SAM, {'action': 'delete_food', 'item_id': pea})
+        self.assertEqual(self.recipe(v)['nutrients'], {'protein_g': 20})
+        self.assertTrue(self.recipe(v)['recipe']['parts'][0]['gone'])
+        v = self.ok(SAM, self.smoothie(id=rid, recipe={'servings': 2, 'parts': [{'item_id': pea, 'amount': 2}, {'item_id': 'milk', 'amount': 1}]}))
+        self.assertEqual(self.recipe(v)['nutrients'], {'protein_g': 10, 'calcium_mg': 150, 'fluid_oz': 4})
+        self.assertEqual(self.recipe(v)['id'], rid)
+
+    def test_usda_parts_are_not_added_to_your_foods(self):
+        part = {'item_id': 'fdc-171688', 'amount': 2}
+        self.bad(SAM, self.smoothie(recipe={'servings': 1, 'parts': [part]}))          # not known without its record
+        v = self.ok(SAM, self.smoothie(recipe={'servings': 1, 'parts': [{**part, 'food': self.APPLE}]}))
+        item = self.recipe(v)
+        self.assertEqual([i['id'] for i in v['items'] if i.get('own')], [item['id']])
+        self.assertEqual(item['nutrients'], {'calcium_mg': 22, 'fiber_g': 8.8})
+        self.assertIn('oxalate_mg', item['unknown'])
+        v = self.ok(SAM, self.smoothie(id=item['id'], recipe={'servings': 2, 'parts': [part]}))   # an edit needn't resend it
+        self.assertEqual(self.recipe(v)['nutrients'], {'calcium_mg': 11, 'fiber_g': 4.4})
+
+    def test_a_gap_in_one_part_is_a_gap_in_the_recipe(self):
+        oil = self.ok(SAM, {'action': 'save_food', 'food': {'name': 'Oil', 'unit': 'tbsp', 'nutrients': {'fat_g': 14, 'saturated_fat_g': 2, 'unsaturated_fat_g': 12, 'trans_fat_g': 0}}})['favorites'][0]
+        item = self.recipe(self.ok(SAM, self.smoothie(recipe={'servings': 1, 'parts': [{'item_id': oil, 'amount': 1}]})))
+        self.assertNotIn('unknown', item)
+        item = self.recipe(self.ok(SAM, self.smoothie(id=item['id'], recipe={'servings': 1, 'parts': [{'item_id': oil, 'amount': 1}, {'item_id': 'tofu', 'amount': 1}]})))
+        self.assertEqual(item['nutrients']['fat_g'], 14)
+        self.assertEqual(item['unknown'], list(lf.FAT_KEYS))          # tofu here has no fat numbers
+
+    def test_worst_case_oxalate_adds_up_across_parts(self):
+        nuts = self.ok(SAM, {'action': 'save_food', 'food': {'name': 'Nuts', 'unit': 'oz', 'nutrients': {'oxalate_mg': 20, 'oxalate_max_mg': 50}}})['favorites'][0]
+        item = self.recipe(self.ok(SAM, self.smoothie(recipe={'servings': 1, 'parts': [{'item_id': nuts, 'amount': 1}, {'item_id': 'tofu', 'amount': 1}]})))
+        self.assertEqual((item['nutrients']['oxalate_mg'], item['nutrients']['oxalate_max_mg']), (33, 63))
+
+    def test_brief_reply_still_adds_up_foods_in_groups(self):
+        k = dict(KNOWLEDGE, items=KNOWLEDGE['items'] + [{'id': 'rice', 'name': 'Rice', 'unit': 'cup', 'group': 'Everyday', 'nutrients': {'fiber_g': 3}}])
+        self.s3.objects[lf.KNOWLEDGE_FILE] = json.dumps(k).encode()
+        v = self.ok(SAM, {**self.smoothie(recipe={'servings': 1, 'parts': [{'item_id': 'rice', 'amount': 2}]}), 'brief': True})
+        self.assertNotIn('rice', [i['id'] for i in v['items']])
+        self.assertEqual(self.recipe(v)['nutrients'], {'fiber_g': 6})
+        self.assertNotIn('gone', self.recipe(v)['recipe']['parts'][0])
+
+    def test_bad_recipes_are_refused(self):
+        rid = self.recipe(self.ok(SAM, self.smoothie()))['id']
+        plain = self.ok(SAM, {'action': 'save_food', 'food': {'name': 'Plain'}})['favorites'][-1]
+        milk = {'item_id': 'milk', 'amount': 1}
+        for recipe in (None, [], {}, {'servings': 0, 'parts': [milk]}, {'servings': 1, 'parts': []}, {'servings': 1, 'parts': [milk, milk]},
+                       {'servings': 1, 'parts': [{'item_id': 'milk', 'amount': 0}]}, {'servings': 1, 'parts': [{'item_id': 'nope', 'amount': 1}]},
+                       {'servings': 1, 'parts': ['milk']}, {'servings': 1, 'parts': [{'item_id': rid, 'amount': 1}]},
+                       {'servings': 1, 'parts': [milk] * 31}, {'servings': 1, 'parts': [milk], 'x': 1}):
+            self.bad(SAM, self.smoothie(recipe=recipe))
+        self.bad(SAM, self.smoothie(nutrients={'protein_g': 99}))
+        self.bad(SAM, self.smoothie(id=plain))                                         # a food stays a food
+        self.assertIn('reload', self.bad(SAM, {'action': 'save_food', 'food': {'id': rid, 'name': 'Smoothie', 'nutrients': {}}}))
+
+    def test_malformed_recipe_in_a_file_is_dropped(self):
+        self.put(SAM, {'version': 5, 'foods': {'favorites': [], 'custom': {
+            'my-a-1': {'name': 'A', 'recipe': {'servings': 0, 'parts': []}}, 'my-b-2': {'name': 'B', 'recipe': 'x'}, 'my-c-3': {'name': 'C'}}}})
+        _, v = self.get(SAM)
+        self.assertEqual([i['id'] for i in v['items'] if i.get('own')], ['my-c-3'])
 
 
 if __name__ == '__main__':
