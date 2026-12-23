@@ -6,13 +6,6 @@ body:
     attributes:
       value: |
         Issues are public. Leave out anything personal, like what's in your lists or an email address, and check screenshots for it too. For a security problem or anything private, email hello@setsunaya.com instead.
-  - type: checkboxes
-    id: existing
-    attributes:
-      label: Is there an existing issue for this?
-      options:
-        - label: I have searched the [existing issues](https://github.com/nickumia/world/issues?q=is%3Aissue)
-          required: true
   - type: dropdown
     id: tool
     attributes:
