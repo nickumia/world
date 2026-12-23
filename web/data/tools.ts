@@ -21,7 +21,7 @@
 //   accent       the tool's own color, a CSS variable from styles/global.css
 //                (--tool-<id>): its icon tile, headline and Guide panel.
 //
-// A new tool also goes in the "Which tool?" lists in .github/ISSUE_TEMPLATE and
+// A new tool also goes in the "Tool" lists in .github/ISSUE_TEMPLATE and
 // .github/workflows/label_tool.yml, with a "Tool: <name>" label on GitHub.
 //
 // Archived (still built and reachable by URL, just not listed): /tracker and

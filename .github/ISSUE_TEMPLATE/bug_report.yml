@@ -1,29 +1,75 @@
-name: Something isn't working
-description: Report a problem with one of the tools
+name: Bug report
+description: Report something that isn't working
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Issues are public. Leave out anything personal, like what's in your lists or an email address, and check screenshots for it too. To keep it private, write to hello@setsunaya.com instead.
+        Issues are public. Leave out anything personal, like what's in your lists or an email address, and check screenshots for it too. For a security problem or anything private, email hello@setsunaya.com instead.
+  - type: checkboxes
+    id: existing
+    attributes:
+      label: Is there an existing issue for this?
+      options:
+        - label: I have searched the [existing issues](https://github.com/nickumia/world/issues?q=is%3Aissue)
+          required: true
   - type: dropdown
     id: tool
     attributes:
-      label: Which tool?
+      label: Tool
       # The names in web/data/tools.ts. .github/workflows/label_tool.yml reads
-      # the answer and adds the "Tool: <name>" label, so a new tool goes there too.
-      options: [Looseleaf, Nutrition, Checklist, Energy, Something else on the site]
+      # the answer (by this label, "Tool") and adds the "Tool: <name>" label,
+      # so a new tool goes there too.
+      options: [Looseleaf, Nutrition, Checklist, Energy, Other]
     validations:
       required: true
   - type: textarea
-    id: what
+    id: description
     attributes:
-      label: What happened, and what did you expect?
-      description: If you can make it happen again, say what you tapped just before.
+      label: Description
+      description: A short summary of the problem.
     validations:
       required: true
-  - type: input
-    id: device
+  - type: textarea
+    id: steps
     attributes:
-      label: Phone or computer, and browser
-      placeholder: iPhone, Safari
+      label: Steps to reproduce
+      description: What you did just before it happened. If it only happened once, say so.
+      placeholder: |
+        1. Open '...'
+        2. Tap '...'
+        3. See the problem
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What you thought would happen.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happened instead, with the exact words of any error message.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: What you were using. Versions help if you know them.
+      value: |
+        - Device:
+        - Operating system:
+        - Browser:
+    validations:
+      required: false
+  - type: textarea
+    id: context
+    attributes:
+      label: Screenshots and additional context
+      description: Anything else that helps. You can paste or drop images here.
+    validations:
+      required: false
