@@ -376,10 +376,14 @@ def with_session(response, event):
 #     like that). Nothing about who made them. AWS only counts per lambda,
 #     and three tools share one.
 #   - per person: when they last used a tool, on their invite. Not which one,
-#     how often or what they did. The privacy page says this is kept; change
-#     both together. Owners need no invite, so theirs is an item with only
-#     this field, which gives no access by itself.
+#     how often or what they did. Saved at most every LAST_USE_SAVE_S per
+#     warm lambda, so a burst of saves writes it once. The privacy page says
+#     this is kept; change both together. Owners need no invite, so theirs is
+#     an item with only this field, which gives no access by itself.
 # Refused calls aren't counted. A failure here never fails the request.
+
+LAST_USE_SAVE_S = 300
+_last_use_saved = {}   # email -> when it was last saved from here
 
 
 def record_call(tool, user=None, now=None):
@@ -392,7 +396,8 @@ def record_call(tool, user=None, now=None):
         UpdateExpression='SET last_call_at = :now, counted_from = if_not_exists(counted_from, :now) ADD calls :one, #month :one',
         ExpressionAttributeNames={'#month': time.strftime('calls_%Y_%m', time.gmtime(now))},
         ExpressionAttributeValues={':now': at, ':one': one})]
-    if user:
+    if user and now - _last_use_saved.get(user['email'], 0) >= LAST_USE_SAVE_S:
+        _last_use_saved[user['email']] = now
         # Never bring back the item of someone who was just removed.
         invited = {} if user['role'] == 'owner' else {'ConditionExpression': 'attribute_exists(email)'}
         updates.append(dict(Key={'email': {'S': user['email']}}, UpdateExpression='SET last_used_at = :now',

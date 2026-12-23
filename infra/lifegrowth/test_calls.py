@@ -54,6 +54,14 @@ class CallsTest(SignedInCase):
             'tool:nutrition': {'last_call_at': NOON + 86400, 'counted_from': NOON, 'calls': 2, 'calls_2026_12': 1, 'calls_2027_01': 1},
             'tool:energy': {'last_call_at': NOON + 1, 'counted_from': NOON + 1, 'calls': 1, 'calls_2026_12': 1}})
 
+    def test_a_burst_saves_the_last_use_once_but_counts_every_call(self):
+        for second in (0, 1, 2, lf.LAST_USE_SAVE_S - 1):
+            lf.record_call('nutrition', SAM, NOON + second)
+        self.assertEqual(self.db.items['sam@example.com'], {'last_used_at': NOON})
+        self.assertEqual(self.db.items['tool:nutrition']['calls'], 4)
+        lf.record_call('nutrition', SAM, NOON + lf.LAST_USE_SAVE_S)
+        self.assertEqual(self.db.items['sam@example.com'], {'last_used_at': NOON + lf.LAST_USE_SAVE_S})
+
     def test_owners_are_saved_without_an_invite(self):
         lf.record_call('energy', OWNER, NOON)
         self.assertEqual(self.db.items['owner@example.com'], {'last_used_at': NOON})

@@ -411,14 +411,16 @@
                 if (!res.ok) throw new Error(data.error || 'Save failed (' + res.status + ')');
                 // A brief reply leaves out the shared foods in groups: keep ours.
                 if (data.brief) data.items = [...data.items, ...doc.items.filter((i) => i.group)];
+                const refused = data.refused || []; delete data.refused;   // foods in this save that couldn't be
                 doc = data;
                 keepCopy();
                 reapplyUnsaved(body);
+                if (refused.length) status(`${findItem(refused[0].item_id)?.name || 'A food'} wasn't saved: ${refused[0].error}`);
                 return data;
             };
             const p = queue.then(run);
             queue = p.catch(() => {});
-            return p.catch((e) => { if (body.action === 'log') unsaved.delete(keyOf(body.date, body.item_id)); status(e.message); load(); throw e; });
+            return p.catch((e) => { changesIn(body).forEach((c) => unsaved.delete(keyOf(c.date, c.item_id))); status(e.message); load(); throw e; });
         }
         // The last log this person loaded, kept on the device (localStorage
         // "tool_cache:nutrition", for the signed-in email only; signing out
@@ -1472,11 +1474,15 @@
 
         // ---- Saving taps: a burst becomes one save. Each tap updates the
         // page at once; the save ("set this food to N") goes out 2 s after the
-        // last tap, one per food changed, timed at the burst's first tap. If
+        // last tap, every food changed in one request, each timed at its first tap. If
         // the page is hidden or closed first, it goes out right away
         // (keepalive, so it survives the page closing).
         const SAVE_DELAY_MS = 2000;
         const keyOf = (date, id) => date + '|' + id;
+        // The food changes a save carries, and the saves a burst needs: one,
+        // when the server says it takes several at once (log_many: how many).
+        const changesIn = (body) => body?.action === 'log' ? [body] : body?.action === 'log_many' ? body.changes : [];
+        const asSaves = (changes) => changes.length > 1 && changes.length <= (doc?.log_many || 0) ? [{ action: 'log_many', changes }] : changes;
         const pending = new Map();   // not sent yet
         const unsaved = new Map();   // sent or not, until its own reply lands
         let saveTimer = null;
@@ -1493,9 +1499,9 @@
         // A server reply is the saved state up to that request: drop that
         // change, then put back the taps it doesn't include yet.
         function reapplyUnsaved(body) {
-            if (body?.action === 'log') {
-                const k = keyOf(body.date, body.item_id);
-                if (unsaved.get(k) === body) unsaved.delete(k);
+            for (const c of changesIn(body)) {
+                const k = keyOf(c.date, c.item_id);
+                if (unsaved.get(k) === c) unsaved.delete(k);
             }
             unsaved.forEach(applyLocal);
         }
@@ -1512,7 +1518,7 @@
         }
         function flushSaves() {
             clearTimeout(saveTimer);
-            const batch = [...pending.values()]; pending.clear();
+            const batch = asSaves([...pending.values()]); pending.clear();
             batch.forEach((c) => post(c).then(() => { if (!pending.size) renderToday(); }, () => {}));
         }
         // Page hidden or closing: send what's waiting now, straight away.
@@ -1521,7 +1527,7 @@
             if (!pending.size) return;
             clearTimeout(saveTimer);
             const token = window.trackerToken?.() || null;   // the page's sign-in (render.ts)
-            const batch = [...pending.values()]; pending.clear();
+            const batch = asSaves([...pending.values()]); pending.clear();
             if (!token) { batch.forEach((c) => post(c).catch(() => {})); return; }
             flushedHidden = true;
             batch.forEach((c) => fetch(API, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(c) }).catch(() => {}));

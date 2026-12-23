@@ -210,8 +210,17 @@ DRY_RUN=1 ./scripts/deploy.sh   # preview
 ```
 
 Secrets used by CI: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
-`API_ENDPOINT` (life tracker API Gateway URL, injected into the tracker
-pages at build).
+`API_ENDPOINT` (the tools' API, injected into the tool pages at build).
+Variables: `EMAIL_QUERY_ENDPOINT` (Looseleaf) and `BILLING_ENDPOINT`.
+
+| Name | On the site's domain | Direct (works too, with more requests) |
+|---|---|---|
+| `API_ENDPOINT` | `https://setsunaya.com/api/tools/tracker` | lifegrowth's `api_endpoint` output |
+| `EMAIL_QUERY_ENDPOINT` | `https://setsunaya.com/api/looseleaf` | email-query's `api_endpoint` output |
+| `BILLING_ENDPOINT` | `https://setsunaya.com/api/billing` | billing's `api_endpoint` output |
+
+The `/api/*` paths are CloudFront's (`infra/site/main.tf`). Rebuild the site
+after changing one (Actions → CI → Run workflow).
 
 ## History
 

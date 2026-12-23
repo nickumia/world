@@ -50,6 +50,7 @@ class SignedInCase(unittest.TestCase):
         lf._verified_tokens.clear()
         lf._members.clear()
         lf._buckets.clear()
+        lf._last_use_saved.clear()
         self.table = FakeTable([
             {'email': 'sam@example.com', 'name': 'Sam', 'role': 'member', 'tools': ['nutrition']},
             {'email': 'pat@example.com', 'name': 'Pat', 'role': 'member', 'tools': ['nutrition'], 'disabled': True},

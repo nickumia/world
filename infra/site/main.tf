@@ -188,6 +188,37 @@ resource "aws_cloudfront_response_headers_policy" "video" {
   }
 }
 
+# --- The APIs on the site's own domain --------------------------------------
+# setsunaya.com/api/<name>/* goes to that API Gateway. Same origin as the
+# pages, so browsers skip the permission request (CORS preflight) they send
+# before a call to another domain: 4 in 10 requests to the tools' API.
+# The gateways' own addresses keep working (Stripe's webhook uses one), and
+# which the pages call is set in GitHub (README, "Secrets used by CI").
+
+data "aws_api_gateway_rest_api" "tools" {
+  name = "Life Tracker API" # infra/lifegrowth
+}
+
+data "aws_apigatewayv2_apis" "http" {
+  for_each = { looseleaf = "email-query", billing = "setsuna-billing" } # infra/email-query, infra/billing
+  name     = each.value
+}
+
+locals {
+  apis = merge(
+    { tools = { id = data.aws_api_gateway_rest_api.tools.id, stage = "/dev" } },
+    { for name, found in data.aws_apigatewayv2_apis.http : name => { id = one(found.ids), stage = "" } },
+  )
+}
+
+resource "aws_cloudfront_function" "api_path" {
+  name    = "setsuna-api-path"
+  runtime = "cloudfront-js-2.0"
+  comment = "Drop /api/<name> before the request goes to that API"
+  publish = true
+  code    = file("${path.module}/api-path.js")
+}
+
 # --- CloudFront distribution ------------------------------------------------
 
 resource "aws_cloudfront_distribution" "site" {
@@ -221,6 +252,22 @@ resource "aws_cloudfront_distribution" "site" {
       https_port             = 443
       origin_protocol_policy = "https-only"
       origin_ssl_protocols   = ["TLSv1.2"]
+    }
+  }
+
+  dynamic "origin" {
+    for_each = local.apis
+    content {
+      origin_id   = "api-${origin.key}"
+      domain_name = "${origin.value.id}.execute-api.us-east-1.amazonaws.com"
+      origin_path = origin.value.stage
+
+      custom_origin_config {
+        http_port              = 80
+        https_port             = 443
+        origin_protocol_policy = "https-only"
+        origin_ssl_protocols   = ["TLSv1.2"]
+      }
     }
   }
 
@@ -260,11 +307,26 @@ resource "aws_cloudfront_distribution" "site" {
     }
   }
 
-  custom_error_response {
-    error_code            = 403
-    response_code         = 200
-    response_page_path    = "/kumia.html"
-    error_caching_min_ttl = 10
+  # Never cached, and everything but the Host header is passed on (sign-in
+  # is the Authorization header). No custom_error_response on this
+  # distribution: it would replace the APIs' own 403s, which the pages read.
+  dynamic "ordered_cache_behavior" {
+    for_each = local.apis
+    content {
+      path_pattern             = "/api/${ordered_cache_behavior.key}/*"
+      target_origin_id         = "api-${ordered_cache_behavior.key}"
+      allowed_methods          = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+      cached_methods           = ["GET", "HEAD"]
+      compress                 = true
+      viewer_protocol_policy   = "https-only"
+      cache_policy_id          = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad" # Managed-CachingDisabled
+      origin_request_policy_id = "b689b0a8-53d0-40ab-baf2-68738e2966ac" # Managed-AllViewerExceptHostHeader
+
+      function_association {
+        event_type   = "viewer-request"
+        function_arn = aws_cloudfront_function.api_path.arn
+      }
+    }
   }
 
   restrictions {

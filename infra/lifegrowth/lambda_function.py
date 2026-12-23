@@ -250,10 +250,14 @@ def with_session(response, event):
 #     like that). Nothing about who made them. AWS only counts per lambda,
 #     and three tools share one.
 #   - per person: when they last used a tool, on their invite. Not which one,
-#     how often or what they did. The privacy page says this is kept; change
-#     both together. Owners need no invite, so theirs is an item with only
-#     this field, which gives no access by itself.
+#     how often or what they did. Saved at most every LAST_USE_SAVE_S per
+#     warm lambda, so a burst of saves writes it once. The privacy page says
+#     this is kept; change both together. Owners need no invite, so theirs is
+#     an item with only this field, which gives no access by itself.
 # Refused calls aren't counted. A failure here never fails the request.
+
+LAST_USE_SAVE_S = 300
+_last_use_saved = {}   # email -> when it was last saved from here
 
 
 def record_call(tool, user=None, now=None):
@@ -266,7 +270,8 @@ def record_call(tool, user=None, now=None):
         UpdateExpression='SET last_call_at = :now, counted_from = if_not_exists(counted_from, :now) ADD calls :one, #month :one',
         ExpressionAttributeNames={'#month': time.strftime('calls_%Y_%m', time.gmtime(now))},
         ExpressionAttributeValues={':now': at, ':one': one})]
-    if user:
+    if user and now - _last_use_saved.get(user['email'], 0) >= LAST_USE_SAVE_S:
+        _last_use_saved[user['email']] = now
         # Never bring back the item of someone who was just removed.
         invited = {} if user['role'] == 'owner' else {'ConditionExpression': 'attribute_exists(email)'}
         updates.append(dict(Key={'email': {'S': user['email']}}, UpdateExpression='SET last_used_at = :now',
@@ -1145,6 +1150,7 @@ def _eaten_at(value, date):
 
 
 MAX_MEAL_ITEMS = 30
+MAX_LOG_MANY = 50
 
 
 def _set_servings(doc, date, item, servings, at):
@@ -1216,15 +1222,37 @@ def _clean_bounds(bounds, key):
     return out
 
 
+def _log(doc, knowledge, body):
+    date = _date(body.get('date'))
+    servings = _num(body.get('servings'), 'servings', 0, 50)
+    item = _food_item(knowledge, doc, body.get('item_id'), body.get('food'))
+    _set_servings(doc, date, item, servings, _eaten_at(body.get('at'), date))
+
+
+def log_many(doc, knowledge, body):
+    """Several `log` changes in one save (a burst of taps on different foods).
+    One that can't be saved doesn't lose the rest: returns those, as
+    [{item_id, error}]. Raises ValueError if none can be."""
+    changes = body.get('changes')
+    if not isinstance(changes, list) or not 1 <= len(changes) <= MAX_LOG_MANY or not all(isinstance(c, dict) for c in changes):
+        raise ValueError(f'changes must list 1 to {MAX_LOG_MANY} foods')
+    refused = []
+    for c in changes:
+        try:
+            _log(doc, knowledge, c)
+        except ValueError as e:
+            refused.append({'item_id': c.get('item_id'), 'error': str(e)})
+    if len(refused) == len(changes):
+        raise ValueError(refused[0]['error'])
+    return refused
+
+
 def apply_nutrition_action(doc, knowledge, body):
     """Mutate the personal doc for one POSTed action. Raises ValueError on bad input."""
     action = body.get('action')
 
     if action == 'log':
-        date = _date(body.get('date'))
-        servings = _num(body.get('servings'), 'servings', 0, 50)
-        item = _food_item(knowledge, doc, body.get('item_id'), body.get('food'))
-        _set_servings(doc, date, item, servings, _eaten_at(body.get('at'), date))
+        _log(doc, knowledge, body)
 
     elif action == 'log_meal':
         # A whole past meal in one save: each item's servings are added at
@@ -1384,7 +1412,8 @@ def nutrition_response(doc, knowledge, user, brief=False):
             'choices': {'bases': {k: {'label': v.get('label', k)} for k, v in knowledge['bases'].items()},
                         'goals': {k: {'label': v.get('label', k), 'about': v.get('about', ''), 'modules': v.get('modules', [])} for k, v in knowledge['goals'].items()},
                         'modules': {k: {'label': _dict(v).get('label', k), 'about': _dict(v).get('about', '')} for k, v in knowledge['modules'].items()}},
-            'days': doc['days'], 'profile': doc['profile'], 'ui': s['ui'], 'owner': user['role'] == 'owner'}
+            'days': doc['days'], 'profile': doc['profile'], 'ui': s['ui'], 'owner': user['role'] == 'owner',
+            'log_many': MAX_LOG_MANY}   # tells the page it may send several changes in one save
 
 
 DELETE_CONFIRM = 'delete'
@@ -1423,10 +1452,17 @@ def handle_nutrition(event, headers, user):
             doc = update_user_doc(user, lambda d: (d.clear(), d.update(fresh)))
             return reply(200, nutrition_response(doc, knowledge, user, brief=body.get('brief') is True))
         try:   # a bad action raises before anything is written (checks can need the saved data: own foods, a day's total)
-            doc = update_user_doc(user, lambda d: apply_nutrition_action(d, knowledge, body))
+            refused = []
+            def change(d):   # may run again if someone else saved meanwhile
+                if body.get('action') == 'log_many':
+                    refused[:] = log_many(d, knowledge, body)
+                else:
+                    apply_nutrition_action(d, knowledge, body)
+            doc = update_user_doc(user, change)
         except ValueError as e:
             return reply(400, {'error': str(e)})
-        return reply(200, nutrition_response(doc, knowledge, user, brief=body.get('brief') is True))
+        saved = nutrition_response(doc, knowledge, user, brief=body.get('brief') is True)
+        return reply(200, {**saved, 'refused': refused} if refused else saved)
     except SaveConflict:
         return reply(409, {'error': 'Busy saving, try again'})
     except Exception as e:
@@ -2210,6 +2246,7 @@ def apply_energy_action(doc, body):
 
 
 def handle_energy(event, headers):
+    # Asked for only by pages opened before Energy kept its own copy of this.
     if event['httpMethod'] == 'GET' and (event.get('queryStringParameters') or {}).get('view') == 'summary':
         return _handle_doc_tool(event, headers, 'Energy', lambda: energy_summary(get_energy_doc()), None, None)
     return _handle_doc_tool(event, headers, 'Energy', get_energy_doc,

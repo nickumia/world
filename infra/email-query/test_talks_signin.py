@@ -171,6 +171,7 @@ class HostsTest(unittest.TestCase):
         return sorted(t['slug'] for t in self.call(who)[1]['talks'])
 
     def test_hosts_and_the_public_form_count_and_being_refused_does_not(self):
+        eq._last_use_saved.clear()
         for who in ('sam@example.com', 'pat@example.com', 'off@example.com', 'owner@example.com'):
             self.call(who)
         self.assertEqual(self.db.calls, ['tool:talks', 'sam@example.com', 'tool:talks', 'owner@example.com'])

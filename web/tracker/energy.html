@@ -149,6 +149,15 @@
         // The API stores each check-in's total; this only adds them up for an
         // older response without one, and runs once per load, not per render.
         let totalsCache = null, summary = null, full = false;
+        const CACHE = 'tool_cache:energy';
+        const signedInAs = () => String(window.trackerEmail?.() || '').toLowerCase();
+        function showCached() {
+            if (full) return;
+            try {
+                const c = JSON.parse(localStorage.getItem(CACHE) || 'null'), me = signedInAs();
+                if (me && c?.me === me && c.data?.last) { summary = c.data; renderNow(); }
+            } catch { /* no usable copy: wait for the server */ }
+        }
         function withTotals() {
             if (totalsCache?.src !== checkins) {
                 const stored = checkins.every((c) => typeof c.total === 'number');
@@ -172,6 +181,11 @@
             if (!res.ok) { const err = new Error(data.error || `Request failed (${res.status})`); err.status = res.status; throw err; }
             checkins = data.checkins || [];
             summary = null; full = true;
+            // Just the total and last check-in, kept on the device to show at
+            // once next time (only for the same signed-in email; signing out
+            // clears it). The history is never kept there.
+            const me = signedInAs();
+            if (me && 'total' in data) try { localStorage.setItem(CACHE, JSON.stringify({ me, data: { total: data.total, last: checkins[checkins.length - 1] || null } })); } catch { /* storage full or blocked: just no copy */ }
         }
 
         function relTime(d) {
@@ -185,7 +199,7 @@
 
         // ---- Check in -------------------------------------------------------------
         function renderNow() {
-            // Until the full history arrives, the summary (total + last check-in) is enough.
+            // Until the full history arrives, last time's total and check-in are shown.
             const all = summary ? null : withTotals();
             const last = summary ? summary.last && { ...summary.last, total: summary.total, time: new Date(summary.last.at) } : all[all.length - 1];
             $('total').textContent = last ? signed(last.total) : '–';
@@ -405,11 +419,10 @@
         setInterval(() => checkins.length && renderNow(), 60000);
 
         setTab(location.hash === '#timeline' ? 'timeline' : 'now');
-        // The total shows from a small summary first; the history (for the
-        // timeline and the next check-in) loads alongside it.
-        authFetch(API + '?view=summary').then((r) => r.ok ? r.json() : null).then((s) => {
-            if (s && !full && 'total' in s) { summary = s; renderNow(); }
-        }).catch(() => {});
+        // Last time's total shows at once; the history (for the timeline and
+        // the next check-in) loads once, and replaces it.
+        showCached();
+        if (!full) addEventListener('tracker-signin', showCached, { once: true });
         // A 403 means this account can't use Energy: authFetch already swapped
         // the page for the "Subscribe" panel (render.ts), so say nothing.
         call().then(() => { renderNow(); renderTimeline(); }, (e) => { if (e.status !== 403) showStatus(e.message); });
