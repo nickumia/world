@@ -168,6 +168,14 @@ The access check adds almost nothing, and it never becomes the expensive part:
   `--overwrite`) ends every session, owners' too; each page then gets a 401,
   drops the session and signs in with Google again. Deleting it turns
   sessions off.
+- **Calls:** each tool has an item in the invite table (`tool:nutrition`)
+  with its calls in total and per month (`calls`, `calls_YYYY_MM`, UTC) and
+  the last one, for the Usage tab on `/requests`; nothing says who called.
+  AWS only counts per lambda, and three tools share one. Each person's item
+  keeps just `last_used_at`, saved at most every 5 minutes. Owners have no invite, so theirs is an item with
+  only that, which gives no access. Refused calls are left out. The tools and
+  talks lambdas share the code (the "calls" block; `test_calls.py` checks),
+  and the privacy page says what's kept.
 - **Disabled, removed or purged while a page is open:** the next request
   gets 403 with `signed_out: true` (within ~60 s, the member cache), whether
   it carries a session or a Google token. The page then drops both, wipes

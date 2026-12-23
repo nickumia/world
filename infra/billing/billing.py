@@ -340,14 +340,22 @@ class DynamoStore:
         while True:
             res = self.db.scan(**kwargs)
             for it in res.get('Items', []):
+                if it['email']['S'].startswith('tool:'):
+                    continue   # a tool's call count (tool_calls)
                 out.append({'email': it['email']['S'], 'name': it.get('name', {}).get('S', ''),
                             'tools': [t.get('S') for t in it.get('tools', {}).get('L', [])],
                             'billed': sorted(it.get('billed', {}).get('SS', [])),
                             'signed_in': 'sub' in it, 'disabled': bool(it.get('disabled', {}).get('BOOL')),
-                            'invited_at': it.get('invited_at', {}).get('S', '')})
+                            'invited_at': it.get('invited_at', {}).get('S', ''),
+                            'last_used_at': int(it.get('last_used_at', {}).get('N', 0))})
             if 'LastEvaluatedKey' not in res:
                 return out
             kwargs['ExclusiveStartKey'] = res['LastEvaluatedKey']
+
+    def tool_calls(self, tool):
+        """A tool's call counts, {field: number}; empty before its first call."""
+        res = self.db.get_item(TableName=USERS_TABLE, Key={'email': _s(f'tool:{tool}')})
+        return {k: int(v['N']) for k, v in res.get('Item', {}).items() if 'N' in v}
 
     # ---- invite links and group codes (codes table, pk id)
 
@@ -880,6 +888,28 @@ def public_request(r):
     return out
 
 
+COUNTED_TOOLS = {'talks': 'Looseleaf', 'nutrition': 'Nutrition', 'checklist': 'Checklist', 'energy': 'Energy',
+                 'tracker': 'Life tracker (archived)'}
+
+
+def tool_usage(db, now):
+    """Calls to each tool, for the owner's Usage tab: this month and last
+    (UTC), a day on average since counting began, and the last one. None if
+    the counts can't be read. Saved by the tools' own lambdas ("calls" in
+    infra/lifegrowth/lambda_function.py); nothing in them says who called."""
+    t = time.gmtime(now)
+    before = (t.tm_year, t.tm_mon - 1) if t.tm_mon > 1 else (t.tm_year - 1, 12)
+    try:
+        counts = {tool: db.tool_calls(tool) for tool in COUNTED_TOOLS}
+    except Exception as e:   # the requests themselves still load
+        print(f'Usage not read: {type(e).__name__}')
+        return None
+    return [{'id': tool, 'name': COUNTED_TOOLS[tool], 'last_call_at': c.get('last_call_at'), 'since': c.get('counted_from'),
+             'per_day': round(c.get('calls', 0) / max(1, (now - c.get('counted_from', now)) / 86400), 2),
+             'this_month': c.get(f'calls_{t.tm_year}_{t.tm_mon:02d}', 0),
+             'last_month': c.get('calls_%d_%02d' % before, 0)} for tool, c in counts.items()]
+
+
 def everyone(db):
     """Every person with access, for the owner's People tab: the owners (from
     settings) and the whole invite table, including people added by hand who
@@ -891,10 +921,16 @@ def everyone(db):
         print(f'People not listed: {type(e).__name__}')
         return None
     listed = {p['email'].lower() for p in people}
-    owners = [{'email': e, 'name': '', 'tools': [], 'billed': [], 'signed_in': None, 'disabled': False, 'invited_at': ''}
-              for e in ALLOWED_EMAILS if e not in listed]
-    rows = [dict(p, owner=p['email'].lower() in ALLOWED_EMAILS) for p in people + owners]
-    return sorted(rows, key=lambda p: (not p['owner'], p['email']))
+    owners = [{'email': e, 'name': '', 'tools': [], 'billed': [], 'signed_in': None, 'disabled': False, 'invited_at': '',
+               'last_used_at': 0} for e in ALLOWED_EMAILS if e not in listed]
+    rows = []
+    for p in people + owners:
+        # An owner's item may hold only their last use, so whether it has a
+        # Google account ID says nothing.
+        owner = p['email'].lower() in ALLOWED_EMAILS
+        rows.append(dict(p, owner=owner, signed_in=None if owner else p['signed_in']))
+    # Owners, then whoever used a tool most recently.
+    return sorted(rows, key=lambda p: (not p['owner'], -p['last_used_at'], p['email']))
 
 # ---------------------------------------------------------------- Stripe flows
 
@@ -1189,7 +1225,7 @@ def handle_requests(event, method):
     now = int(time.time())
     if method == 'GET':
         rows = sorted(db.list_requests(), key=lambda r: r['created_at'], reverse=True)
-        return reply(200, {'requests': [public_request(r) for r in rows], 'people': everyone(db), 'now': now})
+        return reply(200, {'requests': [public_request(r) for r in rows], 'people': everyone(db), 'usage': tool_usage(db, now), 'now': now})
     if method != 'POST':
         return reply(405, {'error': 'Method not allowed'})
     data = read_json(event)

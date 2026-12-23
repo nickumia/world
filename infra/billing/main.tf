@@ -212,7 +212,7 @@ resource "aws_lambda_function" "billing" {
   handler          = "billing.lambda_handler"
   runtime          = "python3.12"
   timeout          = 30
-  memory_size      = 256
+  memory_size      = 512 # more memory is more CPU: cold starts took ~3 s at 256
   filename         = data.archive_file.billing.output_path
   source_code_hash = data.archive_file.billing.output_base64sha256
   layers           = [aws_lambda_layer_version.deps.arn]

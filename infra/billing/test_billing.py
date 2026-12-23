@@ -117,8 +117,11 @@ class FakeStore:
 
     def list_people(self):
         return [{'email': e, 'name': u.get('name', ''), 'tools': list(u['tools']), 'billed': sorted(u['billed']),
-                 'signed_in': bool(u.get('sub')), 'disabled': bool(u.get('disabled')), 'invited_at': ''}
+                 'signed_in': bool(u.get('sub')), 'disabled': bool(u.get('disabled')), 'invited_at': '', 'last_used_at': 0}
                 for e, u in self.users.items()]
+
+    def tool_calls(self, tool):
+        return {}
 
     def put_code(self, code):
         if code['id'] in self.codes:
@@ -1025,6 +1028,27 @@ class BillingTest(unittest.TestCase):
         self.assertEqual(got['sam@example.com']['billed'], ['checklist'])
         self.assertNotIn('g-1', json.dumps(got))   # the Google account ID stays on the server
 
+    def test_usage_per_tool(self):
+        now = 1799625600   # January 11, 2027
+        calls = {'nutrition': {'last_call_at': now - 60, 'counted_from': now - 20 * 86400, 'calls': 30, 'calls_2026_12': 18, 'calls_2027_01': 12},
+                 'energy': {'last_call_at': now, 'counted_from': now - 60, 'calls': 3, 'calls_2027_01': 3}}
+        with mock.patch.object(self.db, 'tool_calls', side_effect=lambda t: calls.get(t, {})):
+            got = {u['id']: u for u in b.tool_usage(self.db, now)}
+        self.assertEqual(got['nutrition'], {'id': 'nutrition', 'name': 'Nutrition', 'last_call_at': now - 60, 'since': now - 20 * 86400,
+                                            'per_day': 1.5, 'this_month': 12, 'last_month': 18})
+        self.assertEqual(got['energy']['per_day'], 3)   # counted for a minute: not divided by a sliver of a day
+        self.assertEqual((got['talks']['last_call_at'], got['talks']['per_day'], got['talks']['this_month']), (None, 0, 0))
+        with mock.patch.object(self.db, 'tool_calls', side_effect=RuntimeError('no')):
+            self.assertIsNone(b.tool_usage(self.db, now))
+
+    def test_people_come_most_recent_first_after_owners(self):
+        def person(e, last):
+            return {'email': e, 'name': '', 'tools': [], 'billed': [], 'signed_in': False, 'disabled': False, 'invited_at': '', 'last_used_at': last}
+        with mock.patch.object(self.db, 'list_people', return_value=[person('owner@example.com', 7), person('a@x.com', 0), person('b@x.com', 5), person('c@x.com', 9)]):
+            got = self.people()
+        self.assertEqual([p['email'] for p in got], ['owner@example.com', 'c@x.com', 'b@x.com', 'a@x.com'])
+        self.assertEqual((got[0]['last_used_at'], got[0]['signed_in']), (7, None))
+
     def test_an_owner_on_the_invite_table_is_listed_once(self):
         self.db.users['owner@example.com'] = {'tools': ['checklist'], 'billed': set(), 'name': 'Me'}
         self.assertEqual([(p['email'], p['owner']) for p in self.people()], [('owner@example.com', True)])
@@ -1037,11 +1061,14 @@ class BillingTest(unittest.TestCase):
         store = object.__new__(b.DynamoStore)
         store.db = mock.Mock(**{'scan.side_effect': [
             {'Items': [{'email': {'S': 'a@example.com'}, 'name': {'S': 'A'}, 'tools': {'L': [{'S': 'checklist'}]},
-                        'billed': {'SS': ['checklist']}, 'sub': {'S': 'g-2'}, 'invited_at': {'S': '2026-12-01T00:00:00+00:00'}}],
+                        'billed': {'SS': ['checklist']}, 'sub': {'S': 'g-2'}, 'invited_at': {'S': '2026-12-01T00:00:00+00:00'},
+                        'last_used_at': {'N': '99'}},
+                       {'email': {'S': 'tool:nutrition'}, 'calls': {'N': '3'}}],
              'LastEvaluatedKey': {'email': {'S': 'a@example.com'}}},
             {'Items': [{'email': {'S': 'b@example.com'}, 'disabled': {'BOOL': True}}]}]})
         a, z = store.list_people()
         self.assertEqual((a['tools'], a['billed'], a['signed_in'], a['disabled']), (['checklist'], ['checklist'], True, False))
+        self.assertEqual((a['last_used_at'], z['last_used_at']), (99, 0))   # and the tool's counts aren't a person
         self.assertEqual((z['email'], z['name'], z['tools'], z['signed_in'], z['disabled']), ('b@example.com', '', [], False, True))
 
     def test_owner_gets_the_tools_session_here_and_my_plan_takes_one(self):

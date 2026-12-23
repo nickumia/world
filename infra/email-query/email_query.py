@@ -366,6 +366,54 @@ def with_session(response, event):
 # ---------------------------------------------------------------- end tool session (shared block)
 
 
+# ---------------------------------------------------------------- calls (shared block)
+# The same in infra/lifegrowth/lambda_function.py and infra/email-query/
+# email_query.py (infra/lifegrowth/test_calls.py checks they match).
+#
+# For the owner's /requests page, to follow cost and growth:
+#   - per tool: calls in total and by month (UTC), and the last one, on an
+#     item of its own in the invite table ("tool:nutrition"; no email looks
+#     like that). Nothing about who made them. AWS only counts per lambda,
+#     and three tools share one.
+#   - per person: when they last used a tool, on their invite. Not which one,
+#     how often or what they did. Saved at most every LAST_USE_SAVE_S per
+#     warm lambda, so a burst of saves writes it once. The privacy page says
+#     this is kept; change both together. Owners need no invite, so theirs is
+#     an item with only this field, which gives no access by itself.
+# Refused calls aren't counted. A failure here never fails the request.
+
+LAST_USE_SAVE_S = 300
+_last_use_saved = {}   # email -> when it was last saved from here
+
+
+def record_call(tool, user=None, now=None):
+    if not USERS_TABLE:
+        return
+    now = int(time.time() if now is None else now)
+    at, one = {'N': str(now)}, {'N': '1'}
+    updates = [dict(
+        Key={'email': {'S': f'tool:{tool}'}},
+        UpdateExpression='SET last_call_at = :now, counted_from = if_not_exists(counted_from, :now) ADD calls :one, #month :one',
+        ExpressionAttributeNames={'#month': time.strftime('calls_%Y_%m', time.gmtime(now))},
+        ExpressionAttributeValues={':now': at, ':one': one})]
+    if user and now - _last_use_saved.get(user['email'], 0) >= LAST_USE_SAVE_S:
+        _last_use_saved[user['email']] = now
+        # Never bring back the item of someone who was just removed.
+        invited = {} if user['role'] == 'owner' else {'ConditionExpression': 'attribute_exists(email)'}
+        updates.append(dict(Key={'email': {'S': user['email']}}, UpdateExpression='SET last_used_at = :now',
+                            ExpressionAttributeValues={':now': at}, **invited))
+    for update in updates:
+        try:
+            calls_db().update_item(TableName=USERS_TABLE, **update)
+        except Exception as e:
+            print(f'Call not counted: {type(e).__name__}')
+# ---------------------------------------------------------------- end calls (shared block)
+
+
+def calls_db():
+    return get_store().db
+
+
 def get_member(email):
     """The invite for an email (None if not invited), cached a minute. Raises on table errors."""
     now = time.time()
@@ -646,6 +694,7 @@ def handle_talks(event, method, params):
         if status == 403 and not end_session:
             body.update(no_access=True, can_export=True, can_delete=True)
         return reply(status, body)
+    record_call('talks', user)
     now = int(time.time())
     db = get_store()
 
@@ -740,6 +789,7 @@ def lambda_handler(event, context):
         return {'statusCode': 204, 'body': ''}
     try:
         if path.endswith('/signup'):
+            record_call('talks')   # the public form: no person, just a call
             return handle_signup(event, method, params)
         if path.endswith('/talks'):
             return with_session(handle_talks(event, method, params), event)

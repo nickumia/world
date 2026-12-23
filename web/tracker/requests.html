@@ -36,6 +36,13 @@
         .tb-talks { --tb: #3a3f78; --tb-bg: #f2f3fa; --tb-line: #d6d8ea; }
         .tb-nutrition { --tb: #7a3b69; --tb-bg: #f8eff5; --tb-line: #e8d3e1; }
         .tb-other { --tb: #5f574c; --tb-bg: #f7f4ef; --tb-line: #e7e0d5; }
+        /* How much a tool is used: three numbers side by side. */
+        .usage { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid #ece6dc; border-radius: .5rem; background: #fdfbf7; }
+        .usage > div { padding: .5rem .75rem; }
+        .usage > div + div { border-left: 1px solid #ece6dc; }
+        .usage dt { font-size: .72rem; color: #57534e; }
+        .usage dd { font-size: 1.05rem; font-weight: 600; line-height: 1.3; }
+        .usage dd span { display: block; font-size: .72rem; font-weight: 400; color: #57534e; }
         .inv-form label { display: block; font-size: .8rem; font-weight: 600; color: #57534e; margin-bottom: .2rem; }
         .inv-form input, .inv-form select { width: 100%; border: 1px solid #ddd5c8; border-radius: .5rem; padding: .4rem .6rem; font-size: .9rem; background: #fff; }
         .inv-url { font-family: ui-monospace, monospace; font-size: .8rem; background: #f7f4ef; border-radius: .4rem; padding: .3rem .5rem; word-break: break-all; }
@@ -72,7 +79,7 @@
         ];
         const LABEL = { pending: 'Pending', approved: 'Waiting for payment', active: 'Paying', ended: 'Ended',
                         denied: 'Denied', revoked: 'Revoked', expired: 'Link expired' };
-        let tab = 'pending', rows = [], people = null, codes = [], codeTools = [], now = 0, made = null;
+        let tab = 'pending', rows = [], people = null, usage = null, codes = [], codeTools = [], now = 0, made = null;
 
         function toast(text) {
             const t = $('toast'); t.textContent = text; t.classList.remove('hide');
@@ -105,10 +112,38 @@
             const p = el('button', 'tab', people ? `People (${people.length})` : 'People');
             p.setAttribute('role', 'tab'); p.setAttribute('aria-selected', String(tab === 'people'));
             p.onclick = () => { tab = 'people'; draw(); };
-            box.append(p);
+            const u = el('button', 'tab', 'Usage');
+            u.setAttribute('role', 'tab'); u.setAttribute('aria-selected', String(tab === 'usage'));
+            u.onclick = () => { tab = 'usage'; draw(); };
+            box.append(p, u);
         }
 
         // ---- everyone with access, straight from the invite list
+
+        // "3 hours ago"; older than a month reads better as a date.
+        function ago(ts) {
+            const s = Math.max(0, now - ts), say = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'} ago`;
+            if (s < 600) return 'Just now';
+            if (s < 3600) return say(Math.floor(s / 60), 'minute');
+            if (s < 86400) return say(Math.floor(s / 3600), 'hour');
+            return s < 30 * 86400 ? say(Math.floor(s / 86400), 'day') : date(ts);
+        }
+
+        // Last call, calls this month, and calls a day since counting began.
+        function usageBox(u) {
+            const box = el('dl', 'usage');
+            const stat = (label, value, small, title) => {
+                const d = el('div'), dd = el('dd', '', value);
+                if (small) dd.append(el('span', '', small));
+                if (title) d.title = title;
+                d.append(el('dt', '', label), dd);
+                box.append(d);
+            };
+            stat('Last used', u.last_call_at ? ago(u.last_call_at) : 'Not yet', '', u.last_call_at ? new Date(u.last_call_at * 1000).toLocaleString() : '');
+            stat('This month', `${u.this_month.toLocaleString()} call${u.this_month === 1 ? '' : 's'}`, u.last_month ? `${u.last_month.toLocaleString()} last month` : '');
+            stat('Daily average', u.per_day && u.per_day < 0.1 ? 'Under 0.1' : String(Math.round(u.per_day * 10) / 10), u.since ? 'calls, since ' + date(u.since) : '');
+            return box;
+        }
 
         function personRow(p) {
             const row = el('div', 'row p-4 space-y-2');
@@ -130,6 +165,7 @@
                 }
                 row.append(badges);
             }
+            row.append(el('p', 'text-sm text-stone-600', p.last_used_at ? 'Last used ' + ago(p.last_used_at).replace('Just', 'just') : 'No use recorded yet'));
             const since = Date.parse(p.invited_at);
             const asked = rows.some((r) => r.email === p.email);
             const bits = [];
@@ -143,6 +179,20 @@
             const box = $('list');
             if (!people) { box.replaceChildren(el('p', 'p-4 text-sm text-red-700', 'The list of people couldn\u2019t be read. Reload to try again.')); return; }
             box.replaceChildren(...people.map(personRow));
+        }
+
+        function drawUsage() {
+            const box = $('list');
+            if (!usage) { box.replaceChildren(el('p', 'p-4 text-sm text-red-700', 'The call counts couldn\u2019t be read. Reload to try again.')); return; }
+            const all = usage.reduce((n, u) => n + u.this_month, 0), before = usage.reduce((n, u) => n + u.last_month, 0);
+            const top = el('div', 'row p-4 space-y-1');
+            top.append(el('p', 'font-semibold', `${all.toLocaleString()} call${all === 1 ? '' : 's'} this month, all tools` + (before ? ` (${before.toLocaleString()} last month)` : '')),
+                el('p', 'text-xs text-stone-500', 'A call is one request to the server, such as opening a tool or saving something. Looseleaf includes its public sign-up forms. Months are in UTC.'));
+            box.replaceChildren(top, ...usage.map((u) => {
+                const row = el('div', 'row p-4 space-y-2');
+                row.append(el('p', 'font-semibold', u.name), usageBox(u));
+                return row;
+            }));
         }
 
         // ---- invite links and group codes
@@ -359,6 +409,7 @@
             drawTabs();
             if (tab === 'invites') { drawInvites(); return; }
             if (tab === 'people') { drawPeople(); return; }
+            if (tab === 'usage') { drawUsage(); return; }
             const states = TABS.find((t) => t[0] === tab)[2];
             const shown = rows.filter((r) => states.includes(r.status));
             const box = $('list'); box.replaceChildren();
@@ -393,7 +444,7 @@
         async function load() {
             try {
                 const [r, c] = await Promise.all([api(null), api(null, CODES).catch(() => null)]);
-                rows = r.requests; people = r.people || null; now = r.now;
+                rows = r.requests; people = r.people || null; usage = r.usage || null; now = r.now;
                 if (c) ({ codes, tools: codeTools } = c);
                 draw();
             } catch (e) {

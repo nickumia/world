@@ -50,6 +50,7 @@ class SignedInCase(unittest.TestCase):
         lf._verified_tokens.clear()
         lf._members.clear()
         lf._buckets.clear()
+        lf._last_use_saved.clear()
         self.table = FakeTable([
             {'email': 'sam@example.com', 'name': 'Sam', 'role': 'member', 'tools': ['nutrition']},
             {'email': 'pat@example.com', 'name': 'Pat', 'role': 'member', 'tools': ['nutrition'], 'disabled': True},
@@ -57,6 +58,7 @@ class SignedInCase(unittest.TestCase):
         patches = [
             mock.patch.object(lf, 'verify_google_token', side_effect=lambda t: dict(TOKENS[t], exp=4102444800, iat=1000) if t in TOKENS else None),
             mock.patch.object(lf, 'users_table', return_value=self.table),
+            mock.patch.object(lf, 'calls_db', return_value=mock.Mock()),   # test_calls.py covers it
             # Any S3 access means a request got past the access check.
             mock.patch.object(lf, 's3', mock.Mock(**{'get_object.side_effect': AssertionError('S3 read'), 'put_object.side_effect': AssertionError('S3 write')})),
         ]

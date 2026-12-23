@@ -519,6 +519,22 @@ class FoodsTest(Base):
         self.assertIn('adobo', r['favorites'])
         self.assertEqual(r['days']['2026-12-10']['entries']['adobo']['servings'], 1)
 
+    def test_a_burst_on_several_foods_is_one_save(self):
+        def change(item, servings):
+            return {'action': 'log', 'date': '2026-12-10', 'item_id': item, 'servings': servings, 'at': None}
+        self.assertEqual(self.get(SAM)[1]['log_many'], lf.MAX_LOG_MANY)
+        self.s3.puts.clear()
+        v = self.ok(SAM, {'action': 'log_many', 'changes': [change('tofu', 2), change('milk', 1)]})
+        self.assertEqual({k: e['servings'] for k, e in v['days']['2026-12-10']['entries'].items()}, {'tofu': 2, 'milk': 1})
+        self.assertEqual(len(self.s3.puts), 1)
+        self.assertNotIn('refused', v)
+        # One that can't be saved is reported; the rest still are.
+        v = self.ok(SAM, {'action': 'log_many', 'changes': [change('gone', 1), change('milk', 0), change('tofu', 3)]})
+        self.assertEqual([r['item_id'] for r in v['refused']], ['gone'])
+        self.assertEqual({k: e['servings'] for k, e in v['days']['2026-12-10']['entries'].items()}, {'tofu': 3})
+        for bad in ([], 'x', ['x'], [change('gone', 1)], [change('tofu', 1)] * (lf.MAX_LOG_MANY + 1)):
+            self.assertEqual(self.post(SAM, {'action': 'log_many', 'changes': bad})['statusCode'], 400)
+
     def test_new_person_starts_with_no_favorites(self):
         _, v = self.get(SAM)
         self.assertEqual(v['favorites'], [])
