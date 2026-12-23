@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Email instead (private, no GitHub account needed)
+    url: https://setsunaya.com/tools
+    about: Issues here are public. For anything private, or without an account, write to hello@setsunaya.com.

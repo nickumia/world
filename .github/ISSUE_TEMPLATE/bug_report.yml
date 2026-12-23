@@ -1,0 +1,29 @@
+name: Something isn't working
+description: Report a problem with one of the tools
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Leave out anything personal, like what's in your lists or an email address, and check screenshots for it too. To keep it private, write to hello@setsunaya.com instead.
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Which tool?
+      # The names in web/data/tools.ts. .github/workflows/label_tool.yml reads
+      # the answer and adds the "Tool: <name>" label, so a new tool goes there too.
+      options: [Looseleaf, Nutrition, Checklist, Energy, Something else on the site]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: If you can make it happen again, say what you tapped just before.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone or computer, and browser
+      placeholder: iPhone, Safari

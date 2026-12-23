@@ -21,8 +21,13 @@
 //   accent       the tool's own color, a CSS variable from styles/global.css
 //                (--tool-<id>): its icon tile, headline and Guide panel.
 //
+// A new tool also goes in the "Which tool?" lists in .github/ISSUE_TEMPLATE and
+// .github/workflows/label_tool.yml, with a "Tool: <name>" label on GitHub.
+//
 // Archived (still built and reachable by URL, just not listed): /tracker and
 // /analytics, the life growth tracker. See content/posts/thoughts-on-life-tracking.html.
+import { site } from './site';
+
 export interface Tool {
   id: string;
   name: string;
@@ -64,5 +69,9 @@ export const tools: Tool[] = [
 // Where a tool's Guide link goes: its guide page once it has one, otherwise
 // its entry on /tools.
 export const guideHref = (t: Tool) => (t.guide ? `/tools/${t.id}` : `/tools#${t.id}`);
+
+// Where a tool's Feedback link goes (#233): the end of its guide, which offers
+// the GitHub forms and email. Without a guide, straight to the forms.
+export const feedbackHref = (t: Tool) => (t.guide ? `/tools/${t.id}#feedback` : `${site.repo}/issues/new/choose`);
 
 export const toolByName = (name: string) => tools.find((t) => t.name === name);

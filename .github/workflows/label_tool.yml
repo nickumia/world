@@ -1,0 +1,33 @@
+---
+name: Label issues by tool
+
+# The bug and feature forms (.github/ISSUE_TEMPLATE) ask "Which tool?". This
+# adds the matching "Tool: <name>" label, so requests are easy to sort. An
+# issue without that answer, or for something else on the site, gets none.
+# The answer is only ever compared with the names below, never run.
+
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  label:
+    name: Add the tool's label
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: label
+        env:
+          BODY: ${{ github.event.issue.body }}
+          NUMBER: ${{ github.event.issue.number }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          answer=$(printf '%s\n' "$BODY" | tr -d '\r' | awk '/^### Which tool\?$/ { found = 1; next } found && NF { print; exit }')
+          case "$answer" in
+            Looseleaf|Nutrition|Checklist|Energy) gh issue edit "$NUMBER" --add-label "Tool: $answer" ;;
+            *) echo "No tool to label." ;;
+          esac

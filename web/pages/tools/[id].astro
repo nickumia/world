@@ -5,6 +5,7 @@
 import { getCollection, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import { tools, accentVar } from '../../data/tools';
+import { site } from '../../data/site';
 
 export async function getStaticPaths() {
   const guides = await getCollection('guides', ({ data }) => !data.draft);
@@ -39,6 +40,19 @@ const { Content } = await render(guide);
     )}
     <div class="guide-body">
       <Content />
+      {tool && (
+        <section id="feedback">
+          <h2>Found a problem, or have an idea?</h2>
+          <p>
+            Tell me about it at{' '}
+            <a href={`mailto:${site.contactEmail}?subject=${encodeURIComponent(`${tool.name} feedback`)}`}>{site.contactEmail}</a>.
+          </p>
+          <p>
+            If you use GitHub, you can also <a href={`${site.repo}/issues/new?template=bug_report.yml`}>report a problem</a> or{' '}
+            <a href={`${site.repo}/issues/new?template=feature_request.yml`}>suggest something</a> there. Those are public, so leave out anything personal.
+          </p>
+        </section>
+      )}
     </div>
   </main>
 </Base>
@@ -65,6 +79,7 @@ const { Content } = await render(guide);
   .guide-quiet:hover { background: var(--shade); color: var(--accent, var(--primary)); }
   .guide-body :global(h2) { margin-top: 2rem; }
   .guide-body :global(li) { margin: .35rem 0; }
+  #feedback { scroll-margin-top: 24px; }
   /* Screenshots (npm run screenshots); phone ones at phone size. */
   .guide-body :global(img) { display: block; max-width: 100%; height: auto; margin: 1.25rem 0;
                              border: 1px solid var(--divider); border-radius: .6rem; box-shadow: 0 1px 3px rgb(0 0 0 / .06); }

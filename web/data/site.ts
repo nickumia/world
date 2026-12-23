@@ -10,6 +10,7 @@ export const site = {
   // empty, the contact lines are simply not rendered. The address is
   // received and forwarded by infra/site (mail.tf).
   contactEmail: 'hello@setsunaya.com',
+  repo: 'https://github.com/nickumia/world',
 };
 
 // The public-interest research side of the site. `image` fills the top of

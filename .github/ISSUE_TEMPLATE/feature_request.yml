@@ -1,0 +1,26 @@
+name: I have an idea
+description: Ask for something new, or a change, in one of the tools
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public, so leave out anything personal. To keep it private, write to hello@setsunaya.com instead.
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Which tool?
+      # Same list as in bug_report.yml.
+      options: [Looseleaf, Nutrition, Checklist, Energy, Something else on the site]
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to be able to do?
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: What do you do today instead?
