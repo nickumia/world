@@ -21,7 +21,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withContentSecurityPolicy } from './csp';
 import { site, commons, personal } from '../data/site';
-import { toolByName, guideHref } from '../data/tools';
+import { toolByName, guideHref, feedbackHref } from '../data/tools';
 
 // The same places as the site header (Commons, Notebook), plus the Desk, in
 // words rather than icons so it reads the same as the rest of the site. The
@@ -118,7 +118,8 @@ const authBar = (title: string, blurb = '') =>
 // its columns, stays on the rest of the site). The header already links
 // Commons, Notebook and Desk; this keeps the privacy and source links.
 const fa = 'inline-flex items-center min-h-6 hover:text-[#8a6500] hover:underline';
-function toolFooter() {
+function toolFooter(title: string) {
+  const t = toolByName(title);
   const year = new Date().getFullYear();
   return (
     `<footer class="mt-12 px-4 py-4 border-t border-[rgba(138,101,0,0.22)] bg-[#f7f0e1] text-sm text-[#5f574c]">` +
@@ -126,6 +127,7 @@ function toolFooter() {
     `<p><a href="/" class="font-semibold text-[#8a6500] hover:underline">${site.name}</a> · ${site.tagline}</p>` +
     `<p class="flex flex-wrap gap-x-3.5 gap-y-1">` +
     `<a href="/request" class="${fa}">Subscribe</a>` +
+    (t ? `<a href="${feedbackHref(t)}" class="${fa}">Feedback</a>` : '') +
     `<a href="/privacy#tools" class="${fa}">Privacy</a>` +
     `<a href="https://github.com/nickumia/world" class="${fa}">Source on GitHub</a>` +
     (site.contactEmail ? `<a href="mailto:${site.contactEmail}" class="${fa}">${site.contactEmail}</a>` : '') +
@@ -470,7 +472,7 @@ export function renderTool(raw: string, title: string, blurb = '', otherApis: st
   const html = raw
     .replace('<!--NAVBAR-->', navbar() + needsJsPanel(title) + (dev ? devBar(title) : authBar(title, intro)) + noAccessPanel(title, ownerOnly) + loadingPanel(title))
     .replace('</head>', noAccessScript + '\n' + (dev ? devScript : authScript(clientId, title)) + '\n' + (billing ? planScript(billing) + '\n' : '') + toolsCss() + '\n</head>')
-    .replace('</body>', toolFooter() + '\n</body>')
+    .replace('</body>', toolFooter(title) + '\n</body>')
     .replaceAll('{{API_ENDPOINT}}', endpoint);
   const apis = [...new Set([endpoint, ...otherApis, ...(billing ? [billing] : [])])];
   return new Response(withContentSecurityPolicy(html, apis), {
