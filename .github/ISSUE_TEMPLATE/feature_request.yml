@@ -11,7 +11,7 @@ body:
     attributes:
       label: Tool
       # Same list and label as in bug_report.yml.
-      options: [Looseleaf, Nutrition, Checklist, Energy, Other]
+      options: [Looseleaf, Nutrition, Checklist, Energy, Reach, Other]
     validations:
       required: true
   - type: textarea

@@ -28,6 +28,6 @@ jobs:
         run: |
           answer=$(printf '%s\n' "$BODY" | tr -d '\r' | awk '/^### Tool$/ { found = 1; next } found && NF { print; exit }')
           case "$answer" in
-            Looseleaf|Nutrition|Checklist|Energy) gh issue edit "$NUMBER" --add-label "Tool: $answer" ;;
+            Looseleaf|Nutrition|Checklist|Energy|Reach) gh issue edit "$NUMBER" --add-label "Tool: $answer" ;;
             *) echo "No tool to label." ;;
           esac
