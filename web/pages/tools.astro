@@ -5,8 +5,8 @@
 // tool: the left three quarters open the tool and carry its story, the right
 // quarter opens its guide. The headline is the guide's tagline; the story and
 // the moment come from data/tools.ts (#235 to #238). Each tool
-// requires Google sign-in on its own page; /request is where someone asks to
-// be invited, and /manage is where a member changes their plan (infra/billing).
+// requires Google sign-in on its own page; /subscribe is where someone signs
+// up, and /manage is where a member changes their plan (infra/billing).
 import Base from '../layouts/Base.astro';
 import { getCollection } from 'astro:content';
 import { tools, guideHref, statusLabel, accentVar } from '../data/tools';
@@ -18,7 +18,7 @@ const headline = (id: string, fallback: string) => guides.find((g) => g.data.too
   <meta slot="head" name="robots" content="noindex" />
   <main class="tools ui">
     <h1>From the desk of Setsuna</h1>
-    <p class="tools-sub">Small tools for everyday life, private to you. Want to use one? <a href="/request">Subscribe</a>. Already a member? <a href="/manage">Manage your plan</a>.</p>
+    <p class="tools-sub">Small tools for everyday life, private to you. Want to use one? <a href="/subscribe">Subscribe</a>. Already a member? <a href="/manage">Manage your plan</a>.</p>
     <p class="tools-sub">Rather host your own? <a href="https://github.com/nickumia/world">The code is free</a>.</p>
     <p class="tools-sub">On a phone? <a href="/tools/phone">Put a tool on your home screen</a> so it opens like an app.</p>
     <p class="desk-story">The moments that define us are often overlooked. Each of these tools helps you catch one small moment that's easy to miss. <a href="/story">Read the Setsuna story</a>.</p>

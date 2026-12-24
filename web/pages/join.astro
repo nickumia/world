@@ -1,7 +1,8 @@
 ---
-// Pick and pay for approved tools: setsunaya.com/join?r=<request>&k=<signature>.
-// The approval email links here (#232). It shows a grid of the tools this
-// request was approved for, monthly or yearly, with the tier price when more
+// Pick and pay for tools: setsunaya.com/join?r=<signup>&k=<signature>.
+// Signing in on /subscribe leads here (#232), with &pick=<tool> for the one
+// they came for. It shows a grid of the tools open to them, monthly or
+// yearly, with the tier price when more
 // than one is ticked ("any two", "all three"). "Continue to payment" asks the
 // API for one Stripe Checkout page for exactly those picks, or, when they
 // already pay on that plan, offers to add the picks to it at the tier price
@@ -66,7 +67,7 @@ const toolLinks = Object.fromEntries(tools.map((t) => [t.link.replace(/^\//, '')
     // "Manage my plan" goes to their own plan page when the API sends its
     // signed link, otherwise to /manage, which asks them to sign in.
     let manageUrl = '/manage';
-    // Links to the tools they just paid for (ids checked against this invite).
+    // Links to the tools they just paid for (ids checked against this signup).
     const toolsNote = (ids, names) => {
       const list = ids.filter((id) => toolLinks[id]);
       if (!list.length) return;
@@ -85,6 +86,10 @@ const toolLinks = Object.fromEntries(tools.map((t) => [t.link.replace(/^\//, '')
       const a = document.createElement('a'); a.href = manageUrl; a.textContent = 'Manage my plan';
       p.append('You can always see, change or cancel your plan on ', a, '.');
       $('join-state').after(p);
+    };
+    const startAgain = () => {
+      const a = document.createElement('a'); a.href = '/subscribe'; a.textContent = 'Start again';
+      $('join-state').append(' ', a);
     };
     const money = (c) => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
     const per = () => (plan === 'month' ? 'a month' : 'a year');
@@ -127,7 +132,7 @@ const toolLinks = Object.fromEntries(tools.map((t) => [t.link.replace(/^\//, '')
 
     function render() {
       const open = offer.tools.filter((t) => !t.paid);
-      // Tier cards: one tool, then each tier up to what this request can buy.
+      // Tier cards: one tool, then each tier up to what this signup can buy.
       const tiers = $('join-tiers'); tiers.replaceChildren();
       const counts = [1, ...offer.tiers.map((t) => t.count).filter((n) => n <= open.length + mine().length)];
       for (const n of counts) {
@@ -237,7 +242,7 @@ const toolLinks = Object.fromEntries(tools.map((t) => [t.link.replace(/^\//, '')
         const data = await res.json();
         if (!res.ok || data.state === 'invalid') {
           if (justPaid) { manageNote(); return; }
-          showState('That link doesn\u2019t work. Check you used the whole link from the email.', 'error');
+          showState('That link doesn\u2019t work.', 'error'); startAgain();
           return;
         }
         if (data.manage_url) { manageUrl = data.manage_url; $('join-manage-fine').href = manageUrl; }
@@ -256,18 +261,17 @@ const toolLinks = Object.fromEntries(tools.map((t) => [t.link.replace(/^\//, '')
         const lead = adding ? 'Add to your plan' : 'Pick your tools';
         $('join-title').textContent = data.name ? `${lead}, ${data.name}` : lead;
         if (data.state === 'expired') {
-          showState('This invite has expired. You\u2019re welcome to send a new request.', 'error');
-          const a = document.createElement('a'); a.href = '/request'; a.textContent = 'Ask again';
-          $('join-state').append(' ', a);
+          showState('This page has expired.', 'error'); startAgain();
           return;
         }
-        if (data.state === 'paid' && q.get('state') !== 'paid') showState('You have all the tools from this invite.', 'ok');
+        if (data.state === 'paid' && q.get('state') !== 'paid') { showState('You\u2019re already subscribed.', 'ok'); manageNote(); }
         if (data.state !== 'open') return;
         if (data.expires_at) {
           $('join-expires').textContent = 'This link works until ' + new Date(data.expires_at * 1000).toLocaleDateString(undefined, { month: 'long', day: 'numeric' }) + '.';
         }
         const open = data.tools.filter((t) => !t.paid);
-        if (open.length === 1) picked.add(open[0].id);
+        const want = open.find((t) => t.id === q.get('pick')) || (open.length === 1 && open[0]);
+        if (want) picked.add(want.id);
         $('join-offer').hidden = false;
         render();
       } catch {

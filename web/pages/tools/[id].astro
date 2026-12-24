@@ -29,14 +29,14 @@ const { Content } = await render(guide);
       <p class="guide-actions">
         <a class="guide-btn guide-tool" href={tool.link}>Open {tool.name}</a>
       </p>
-      <p class="guide-approve">{tool.name} is in beta with a few people, so it isn't taking new requests yet. If you've been invited, open it with the Google account you were invited with.</p>
+      <p class="guide-approve">{tool.name} is in beta with a few people, so it isn't taking new people yet. If you've been invited, open it with the Google account you were invited with.</p>
     )}
     {tool && !data.closed && !data.beta && (
       <p class="guide-actions">
-        <a class="guide-btn" href={`/request?tool=${tool.id}`}>Subscribe</a>
+        <a class="guide-btn" href={`/subscribe?tool=${tool.id}`}>Subscribe</a>
         <a class="guide-btn guide-quiet" href={tool.link}>Open {tool.name}</a>
       </p>
-      <p class="guide-approve">I approve each person myself, usually within a day. Got an invite link or code? <a href="/invite">Use it here</a>.</p>
+      <p class="guide-approve">$1 a month or $10 a year. Sign in with Google, pay, and it opens right away. Cancel any time.</p>
     )}
     <div class="guide-body">
       <Content />

@@ -37,7 +37,7 @@ jobs:
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
           # infra/email-query's api_endpoint output (public /talk form, private /talks).
           EMAIL_QUERY_ENDPOINT: ${{ vars.EMAIL_QUERY_ENDPOINT }}
-          # infra/billing's api_endpoint output (public /request form, private /requests).
+          # infra/billing's api_endpoint output (public /subscribe page, private /requests).
           BILLING_ENDPOINT: ${{ vars.BILLING_ENDPOINT }}
         run: npm run build
 

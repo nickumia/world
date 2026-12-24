@@ -1,6 +1,6 @@
 // Private tools: pages behind Google sign-in (see web/tracker/render.ts).
 // Listed on /tools (named the Desk) and in the site footer's Desk column (with a link to
-// /request), and in the tools' own navbar. Add new tools here;
+// /subscribe), and in the tools' own navbar. Add new tools here;
 // the Desk shows them in this order.
 //
 //   id           matches the page (/checklist) and the billing API's tool id
