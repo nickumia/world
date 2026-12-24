@@ -157,7 +157,7 @@
         }
 
         // Looseleaf first, as on the Desk; then any other tool someone has.
-        const DESK = [['talks', 'Looseleaf'], ['nutrition', 'Nutrition'], ['checklist', 'Checklist'], ['energy', 'Energy']];
+        const DESK = [['talks', 'Looseleaf'], ['nutrition', 'Nutrition'], ['checklist', 'Checklist'], ['energy', 'Energy'], ['reach', 'Reach']];
         function toolColumns() {
             const known = DESK.map(([id]) => id);
             const more = new Set([...people.flatMap((p) => p.tools)].filter((id) => !known.includes(id)));

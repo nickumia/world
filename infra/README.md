@@ -5,7 +5,7 @@ in the private S3 bucket `setsuna-terraform-state` (us-east-1):
 
 | Stack | State key | What |
 |---|---|---|
-| `lifegrowth/` | `lifegrowth.tfstate` | shared tools lambda (checklist, nutrition, energy, tracker) + API Gateway |
+| `lifegrowth/` | `lifegrowth.tfstate` | shared tools lambda (checklist, nutrition, energy, reach, tracker) + API Gateway |
 | `email-query/` | `email-query.tfstate` | talk email lists |
 | `lottery/` | `lottery.tfstate` | daily numbers email |
 | `site/` | `site.tfstate` | domains, certificate, CloudFront, and mail: hello@setsunaya.com forwarding and sending as the domain (see [site/MAIL.md](site/MAIL.md); its own `mail` stack until December 2026) |

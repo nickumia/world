@@ -12,7 +12,7 @@ can write the `life-tracker-users` table) and `boto3` installed
 - **Owners** (Terraform's `allowed_emails`) can use every tool.
 - **Members** are invited one by one, and each invite lists the tools that
   person may use. Only tools that keep each person's data separate can be
-  opened by members: `nutrition` and `checklist`. Energy and the archived
+  opened by members: `nutrition`, `checklist` and `reach`. Energy and the archived
   tracker stay owner-only.
 - Everyone's data is private to them. Their files are under
   `users/<account id>/` in the bucket. Nobody else sees them unless an

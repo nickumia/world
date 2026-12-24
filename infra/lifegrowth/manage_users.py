@@ -53,10 +53,10 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 TABLE = 'life-tracker-users'
 BUCKET = 'kamutiv-life-tracker-data'
-FILES = {'nutrition': 'users/{}/nutrition.json', 'checklist': 'users/{}/checklist.json'}
+FILES = {'nutrition': 'users/{}/nutrition.json', 'checklist': 'users/{}/checklist.json', 'reach': 'users/{}/reach.json'}
 INBOX = 'shared/{}/checklist.json'   # what others share with an email (the lambda's inbox_key)
 LAMBDA_MEMBER_CACHE_S = 60          # a warm lambda may act on an old invite this long
-TOOLS = ('nutrition', 'checklist', 'energy', 'tracker', 'talks')   # talks: hosting talks (infra/email-query, #229)
+TOOLS = ('nutrition', 'checklist', 'energy', 'reach', 'tracker', 'talks')   # talks: hosting talks (infra/email-query, #229)
 TALKS_TABLE, SIGNUPS_TABLE = 'email-query-talks', 'email-query-signups'
 TOOL_NAMES = {'talks': 'Looseleaf', 'tracker': 'Life tracker'}   # where the name isn't just the id
 SITE_URL = 'https://setsunaya.com'

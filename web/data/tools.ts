@@ -64,6 +64,10 @@ export const tools: Tool[] = [
     story: "It grew out of my life tracker, which became too complex. I kept the question about energy and let the rest go: compared to the last time I checked in, do I feel more connected or less?",
     moment: "“Can I make the life I want real?”",
     guide: true, status: 'closed' },
+  { id: 'reach', name: 'Reach', link: '/reach', description: 'A map of what reaches you from social sites and chats, and how loudly, drawn from your own data downloads.',
+    story: "In my first letter I asked you to imagine a map of your entire digital life, where the closer a place is, the louder it reaches you. Reach draws that map from your own numbers. It counts what arrives and never reads what it says.",
+    moment: "“What is reaching me, and how loudly?”",
+    status: 'closed' },
 ];
 
 // Where a tool's Guide link goes: its guide page once it has one, otherwise

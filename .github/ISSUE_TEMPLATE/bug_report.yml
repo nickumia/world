@@ -13,7 +13,7 @@ body:
       # The names in web/data/tools.ts. .github/workflows/label_tool.yml reads
       # the answer (by this label, "Tool") and adds the "Tool: <name>" label,
       # so a new tool goes there too.
-      options: [Looseleaf, Nutrition, Checklist, Energy, Other]
+      options: [Looseleaf, Nutrition, Checklist, Energy, Reach, Other]
     validations:
       required: true
   - type: textarea

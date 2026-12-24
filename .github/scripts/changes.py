@@ -20,7 +20,7 @@ VIDEO_OWN = GUIDES + ["scripts/videos.mjs", "scripts/videos/**"]
 # Screenshots come from the local preview, so its servers count too.
 SCREENSHOTS = TOOL_PAGES + GUIDES + ["infra/lifegrowth/lambda_function.py",
                                      "infra/email-query/email_query.py", "scripts/dev-api.py"]
-CHECKS = ["web/**", "infra/**/*.py", "scripts/**/*.py", ".github/scripts/**",
+CHECKS = ["web/**", "infra/**/*.py", "scripts/**/*.py", "scripts/reach/**", ".github/scripts/**",
           ".github/lint/**", ".github/workflows/checks.yml"]
 # A change to CI itself runs every part but Terraform, so it never queues applies.
 CI = [".github/workflows/ci.yml", ".github/actions/**", ".github/scripts/changes.py"]

@@ -1,6 +1,8 @@
 // ESLint for the tools (.github/workflows/checks.yml).
 //   web/tracker/*.html  the tools themselves: the JavaScript in their <script>
 //                       tags, checked against ESLint's recommended rules
+//   web/tracker/*.js    Reach's reading and drawing, and scripts/reach/, its
+//                       sample downloads and tests
 //   web/**/*.ts         the build code that serves them (render.ts, csp.ts,
 //                       the *.html.ts pages, web/data)
 // Run it locally from the repo root:
@@ -34,8 +36,13 @@ export default [
         // qrcode-generator (talks).
         Chart: 'readonly',
         qrcode: 'readonly',
+        // Put in by the build (web/pages/reach.html.ts).
+        ReachCore: 'readonly',
+        ReachViews: 'readonly',
       },
     },
   },
+  { files: ['web/tracker/*.js', 'scripts/reach/*.mjs'], ...js.configs.recommended,
+    languageOptions: { ecmaVersion: 'latest', sourceType: 'module', globals: { ...globals.browser, ...globals.node } } },
   ...tseslint.configs.recommended.map((config) => ({ ...config, files: ['web/**/*.ts'] })),
 ];

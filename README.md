@@ -16,7 +16,7 @@ served from S3 behind CloudFront.
 | `content/maps/` | Trip route maps (`/map/<name>`), see below |
 | `mermaid/` | Mermaid diagrams, rendered to `/diagrams/<name>.svg` at build |
 | `web/` | Astro source: `layouts/`, `components/`, `pages/`, `styles/`, `scripts/` |
-| `web/tracker/` | Private tools behind Google sign-in (backed by the lambda): checklist, energy, talks, nutrition, and the archived life tracker. Each listed tool gets a **Guide** link in its bar; the list and where each Guide link goes live in `web/data/tools.ts`. A **Feedback** link in the footer opens the end of its guide: email, or the GitHub forms in `.github/ISSUE_TEMPLATE/`, whose issues get a `Tool: <name>` label (`label_tool.yml`) |
+| `web/tracker/` | Private tools behind Google sign-in (backed by the lambda): checklist, energy, talks, nutrition, reach, and the archived life tracker. Each listed tool gets a **Guide** link in its bar; the list and where each Guide link goes live in `web/data/tools.ts`. A **Feedback** link in the footer opens the end of its guide: email, or the GitHub forms in `.github/ISSUE_TEMPLATE/`, whose issues get a `Tool: <name>` label (`label_tool.yml`) |
 | `public/` | Static files served as-is (`/static/img/*`, per-page css/js, favicon) |
 | `scripts/` | `render-mermaid.mjs`, `build-nutrition.mjs`, `deploy.sh`; `sankey/` (career-path Sankey for sankeymatic.com, not part of the build) |
 | `infra/` | Terraform stacks (tools lambda, email lists, lottery, site), state in S3, see `infra/README.md` |

@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Reach</title>
+    <style>
+        :root { --page: #fffdf8; --ink: #1c1917; --muted: #78716c; --line: #ece6dc; --accent: #2a6886; --accent-soft: #e3eef3;   /* Reach's own color, ocean (#240) */ }
+        body { background: var(--page); }
+        .card { background: #fff; border: 1px solid var(--line); border-radius: 1rem; }
+        .tab[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+        .panel { display: none; } .panel.active { display: block; }
+        .num { font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+        .chip { border: 1px solid #e2dacd; border-radius: 999px; padding: .2rem .7rem; font-size: .8rem; color: #57534e; background: #fff; }
+        .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: #1d4a60; }
+        .btn { border-radius: .6rem; padding: .45rem .9rem; font-weight: 600; font-size: .9rem; }
+        .btn-main { background: var(--accent); color: #fff; }
+        .btn-main:disabled { opacity: .5; }
+        .btn-soft { border: 1px solid #ddd5c8; background: #fff; color: #44403c; }
+        .btn-danger { border: 1px solid #e3b5ab; background: #fff; color: #9a3412; }
+        input[type=file] { font-size: .85rem; max-width: 100%; }
+        input[type=text], input[type=number], input[type=date], select { border: 1px solid #ddd5c8; border-radius: .5rem; padding: .35rem .55rem; background: #fff; }
+        details > summary { cursor: pointer; }
+        ol.steps { list-style: decimal; padding-left: 1.25rem; }
+        ol.steps li { margin: .2rem 0; }
+        .choice { flex: 1 1 7rem; border: 1px solid #ddd5c8; border-radius: .6rem; background: #fff; padding: .5rem .6rem; font-size: .85rem; font-weight: 600; color: #44403c; }
+        .choice[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: #1d4a60; }
+        .key { display: inline-block; width: .7rem; height: .7rem; border-radius: 999px; flex: none; }
+        button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        /*REACH_MAP_CSS*/
+        #toast { transition: opacity .25s, transform .25s; }
+        #toast.hide { opacity: 0; transform: translate(-50%, 1rem); pointer-events: none; }
+    </style>
+</head>
+<body class="min-h-screen text-stone-800">
+    <!--NAVBAR-->
+    <!-- Counts only: downloads are read in this browser; the API gets daily
+         totals under ids made on this device. See the script below. -->
+    <div class="container mx-auto px-4 py-6 max-w-2xl">
+        <div class="flex gap-1 mb-6 bg-stone-200/70 rounded-lg p-1 text-sm font-medium" role="tablist" aria-label="Reach">
+            <button class="tab flex-1 py-2 rounded-md" role="tab" id="tab-map" aria-controls="panel-map" data-tab="map">Map</button>
+            <button class="tab flex-1 py-2 rounded-md" role="tab" id="tab-add" aria-controls="panel-add" data-tab="add">Add data</button>
+            <button class="tab flex-1 py-2 rounded-md" role="tab" id="tab-places" aria-controls="panel-places" data-tab="places">Places</button>
+            <button class="tab flex-1 py-2 rounded-md" role="tab" id="tab-data" aria-controls="panel-data" data-tab="data">Your data</button>
+        </div>
+        <div id="status" role="status" class="hidden mb-4 p-3 rounded-md text-sm bg-amber-50 text-amber-900 border border-amber-200"></div>
+
+        <!-- Map ----------------------------------------------------------------------->
+        <section id="panel-map" class="panel" role="tabpanel" aria-labelledby="tab-map">
+            <div id="ov-empty" class="hidden card p-6 text-center">
+                <h2 class="text-lg font-semibold text-stone-900">See what reaches you, and how loudly</h2>
+                <p class="mt-2 text-stone-600">Reach draws a map with you in the middle. The closer a place is, the louder it reaches you. Add a data download from Instagram, YouTube or WhatsApp to start: it's read on this device, and only daily counts are saved.</p>
+                <button class="btn btn-main mt-4" data-go="add">Add data</button>
+            </div>
+            <div id="ov-body" class="hidden">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div class="flex flex-wrap gap-1" role="group" aria-label="Time range">
+                        <button class="chip" data-range="7">7 days</button>
+                        <button class="chip" data-range="30">30 days</button>
+                        <button class="chip" data-range="90">90 days</button>
+                        <button class="chip" data-range="365">A year</button>
+                        <button class="chip" data-range="0">All</button>
+                    </div>
+                    <div class="flex gap-1" role="group" aria-label="Divide the map by">
+                        <button class="chip" data-split="source">By site</button>
+                        <button class="chip" data-split="group">By group</button>
+                    </div>
+                </div>
+                <div class="flex items-center justify-between gap-2 mb-3 text-sm text-stone-600">
+                    <button id="ov-back" class="chip" aria-label="Go back in time">← Earlier</button>
+                    <span id="ov-span" class="text-center"></span>
+                    <button id="ov-next" class="chip" aria-label="Go forward in time">Later →</button>
+                </div>
+
+                <div id="ov-map"></div>
+                <p class="text-xs text-stone-500 mt-2 mb-3">Closer to you is louder: each ring in is ten times as much. Dashed orange roads got busier than the stretch before. Tap a place to choose where you'd like it.</p>
+                <div id="ov-place" class="hidden card p-4 mb-4" tabindex="-1" aria-live="polite"></div>
+                <div id="ov-gaps" class="hidden text-sm text-stone-600 mb-4"></div>
+
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <div class="card p-4"><div class="text-xs uppercase tracking-wide text-stone-500">Breadth</div>
+                        <div id="m-breadth" class="num text-3xl font-semibold text-stone-900 mt-1">–</div>
+                        <div class="text-xs text-stone-500 mt-1">different places reached you</div></div>
+                    <div class="card p-4"><div class="text-xs uppercase tracking-wide text-stone-500">Depth</div>
+                        <div id="m-depth" class="num text-3xl font-semibold text-stone-900 mt-1">–</div>
+                        <div class="text-xs text-stone-500 mt-1">things from each, on average</div></div>
+                    <div class="card p-4"><div class="text-xs uppercase tracking-wide text-stone-500">Bandwidth</div>
+                        <div id="m-bandwidth" class="num text-3xl font-semibold text-stone-900 mt-1">–</div>
+                        <div id="m-bandwidth-sub" class="text-xs text-stone-500 mt-1">things a day</div></div>
+                    <div class="card p-4"><div class="text-xs uppercase tracking-wide text-stone-500">Speed</div>
+                        <div id="m-speed" class="num text-3xl font-semibold text-stone-900 mt-1">–</div>
+                        <div class="text-xs text-stone-500 mt-1">between arrivals, if they were spread evenly over 16 waking hours</div></div>
+                </div>
+
+                <div class="card p-4 mb-4">
+                    <h2 class="text-sm font-semibold text-stone-900">An ordinary day</h2>
+                    <p id="ov-day-say" class="text-sm text-stone-600 mt-1 mb-3"></p>
+                    <div id="ov-day"></div>
+                    <ul id="ov-legend" class="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-sm text-stone-600"></ul>
+                </div>
+
+                <div class="card p-4 mb-4">
+                    <h2 class="text-sm font-semibold text-stone-900">Over time</h2>
+                    <p id="ov-bar" class="text-sm text-stone-600 mt-1 mb-2" aria-live="polite"></p>
+                    <div id="ov-time"></div>
+                    <p id="ov-hatch" class="hidden text-xs text-stone-500 mt-2">Striped stretches are missing a site: no download covers it then, so they look quieter than they were.</p>
+                </div>
+
+                <div class="card p-4 mb-4">
+                    <h2 class="text-sm font-semibold text-stone-900 mb-2">The closest places</h2>
+                    <ol id="ov-top"></ol>
+                    <p id="ov-top-note" class="hidden text-xs text-stone-500 mt-3">Some places have no name on this device. Restore your names in Places to see them.</p>
+                </div>
+
+                <div class="card p-4">
+                    <h2 class="text-sm font-semibold text-stone-900">Try this</h2>
+                    <p class="text-sm text-stone-600 mt-1">Which three places would you visit on a normal day if you were choosing? Is there a road you'd close for a while? Tap it on the map, choose, and look again when you add your next download: Reach shows what it was before and what it is since. The idea comes from <a class="underline" href="/commons/letters/the-future-is-where-you-are#awareness">Letters from the Edge, Letter 1</a>.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Add data ------------------------------------------------------------------>
+        <section id="panel-add" class="panel">
+            <p class="text-sm text-stone-600 mb-4">Your download is read here, on this device. Only how many things arrived each day is saved, under scrambled ids. Names stay on this device, and what you sent yourself isn't counted.</p>
+            <div id="new-device" class="hidden mb-4 p-3 rounded-md text-sm bg-amber-50 text-amber-900 border border-amber-200">
+                <p>Your account has counts from another device, and this one doesn't have the names behind them yet. Adding a download here would count the same people twice, so bring your names over first.</p>
+                <p class="mt-2" data-if-backup><button class="btn btn-main" data-restore>Restore from my account</button></p>
+                <p class="mt-2" data-if-no-backup>On the other device, open <b>Places</b> and press <b>Back up to my account</b>, then come back here. Or <button class="underline" data-go="data">delete your Reach data</button> and start again on this one.</p>
+            </div>
+            <div class="card p-4 mb-4" data-source="instagram">
+                <div class="flex items-baseline justify-between gap-2">
+                    <h2 class="font-semibold text-stone-900">Instagram</h2>
+                    <span class="text-xs text-stone-500" data-covered="instagram"></span>
+                </div>
+                <details class="mt-2 text-sm text-stone-600">
+                    <summary>How to get the download</summary>
+                    <ol class="steps mt-2">
+                        <li>In Instagram, open Settings, then <b>Accounts Center</b>, <b>Your information and permissions</b>, <b>Download your information</b>.</li>
+                        <li>Choose <b>Some of your information</b>: tick <b>Messages</b> and <b>Ads information</b> (that's where posts and videos viewed are).</li>
+                        <li>Pick <b>Download to device</b>, a date range, format <b>JSON</b>, and low media quality.</li>
+                        <li>Instagram only lists the last couple of weeks of posts and videos viewed, so a download every two weeks leaves no gaps.</li>
+                        <li>When Instagram says it's ready, download the zip and choose it here.</li>
+                    </ol>
+                    <p class="mt-2"><a class="underline" href="https://help.instagram.com/181231772500920" rel="noopener">Instagram's help page on downloading your information</a></p>
+                    <p class="mt-2">Each new download replaces Instagram's counts for the days it covers, so nothing is counted twice.</p>
+                </details>
+                <input type="file" class="mt-3" accept=".zip,.json,application/zip,application/json" multiple data-file="instagram" aria-label="Instagram download">
+                <div class="preview hidden mt-3" data-preview="instagram"></div>
+            </div>
+
+            <div class="card p-4 mb-4" data-source="youtube">
+                <div class="flex items-baseline justify-between gap-2">
+                    <h2 class="font-semibold text-stone-900">YouTube</h2>
+                    <span class="text-xs text-stone-500" data-covered="youtube"></span>
+                </div>
+                <details class="mt-2 text-sm text-stone-600">
+                    <summary>How to get the download</summary>
+                    <ol class="steps mt-2">
+                        <li>Open <a class="underline" href="https://takeout.google.com/" rel="noopener">Google Takeout</a> and press <b>Deselect all</b>.</li>
+                        <li>Tick <b>YouTube and YouTube Music</b>. Under <b>All YouTube data included</b>, keep only <b>history</b>.</li>
+                        <li>Under <b>Multiple formats</b>, set history to <b>JSON</b>.</li>
+                        <li>Choose <b>Export every 2 months for 1 year</b> if you'd like a fresh one to arrive by itself.</li>
+                        <li>Download the zip (or just <code>watch-history.json</code> from inside it) and choose it here.</li>
+                    </ol>
+                    <p class="mt-2">Each new download replaces YouTube's counts for the days it covers.</p>
+                </details>
+                <input type="file" class="mt-3" accept=".zip,.json,.html,application/zip,application/json,text/html" multiple data-file="youtube" aria-label="YouTube download">
+                <div class="preview hidden mt-3" data-preview="youtube"></div>
+            </div>
+
+            <div class="card p-4 mb-4" data-source="whatsapp">
+                <div class="flex items-baseline justify-between gap-2">
+                    <h2 class="font-semibold text-stone-900">WhatsApp</h2>
+                    <span class="text-xs text-stone-500" data-covered="whatsapp"></span>
+                </div>
+                <details class="mt-2 text-sm text-stone-600">
+                    <summary>How to get the download</summary>
+                    <ol class="steps mt-2">
+                        <li>Open a chat, tap its name (or the menu), then <b>More</b> and <b>Export chat</b>.</li>
+                        <li>Choose <b>Without media</b>, and save the file to your phone.</li>
+                        <li>Choose it here. Picking several chats at once lets Reach work out which one is you.</li>
+                    </ol>
+                    <p class="mt-2">WhatsApp exports one chat at a time. Adding the same chat again replaces its counts for the days the new file covers. WhatsApp leaves out the oldest messages of a very long chat; the days you already added are kept.</p>
+                </details>
+                <input type="file" class="mt-3" accept=".txt,.zip,text/plain,application/zip" multiple data-file="whatsapp" aria-label="WhatsApp download">
+                <div class="preview hidden mt-3" data-preview="whatsapp"></div>
+            </div>
+
+        </section>
+
+        <!-- Places -------------------------------------------------------------------->
+        <section id="panel-places" class="panel" role="tabpanel" aria-labelledby="tab-places">
+            <p class="text-sm text-stone-600 mb-4">Put each place in a group, and the map can be drawn by the people and parts of your life instead of by site. Names, groups and choices are kept on this device only, unless you back them up below.</p>
+            <div class="card p-4 mb-4">
+                <div class="flex flex-wrap gap-2 mb-3">
+                    <input id="g-search" type="text" placeholder="Search names" aria-label="Search names" class="flex-1 min-w-[10rem]">
+                    <select id="g-source" aria-label="Which site"><option value="">All sites</option></select>
+                    <select id="g-filter" aria-label="Which group"></select>
+                </div>
+                <ul id="g-list" class="divide-y divide-stone-100"></ul>
+                <p id="g-empty" class="hidden text-sm text-stone-500 py-6 text-center">Nothing here yet. Places show up after you add a download on this device.</p>
+                <p id="g-more" class="hidden text-xs text-stone-500 mt-2"></p>
+            </div>
+            <div class="card p-4 mb-4">
+                <h2 class="text-sm font-semibold text-stone-900">Your groups</h2>
+                <div id="g-groups" class="flex flex-wrap gap-2 mt-3"></div>
+                <form id="g-add" class="flex gap-2 mt-3">
+                    <input id="g-new" type="text" maxlength="40" aria-label="New group" placeholder="New group, e.g. Neighbors" class="flex-1 min-w-0">
+                    <button class="btn btn-soft" type="submit">Add</button>
+                </form>
+            </div>
+            <div class="card p-4 mb-4">
+                <h2 class="text-sm font-semibold text-stone-900">Places with no screen</h2>
+                <p class="text-sm text-stone-600 mt-1">A lot reaches you without one: a headline you can't shake, a message you know is waiting, a conversation that changed your day. Put it on the map as close as it feels. These stay on this device.</p>
+                <ul id="h-list" class="divide-y divide-stone-100 mt-2"></ul>
+                <form id="h-add" class="flex flex-wrap items-end gap-2 mt-3 text-sm">
+                    <label class="flex flex-col gap-1 flex-1 min-w-[10rem]">What reaches you <input id="h-name" type="text" maxlength="40" required placeholder="e.g. Talk with Dad"></label>
+                    <label class="flex flex-col gap-1">How close
+                        <select id="h-near"><option value="5">Right here</option><option value="4">Close</option><option value="3" selected>In between</option><option value="2">Far</option><option value="1">At the edge</option></select></label>
+                    <label class="flex flex-col gap-1">Group <select id="h-group"></select></label>
+                    <button class="btn btn-main" type="submit">Put it on the map</button>
+                </form>
+            </div>
+            <div class="card p-4">
+                <h2 class="text-sm font-semibold text-stone-900">Move to another device</h2>
+                <p class="text-sm text-stone-600 mt-1">Backing up saves your names, groups, choices and places with no screen in your account, so another phone or browser can restore them. That is the one time they leave this device. Delete the backup once you've moved.</p>
+                <p id="b-state" class="text-sm text-stone-500 mt-2"></p>
+                <div class="flex flex-wrap gap-2 mt-3">
+                    <button id="b-save" class="btn btn-soft">Back up to my account</button>
+                    <button id="b-restore" class="btn btn-soft hidden" data-restore>Restore from my account</button>
+                    <button id="b-delete" class="btn btn-danger hidden">Delete the backup</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Your data ----------------------------------------------------------------->
+        <section id="panel-data" class="panel" role="tabpanel" aria-labelledby="tab-data">
+            <div class="card p-4 mb-4">
+                <h2 class="text-sm font-semibold text-stone-900">What's saved</h2>
+                <ul class="text-sm text-stone-600 mt-2 list-disc pl-5 space-y-1">
+                    <li>In your account: how many things arrived each day from each place, under a scrambled id, and which days your downloads covered. A backup of your names, only if you made one.</li>
+                    <li>On this device: the names behind the ids, your groups and choices, places with no screen, which name in your chats is you, and the secret that makes the ids.</li>
+                    <li>Never saved anywhere: what a post, video or message said, who else wrote in a chat, or any picture.</li>
+                </ul>
+                <button id="d-export" class="btn btn-soft mt-3">Download my Reach data</button>
+            </div>
+            <div class="card p-4 mb-4">
+                <h2 class="text-sm font-semibold text-stone-900">Remove one site</h2>
+                <div id="d-sources" class="mt-3 space-y-2"></div>
+            </div>
+            <div class="card p-4">
+                <h2 class="text-sm font-semibold text-stone-900">Delete everything</h2>
+                <p class="text-sm text-stone-600 mt-1">Erases all your Reach counts and any backup from your account.</p>
+                <label class="flex items-center gap-2 text-sm mt-3"><input id="d-local" type="checkbox" checked> Also forget names, groups and choices on this device</label>
+                <div class="flex gap-2 mt-3">
+                    <button id="d-all" class="btn btn-danger">Delete all my Reach data</button>
+                    <button id="d-all-yes" class="btn btn-danger hidden">Yes, delete it all</button>
+                    <button id="d-all-no" class="btn btn-soft hidden">Keep it</button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div id="toast" role="status" class="hide fixed left-1/2 bottom-6 -translate-x-1/2 bg-stone-800 text-white text-sm rounded-full px-4 py-2 shadow-lg"></div>
+
+    <script>window.API_CONFIG = { ENDPOINT: '{{API_ENDPOINT}}' };</script>
+    <!--REACH_SCRIPTS-->
+    <script>
+    (() => {
+        // ---------------------------------------------------------------------
+        // Reach (#263). Data downloads are read here; the API only ever gets
+        // { source, from, to, days: { 'YYYY-MM-DD': { id: count } } } lists,
+        // where an id is the first 16 hex of HMAC-SHA256(secret, source + '\n'
+        // + place) and the secret never leaves this device (unless the person
+        // backs it up). infra/lifegrowth/lambda_function.py keeps the counts;
+        // reach-core.js reads the files, reach-views.js draws the pictures.
+        // ---------------------------------------------------------------------
+        const C = ReachCore, V = ReachViews, { SOURCES, addDays, daysBetween, dayOf, parseDay } = C;
+        const API = window.API_CONFIG.ENDPOINT.replace(/\/tracker\/?$/, '') + '/reach';
+        const $ = (id) => document.getElementById(id), $$ = (q) => [...document.querySelectorAll(q)];
+        const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const fmt = (n, d = 0) => Number(n).toLocaleString(undefined, { maximumFractionDigits: d });
+        const LABEL = { instagram: 'Instagram views', instagram_dm: 'Instagram messages', whatsapp: 'WhatsApp', youtube: 'YouTube' };
+        const today = () => dayOf(new Date());
+        const nice = (s) => parseDay(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+        const brief = (s) => parseDay(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        const keep = (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage blocked: just not remembered */ } };
+
+        let doc = null, data = C.openDoc(null);
+        let range = Number(localStorage.getItem('reach_range') ?? 30), split = localStorage.getItem('reach_split'), back = 0, open = null;
+
+        function showStatus(msg) {
+            $('status').textContent = msg; $('status').classList.remove('hidden');
+            $('status').scrollIntoView({ block: 'nearest' });
+            clearTimeout(showStatus.t); showStatus.t = setTimeout(() => $('status').classList.add('hidden'), 10000);
+        }
+        function toast(msg) {
+            $('toast').textContent = msg; $('toast').classList.remove('hide');
+            clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').classList.add('hide'), 3000);
+        }
+        async function call(body, query = '') {
+            const res = await authFetch(API + query, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+            const answer = await res.json().catch(() => ({}));
+            if (!res.ok) { const err = new Error(answer.error || `Request failed (${res.status})`); err.status = res.status; throw err; }
+            return answer;
+        }
+        function use(d) { doc = d; data = C.openDoc(d); }
+        async function refresh(body) { use(await call(body)); await renderAll(); }
+
+        // ---- What this device keeps --------------------------------------------------
+        // Names, groups, choices and the secret, per signed-in email, so two
+        // people sharing a browser don't mix.
+        const me = () => (window.trackerEmail && window.trackerEmail()) || 'local';
+        const localKey = () => 'reach_local:' + me().toLowerCase();
+        const blank = () => ({ secret: null, names: {}, tags: {}, groups: ['Family', 'Friends', 'Work', 'Organizations'], choices: {}, byHand: [], me: {} });
+        function loadLocal() {
+            try { return { ...blank(), ...JSON.parse(localStorage.getItem(localKey()) || '{}') }; } catch { return blank(); }
+        }
+        let local = loadLocal();
+        function saveLocal() {
+            try { localStorage.setItem(localKey(), JSON.stringify(local)); return true; }
+            catch { showStatus('This browser would not keep your names and groups. Is it in private mode, or out of space?'); return false; }
+        }
+        window.addEventListener('tracker-signin', () => { local = loadLocal(); renderAll(); });
+        window.addEventListener('storage', (e) => { if (e.key === localKey()) { local = loadLocal(); renderAll(); } });   // changed in another tab
+
+        const b64 = (bytes) => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); };
+        const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+        function ensureSecret() {
+            if (local.secret) return;
+            local.secret = b64(crypto.getRandomValues(new Uint8Array(32)));
+            // Without a kept secret, the next download would get new ids and count twice.
+            if (!saveLocal()) { local.secret = null; throw new Error("This browser can't keep Reach's secret, so nothing was added. Try outside private mode."); }
+        }
+        let hmacKey = null, hmacFor = null;
+        async function idOf(text) {
+            if (hmacFor !== local.secret) {
+                hmacKey = await crypto.subtle.importKey('raw', unb64(local.secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+                hmacFor = local.secret;
+            }
+            const sig = await crypto.subtle.sign('HMAC', hmacKey, new TextEncoder().encode(text));
+            return [...new Uint8Array(sig).slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('');
+        }
+        const secretMark = () => idOf('which secret');   // says which secret made the ids, without giving it away
+        /** Counts are in the account, but this device's ids wouldn't match them. */
+        async function isOtherDevice() {
+            return !!doc?.key && SOURCES.some((s) => Object.keys(data[s].days).length) && (!local.secret || (await secretMark()) !== doc.key);
+        }
+
+        // ---- Saving an import ------------------------------------------------------------
+        // jobs: [{ source, counts, chat }], everything one press of Save adds.
+        async function saveCounts(jobs) {
+            ensureSecret();
+            const imports = [];
+            for (const { source, counts, chat } of jobs) {
+                const ids = {}, id = (place) => idOf(source + '\n' + place.normalize('NFC'));
+                for (const [place, name] of Object.entries(counts.names)) {
+                    ids[place] = await id(place);
+                    local.names[ids[place]] = { s: source, n: name };
+                }
+                for (const part of C.splitSpan(counts)) {
+                    const days = Object.fromEntries(Object.entries(part.days).map(([d, row]) => [d, Object.fromEntries(Object.entries(row).map(([p, n]) => [ids[p], n]))]));
+                    imports.push({ source, from: part.from, to: part.to, days, ...(chat ? { chat: await id(chat) } : {}) });
+                }
+            }
+            if (!saveLocal()) throw new Error('Nothing was added.');
+            // One request, so it's saved whole or not at all, unless it's too big for one.
+            const key = await secretMark(), batches = [];
+            let size = Infinity;
+            for (const one of imports) {
+                const n = JSON.stringify(one).length;
+                if (size + n > 4e6 || batches[batches.length - 1].length >= 200) { batches.push([]); size = 0; }
+                batches[batches.length - 1].push(one); size += n;
+            }
+            for (const batch of batches) use(await call({ action: 'import', key, imports: batch }));
+        }
+
+        // ---- Add data panel ------------------------------------------------------------------
+        const pending = {};   // instagram, youtube or whatsapp -> what was read, waiting for Save
+        const usual = C.usualOrder();
+        const box = (site) => document.querySelector(`[data-preview="${site}"]`);
+        const small = (html) => `<p class="text-xs text-stone-500 mt-2">${html}</p>`;
+        const spanText = (c) => (c.from === c.to ? nice(c.from) : `${nice(c.from)} to ${nice(c.to)}`);
+        function countLine(label, c, what) {
+            return `<p><b>${esc(label)}:</b> ${fmt(c.items)} from ${fmt(c.sources)} ${what}, ${spanText(c)}${c.own ? ` <span class="text-stone-500">(leaving out ${fmt(c.own)} you sent)</span>` : ''}</p>`;
+        }
+        // Your own messages didn't reach you, so the page asks which name is yours.
+        function whoSelect(site, people, mine) {
+            const list = people.slice(0, 60).some((p) => p.name === mine) || !mine ? people.slice(0, 60) : [{ name: mine }, ...people.slice(0, 59)];
+            return `<label class="block text-sm mt-3">Which one is you? <span class="text-stone-500">What you sent isn't counted.</span>` +
+                `<select class="block mt-1 max-w-full" data-who="${site}"><option value="">Not sure: count everyone</option>` +
+                list.map((p) => `<option value="${esc(p.name)}"${p.name === mine ? ' selected' : ''}>${esc(p.name)}</option>`).join('') + '</select></label>';
+        }
+        function showPreview(site, html, ready) {
+            box(site).innerHTML = html + (ready ? small('Read on this device. Saving sends only the daily counts, and replaces what Reach had for those days.') +
+                `<div class="flex gap-2 mt-3"><button class="btn btn-main" data-save="${site}">Save the counts</button><button class="btn btn-soft" data-cancel="${site}">Cancel</button></div>` : '');
+            box(site).classList.remove('hidden');
+        }
+        function clearPreview(site) {
+            delete pending[site];
+            box(site).classList.add('hidden'); box(site).innerHTML = '';
+            document.querySelector(`[data-file="${site}"]`).value = '';
+        }
+        const unreadNote = (n) => (n ? `<p class="text-sm text-amber-900 mt-2">${fmt(n)} ${n === 1 ? 'entry' : 'entries'} couldn't be read, so these counts are low. The site may have changed its format.</p>` : '');
+        const knownChats = () => Object.values(local.names).filter((v) => v.s === 'whatsapp').map((v) => v.n);
+
+        function drawPreview(site) {
+            const p = pending[site];
+            if (site === 'instagram') {
+                p.counts = { instagram: C.countDays(p.views), instagram_dm: C.countDays(p.messages, p.me) };
+                showPreview(site, '<div class="space-y-1 text-sm">' + (p.views.length ? countLine(LABEL.instagram, p.counts.instagram, 'accounts') : '') +
+                    (p.messages.length ? countLine(LABEL.instagram_dm, p.counts.instagram_dm, 'conversations') : '') + '</div>' + unreadNote(p.unread) +
+                    (p.messages.length ? whoSelect(site, p.people, p.me) : ''), true);
+            } else if (site === 'youtube') {
+                p.counts = { youtube: C.countDays(p.items) };
+                showPreview(site, '<div class="text-sm">' + countLine(LABEL.youtube, p.counts.youtube, 'channels') + '</div>' +
+                    (p.unread ? unreadNote(p.unread) + small('A JSON download avoids that.') : ''), true);
+            } else {
+                const known = knownChats().map((n) => n.toLowerCase()), senders = {};
+                for (const c of p.chats) for (const s of c.people) senders[s.name] = (senders[s.name] || 0) + s.count;
+                showPreview(site, `<datalist id="known-chats">${knownChats().map((n) => `<option value="${esc(n)}">`).join('')}</datalist><div class="space-y-4">` + p.chats.map((c, i) => {
+                    const n = C.countDays(C.chatItems(c), p.me);
+                    return `<div><label class="block text-sm">Chat name <span class="text-stone-500">(kept on this device)</span>` +
+                        `<input type="text" class="block w-full mt-1" maxlength="80" list="known-chats" data-chat="${i}" value="${esc(c.name)}" placeholder="Who is this chat with?"></label>` +
+                        `<p class="text-xs text-stone-500 mt-1">${fmt(n.items)} messages, ${spanText(n)}${n.own ? `, leaving out ${fmt(n.own)} you sent` : ''}. ` +
+                        (!c.name.trim() ? '' : known.includes(c.name.trim().toLowerCase()) ? 'Updates a chat you already added.' : known.length ? 'A new chat. If you added it before under another name, pick that name.' : '') + '</p>' +
+                        (c.sure ? '' : `<label class="block text-sm mt-1 text-amber-900">Its dates could be read two ways. Is ${esc(c.rows[0].n.slice(0, 2).join('/'))}<select class="ml-1 text-stone-800" data-order="${i}">` +
+                            ['mdy', 'dmy'].map((o) => `<option value="${o}"${o === c.order ? ' selected' : ''}>${brief(C.chatItems({ ...c, order: o, rows: c.rows.slice(0, 1) })[0]?.day || today())}</option>`).join('') + '</select>?</label>') + '</div>';
+                }).join('') + '</div>' + whoSelect(site, Object.entries(senders).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count), p.me), true);
+            }
+        }
+        async function onFiles(site, files) {
+            if (!files.length) return;
+            showPreview(site, '<p class="text-sm text-stone-500">Reading…</p>', false);
+            try {
+                let p;
+                if (site === 'instagram') {
+                    p = await C.readInstagram(files);
+                    if (!p.views.length && !p.messages.length) throw new Error(p.unread ? "Instagram has changed how this file is laid out, so Reach can't read it yet. Please tell us with the Feedback link below." : 'Nothing to count in this download. Was a date range with no activity chosen?');
+                    if (local.me.instagram && p.people.some((x) => x.name === local.me.instagram)) p.me = local.me.instagram;
+                } else if (site === 'youtube') {
+                    p = await C.readYouTube(files);
+                    if (!p.items.length) throw new Error(p.unread ? "This page couldn't read the dates in this file. Choose JSON for history in Takeout." : 'No watched videos in this file.');
+                } else {
+                    const chats = await C.readWhatsApp(files, usual);
+                    p = { chats, me: C.guessMe(C.chatsForGuess(chats), local.me.whatsapp) };
+                }
+                pending[site] = p;
+                drawPreview(site);
+            } catch (err) {
+                delete pending[site];
+                showPreview(site, `<p class="text-sm text-amber-900">${esc(err.message || 'That file could not be read.')}</p>`, false);
+            }
+        }
+        async function onSave(site, btn) {
+            const p = pending[site];
+            if (!p) return;
+            if (p.chats?.some((c) => !c.name.trim())) { showStatus('Give each chat a name first. It stays on this device.'); return; }
+            btn.disabled = true;
+            btn.textContent = 'Saving…';
+            try {
+                if (site !== 'youtube' && p.me) local.me[site] = p.me;
+                const chats = {};   // the same chat picked twice is one chat
+                for (const c of p.chats || []) (chats[c.name.trim().toLowerCase()] ||= []).push(c);
+                await saveCounts(p.chats ? Object.entries(chats).map(([chat, list]) => ({ source: 'whatsapp', chat, counts: C.countDays(C.mergeFiles(list.map(C.chatItems)), p.me) }))
+                    : Object.entries(p.counts).filter(([, counts]) => counts.from).map(([source, counts]) => ({ source, counts })));
+                clearPreview(site);
+                back = 0;
+                toast('Counts saved. Your map is up to date.');
+            } catch (err) { showStatus(err.message); btn.disabled = false; btn.textContent = 'Save the counts'; }
+            await renderAll();
+        }
+        $$('[data-file]').forEach((input) => input.addEventListener('change', () => onFiles(input.dataset.file, [...input.files])));
+        $('panel-add').addEventListener('change', (e) => {
+            const d = e.target.dataset;
+            if (d.who) pending[d.who].me = e.target.value || null;
+            else if (d.order) pending.whatsapp.chats[d.order].order = e.target.value;
+            else if (d.chat) pending.whatsapp.chats[d.chat].name = e.target.value;
+            else return;
+            const site = d.who || 'whatsapp', again = ['who', 'order', 'chat'].map((k) => (d[k] !== undefined ? `[data-${k}="${d[k]}"]` : '')).join('');
+            drawPreview(site);
+            document.querySelector(again)?.focus();
+        });
+        document.addEventListener('click', (e) => {
+            const b = e.target.closest('button'); if (!b) return;
+            if (b.dataset.save) onSave(b.dataset.save, b);
+            else if (b.dataset.cancel) clearPreview(b.dataset.cancel);
+            else if (b.dataset.go) setTab(b.dataset.go);
+            else if ('restore' in b.dataset) restore();
+        });
+
+        const FRESH = { instagram: 14, youtube: 60, whatsapp: 30 };   // days until a site is worth a new download
+        const lastCovered = (...sources) => sources.flatMap((s) => data[s].spans).reduce((a, [, to]) => (to > a ? to : a), '');
+        async function renderAdd() {
+            for (const site of Object.keys(FRESH)) {
+                const to = site === 'instagram' ? lastCovered('instagram', 'instagram_dm') : lastCovered(site), el = document.querySelector(`[data-covered="${site}"]`);
+                const age = to ? daysBetween(to, today()) : 0;
+                el.textContent = to ? `Covered through ${nice(to)}` + (age > FRESH[site] ? ' · time for a fresh one' : '') : 'Nothing added yet';
+                el.classList.toggle('text-amber-800', age > FRESH[site]);
+            }
+            const other = await isOtherDevice();
+            $('new-device').classList.toggle('hidden', !other);
+            $$('[data-if-backup]').forEach((x) => x.classList.toggle('hidden', !doc?.backup_at));
+            $$('[data-if-no-backup]').forEach((x) => x.classList.toggle('hidden', !!doc?.backup_at));
+            $$('[data-file]').forEach((x) => { x.disabled = other; });
+        }
+
+        // ---- The map and its numbers -------------------------------------------------------------
+        const nameOf = (id) => local.names[id]?.n || 'Unnamed';
+        const REST = 'Not in a group', NO_SCREEN = 'No screen';
+        // A place's district: its site, or the group the person put it in.
+        function districtOf(p) {
+            if (split === 'source') return p.byHand ? { key: 'hand', name: NO_SCREEN, slot: SOURCES.length } : { key: p.source, name: LABEL[p.source], slot: SOURCES.indexOf(p.source) };
+            const g = p.byHand ? p.g : local.tags[p.id], i = local.groups.indexOf(g);
+            return i < 0 ? { key: '', name: p.byHand ? NO_SCREEN : REST, slot: -1 } : { key: g, name: g, slot: i < V.SLOTS ? i : -1 };
+        }
+        function districtsFrom(m, before) {
+            const by = new Map();
+            const into = (p) => { const d = districtOf(p), k = d.key + d.name; return by.get(k) || by.set(k, { ...d, perDay: 0, count: 0, places: [] }).get(k); };
+            const was = new Map((before?.places || []).map((p) => [p.id, p.perDay]));
+            for (const p of m.places) {
+                const d = into(p), old = was.get(p.id) || 0;
+                d.perDay += p.perDay; d.count++;
+                d.places.push({ ...p, name: nameOf(p.id), choice: local.choices[p.id]?.c,
+                    busier: before && before.site[p.source].covered >= 7 && p.perDay >= old * 1.5 && p.perDay - old >= 1, was: old });
+            }
+            for (const h of local.byHand) into({ ...h, byHand: true }).places.unshift({ id: h.id, name: h.n, near: h.near, perDay: 0 });
+            const order = (d) => (d.slot < 0 ? 99 : d.slot);
+            return [...by.values()].sort((a, b) => order(a) - order(b));
+        }
+        let shown = [];   // the districts on the page now
+
+        function renderOverview() {
+            const any = SOURCES.some((s) => data[s].spans.length), m0 = local.byHand.length;
+            $('ov-empty').classList.toggle('hidden', any || !!m0);
+            $('ov-body').classList.toggle('hidden', !any && !m0);
+            if (!any && !m0) return;
+            split ||= Object.keys(local.tags).length ? 'group' : 'source';
+            $$('[data-range]').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.range) === range));
+            $$('[data-split]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.split === split));
+            const latest = C.windowOf(data, range), first = C.windowOf(data, 0);
+            const w = latest && { from: addDays(latest.from, -back * range), to: addDays(latest.to, -back * range), days: latest.days };
+            const m = w ? C.measure(data, w) : C.measure(data, { from: today(), to: today() });
+            const before = w && range ? C.measure(data, { from: addDays(w.from, -range), to: addDays(w.from, -1) }) : null;
+            shown = districtsFrom(m, before);
+            $('ov-span').textContent = w ? `${brief(w.from)} to ${nice(w.to)}` : 'Nothing counted yet';
+            $('ov-back').disabled = !range || !w || w.from <= first.from;
+            $('ov-next').disabled = !back;
+            for (const id of ['ov-back', 'ov-next']) $(id).style.visibility = $(id).disabled ? 'hidden' : '';
+
+            $('ov-map').innerHTML = V.mapSvg(shown);
+            renderPlace();
+
+            const gaps = w ? SOURCES.filter((s) => data[s].spans.length && m.site[s].covered < w.days) : [];
+            $('ov-gaps').classList.toggle('hidden', !gaps.length);
+            $('ov-gaps').innerHTML = gaps.length ? `<b>Not every site covers all ${fmt(w.days)} days.</b> ` + gaps.map((s) => `${LABEL[s]}: ${fmt(m.site[s].covered)}`).join(', ') + '. Each is averaged over the days it covers.' : '';
+
+            $('m-breadth').textContent = fmt(m.breadth);
+            $('m-depth').textContent = m.breadth ? fmt(m.depth, 1) : '–';
+            $('m-bandwidth').textContent = fmt(m.perDay, m.perDay < 10 ? 1 : 0);
+            $('m-bandwidth-sub').textContent = `things a day; ${fmt(m.total)} in all`;
+            $('m-speed').textContent = !m.gapMin ? '–' : m.gapMin < 1 ? `${Math.round(m.gapMin * 60)} sec` : m.gapMin < 90 ? `${fmt(m.gapMin)} min` : `${fmt(m.gapMin / 60, 1)} hr`;
+
+            const day = V.daySvg(shown);
+            $('ov-day').innerHTML = day.svg;
+            $('ov-day-say').textContent = `About ${fmt(day.total)} ${Math.round(day.total) === 1 ? 'thing' : 'things'} reach you, in no order you chose.` +
+                (day.left < day.total - 0.5 ? ` With the roads you've closed, ${fmt(day.left)} would.` : '') + (day.each > 1 ? ` Each dot is ${day.each}.` : '');
+            $('ov-legend').innerHTML = shown.filter((d) => d.perDay).map((d) => `<li class="flex items-center gap-1.5"><span class="key" style="background:${V.colorOf(d.slot)}"></span>${esc(d.name)} <span class="num text-stone-500">${V.rate(d.perDay)}</span></li>`).join('');
+            renderTime(w);
+
+            const top = shown.flatMap((d) => d.places.filter((p) => !p.near).map((p) => ({ ...p, d }))).sort((a, b) => b.perDay - a.perDay).slice(0, 10);
+            $('ov-top').innerHTML = top.map((p) => `<li><button class="w-full flex items-center justify-between gap-3 text-sm text-left min-h-11" data-place="${p.id}"><span class="flex items-center gap-2 min-w-0">` +
+                `<span class="key" style="background:${V.colorOf(p.d.slot)}"></span><span class="truncate">${esc(p.name)}</span>${p.choice ? `<span class="text-xs text-stone-500 shrink-0">${V.CHOICE[p.choice]}</span>` : ''}</span>` +
+                `<span class="num text-stone-600 shrink-0">${p.busier ? '↑ ' : ''}${V.rate(p.perDay)}</span></button></li>`).join('');
+            $('ov-top-note').classList.toggle('hidden', top.every((p) => local.names[p.id]));
+        }
+
+        let bars = [];
+        function renderTime(w) {
+            if (!w) { $('ov-time').innerHTML = ''; return; }
+            const unit = w.days <= 92 ? 'day' : w.days <= 800 ? 'week' : 'month', used = SOURCES.filter((s) => data[s].spans.length);
+            const next = (d) => (unit === 'day' ? addDays(d, 1) : unit === 'week' ? addDays(d, 7) : dayOf(new Date(parseDay(d).getFullYear(), parseDay(d).getMonth() + 1, 1)));
+            bars = [];
+            for (let a = unit === 'day' ? w.from : unit === 'week' ? C.monday(w.from) : w.from.slice(0, 8) + '01'; a <= w.to; a = next(a)) {
+                const to = addDays(next(a), -1), ds = districtsFrom(C.measure(data, { from: a, to })), n = ds.reduce((x, d) => x + d.perDay, 0);
+                const when = unit === 'day' ? nice(a) : unit === 'week' ? `Week of ${nice(a)}` : parseDay(a).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+                const missing = used.filter((s) => !data[s].spans.some(([x, y]) => x <= to && y >= a)).map((s) => LABEL[s]), has = missing.length < used.length;
+                bars.push({ label: unit === 'month' ? a.slice(0, 7) : brief(a), covered: !missing.length, parts: ds.map((d) => ({ slot: d.slot, n: d.perDay })),
+                    title: has ? `${when}: ${fmt(n)}${unit === 'day' ? '' : ' a day'}` + (n ? ' (' + ds.filter((d) => d.perDay).map((d) => `${d.name} ${fmt(d.perDay, d.perDay < 10 ? 1 : 0)}`).join(', ') + ')' : '') + (missing.length ? `. No download covers ${missing.join(' or ')} then.` : '') : `${when}: not covered by a download` });
+            }
+            $('ov-time').innerHTML = V.timeSvg(bars);
+            $('ov-hatch').classList.toggle('hidden', bars.every((b) => b.covered));
+            $('ov-bar').textContent = unit === 'day' ? 'Things each day. Tap a bar for its numbers.' : `Things a day, averaged over each ${unit}. Tap a bar for its numbers.`;
+        }
+        $('ov-time').addEventListener('click', (e) => { const b = e.target.closest('[data-bar]'); if (b) $('ov-bar').textContent = bars[b.dataset.bar].title; });
+
+        // The card under the map for the place that was tapped.
+        function renderPlace() {
+            const p = open && shown.flatMap((d) => d.places).find((x) => x.id === open), card = $('ov-place');
+            card.classList.toggle('hidden', !p);
+            if (!p) return;
+            $$('#ov-map [data-place]').forEach((g) => g.classList.toggle('on', g.dataset.place === open));
+            const title = `<div class="flex items-baseline justify-between gap-3"><h2 class="font-semibold text-stone-900 min-w-0 truncate">${esc(p.name)}</h2><button class="text-sm underline text-stone-600 shrink-0" data-close>Close</button></div>`;
+            if (p.near) { card.innerHTML = title + '<p class="text-sm text-stone-600 mt-1">You put this on the map yourself. Move it or take it off in Places.</p>'; return; }
+            const pick = local.choices[p.id], since = pick && C.sinceThen(data, p.source, [p.id], pick.on);
+            card.innerHTML = title + `<p class="text-sm text-stone-600 mt-1">${esc(LABEL[p.source])} · ${V.rate(p.perDay)}${p.busier ? ` · busier than the stretch before (${V.rate(p.was)})` : ''}</p>` +
+                `<p class="text-sm mt-3" id="ask">Where would you like it?</p><div class="flex flex-wrap gap-2 mt-2" role="group" aria-labelledby="ask">` +
+                [['', 'Fine where it is'], ['closer', 'Nearer'], ['farther', 'Farther'], ['closed', 'Close the road']].map(([c, t]) => `<button class="choice" data-choose="${c}" aria-pressed="${(pick?.c || '') === c}">${t}</button>`).join('') + '</div>' +
+                (pick ? `<p class="text-sm text-stone-600 mt-3">${{ closer: 'You wanted it nearer', farther: 'You wanted it farther', closed: 'You closed this road' }[pick.c]} on ${nice(pick.on)}. ` +
+                    (since ? `Before: <b>${V.rate(since.before)}</b>. Since: <b>${V.rate(since.after)}</b>.` : "Once your downloads cover a week after that, you'll see before and since here.") + '</p>' : '') +
+                small("Choosing doesn't change anything on the site itself: muting, unfollowing or leaving is yours to do there.") +
+                `<label class="block text-sm mt-3">Group <select data-tag="${p.id}">${groupOptions(local.tags[p.id])}</select></label>`;
+        }
+        function openPlace(id) { open = id; renderPlace(); $('ov-place').focus({ preventScroll: true }); $('ov-place').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+        $('panel-map').addEventListener('click', (e) => {
+            const place = e.target.closest('[data-place]'), pick = e.target.closest('[data-choose]');
+            if (place) openPlace(place.dataset.place);
+            else if (e.target.closest('[data-close]')) { open = null; renderOverview(); }
+            else if (pick) {
+                const c = pick.dataset.choose;
+                if (c) local.choices[open] = { c, on: today() }; else delete local.choices[open];
+                saveLocal(); renderOverview();
+                document.querySelector(`[data-choose="${c}"]`)?.focus({ preventScroll: true });
+            }
+        });
+        $$('[data-range]').forEach((b) => b.addEventListener('click', () => { range = Number(b.dataset.range); back = 0; keep('reach_range', range); renderOverview(); }));
+        $$('[data-split]').forEach((b) => b.addEventListener('click', () => { split = b.dataset.split; keep('reach_split', split); renderOverview(); }));
+        $('ov-back').addEventListener('click', () => { back++; renderOverview(); });
+        $('ov-next').addEventListener('click', () => { back--; renderOverview(); });
+
+        // ---- Places ----------------------------------------------------------------------
+        function groupOptions(selected) {
+            return `<option value="">${REST}</option>` + local.groups.map((g) => `<option${g === selected ? ' selected' : ''}>${esc(g)}</option>`).join('');
+        }
+        function renderPlaces() {
+            const f = $('g-filter'), kept = f.value;
+            f.innerHTML = '<option value="">Any group</option><option value="__none">Not in a group</option>' + local.groups.map((g) => `<option>${esc(g)}</option>`).join('');
+            f.value = [...f.options].some((o) => o.value === kept) ? kept : '';
+            const t = {};
+            for (const s of SOURCES) for (const row of Object.values(data[s].days)) for (const [id, n] of Object.entries(row)) t[id] = (t[id] || 0) + n;
+            const q = $('g-search').value.trim().toLowerCase(), src = $('g-source').value, tag = f.value;
+            const list = Object.entries(local.names)
+                .filter(([id, v]) => (!src || v.s === src) && (!q || v.n.toLowerCase().includes(q)) && (!tag || (tag === '__none' ? !local.tags[id] : local.tags[id] === tag)))
+                .sort((a, b) => (t[b[0]] || 0) - (t[a[0]] || 0)), some = list.slice(0, 100);
+            $('g-list').innerHTML = some.map(([id, v]) =>
+                `<li class="flex items-center justify-between gap-3 py-2"><span class="min-w-0"><span class="block truncate text-sm">${esc(v.n)}</span>` +
+                `<span class="text-xs text-stone-500">${esc(LABEL[v.s])} · ${fmt(t[id] || 0)} in all</span></span><select class="max-w-[45%]" data-tag="${id}" aria-label="Group for ${esc(v.n)}">${groupOptions(local.tags[id])}</select></li>`).join('');
+            $('g-empty').classList.toggle('hidden', !!list.length);
+            $('g-more').classList.toggle('hidden', list.length <= some.length);
+            $('g-more').textContent = `Showing the ${some.length} with the most, of ${fmt(list.length)}. Search to find the rest.`;
+            $('g-groups').innerHTML = local.groups.map((g) => `<span class="chip inline-flex items-center gap-1">${esc(g)}<button type="button" class="px-1 text-stone-500 hover:text-stone-800" data-drop="${esc(g)}" aria-label="Remove ${esc(g)}">×</button></span>`).join('');
+            const hg = $('h-group').value;
+            $('h-group').innerHTML = groupOptions(hg);
+            $('h-list').innerHTML = local.byHand.map((h) => `<li class="flex items-center justify-between gap-3 py-2 text-sm"><span class="min-w-0 truncate">${esc(h.n)}</span><span class="flex items-center gap-2 shrink-0">` +
+                `<select data-near="${h.id}" aria-label="How close is ${esc(h.n)}">${[...$('h-near').options].map((o) => `<option value="${o.value}"${Number(o.value) === h.near ? ' selected' : ''}>${o.text}</option>`).join('')}</select>` +
+                `<button class="underline text-stone-600" data-off="${h.id}" aria-label="Take ${esc(h.n)} off the map">Remove</button></span></li>`).join('');
+            const at = doc?.backup_at;
+            $('b-state').textContent = at ? `A backup from ${new Date(at).toLocaleString()} is in your account.` : 'No backup in your account.';
+            $('b-restore').classList.toggle('hidden', !at);
+            $('b-delete').classList.toggle('hidden', !at);
+            $('b-save').disabled = !local.secret;
+        }
+        document.addEventListener('change', (e) => {
+            const d = e.target.dataset;
+            if (d.tag) {
+                if (e.target.value) local.tags[d.tag] = e.target.value; else delete local.tags[d.tag];
+                saveLocal(); renderOverview();
+                if (!e.target.closest('#g-list')) renderPlaces();
+            } else if (d.near) { local.byHand.find((h) => h.id === d.near).near = Number(e.target.value); saveLocal(); renderOverview(); }
+        });
+        ['g-search', 'g-source', 'g-filter'].forEach((id) => $(id).addEventListener('input', renderPlaces));
+        SOURCES.forEach((s) => $('g-source').add(new Option(LABEL[s], s)));
+        $('g-add').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const g = $('g-new').value.trim();
+            if (g && !local.groups.includes(g)) { local.groups.push(g); saveLocal(); }
+            $('g-new').value = ''; renderPlaces();
+        });
+        $('g-groups').addEventListener('click', (e) => {
+            const g = e.target.closest('[data-drop]')?.dataset.drop; if (!g) return;
+            const n = Object.values(local.tags).filter((v) => v === g).length;
+            if (n && !confirm(`Remove ${g}? The ${n} ${n === 1 ? 'place' : 'places'} in it will be in no group.`)) return;
+            local.groups = local.groups.filter((x) => x !== g);
+            for (const [id, v] of Object.entries(local.tags)) if (v === g) delete local.tags[id];
+            for (const h of local.byHand) if (h.g === g) h.g = '';
+            saveLocal(); renderPlaces(); renderOverview();
+        });
+        $('h-add').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const n = $('h-name').value.trim(); if (!n) return;
+            local.byHand.push({ id: 'h' + Date.now().toString(36), n, g: $('h-group').value, near: Number($('h-near').value) });
+            saveLocal(); $('h-name').value = ''; renderPlaces(); renderOverview(); toast("It's on your map.");
+        });
+        $('h-list').addEventListener('click', (e) => {
+            const id = e.target.closest('[data-off]')?.dataset.off; if (!id) return;
+            local.byHand = local.byHand.filter((h) => h.id !== id); saveLocal(); renderPlaces(); renderOverview();
+        });
+
+        // Backup: the one time names go to the account, and only on a press.
+        // Compressed, so thousands of names stay well under the server's limit.
+        const squeeze = async (text) => b64(new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()));
+        const unsqueeze = (s) => new Response(new Blob([unb64(s)]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+        $('b-save').addEventListener('click', async () => {
+            try {
+                if (await isOtherDevice()) { showStatus("This device's names don't belong to the counts in your account, so backing them up would replace the ones that do."); return; }
+                await refresh({ action: 'backup', data: await squeeze(JSON.stringify(local)) });
+                toast('Backed up. Delete it once your other device has restored it.');
+            } catch (err) { showStatus(err.message); }
+        });
+        async function restore() {
+            try {
+                const { backup } = await call(null, '?backup=1');
+                if (!backup) { showStatus('There is no backup to restore.'); return; }
+                const saved = { ...blank(), ...JSON.parse(await unsqueeze(backup.data)) };
+                if (local.secret && local.secret !== saved.secret && Object.keys(local.names).length &&
+                    !confirm('This device already has its own names and groups. Replace them with the backup?')) return;
+                // The same secret: join the two lists. Another secret: this device's ids mean nothing next to it.
+                const mine = local.secret === saved.secret ? local : { ...blank(), byHand: local.byHand };
+                local = { ...saved, names: { ...saved.names, ...mine.names }, tags: { ...saved.tags, ...mine.tags }, choices: { ...saved.choices, ...mine.choices },
+                    groups: [...new Set([...saved.groups, ...mine.groups])], byHand: [...saved.byHand, ...mine.byHand.filter((h) => !saved.byHand.some((x) => x.id === h.id))], me: { ...saved.me, ...mine.me } };
+                saveLocal(); await renderAll();
+                toast('Restored. You can delete the backup now.');
+            } catch (err) { showStatus(err.message); }
+        }
+        $('b-delete').addEventListener('click', async () => {
+            try { await refresh({ action: 'delete_backup' }); toast('Backup deleted from your account.'); }
+            catch (err) { showStatus(err.message); }
+        });
+
+        // ---- Your data ------------------------------------------------------------------
+        function renderData() {
+            $('d-sources').innerHTML = SOURCES.filter((s) => data[s].spans.length).map((s) =>
+                `<div class="flex items-center justify-between gap-3 text-sm"><span>${esc(LABEL[s])}</span><button class="btn btn-soft" data-del-source="${s}" aria-label="Remove ${LABEL[s]}">Remove</button></div>`).join('') ||
+                '<p class="text-sm text-stone-500">Nothing saved yet.</p>';
+        }
+        $('d-sources').addEventListener('click', async (e) => {
+            const b = e.target.closest('[data-del-source]'); if (!b) return;
+            if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Press again to remove'; b.removeAttribute('aria-label'); return; }
+            try { await refresh({ action: 'delete_source', source: b.dataset.delSource }); toast(`${LABEL[b.dataset.delSource]} removed.`); }
+            catch (err) { showStatus(err.message); }
+        });
+        $('d-export').addEventListener('click', async () => {
+            try {
+                const blob = new Blob([JSON.stringify(await call(null, '?export=1'))], { type: 'application/json' });
+                const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'reach-' + today() + '.json' });
+                a.click(); URL.revokeObjectURL(a.href);
+            } catch (err) { showStatus(err.message); }
+        });
+        const confirming = (on) => { $('d-all').classList.toggle('hidden', on); $('d-all-yes').classList.toggle('hidden', !on); $('d-all-no').classList.toggle('hidden', !on); };
+        $('d-all').addEventListener('click', () => confirming(true));
+        $('d-all-no').addEventListener('click', () => confirming(false));
+        $('d-all-yes').addEventListener('click', async () => {
+            try {
+                use(await call({ action: 'delete_all_data', confirm: 'delete' }));
+                if ($('d-local').checked) { localStorage.removeItem(localKey()); local = loadLocal(); }
+                open = null; confirming(false); await renderAll(); toast('Deleted.');
+            } catch (err) { showStatus(err.message); }
+        });
+
+        // ---- Tabs and start -------------------------------------------------------------
+        async function renderAll() { if (!doc) return; renderOverview(); renderPlaces(); renderData(); await renderAdd(); }
+        function setTab(name) {
+            $$('.tab').forEach((t) => { t.setAttribute('aria-selected', t.dataset.tab === name); t.tabIndex = t.dataset.tab === name ? 0 : -1; });
+            $$('.panel').forEach((p) => p.classList.toggle('active', p.id === 'panel-' + name));
+            history.replaceState(null, '', name === 'map' ? location.pathname : '#' + name);
+        }
+        $$('.tab').forEach((t, i, all) => {
+            t.addEventListener('click', () => setTab(t.dataset.tab));
+            t.addEventListener('keydown', (e) => {
+                const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!step) return;
+                const to = all[(i + step + all.length) % all.length]; setTab(to.dataset.tab); to.focus();
+            });
+        });
+        setTab(['add', 'places', 'data'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'map');
+        // A 403 means this account can't use Reach: authFetch already swapped
+        // the page for the "Subscribe" panel (render.ts), so say nothing.
+        call().then((d) => { use(d); return renderAll(); }).catch((e) => { if (e.status !== 403) showStatus(e.message); });
+    })();
+    </script>
+</body>
+</html>

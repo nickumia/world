@@ -12,6 +12,7 @@
     "types": ["node"],
     "strict": true,
     "noEmit": true,
+    "allowJs": true,
     "skipLibCheck": true
   },
   "include": ["../../web/tracker/*.ts", "../../web/pages/*.html.ts", "astro-build.d.ts"]

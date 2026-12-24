@@ -7,7 +7,8 @@ name: Checks
 #               (rules in .github/lint/ruff.toml)
 #   javascript  ESLint on the tools' pages (web/tracker/*.html) and the
 #               TypeScript that builds them, then a TypeScript type check
-#               (.github/lint/eslint.config.mjs, tsconfig.json)
+#               (.github/lint/eslint.config.mjs, tsconfig.json), then Reach's
+#               tests (scripts/reach)
 #   tests       each infra stack's test_*.py (e.g. lifegrowth's access
 #               rules). On main, Terraform applies wait for these.
 # Findings show as notes on the pull request's changed lines.
@@ -72,11 +73,18 @@ jobs:
         run: npm ci --prefix .github/lint --ignore-scripts --no-audit --no-fund
 
       - name: eslint
-        run: .github/lint/node_modules/.bin/eslint -c .github/lint/eslint.config.mjs web
+        run: .github/lint/node_modules/.bin/eslint -c .github/lint/eslint.config.mjs web scripts/reach
 
       - name: type check
         if: always() && steps.install.outcome == 'success'
         run: .github/lint/node_modules/.bin/tsc -p .github/lint/tsconfig.json
+
+      # Reading and counting, against made-up downloads; plain Node, no packages.
+      - name: reach tests
+        if: always() && steps.install.outcome == 'success'
+        run: |
+          TZ=America/New_York npm run --silent reach:test
+          TZ=Pacific/Auckland npm run --silent reach:test
 
   tests:
     name: ${{ matrix.stack }} tests
