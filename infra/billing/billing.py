@@ -79,10 +79,8 @@ except ImportError:
 
 REQUESTS_TABLE = os.environ.get('REQUESTS_TABLE', '')
 USERS_TABLE = os.environ.get('USERS_TABLE', '')
-LINK_SECRET = os.environ.get('LINK_SECRET', '').encode()
 STRIPE_KEY_PARAM = os.environ.get('STRIPE_KEY_PARAM', '')
 STRIPE_MODE = os.environ.get('STRIPE_MODE', 'test')   # "test" or "live"; the key must match
-WEBHOOK_SECRET = os.environ.get('STRIPE_WEBHOOK_SECRET', '')
 API_URL = os.environ.get('API_URL', '').rstrip('/')
 PORTAL_CONFIG = os.environ.get('PORTAL_CONFIG', '')
 SITE_URL = os.environ.get('SITE_URL', 'https://setsunaya.com').rstrip('/')
@@ -419,9 +417,29 @@ def mail(to, subject, text):
 
 # ---------------------------------------------------------------- links
 
+_stored = {}
+
+
+def stored_secret(name):
+    """A signing secret from SSM: <name>_PARAM says where. Kept for as long as
+    this copy of the lambda runs; Terraform changes SECRETS_VERSION with the
+    secrets, which starts fresh copies. The local server and the tests set
+    <name> itself instead. Raises if it can't be read, so nothing is ever
+    signed or checked with an empty key."""
+    if name not in _stored:
+        value = os.environ.get(name, '')
+        param = os.environ.get(f'{name}_PARAM', '')
+        if not value and param:
+            import boto3
+            value = boto3.client('ssm').get_parameter(Name=param, WithDecryption=True)['Parameter']['Value']
+        if not value:
+            raise RuntimeError(f'{name} is not set')
+        _stored[name] = value
+    return _stored[name]
+
 
 def sign(*parts):
-    return hmac.new(LINK_SECRET, '|'.join(parts).encode(), hashlib.sha256).hexdigest()[:32]
+    return hmac.new(stored_secret('LINK_SECRET').encode(), '|'.join(parts).encode(), hashlib.sha256).hexdigest()[:32]
 
 
 def join_link(rid):
@@ -1535,12 +1553,13 @@ def handle_portal(params):
 
 
 def handle_webhook(event):
-    if not WEBHOOK_SECRET:
-        print('STRIPE_WEBHOOK_SECRET is not set')
-        return reply(500, {'error': 'not configured'})
+    # Both before anything is saved: if one can't be read this answers 500 and
+    # Stripe sends the event again, instead of the welcome email going missing.
+    webhook_secret = stored_secret('STRIPE_WEBHOOK_SECRET')
+    stored_secret('LINK_SECRET')
     sig = (event.get('headers') or {}).get('stripe-signature', '')
     try:
-        evt = plain(stripe_client().construct_event(raw_body(event), sig, WEBHOOK_SECRET))
+        evt = plain(stripe_client().construct_event(raw_body(event), sig, webhook_secret))
     except Exception as e:
         print(f'Webhook refused: {type(e).__name__}')
         return reply(400, {'error': 'bad signature'})

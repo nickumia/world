@@ -71,3 +71,6 @@ variables live in `TFVARS_SITE`.
 - A region has one active receipt rule set per account. This stack makes
   `setsunaya-inbound` the active one; nothing else here receives mail.
 - Addresses are never logged, only SES's message ID.
+- Mail is encrypted on its way in whenever the sender's server supports it.
+  SES doesn't record whether it was, so a forward can't say; the only other
+  setting (`tls_policy = "Require"`) turns unencrypted mail away.

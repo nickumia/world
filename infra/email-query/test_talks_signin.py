@@ -215,7 +215,7 @@ class HostsTest(unittest.TestCase):
             res = eq.lambda_handler({'rawPath': '/signup', 'requestContext': {'http': {'method': method}},
                                      'queryStringParameters': params, 'body': json.dumps(body)}, None)
             return res['statusCode'], json.loads(res['body'])
-        with mock.patch.object(eq, 'TICKET_SECRET', b'x'), mock.patch.object(eq, 'MIN_FILL_SECONDS', 0), \
+        with mock.patch.dict(eq._stored, TICKET_SECRET='x'), mock.patch.object(eq, 'MIN_FILL_SECONDS', 0), \
                 mock.patch.object(eq.store, 'add_signup', return_value='added', create=True) as add:
             is_open = call('GET', {'t': slug})[1]['open']
             ticket = eq.make_ticket(slug, int(time.time()))
@@ -226,7 +226,7 @@ class HostsTest(unittest.TestCase):
         return self.call(who, 'POST', body={'action': 'logo', 't': slug, 'image': image})
 
     def form(self, slug):
-        with mock.patch.object(eq, 'TICKET_SECRET', b'x'):
+        with mock.patch.dict(eq._stored, TICKET_SECRET='x'):
             res = eq.lambda_handler({'rawPath': '/signup', 'requestContext': {'http': {'method': 'GET'}},
                                      'queryStringParameters': {'t': slug}}, None)
         return json.loads(res['body'])
@@ -251,6 +251,19 @@ class HostsTest(unittest.TestCase):
         self.assertEqual(self.logo('sam@example.com', png, 'old-talk')[0], 404)    # someone else's talk
         self.assertEqual(self.logo('pat@example.com', png)[0], 403)
         self.assertEqual(self.db.logos, {})
+
+    def test_ticket_secret_comes_from_ssm_once_and_never_empty(self):
+        ssm = mock.Mock(**{'get_parameter.return_value': {'Parameter': {'Value': 'from-ssm'}}})
+        env = {'TICKET_SECRET': '', 'TICKET_SECRET_PARAM': '/setsuna/generated/talks-ticket-secret'}
+        with mock.patch.dict(eq._stored, clear=True), mock.patch.dict(eq.os.environ, env), mock.patch('boto3.client', return_value=ssm):
+            ticket = eq.make_ticket('a-talk', 1000)
+            self.assertTrue(eq.ticket_ok('a-talk', ticket, 1010))
+            ssm.get_parameter.assert_called_once_with(Name=env['TICKET_SECRET_PARAM'], WithDecryption=True)
+            eq._stored.clear()
+            ssm.get_parameter.side_effect = OSError
+            res = eq.lambda_handler({'rawPath': '/signup', 'requestContext': {'http': {'method': 'GET'}},
+                                     'queryStringParameters': {'t': 'sams-talk'}}, None)
+            self.assertEqual(res['statusCode'], 500)
 
     def test_the_form_works_when_the_logo_cannot_be_read(self):
         with mock.patch.object(eq.store, 'get_logo', side_effect=RuntimeError, create=True):

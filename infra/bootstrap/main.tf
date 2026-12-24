@@ -136,7 +136,8 @@ data "aws_iam_policy_document" "trust" {
 # ------------------------------------------------------------------ plan role
 # Pull requests (same-repo branches only: GitHub gives fork PRs no OIDC token).
 # Reads every resource's settings, but no data: no S3 objects outside the
-# state bucket, no DynamoDB items, no parameters/secrets, no logs. No stack
+# state bucket, no DynamoDB items, no logs, no secrets but the ones Terraform
+# makes (/setsuna/generated/, already in the state). No stack
 # manages S3 objects or DynamoDB items, so plans never need those.
 # Plans run with -lock=false, so it never writes to the state bucket.
 
@@ -170,11 +171,18 @@ resource "aws_iam_role_policy" "plan_no_data" {
         Action = [
           "dynamodb:GetItem", "dynamodb:BatchGetItem", "dynamodb:Query", "dynamodb:Scan",
           "dynamodb:GetRecords", "dynamodb:PartiQLSelect",
-          "ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath",
           "secretsmanager:GetSecretValue",
           "logs:GetLogEvents", "logs:FilterLogEvents", "logs:StartQuery", "logs:GetQueryResults",
         ]
         Resource = "*"
+      },
+      {
+        # Except the secrets Terraform itself makes: a plan has to read those
+        # back, and they're already in the state this role reads.
+        Sid         = "NoParametersButGenerated"
+        Effect      = "Deny"
+        Action      = ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"]
+        NotResource = ["arn:aws:ssm:*:*:parameter/setsuna/generated/*"]
       },
     ]
   })

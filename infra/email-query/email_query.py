@@ -53,7 +53,6 @@ except ImportError:   # layer missing, or local dev without it: /talks answers 5
 TALKS_TABLE = os.environ.get('TALKS_TABLE', '')
 SIGNUPS_TABLE = os.environ.get('SIGNUPS_TABLE', '')
 LOGOS_TABLE = os.environ.get('LOGOS_TABLE', '')
-TICKET_SECRET = os.environ.get('TICKET_SECRET', '').encode()
 
 MIN_FILL_SECONDS = 3
 TICKET_MAX_AGE = 4 * 3600
@@ -607,9 +606,30 @@ def is_open(talk, now):
     return talk['open'] and talk['closes_at'] > now and talk['count'] < talk['cap']
 
 
+_stored = {}
+
+
+def stored_secret(name):
+    """A signing secret from SSM: <name>_PARAM says where. Kept for as long as
+    this copy of the lambda runs; Terraform changes SECRETS_VERSION with the
+    secrets, which starts fresh copies. The local server and the tests set
+    <name> itself instead. Raises if it can't be read, so nothing is ever
+    signed or checked with an empty key."""
+    if name not in _stored:
+        value = os.environ.get(name, '')
+        param = os.environ.get(f'{name}_PARAM', '')
+        if not value and param:
+            import boto3
+            value = boto3.client('ssm').get_parameter(Name=param, WithDecryption=True)['Parameter']['Value']
+        if not value:
+            raise RuntimeError(f'{name} is not set')
+        _stored[name] = value
+    return _stored[name]
+
+
 def make_ticket(slug, now):
     msg = f'{slug}|{now}'.encode()
-    sig = hmac.new(TICKET_SECRET, msg, hashlib.sha256).hexdigest()[:32]
+    sig = hmac.new(stored_secret('TICKET_SECRET').encode(), msg, hashlib.sha256).hexdigest()[:32]
     return f'{now}.{sig}'
 
 
@@ -684,8 +704,10 @@ def after_access(event, method, params, user):
 
 
 def handle_signup(event, method, params):
-    if not TICKET_SECRET:
-        print('TICKET_SECRET is not set')
+    try:
+        stored_secret('TICKET_SECRET')
+    except Exception as e:
+        print(f'Ticket secret unavailable: {type(e).__name__}')
         return reply(500, {'error': 'Sign-ups are not configured'})
     now = int(time.time())
 

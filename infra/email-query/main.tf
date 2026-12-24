@@ -119,6 +119,17 @@ resource "random_password" "ticket_secret" {
   special = false
 }
 
+# In Parameter Store, not the lambda's settings, which anyone who may look at
+# the lambda can read. /setsuna/generated/ is for secrets Terraform makes
+# (they're in its private, encrypted state too); CI's plan role may read only
+# that folder (infra/bootstrap).
+resource "aws_ssm_parameter" "ticket_secret" {
+  name        = "/setsuna/generated/talks-ticket-secret"
+  description = "Signs the talk form's tickets"
+  type        = "SecureString" # under the free AWS-managed aws/ssm key
+  value       = random_password.ticket_secret.result
+}
+
 # ------------------------------------------------------------------ lambda
 
 resource "aws_iam_role" "email_query" {
@@ -168,11 +179,11 @@ resource "aws_iam_role_policy" "email_query" {
         Resource = data.aws_dynamodb_table.users.arn
       },
       {
-        # The tools' session secret (a SecureString under the AWS-managed
+        # The tools' session secret and the ticket secret (each a SecureString under the AWS-managed
         # aws/ssm key, which already lets this account decrypt through SSM).
         Effect   = "Allow"
         Action   = "ssm:GetParameter"
-        Resource = local.session_secret_arn
+        Resource = [local.session_secret_arn, aws_ssm_parameter.ticket_secret.arn]
       },
     ]
   })
@@ -221,19 +232,21 @@ resource "aws_lambda_function" "email_query" {
 
   environment {
     variables = {
-      TALKS_TABLE      = aws_dynamodb_table.talks.name
-      SIGNUPS_TABLE    = aws_dynamodb_table.signups.name
-      LOGOS_TABLE      = aws_dynamodb_table.logos.name
-      TICKET_SECRET    = random_password.ticket_secret.result
-      GOOGLE_CLIENT_ID = var.google_client_id
-      ALLOWED_EMAILS   = join(",", var.allowed_emails)
-      USERS_TABLE      = data.aws_dynamodb_table.users.name
+      TALKS_TABLE   = aws_dynamodb_table.talks.name
+      SIGNUPS_TABLE = aws_dynamodb_table.signups.name
+      LOGOS_TABLE   = aws_dynamodb_table.logos.name
+      # A new version restarts the lambda, which reads the secret once.
+      TICKET_SECRET_PARAM = aws_ssm_parameter.ticket_secret.name
+      SECRETS_VERSION     = tostring(aws_ssm_parameter.ticket_secret.version)
+      GOOGLE_CLIENT_ID    = var.google_client_id
+      ALLOWED_EMAILS      = join(",", var.allowed_emails)
+      USERS_TABLE         = data.aws_dynamodb_table.users.name
       # The tools' 30-day sign-in (infra/lifegrowth/README_TRACKER.md).
       SESSION_SECRET_PARAM = var.session_secret_parameter
     }
   }
 
-  depends_on = [aws_cloudwatch_log_group.email_query]
+  depends_on = [aws_cloudwatch_log_group.email_query, aws_iam_role_policy.email_query]
 }
 
 # ------------------------------------------------------------------ API
