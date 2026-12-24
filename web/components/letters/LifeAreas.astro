@@ -1,7 +1,9 @@
 ---
 // Letter 1, step 4: an example year across four areas of a life. Each area
-// rises in the months it gets attention and slips back when it's left.
-// Illustrative, not measured data.
+// rises in the months it gets attention and slips back when it's left, and
+// every area tended in a month lifts the others a little, more the stronger it
+// already is: that's the compounding. Dashed lines are the same months with no
+// lift from the others. Illustrative, not measured data.
 import './figure.css';
 const areas = [
   { name: 'Health', worked: '110001100111', cls: 'a1' },
@@ -9,29 +11,40 @@ const areas = [
   { name: 'Work', worked: '111011101110', cls: 'a3' },
   { name: 'Learning', worked: '000110000111', cls: 'a4' },
 ];
-const gain = 1, slip = 0.5;
+const gain = 1, slip = 0.5, lift = 0.08;
 const flags = (w: string) => w.split('').map(Number);
-const levels = (w: string) =>
-  flags(w).reduce<number[]>((acc, f) => acc.concat(Math.max(0, (acc.at(-1) ?? 0) + (f ? gain : -slip))), []);
 const months = 12;
-const peak = Math.ceil(Math.max(...areas.map((a) => Math.max(...levels(a.worked)))));
+// Levels for every area, month by month. With lift, each area also gains
+// `lift` times the level of every other area tended that month.
+const simulate = (k: number) => {
+  const lv = areas.map(() => [] as number[]);
+  for (let m = 0; m < months; m++) {
+    const prev = areas.map((_, i) => lv[i][m - 1] ?? 0);
+    areas.forEach((a, i) => {
+      const fromOthers = areas.reduce((sum, o, j) => sum + (j !== i && flags(o.worked)[m] ? prev[j] : 0), 0);
+      lv[i].push(Math.max(0, prev[i] + (flags(a.worked)[m] ? gain : -slip) + k * fromOthers));
+    });
+  }
+  return lv;
+};
+const lifted = simulate(lift), alone = simulate(0);
+const peak = Math.ceil(Math.max(...lifted.flat()));
 const left = 64, right = 560, y0 = 40, base = 288;
 const X = (m: number) => left + (m / months) * (right - left);
 const Y = (v: number) => base - (v / peak) * (base - y0);
 const ticks = Array.from({ length: Math.floor(peak / 2) + 1 }, (_, k) => k * 2);
-const series = areas.map((a) => {
-  const lv = levels(a.worked);
-  return {
-    ...a,
-    lv,
-    tended: flags(a.worked).filter(Boolean).length,
-    points: [`${X(0)},${Y(0)}`, ...lv.map((v, m) => `${X(m + 1)},${Y(v)}`)].join(' '),
-  };
-});
+const line = (lv: number[]) => [`${X(0)},${Y(0)}`, ...lv.map((v, m) => `${X(m + 1)},${Y(v)}`)].join(' ');
+const series = areas.map((a, i) => ({
+  ...a,
+  lv: lifted[i],
+  tended: flags(a.worked).filter(Boolean).length,
+  points: line(lifted[i]),
+  alonePoints: line(alone[i]),
+}));
 ---
 <figure class="letter-fig life-areas">
   <svg viewBox="0 0 760 320" role="img" aria-labelledby="la-title">
-    <title id="la-title">An example year across four areas of a life: health, relationships, work and learning. Each line rises in the months that area gets attention and slips back in the months it's left.</title>
+    <title id="la-title">An example year across four areas of a life: health, relationships, work and learning. Each line rises in the months that area gets attention, and every area tended lifts the others a little, so even areas tended only a few months end the year higher. Faint dashed lines show each area on its own, rising and slipping back without that lift.</title>
     {ticks.map((t) => (
       <g>
         <line x1={left} x2={right} y1={Y(t)} y2={Y(t)} class="grid" />
@@ -41,13 +54,14 @@ const series = areas.map((a) => {
     {[1, 3, 6, 9, 12].map((m) => <text x={X(m)} y={base + 24} text-anchor="middle" font-size="12" class="quiet">Month {m}</text>)}
     {series.map((s) => (
       <g class={s.cls}>
+        <polyline points={s.alonePoints} class="alone" />
         <polyline points={s.points} class="series" />
         {flags(s.worked).map((w, m) => (w ? <circle cx={X(m + 1)} cy={Y(s.lv[m])} r="3.5" class="dot" /> : null))}
         <text x={right + 10} y={Y(s.lv[months - 1]) + 4} font-size="12.5" font-weight="700" class="ink">{s.name} · tended {s.tended} of {months}</text>
       </g>
     ))}
   </svg>
-  <figcaption>An example of growth across four life areas. Dots mark the months each one got attention; nothing holds by itself. Illustrative, not measured data.</figcaption>
+  <figcaption>An example of growth across four life areas. Dots mark the months each one got attention. Each area tended lifts the others a little, so growth in one carries into the rest; the faint dashed lines show each area on its own. Illustrative, not measured data.</figcaption>
 </figure>
 
 <style>
@@ -57,5 +71,6 @@ const series = areas.map((a) => {
   }
   .a1 { --c: var(--a1); } .a2 { --c: var(--a2); } .a3 { --c: var(--a3); } .a4 { --c: var(--a4); }
   .series { fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linejoin: round; }
+  .alone { fill: none; stroke: var(--c); stroke-width: 1.5; stroke-dasharray: 3 4; opacity: 0.45; }
   .dot { fill: var(--c); }
 </style>
