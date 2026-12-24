@@ -275,7 +275,8 @@
                 </div>
             </div>
             <div id="history-summary" class="bg-white rounded-lg shadow-sm p-4 mb-4 text-sm"></div>
-            <div id="history-table" class="bg-white rounded-lg shadow-sm overflow-x-auto">
+            <!-- relative: keeps the cells' sr-only words inside this scroll box; without it they widen the page. -->
+            <div id="history-table" class="relative bg-white rounded-lg shadow-sm overflow-x-auto">
                 <table class="w-full text-sm">
                     <caption class="sr-only">Daily totals, newest first. Open a day with its date.</caption>
                     <thead id="history-head" class="text-left text-stone-500 border-b"></thead>
