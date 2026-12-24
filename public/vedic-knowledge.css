@@ -2,16 +2,17 @@
 :root {
   --vedic-ink: #1a1208;
   --vedic-parchment: #f9f3e3;
+  --vedic-parchment-deep: #e8dfc0;
   --vedic-parchment-opacity: rgba(249, 240, 215, 0.2);
-  --vedic-gold: #c8962a;
-  --vedic-gold-light: #e4b84a;
+  --vedic-gold: #8a6500; /* the site's gold, readable on parchment */
+  --vedic-gold-light: #8a6500;
   --vedic-rust: #8b3a1a;
-  --vedic-saffron: #d4701a;
+  --vedic-saffron: #a8500c;
   --vedic-ash: #6b6050;
   --vedic-lotus: #9e4a6b;
   --vedic-sky: #3a6b8b;
   --vedic-mist:       #7a6e5f;
-  --vedic-aged:       #e8dfc0;
+  --vedic-aged:       #6b6050;
   --vedic-border: rgba(200, 150, 42, 0.3);
 
   --vedic-void: #030306;
@@ -22,10 +23,56 @@
   --vedic-cream: #f2e8d0;
   --vedic-muted: #9a8a6e;
 
-  --vedic-satya:      #e4b94a;
-  --vedic-treta:      #c0c8b0;
-  --vedic-dvapara:    #b08870;
+  --vedic-satya:      #8a6500;
+  --vedic-treta:      #5c6848;
+  --vedic-dvapara:    #8a5a3e;
   --vedic-kali:       #6a7080;
+}
+
+/* Dark mode: the parchment pages turn to ink; the golds brighten to match. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --vedic-ink: #efe2c4;
+    --vedic-parchment: #1c1915;
+    --vedic-parchment-deep: #3a3020;
+    --vedic-gold: #d9a93f;
+    --vedic-gold-light: #e4b84a;
+    --vedic-rust: #e08a62;
+    --vedic-saffron: #e8904a;
+    --vedic-ash: #b8ad9a;
+    --vedic-aged: #e8dfc0;
+    --vedic-lotus: #d98bab;
+    --vedic-sky: #86b6d6;
+    --vedic-mist: #b8ad9a;
+    --vedic-satya: #e4b94a;
+    --vedic-treta: #c0c8b0;
+    --vedic-dvapara: #cfa48a;
+    --vedic-kali: #9aa1b3;
+  }
+}
+/* A page with the starfield is a night sky in either mode. */
+body:has(#starfield) .page {
+  --vedic-ink: #efe2c4;
+  --vedic-parchment: #1c1915;
+  --vedic-parchment-deep: #3a3020;
+  --vedic-gold: #d9a93f;
+  --vedic-gold-light: #e4b84a;
+  --vedic-rust: #e08a62;
+  --vedic-saffron: #e8904a;
+  --vedic-ash: #b8ad9a;
+  --vedic-aged: #e8dfc0;
+  --vedic-lotus: #d98bab;
+  --vedic-sky: #86b6d6;
+  --vedic-mist: #b8ad9a;
+  --vedic-satya: #e4b94a;
+  --vedic-treta: #c0c8b0;
+  --vedic-dvapara: #cfa48a;
+  --vedic-kali: #9aa1b3;
+  --primary: #e3bb52;
+  --text: #efe8da;
+  --text-secondary: #b8ad9a;
+  --divider: rgba(239, 232, 218, 0.14);
+  color: var(--text);
 }
 
 .starfield { 
@@ -307,7 +354,7 @@
   margin-top: 2.5rem;
   font-size: .8rem;
   letter-spacing: .3em;
-  color: rgba(201,149,42,.35);
+  color: var(--vedic-gold);
   font-family: 'Cinzel', serif;
 }
 
@@ -453,7 +500,7 @@
 /* NASADIYA */
 .vedic-nasadiya { background:linear-gradient(to bottom right,#07070d,#030306); border:1px solid rgba(212,168,67,0.08); padding:3rem 2.5rem; margin:2.5rem 0; position:relative; }
 .vedic-nasadiya::before { content:'ॠ'; position:absolute; top:-1rem; left:50%; transform:translateX(-50%); background:var(--vedic-void); padding:0 1rem; font-size:1.5rem; color:var(--vedic-gold); opacity:0.6; }
-.vedic-nasadiya-title { font-family:'Cinzel',serif; font-size:0.65rem; letter-spacing:0.4em; color:var(--vedic-ember); text-transform:uppercase; text-align:center; margin-bottom:1.5rem; }
+.vedic-nasadiya-title { font-family:'Cinzel',serif; font-size:0.65rem; letter-spacing:0.4em; color:var(--vedic-saffron); text-transform:uppercase; text-align:center; margin-bottom:1.5rem; }
 .vedic-nasadiya-verse { font-style:italic; font-size:1.05rem; color:var(--vedic-dawn); text-align:center; line-height:2; }
 .vedic-nasadiya-ref { text-align:center; font-family:'Cinzel',serif; font-size:0.6rem; letter-spacing:0.3em; color:var(--vedic-muted); margin-top:1.2rem; }
 
@@ -501,7 +548,7 @@
   border-color: rgba(122,110,95,.4);
   background: rgba(122,110,95,.05);
 }
-.guna-card.tamas .guna-name { color: var(--mist); }
+.guna-card.tamas .guna-name { color: var(--vedic-mist); }
 
 .guna-name {
   font-family: var(--font-head);
@@ -522,7 +569,7 @@
 
 .guna-desc {
   font-size: .9rem;
-  color: var(--mist);
+  color: var(--vedic-mist);
   line-height: 1.55;
 }
 
@@ -577,7 +624,7 @@
 .vedic-vocab-def-dark {
   font-size: .9rem;
   line-height: 1.5;
-  color:rgba(0,0,0,0.82);
+  color:var(--vedic-ink);
 }
 
 /* ─── DESIRE COMPARISON ──────────────────────── */
@@ -634,7 +681,7 @@
   gap: .6rem;
   margin: .8rem 0;
   font-size: .85rem;
-  color: var(--mist);
+  color: var(--vedic-mist);
 }
 
 .desire-vs::before,
@@ -678,7 +725,7 @@
   font-family: 'Cinzel', serif;
   font-size: 0.75rem;
   letter-spacing: 0.1em;
-  color: var(--rust);
+  color: var(--vedic-rust);
   display: block;
   margin-bottom: 0.4rem;
 }
@@ -720,9 +767,9 @@
   height: 100%;
 }
 
-.vedic-granthi-card.brahma::before { background: var(--rust); }
-.vedic-granthi-card.vishnu::before { background: var(--sky); }
-.vedic-granthi-card.rudra::before { background: var(--lotus); }
+.vedic-granthi-card.brahma::before { background: var(--vedic-rust); }
+.vedic-granthi-card.vishnu::before { background: var(--vedic-sky); }
+.vedic-granthi-card.rudra::before { background: var(--vedic-lotus); }
 
 .vedic-granthi-number {
   font-family: 'Cinzel', serif;
@@ -732,9 +779,9 @@
   display: block;
 }
 
-.vedic-granthi-card.brahma .vedic-granthi-number { color: var(--rust); }
-.vedic-granthi-card.vishnu .vedic-granthi-number { color: var(--sky); }
-.vedic-granthi-card.rudra .vedic-granthi-number { color: var(--lotus); }
+.vedic-granthi-card.brahma .vedic-granthi-number { color: var(--vedic-rust); }
+.vedic-granthi-card.vishnu .vedic-granthi-number { color: var(--vedic-sky); }
+.vedic-granthi-card.rudra .vedic-granthi-number { color: var(--vedic-lotus); }
 
 .vedic-granthi-card h4 {
   font-family: 'Cinzel', serif;
@@ -823,7 +870,7 @@
   display: block;
 }
 
-.vedic-timeline-body { font-size: 0.92rem; color: #3a3020; }
+.vedic-timeline-body { font-size: 0.92rem; color: var(--vedic-ink); }
 
  /* ===== vedic-checklist SECTION ===== */
 .vedic-checklist-grid {
@@ -843,7 +890,7 @@
   font-family: 'Cinzel', serif;
   font-size: 0.8rem;
   letter-spacing: 0.2em;
-  color: var(--vedic-gold);
+  color: inherit;
   margin-bottom: 1.2rem;
   padding-bottom: 0.75rem;
   border-bottom: 1px solid rgba(200,150,42,0.3);
@@ -908,7 +955,7 @@
     display: block;
   }
 
-  .step-body { font-size: 0.95rem; color: #3a3020; }
+  .step-body { font-size: 0.95rem; color: var(--vedic-ink); }
 
 
 /* ─── YUGA BARS ──────────────────────────────── */
@@ -962,7 +1009,7 @@
   font-size: .55rem;
   letter-spacing: .15em;
   text-transform: uppercase;
-  color: rgba(0,0,0,.5);
+  color: var(--vedic-ink);
   white-space: nowrap;
 }
 
@@ -1029,7 +1076,7 @@
   font-size: .6rem;
   letter-spacing: .15em;
   text-transform: uppercase;
-  color: var(--star);
+  color: var(--vedic-ash);
   opacity: .7;
 }
 
@@ -1042,7 +1089,7 @@
 }
 
 .cycle-arrow {
-  color: rgba(168,192,232,.3);
+  color: var(--vedic-gold);
   font-size: 1.2rem;
   padding: 0 .3rem;
   align-self: center;
@@ -1139,20 +1186,20 @@
   .vedic-concept-row { grid-template-columns:1fr; }
 }
 
-/* ===== FOOTER ===== */
-footer {
+/* ===== FOOTER (the post's own, not the site's) ===== */
+.post-content footer {
   text-align: center;
   padding: 4rem 2rem;
 }
 
-footer .om {
+.post-content footer .om {
   font-size: 3rem;
   color: var(--vedic-gold);
   display: block;
   opacity: 0.6;
 }
 
-footer p {
+.post-content footer p {
   font-family: 'Cormorant Garamond', serif;
   font-style: italic;
   font-size: 1rem;

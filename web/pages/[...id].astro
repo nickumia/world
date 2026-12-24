@@ -11,8 +11,22 @@ export async function getStaticPaths() {
 
 const { post } = Astro.props;
 const { data } = post;
+
+// The post's own description, or its opening words (after any preface).
+const plain = data.body
+  .replace(/<!--[\s\S]*?-->|<(script|style|table|figure)[\s\S]*?<\/\1>/g, ' ')
+  .match(/<p[\s>][\s\S]*?<\/p>/g)
+  ?.map((p) => p.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').replace(/ ([.,;:!?])/g, '$1').trim())
+  .filter(Boolean)
+  .join(' ') ?? '';
+const entities: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', '#39': "'" };
+const words = plain.replace(/&(amp|lt|gt|quot|nbsp|#39);/g, (_, e) => entities[e]).trim();
+const opening = words.length > 180 ? `${words.slice(0, 180).replace(/\s+\S*$/, '')}…` : words;
+const description = data.description ?? (opening || undefined);
+const image = data.body.match(/<img[^>]*src="(\/static\/img\/[^"]+\.(?:jpe?g|png))"/)?.[1];
 ---
-<Base title={data.title} commentsKey={data.comments_key} comments={data.comments} css={data.css} fonts={data.fonts} scripts={data.scripts}>
+<Base title={data.title} commentsKey={data.comments_key} comments={data.comments} css={data.css} fonts={data.fonts} scripts={data.scripts}
+  description={description} image={image} type="article">
   <div class="wrapper row3">
     <main class="hoc container clear">
       <h1 class="post-title">{data.title}</h1>

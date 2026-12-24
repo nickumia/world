@@ -45,8 +45,9 @@ const considerations = [
     text: 'What do I get out of achieving this goal? What does it look like? Is it what I want?' },
 ];
 ---
-<Base title="Financial">
-  <h1 class="t-h4 t-center" style={{paddingTop: "2%", paddingBottom: "0.5%", paddingLeft: "5%", paddingRight: "5%"}}>
+<Base title="Financial"
+  description="Financial literacy, redefined: what money means to you, risk, time and energy, and the value you create.">
+  <h1 class="t-center" style="padding: 2% 5% 0.5%">
     Redefining Financial Literacy
   </h1>
   <p class="t-body1 t-center fin-byline">
@@ -523,34 +524,33 @@ const considerations = [
   .t-h6 { font-family: var(--ui-font); font-size: 1.25rem; font-weight: 500; line-height: 1.6; margin: 0; }
   .t-body1 { font-family: var(--ui-font); font-size: 1rem; font-weight: 400; line-height: 1.5; margin: 0; }
   iframe { max-width: 100%; }
-  .fin-paper a { color: var(--primary); text-decoration-color: rgba(199, 169, 123, 0.4); }
+  .fin-paper a { color: var(--primary); text-decoration-color: var(--gold); }
 
   .fin-paper {
-    margin-top: 10px; padding-block: 32px; border-radius: 4px; background: #fff8e1;
+    margin-top: 10px; padding-block: 32px; border-radius: 4px; background: var(--card-bg);
     box-shadow: 0 2px 1px -1px rgba(0, 0, 0, 0.2), 0 1px 1px 0 rgba(0, 0, 0, 0.14), 0 1px 3px 0 rgba(0, 0, 0, 0.12);
   }
-  .fin-inner { background: #ffecb3; }
+  .fin-inner { background: var(--tint); }
   .fin-paper > span[id] { display: block; padding-top: 0 !important; scroll-margin-top: 60px; }
   .fin-diagram { display: block; width: 90%; margin: 4px auto; }
 
-  /* Was MUI ButtonGroup variant="contained" size="large" with a green theme */
   .btn-group { display: flex; justify-content: center; }
   .btn-group button {
-    padding: 8px 22px; border: 0; border-right: 1px solid #13540c; background: #388e3c; color: #fff;
+    padding: 8px 22px; border: 0; border-right: 1px solid var(--card-bg); background: var(--primary); color: var(--on-primary);
     font-family: var(--ui-font); font-size: 0.9375rem; font-weight: 500; line-height: 1.75;
     letter-spacing: 0.02857em; text-transform: uppercase; transition: background 250ms;
   }
   .btn-group button:first-child { border-radius: 4px 0 0 4px; }
   .btn-group button:last-child { border-right: 0; border-radius: 0 4px 4px 0; }
-  .btn-group button:hover { background: #13540c; }
-  .btn-group button[aria-pressed='true'] { background: #81c784; }
+  .btn-group button:hover { background: var(--primary-hover); }
+  .btn-group button[aria-pressed='true'] { background: var(--tint); color: var(--primary); box-shadow: inset 0 0 0 2px var(--primary); }
 
   /* Goal chips (chip-button / chip-chip / chip-svg colors come from content.css) */
   .chips { display: flex; flex-wrap: wrap; justify-content: center; }
   .chip-button { padding: 8px 11px; }
   .chip-chip {
     display: inline-flex; align-items: center; height: 32px; padding: 0 12px 0 5px; border-radius: 16px;
-    background: rgba(0, 0, 0, 0.08); font-family: var(--ui-font); font-size: 0.8125rem; color: rgba(0, 0, 0, 0.87);
+    background: var(--tint); font-family: var(--ui-font); font-size: 0.8125rem; color: var(--text);
   }
   .chip-chip .chip-svg { width: 18px; height: 18px; margin-right: 6px; fill: currentColor; }
 
@@ -564,33 +564,33 @@ const considerations = [
   .fin-h2 { text-align: left; font-weight: 500; padding-bottom: 8px; margin-bottom: 16px; border-bottom: 2px solid var(--primary); }
   .fin-paper > .t-h6 { text-align: left; }
   .fin-text { text-align: left; line-height: 1.7; margin-top: 0; margin-bottom: 1rem; }
-  .fin-paper hr { margin-block: 24px; border: 0; border-top: 1px solid rgba(0, 0, 0, 0.12); }
+  .fin-paper hr { margin-block: 24px; border: 0; border-top: 1px solid var(--divider); }
 
   /* Table of contents */
   .fin-toc { counter-reset: toc; list-style: none; padding: 0; margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 8px; }
   .fin-toc li { counter-increment: toc; font-family: var(--ui-font); text-align: left; }
-  .fin-toc a { display: flex; gap: 10px; align-items: baseline; height: 100%; box-sizing: border-box; padding: 10px 14px; border-radius: 6px; background: #fff; border: 1px solid rgba(199, 169, 123, 0.4); text-decoration: none; }
+  .fin-toc a { display: flex; gap: 10px; align-items: baseline; height: 100%; box-sizing: border-box; padding: 10px 14px; border-radius: 6px; background: var(--tint); border: 1px solid var(--gold); text-decoration: none; }
   .fin-toc a::before { content: counter(toc); font-weight: 600; color: var(--text-secondary); }
-  .fin-toc a:hover { background: #fffdf5; border-color: var(--primary); }
+  .fin-toc a:hover { background: var(--hover); border-color: var(--primary); }
 
   /* Lists and callouts */
   .fin-points { margin: 0 0 1rem; padding-left: 1.2rem; }
   .fin-points li, .fin-questions li, .fin-trio li { font-family: var(--ui-font); text-align: left; line-height: 1.6; margin-bottom: 6px; }
   .fin-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-block: 24px 8px; }
-  .fin-compare .fin-points { margin: 0; padding: 12px 12px 12px 32px; border-radius: 6px; background: #fff; }
-  .fin-callout { padding: 12px 12px 12px 32px; border-left: 4px solid var(--primary); border-radius: 6px; background: #ffecb3; }
-  .fin-callout-p { padding: 12px 16px; border-left: 4px solid var(--primary); border-radius: 6px; background: #ffecb3; text-align: left; margin-bottom: 1rem; }
+  .fin-compare .fin-points { margin: 0; padding: 12px 12px 12px 32px; border-radius: 6px; background: var(--tint); }
+  .fin-callout { padding: 12px 12px 12px 32px; border-left: 4px solid var(--primary); border-radius: 6px; background: var(--tint); }
+  .fin-callout-p { padding: 12px 16px; border-left: 4px solid var(--primary); border-radius: 6px; background: var(--tint); text-align: left; margin-bottom: 1rem; }
   .fin-quote { margin: 8px auto 20px; padding: 8px 16px; border-left: 4px solid var(--primary); font-family: var(--ui-font); font-size: 1.4rem; text-align: left; }
   .fin-trio { list-style: none; padding: 0; margin: 0 auto 1rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-  .fin-trio li { margin: 0; padding: 12px; border-radius: 6px; background: #fff; border-top: 4px solid; }
-  .fin-trio .gain { border-color: #388e3c; }
-  .fin-trio .loss { border-color: #c62828; }
-  .fin-trio .neutral { border-color: #9e9e9e; }
+  .fin-trio li { margin: 0; padding: 12px; border-radius: 6px; background: var(--tint); border-top: 4px solid; }
+  .fin-trio .gain { border-color: var(--success); }
+  .fin-trio .loss { border-color: var(--danger); }
+  .fin-trio .neutral { border-color: var(--border-strong); }
   .fin-questions { margin: 0 0 1rem; padding: 0; list-style: none; }
-  .fin-questions li { padding: 10px 14px 10px 40px; margin-bottom: 8px; border-radius: 6px; background: #fff; position: relative; }
+  .fin-questions li { padding: 10px 14px 10px 40px; margin-bottom: 8px; border-radius: 6px; background: var(--tint); position: relative; }
   .fin-questions li::before { content: '?'; position: absolute; left: 14px; top: 9px; font-weight: 700; color: var(--primary); }
   .fin-related { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
-  .fin-related p { margin: 0; padding: 12px 16px; border-radius: 6px; background: #fff; border: 1px solid rgba(199, 169, 123, 0.4); text-align: left; }
+  .fin-related p { margin: 0; padding: 12px 16px; border-radius: 6px; background: var(--tint); border: 1px solid var(--gold); text-align: left; }
 
   @media (max-width: 640px) {
     .fin-compare, .fin-trio, .fin-related { grid-template-columns: 1fr; }
@@ -600,7 +600,7 @@ const considerations = [
   .risk-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding-block: 16px 24px; }
   @media (max-width: 900px) { .risk-grid { grid-template-columns: 1fr 1fr; } }
   .risk-item {
-    padding: 8px; border-radius: 4px; background: #fff; text-align: center; color: var(--text-secondary);
+    padding: 8px; border-radius: 4px; background: var(--tint); text-align: center; color: var(--text-secondary);
     font-size: 0.875rem; line-height: 1.43;
     box-shadow: 0 2px 1px -1px rgba(0, 0, 0, 0.2), 0 1px 1px 0 rgba(0, 0, 0, 0.14), 0 1px 3px 0 rgba(0, 0, 0, 0.12);
   }

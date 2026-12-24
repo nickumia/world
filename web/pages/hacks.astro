@@ -30,7 +30,8 @@ const searchText = (h: (typeof hacks)[number]) =>
 const fmtDate = (d: string) =>
   new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 ---
-<Base title="Life Hacks" comments={false}>
+<Base title="Life Hacks" comments={false}
+  description="Small fixes for everyday problems, each marked as an idea, tried, tested or a dud.">
   <main class="container hacks ui">
     <h1>Life Hacks</h1>
     <p class="sub">Small tricks I've found and don't want to forget.</p>
@@ -172,19 +173,19 @@ const fmtDate = (d: string) =>
   .hacks { max-width: 44rem; padding: 1.5rem 1rem 3rem; }
   .sub { color: var(--text-secondary); }
 
-  .controls { position: sticky; top: 0; z-index: 2; background: #fff; padding: 0.5rem 0 0.25rem; margin-bottom: 0.5rem; border-bottom: 1px solid var(--divider); }
+  .controls { position: sticky; top: 0; z-index: 2; background: var(--page-bg); padding: 0.5rem 0 0.25rem; margin-bottom: 0.5rem; border-bottom: 1px solid var(--divider); }
   .controls[hidden] { display: none; }
   #q {
     width: 100%; font: inherit; font-size: 1.05rem; padding: 0.65rem 0.8rem;
-    border: 1px solid var(--divider); border-radius: 10px; background: #fafafa;
+    border: 1px solid var(--divider); border-radius: 10px; background: var(--card-bg); color: var(--text);
   }
-  #q:focus { outline: 2px solid var(--primary); outline-offset: 1px; background: #fff; }
+  #q:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
   .chips { display: flex; gap: 0.4rem; overflow-x: auto; padding: 0.5rem 0 0.1rem; scrollbar-width: none; }
   .chip {
-    flex: none; border: 1px solid var(--divider); background: #fff; color: var(--text);
+    flex: none; border: 1px solid var(--divider); background: var(--card-bg); color: var(--text);
     border-radius: 999px; padding: 0.35rem 0.85rem; font-size: 0.95rem; min-height: 2.25rem;
   }
-  .chip[aria-pressed='true'] { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .chip[aria-pressed='true'] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
   .count { margin: 0.35rem 0 0; font-size: 0.85rem; color: var(--text-secondary); }
 
   .group { margin-top: 1.5rem; }
@@ -193,7 +194,7 @@ const fmtDate = (d: string) =>
 
   .card {
     border: 1px solid var(--divider); border-radius: 12px; padding: 1rem 1rem 0.6rem; margin: 0.9rem 0;
-    background: #fff; scroll-margin-top: 9rem; font-family: var(--body-font);
+    background: var(--card-bg); scroll-margin-top: 9rem; font-family: var(--body-font);
   }
   .card[hidden] { display: none; }
   .card:target { border-color: var(--primary); box-shadow: 0 0 0 3px var(--secondary); }
@@ -205,19 +206,19 @@ const fmtDate = (d: string) =>
   .how { white-space: pre-line; font-size: 1.05rem; line-height: 1.55; }
 
   .badge { flex: none; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.02em; padding: 0.2rem 0.55rem; border-radius: 999px; font-family: var(--ui-font); }
-  .badge-tested { background: #e3f1e5; color: #276437; }
-  .badge-tried { background: #e6eefb; color: #2b4f8a; }
-  .badge-idea { background: #f3eefe; color: #5b4593; }
-  .badge-didnt-work { background: #eee; color: #666; }
-  .status-didnt-work { background: #fafafa; }
-  .status-didnt-work > :not(header), .status-didnt-work h3 a { color: #7a7a7a; }
+  .badge-tested { background: color-mix(in srgb, var(--success) 14%, var(--card-bg)); color: var(--success); }
+  .badge-tried { background: color-mix(in srgb, var(--accent-commons) 14%, var(--card-bg)); color: var(--accent-commons); }
+  .badge-idea { background: color-mix(in srgb, var(--tool-energy) 14%, var(--card-bg)); color: var(--tool-energy); }
+  .badge-didnt-work { background: var(--tint); color: var(--text-secondary); }
+  .status-didnt-work { background: var(--tint); }
+  .status-didnt-work > :not(header), .status-didnt-work h3 a { color: var(--text-secondary); }
 
   .works { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.75rem; }
   .label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); }
   .tags { display: flex; flex-wrap: wrap; gap: 0.35rem; list-style: none; padding: 0; margin: 0; }
-  .tags li { background: #fbf6ee; border: 1px solid var(--primary-light); border-radius: 999px; padding: 0.1rem 0.6rem; font-size: 0.9rem; }
+  .tags li { background: var(--tint); border: 1px solid var(--primary-light); border-radius: 999px; padding: 0.1rem 0.6rem; font-size: 0.9rem; }
 
-  .caution { background: #fff8e1; border-left: 3px solid var(--secondary); padding: 0.5rem 0.75rem; border-radius: 0 8px 8px 0; font-size: 0.95rem; }
+  .caution { background: var(--tint); border-left: 3px solid var(--gold); padding: 0.5rem 0.75rem; border-radius: 0 8px 8px 0; font-size: 0.95rem; }
   .notes { font-size: 0.95rem; color: var(--text-secondary); }
   .meta { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.8rem; color: var(--text-secondary); margin: 0; }
   .meta:empty { display: none; }

@@ -2,14 +2,14 @@
 .pt-privacy {
   padding: 12px 16px;
   border-left: 4px solid var(--primary);
-  background: #faf6ef;
+  background: var(--tint);
 }
 .pt-card {
   margin: 16px 0 24px;
   padding: 16px 20px;
   border: 1px solid var(--divider);
   border-radius: 8px;
-  background: #fff;
+  background: var(--card-bg);
 }
 .pt-card:empty { display: none; }
 .pt-inputs { display: flex; flex-wrap: wrap; gap: 12px 24px; }
@@ -33,24 +33,24 @@
 .pt-buttons button {
   padding: 6px 16px;
   font: inherit;
-  color: #fff;
+  color: var(--on-primary);
   background: var(--primary);
   border: 1px solid var(--primary);
   border-radius: 6px;
   cursor: pointer;
 }
-.pt-buttons button:hover { background: var(--primary-light); }
+.pt-buttons button:hover { background: var(--primary-hover); }
 .pt-buttons button:disabled { opacity: 0.5; cursor: default; }
-.pt-buttons .pt-quiet { color: var(--text); background: #fff; border-color: var(--divider); }
-.pt-buttons .pt-quiet:hover { background: #faf6ef; }
+.pt-buttons .pt-quiet { color: var(--text); background: var(--card-bg); border-color: var(--divider); }
+.pt-buttons .pt-quiet:hover { background: var(--tint); }
 .pt-result { margin: 16px 0 0; font-size: 1.25rem; font-weight: 600; }
 .pt-result:empty { display: none; }
-.pt-error { margin: 8px 0 0; color: #b42318; }
+.pt-error { margin: 8px 0 0; color: var(--danger); }
 .pt-hint { margin: 8px 0 0; font-size: 0.9rem; color: var(--text-secondary); }
 .pt-math {
   padding: 8px 12px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  background: #f6f6f6;
+  background: var(--tint);
   border-radius: 6px;
   overflow-x: auto;
 }

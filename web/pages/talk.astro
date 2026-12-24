@@ -9,7 +9,8 @@ import NeedsJavaScript from '../components/NeedsJavaScript.astro';
 
 const endpoint = (process.env.EMAIL_QUERY_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
 ---
-<Base title="Talk materials" comments={false}>
+<Base title="Talk materials" comments={false}
+  description="Leave your email to get the materials from a talk.">
   <meta slot="head" name="robots" content="noindex" />
   <main class="container talk ui">
     <NeedsJavaScript todo="To get this talk's materials" />
@@ -103,13 +104,13 @@ const endpoint = (process.env.EMAIL_QUERY_ENDPOINT || 'http://localhost:5000').r
   .talk form input { width: 100%; box-sizing: border-box; font: inherit; font-size: 1.05rem; padding: .65rem .75rem; border: 1px solid var(--border-strong); border-radius: .5rem; }
   .talk form input:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
   .talk-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
-  .talk button { margin-top: 1.4rem; width: 100%; padding: .8rem; font-size: 1.05rem; font-weight: 600; color: #fff; background: var(--primary); border: 0; border-radius: .5rem; }
+  .talk button { margin-top: 1.4rem; width: 100%; padding: .8rem; font-size: 1.05rem; font-weight: 600; color: var(--on-primary); background: var(--primary); border: 0; border-radius: .5rem; }
   .talk button:hover { background: var(--primary-hover); }
   .talk button:disabled { opacity: .6; cursor: wait; }
   .talk-fine { margin-top: 1rem; font-size: .85rem; color: var(--text-secondary); }
   .talk-tools { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--divider); }
   .talk-tools a { font-weight: 600; }
   .talk-msg { margin-top: 1rem; font-weight: 600; }
-  .talk-msg[data-kind="ok"] { color: #2f7a3e; }
-  .talk-msg[data-kind="error"] { color: #a33a2a; }
+  .talk-msg[data-kind="ok"] { color: var(--success); }
+  .talk-msg[data-kind="error"] { color: var(--danger); }
 </style>

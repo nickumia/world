@@ -11,10 +11,13 @@ import { commons } from '../data/site';
 interface Props {
   /** Tab title, e.g. "Research" -> "Research · Setsuna Commons | Setsuna". */
   title?: string;
+  /** For search results and link previews. */
+  description?: string;
+  type?: 'website' | 'article';
 }
-const { title } = Astro.props;
+const { title, description = commons.blurb, type } = Astro.props;
 ---
-<Base title={title ? `${title} · ${commons.name}` : commons.name} comments={false} theme="auto">
+<Base title={title ? `${title} · ${commons.name}` : commons.name} comments={false} description={description} type={type}>
   <Sky />
   <div class="commons ui">
     <main class="commons-main">
@@ -27,7 +30,7 @@ const { title } = Astro.props;
   .commons { max-width: 820px; margin: 40px auto 0; padding-inline: 16px; }
 
   .commons-main { line-height: 1.65; font-size: 1.05rem; }
-  .commons-main h1 { color: var(--primary); font-weight: 700; margin-bottom: 16px; }
+  .commons-main h1 { margin-bottom: 16px; }
   .commons-main h2 { font-size: 1.45rem; font-weight: 700; margin: 40px 0 12px; }
   .commons-main .lead { font-size: 1.25rem; line-height: 1.6; color: var(--text); }
   .commons-main .quiet { color: var(--text-secondary); }

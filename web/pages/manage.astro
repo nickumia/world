@@ -19,7 +19,8 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
 // Billing's tool id -> the tool's page, for the "Open" buttons.
 const toolLinks = Object.fromEntries(tools.map((t) => [t.id, t.link]));
 ---
-<Base title="Your tools" comments={false}>
+<Base title="Your tools" comments={false}
+  description="See and change the Setsuna tools on your plan.">
   <meta slot="head" name="robots" content="noindex" />
   <main class="container manage ui">
     <NeedsJavaScript todo="To manage your plan" />
@@ -51,23 +52,23 @@ const toolLinks = Object.fromEntries(tools.map((t) => [t.id, t.link]));
   .manage-msg-line, .manage-state-line { margin-top: 1rem; font-weight: 600; }
   .manage-signin { margin: 1rem 0 1.5rem; }
   .manage-signin p { margin: 0 0 .75rem; }
-  #manage-dev { font: inherit; padding: .45rem .9rem; border: 1px solid var(--divider); border-radius: .45rem; background: #fff; cursor: pointer; }
+  #manage-dev { font: inherit; padding: .45rem .9rem; border: 1px solid var(--divider); border-radius: .45rem; background: var(--card-bg); color: var(--text); cursor: pointer; }
   .manage-msg-line[data-kind="ok"] { color: var(--success); }
   .manage-msg-line[data-kind="error"] { color: var(--danger); }
-  .manage-plan { margin-top: 1.25rem; padding: 1rem; border: 1px solid var(--divider); border-radius: .75rem; background: #fff; }
+  .manage-plan { margin-top: 1.25rem; padding: 1rem; border: 1px solid var(--divider); border-radius: .75rem; background: var(--card-bg); color: var(--text); }
   .manage-plan h2 { font-size: 1.05rem; margin: 0 0 .25rem; }
   .manage-plan .manage-sub { color: var(--text-secondary); margin: 0 0 .75rem; }
   .manage-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .6rem 0; border-top: 1px solid var(--divider); }
   .manage-row:first-of-type { border-top: 0; }
   .manage-name { font-weight: 600; flex: 1 1 8rem; }
   .manage-note { font-size: .85rem; color: var(--text-secondary); flex-basis: 100%; }
-  .manage-row button, .manage-row select { font: inherit; font-size: .9rem; min-height: 36px; padding: .35rem .75rem; border: 1px solid var(--border-strong); border-radius: .45rem; background: #fff; cursor: pointer; }
+  .manage-row button, .manage-row select { font: inherit; font-size: .9rem; min-height: 36px; padding: .35rem .75rem; border: 1px solid var(--border-strong); border-radius: .45rem; background: var(--card-bg); color: var(--text); cursor: pointer; }
   .manage-row button:hover:not(:disabled) { border-color: var(--primary); }
   .manage-row button:disabled { opacity: .5; cursor: default; }
   .manage-name a { color: inherit; }
-  .manage-row .manage-open { font-size: .95rem; font-weight: 600; padding: .4rem .9rem; border-radius: .45rem; background: var(--primary); color: #fff; text-decoration: none; }
-  .manage-row .manage-open:hover { background: var(--primary-hover); color: #fff; }
-  .manage-add { font-size: .9rem; padding: .35rem .75rem; border-radius: .45rem; background: var(--primary); color: #fff; text-decoration: none; }
+  .manage-row .manage-open { font-size: .95rem; font-weight: 600; padding: .4rem .9rem; border-radius: .45rem; background: var(--primary); color: var(--on-primary); text-decoration: none; }
+  .manage-row .manage-open:hover { background: var(--primary-hover); color: var(--on-primary); }
+  .manage-add { font-size: .9rem; padding: .35rem .75rem; border-radius: .45rem; background: var(--primary); color: var(--on-primary); text-decoration: none; }
   .manage-add:hover { opacity: .9; }
   .manage-new { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--divider); }
   .manage-new h2 { font-size: 1.25rem; margin: 0 0 .5rem; }

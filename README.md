@@ -79,8 +79,15 @@ on touch screens the current side's row shows under the header instead.
   which also decides which part a page belongs to (`notebookSection`).
   Rename the Notebook with `personal` in `web/data/site.ts` and the page file.
 
-The home page and Commons pages follow the visitor's light or dark setting
-(`<Base theme="auto">`); other pages stay light until they've been checked.
+Every page that uses `web/layouts/Base.astro` follows the visitor's light or
+dark setting. Take colors from the variables at the top of
+`web/styles/global.css` (`--card-bg`, `--tint`, `--text`, `--primary`,
+`--on-primary`...) and a new page works in both. The tools themselves
+(`web/tracker/`) are separate pages and stay light.
+
+`<Base description="..." image="/static/img/...">` sets the text and picture
+of link previews. Posts use `description:` from their front matter, or else
+their opening words and first picture.
 
 Astro drops a line break between text and a tag, so `shared under\n<a ...>`
 renders as "shared under<a>". Write `{' '}` at the end of such a line.

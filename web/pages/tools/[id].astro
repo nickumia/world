@@ -17,7 +17,7 @@ const { data } = guide;
 const tool = data.tool ? tools.find((t) => t.id === data.tool) : undefined;
 const { Content } = await render(guide);
 ---
-<Base title={data.title} comments={false}>
+<Base title={data.title} comments={false} description={data.tagline}>
   <main class="container guide ui" style={tool ? `--accent: ${accentVar(tool)}` : undefined}>
     <p class="guide-kicker"><a href="/tools">From the desk of Setsuna</a></p>
     <h1>{data.title}</h1>
@@ -71,8 +71,8 @@ const { Content } = await render(guide);
   .guide-approve { font-size: .9rem; color: var(--text-secondary); margin: 0 0 2rem; }
   .guide-closed { color: var(--text-secondary); font-style: italic; margin: 0 0 2rem; }
   /* Subscribe is Setsuna's own button (gold); opening the tool wears the tool's color. */
-  .guide-btn { display: inline-flex; align-items: center; min-height: 44px; padding: .55rem 1.1rem; border-radius: .5rem; background: var(--primary); color: #fff; font-weight: 600; text-decoration: none; }
-  .guide-btn:hover { background: var(--primary-hover); color: #fff; }
+  .guide-btn { display: inline-flex; align-items: center; min-height: 44px; padding: .55rem 1.1rem; border-radius: .5rem; background: var(--primary); color: var(--on-primary); font-weight: 600; text-decoration: none; }
+  .guide-btn:hover { background: var(--primary-hover); color: var(--on-primary); }
   .guide-tool { background: var(--accent, var(--primary)); }
   .guide-tool:hover { background: color-mix(in srgb, var(--accent, var(--primary)) 80%, #000); }
   .guide-quiet { background: transparent; color: var(--accent, var(--primary)); border: 1.5px solid var(--accent, var(--primary)); }
