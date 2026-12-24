@@ -4,9 +4,9 @@
 import Base from '../layouts/Base.astro';
 import roadtrip from '../data/roadtrip.json';
 
-const links = [
-  { label: 'We met in person!', href: '/commons/work-with-me', cls: 'collab',
-    icon: 'M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z' },
+const metIcon = 'M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z';
+
+const socials = [
   { label: 'Github', href: 'https://github.com/nickumia/world/issues/131', cls: 'github',
     icon: 'M12 1.27a11 11 0 0 0-3.48 21.46c.55.09.73-.28.73-.55v-1.84c-3.03.64-3.67-1.46-3.67-1.46-.55-1.29-1.28-1.65-1.28-1.65-.92-.65.1-.65.1-.65 1.1 0 1.73 1.1 1.73 1.1.92 1.65 2.57 1.2 3.21.92a2 2 0 0 1 .64-1.47c-2.47-.27-5.04-1.19-5.04-5.5 0-1.1.46-2.1 1.2-2.84a3.76 3.76 0 0 1 0-2.93s.91-.28 3.11 1.1c1.8-.49 3.7-.49 5.5 0 2.1-1.38 3.02-1.1 3.02-1.1a3.76 3.76 0 0 1 0 2.93c.83.74 1.2 1.74 1.2 2.94 0 4.21-2.57 5.13-5.04 5.4.45.37.82.92.82 2.02v3.03c0 .27.1.64.73.55A11 11 0 0 0 12 1.27' },
   { label: 'YouTube', href: 'https://www.youtube.com/@nickumia', cls: 'youtube',
@@ -16,6 +16,14 @@ const links = [
   { label: 'Instagram', href: 'https://www.instagram.com/nickumia/', cls: 'instagram',
     icon: 'M7.8 2h8.4C19.4 2 22 4.6 22 7.8v8.4a5.8 5.8 0 0 1-5.8 5.8H7.8C4.6 22 2 19.4 2 16.2V7.8A5.8 5.8 0 0 1 7.8 2m-.2 2A3.6 3.6 0 0 0 4 7.6v8.8C4 18.39 5.61 20 7.6 20h8.8a3.6 3.6 0 0 0 3.6-3.6V7.6C20 5.61 18.39 4 16.4 4H7.6m9.65 1.5a1.25 1.25 0 0 1 1.25 1.25A1.25 1.25 0 0 1 17.25 8 1.25 1.25 0 0 1 16 6.75a1.25 1.25 0 0 1 1.25-1.25M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3z' },
 ];
+
+// The three trailers from before the trip; the first gets the full width.
+const trailers = [
+  { id: '3krSS343lbk', title: 'SpiritualTech | Rose | Adventure Trailer' },
+  { id: 'KShYdxNg-M0', title: 'SpiritualTech | Rose | Self Trailer' },
+  { id: 'ENl2E1Zihds', title: 'SpiritualTech | Rose | Horizon Trailer' },
+];
+const allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
 ---
 <Base title="SpiritualTech">
   <section class="mobilec st-paper ui">
@@ -29,23 +37,26 @@ const links = [
       accurately represents the whole.
     </div>
     <br />
-    <div class="st-links">
-      {links.map((l) => (
-        <a class={`st-btn ${l.cls}`} href={l.href}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={l.icon} /></svg>
-          {l.label}
-        </a>
-      ))}
+    <div class="st-actions">
+      <a class="st-met" href="/commons/work-with-me">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={metIcon} /></svg>
+        We met in person!
+      </a>
+      <div class="st-socials">
+        {socials.map((l) => (
+          <a class={`st-social ${l.cls}`} href={l.href}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={l.icon} /></svg>
+            {l.label}
+          </a>
+        ))}
+      </div>
     </div>
-    <br />
-    <div class="trailer-box">
-      <iframe 
-        class="trailer" 
-        src="https://www.youtube.com/embed/zAJibmxOIUo?si=u3A9q1YOdh_qgIao" 
-        title="330 Days Across America: Where the Map Took Me | SpiritualTech" 
-        frameborder="0" 
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
-        referrerpolicy="strict-origin-when-cross-origin" 
+    <div class="st-videos">
+      <iframe
+        src="https://www.youtube.com/embed/zAJibmxOIUo"
+        title="330 Days Across America: Where the Map Took Me | SpiritualTech"
+        allow={allow}
+        referrerpolicy="strict-origin-when-cross-origin"
         allowfullscreen></iframe>
     </div>
 
@@ -141,28 +152,16 @@ const links = [
       of the videos 😁<br/>
     </div>
     <br/>
-    <div class="trailer-box">
-      <iframe 
-        class="trailer" 
-        src="https://www.youtube.com/embed/3krSS343lbk?si=4I9YkglByd4xWM0V" 
-        title="SpiritualTech | Rose | Adventure Trailer" 
-        frameborder="0" 
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
-        allowfullscreen></iframe>
-      <iframe 
-        class="trailer" 
-        src="https://www.youtube.com/embed/KShYdxNg-M0?si=X9dmRb2UMP8MELEw" 
-        title="SpiritualTech | Rose | Self Trailer" 
-        frameborder="0" 
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
-        allowfullscreen></iframe>
-      <iframe 
-        class="trailer" 
-        src="https://www.youtube.com/embed/ENl2E1Zihds?si=vBwomldhVnK4CI6A" 
-        title="SpiritualTech | Rose | Horizon Trailer" 
-        frameborder="0" 
-        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
-        allowfullscreen></iframe>
+    <div class="st-videos">
+      {trailers.map((t) => (
+        <iframe
+          src={`https://www.youtube.com/embed/${t.id}`}
+          title={t.title}
+          loading="lazy"
+          allow={allow}
+          referrerpolicy="strict-origin-when-cross-origin"
+          allowfullscreen></iframe>
+      ))}
     </div>
     <br/>
 
@@ -289,23 +288,35 @@ const links = [
   .t-sub2 { font-size: 0.875rem; font-weight: 500; line-height: 1.57; }
   .t-caption { display: block; font-size: 0.75rem; line-height: 1.66; color: var(--text-secondary); }
 
-  .st-links { display: grid; grid-template-columns: 1fr; gap: 16px; padding-inline: 64px; }
-  @media (min-width: 900px) { .st-links { grid-template-columns: repeat(4, 1fr); } }
-  .st-btn {
-    display: flex; align-items: center; justify-content: center; gap: 8px; height: 100%;
-    padding: 16px; border-radius: 4px; color: #fff; text-decoration: none; text-transform: uppercase;
-    font-size: 0.875rem; font-weight: 500; letter-spacing: 0.02857em;
-    box-shadow: 0 3px 1px -2px rgba(0, 0, 0, 0.2), 0 2px 2px 0 rgba(0, 0, 0, 0.14), 0 1px 5px 0 rgba(0, 0, 0, 0.12);
-    transition: all 0.25s;
+  /* One main button, then the social links as a quieter, matching set:
+     two by two on phones, one row from 600px. */
+  .st-actions { display: flex; flex-direction: column; align-items: center; gap: 16px; margin-bottom: 28px; }
+  .st-met, .st-social {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 44px; border-radius: 999px; text-decoration: none; font-weight: 600;
+    transition: background 0.2s, border-color 0.2s;
   }
-  .st-btn:hover { border-radius: 4px; filter: brightness(0.92); }
-  .st-btn svg { width: 20px; height: 20px; fill: currentColor; }
-  .collab { background: #ff6b35; border: 2px solid #ff6b35; box-shadow: 0 4px 12px rgba(255, 107, 53, 0.3); }
-  .collab:hover { background: #e55a2b; transform: translateY(-2px); box-shadow: 0 6px 16px rgba(255, 107, 53, 0.4); }
-  .github { background: black; }
-  .youtube { background: red; }
-  .linkedin { background: #0077b5; }
-  .instagram { background-image: linear-gradient(-135deg, rgb(20, 0, 200), rgb(185, 0, 180), rgb(245, 0, 0)); }
+  .st-met { padding: 12px 28px; background: var(--primary); color: #fff; }
+  .st-met:hover { background: var(--primary-hover); border-radius: 999px; }
+  .st-met svg { width: 22px; height: 22px; fill: currentColor; }
+  .st-socials { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 340px; }
+  @media (min-width: 600px) { .st-socials { grid-template-columns: repeat(4, 1fr); max-width: 600px; } }
+  .st-social { padding: 8px 12px; border: 1px solid var(--divider); color: var(--text); font-size: 0.9375rem; }
+  .st-social:hover { background: var(--shade); border-color: var(--gold); border-radius: 999px; }
+  .st-social svg { width: 20px; height: 20px; flex-shrink: 0; fill: var(--brand); }
+  .github { --brand: #1f2328; }
+  .youtube { --brand: #f00; }
+  .linkedin { --brand: #0077b5; }
+  .instagram { --brand: #c13584; }
+
+  /* Videos keep their 16:9 shape at any width. The first is full width; any
+     others sit two to a row below it, or stack on phones. */
+  .st-videos { display: grid; gap: 16px; max-width: 860px; margin-inline: auto; }
+  .st-videos iframe { width: 100%; height: auto; aspect-ratio: 16 / 9; margin: 0; border: 0; border-radius: 10px; background: #000; }
+  @media (min-width: 600px) {
+    .st-videos { grid-template-columns: 1fr 1fr; }
+    .st-videos iframe:first-child { grid-column: 1 / -1; }
+  }
 
   /* Was @mui/lab Timeline, position="right" */
   .timeline { list-style: none; padding: 6px 16px; margin: 0; }
