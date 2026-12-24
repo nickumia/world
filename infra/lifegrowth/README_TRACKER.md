@@ -425,33 +425,64 @@ POST actions: `checkin`, `delete`.
 
 ## Reach (`/reach`, #263)
 
-How much reaches you from social sites and chats, as counts only. The page
-reads a data download in the browser (Instagram's "Download your
+A map of what reaches you from social sites and chats, from counts only. You're
+in the middle, and the closer a place is, the louder it reaches you (the map
+in [Letter 1](../../web/pages/commons/letters/the-future-is-where-you-are.astro),
+drawn from your own numbers). You choose where you'd like a place (nearer,
+farther, road closed), and later downloads show what it was before and is since.
+
+The page reads a data download in the browser (Instagram's "Download your
 information" in JSON, Google Takeout's YouTube watch history, WhatsApp's
-"Export chat") and sends only how many items arrived each day from each
+"Export chat") and sends only how many things arrived each day from each
 source. Each person's file is `users/<account id>/reach.json`; the comment
 above `REACH_SOURCES` in `lambda_function.py` gives its layout.
 
 - **No names on the server.** Accounts, channels and chats are sent as
   16-hex ids, an HMAC of the name under a secret that stays on the device,
-  beside the names and tags (family, friends, work...). Those live in the
-  browser's storage (`reach_local:<email>`), not in a `tool_cache:` key, so
-  signing out doesn't wipe them. *Delete all my Reach data* can.
+  beside the names, groups, choices and places added by hand. Those live in
+  the browser's storage (`reach_local:<email>`), not in a `tool_cache:` key,
+  so signing out doesn't wipe them. *Delete all my Reach data* can.
 - **No double counting.** An import replaces the days it covers: the whole
-  source, or one WhatsApp chat. Its last day is partial, so an older
-  download added after a newer one leaves that day as the newer one had it.
-- **Backup (optional).** `backup` keeps the device's names, tags and secret
-  as one string in the person's file so they can move devices;
-  `delete_backup` removes it. Plain GETs leave it out (`backup_at` only).
-- **Minutes** are typed in per app per week (no download carries time spent).
+  source, or one WhatsApp chat. Its first and last days can be partial, so
+  on those the larger count wins, unless the same range is sent again (a
+  correction). One press of Save is one request, kept whole or not at all.
+- **One secret per account.** `key` marks which device's secret made the ids.
+  Another device's import is refused (409, `other_device`) until its names
+  are restored, or the counts deleted, since its ids would never match.
+- **Backup (optional).** `backup` keeps what the device keeps, gzipped, as one
+  string in the person's file so they can move devices; `delete_backup`
+  removes it (old versions of the file expire after 90 days, as for every
+  tool). Plain GETs leave it out (`backup_at` only).
+- **Uneven downloads.** Rates divide by the days a site's downloads cover, so
+  two weeks of Instagram in a 90-day view isn't averaged over 90 days.
 
-POST actions: `import`, `minutes`, `delete_source`, `backup`,
-`delete_backup`, `delete_all_data` (with `confirm: "delete"`). `GET ?export=1`
-downloads the whole file, also after access ends.
+POST actions: `import` (`key`, and `imports`: a list of `source`, `from`, `to`,
+`days`, and `chat` for WhatsApp), `delete_source`, `backup`, `delete_backup`,
+`delete_all_data` (with `confirm: "delete"`). `GET ?export=1` downloads the
+whole file, also after access ends.
 
 Members can use it (it's in `MULTI_USER_TOOLS`), but it isn't in the billing
 stack's `tools`, so nobody can request or buy it yet. The owner, and anyone
 added with `manage_users.py add ... --tools reach`, can use it.
+
+### Where the code is, and checking a change
+
+| File | What |
+|---|---|
+| `web/tracker/reach.html` | the page: saving, choices, what the device keeps |
+| `web/tracker/reach-core.js` | reads the downloads, works out the numbers |
+| `web/tracker/reach-views.js` | draws the map, the day and the chart, as SVG |
+| `scripts/reach/samples.mjs` | made-up downloads whose right answers are known |
+
+```
+npm run reach:test       # reading and counting, against the made-up downloads (also in CI)
+npm run reach:samples    # writes a set to build/reach-samples, to try on the page
+npm run reach:stress     # how big and slow it gets for a light, typical and heavy person
+npm run tools-css && npm run reach:check   # uses the page in a browser against this lambda
+```
+
+When a site changes its format, add the new layout to `samples.mjs` with
+invented names, never a real download.
 
 ## Architecture
 

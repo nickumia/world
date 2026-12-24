@@ -6,7 +6,7 @@ import secrets
 import time
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from botocore.exceptions import ClientError
 
 try:
@@ -420,7 +420,7 @@ def export_after_access(tool, user, headers):
         return {'statusCode': 404, 'headers': headers,
                 'body': json.dumps({'error': 'Nothing is saved here for this account', 'no_access': True})}
     doc = {'nutrition': lambda: _normalize(raw, user), 'checklist': lambda: _checklist_doc(raw),
-           'reach': lambda: _reach_doc(raw)}[tool]()
+           'reach': lambda: _reach_pack(_reach_doc(raw))}[tool]()
     return {'statusCode': 200, 'headers': headers, 'body': json.dumps(doc)}
 
 
@@ -2381,47 +2381,74 @@ def handle_energy(event, headers):
 # and nothing that says who or what they were.
 #
 # users/<sub>/reach.json:
-#   sources: {instagram|instagram_dm|whatsapp|youtube: {days: {date: {id: count}},
-#             imports: [{at, from, to, items, channels, chat}] (newest last)}}
-#   minutes: {source: {week (Monday, YYYY-MM-DD): minutes}}  typed in by hand
-#   backup:  {at, data}  only if the person chose to back up their tags
-#            (names and groups, so it's the one personal thing here; the page
-#            offers to delete it once it has been moved to another device)
+#   key:     16 hex, says which device secret made the ids (an HMAC of a fixed
+#            word, so it gives nothing away). An import made with another
+#            secret is refused: its ids would never match these, and
+#            everything would count twice.
+#   sources: {instagram|instagram_dm|whatsapp|youtube:
+#             {ids: [id, ...],
+#              days: {date: [i, count, i, count, ...]}   i = place in ids
+#              imports: [{at, from, to, items, channels, chat}]}}   newest last
+#   backup:  {at, data}  only if the person chose to back up what their device
+#            keeps (names, groups, choices, the secret), compressed. It's the
+#            one personal thing here; the page suggests deleting it once it
+#            has been moved to another device
+# In memory days are {date: {id: count}}; _reach_pack makes the saved form,
+# about a third of the size, which is also what the page is sent.
 #
 # No double counting: an import replaces the days it covers instead of adding
 # to them. A download (Instagram posts and videos viewed, Instagram messages,
 # YouTube watch history) replaces every channel of that source on those days;
 # a WhatsApp chat (sent with `chat`) replaces only that chat's id. A
-# download's last day is partial, so an older download added after a newer
-# one leaves that day as the newer one filled it. Instagram's
-# views and its messages are separate sources because one download can cover
-# years of messages but only weeks of views.
+# download's first and last days can be partial (it was asked for mid-day, or
+# WhatsApp cut a long chat short), so on those two days the larger count of
+# each channel wins. Instagram's views and its messages are separate sources
+# because one download can cover years of messages but only weeks of views.
 # ---------------------------------------------------------------------------
 REACH_SOURCES = ('instagram', 'instagram_dm', 'whatsapp', 'youtube')
-REACH_MINUTE_SOURCES = ('instagram', 'whatsapp', 'youtube', 'other')   # screen time is per app
 REACH_ID_RE = re.compile(r'^[0-9a-f]{16}$')
 REACH_MAX_SPAN_DAYS = 800          # one import covers at most this many days
 REACH_MAX_CHANNELS_PER_DAY = 2000
 REACH_MAX_COUNT = 100000           # per channel per day
 REACH_MAX_BYTES = 4_500_000        # the whole file, under the lambda's 6 MB reply
-REACH_MAX_BACKUP = 300_000         # characters of backed-up tags
-REACH_IMPORTS_KEPT = 30
+REACH_MAX_BACKUP = 1_000_000       # characters of backed-up tags (the page compresses them)
+REACH_IMPORTS_KEPT = 200           # an import inside a newer one's days is dropped, so this is about chats
 
 
 def reach_key(user):
     return user_doc_key(user).rsplit('/', 1)[0] + '/reach.json'
 
 
+class ReachKeyMismatch(ValueError):
+    """An import whose ids were made with another device's secret."""
+
+
 def _reach_doc(raw):
+    """The saved form with its days opened up to {date: {id: count}}."""
     raw = raw if isinstance(raw, dict) else {}
     sources = {}
     for s in REACH_SOURCES:
         src = _dict(_dict(raw.get('sources')).get(s))
-        sources[s] = {'days': _dict(src.get('days')), 'imports': src.get('imports') if isinstance(src.get('imports'), list) else []}
-    doc = {'version': 1, 'sources': sources, 'minutes': _dict(raw.get('minutes')), 'metadata': _dict(raw.get('metadata'))}
+        ids = src.get('ids') or []
+        sources[s] = {'days': {day: {ids[i]: n for i, n in zip(row[::2], row[1::2], strict=True)} for day, row in _dict(src.get('days')).items()},
+                      'imports': src.get('imports') if isinstance(src.get('imports'), list) else []}
+    doc = {'version': 1, 'sources': sources, 'metadata': _dict(raw.get('metadata'))}
+    if isinstance(raw.get('key'), str):
+        doc['key'] = raw['key']
     if isinstance(raw.get('backup'), dict):
         doc['backup'] = raw['backup']
     return doc
+
+
+def _reach_pack(doc):
+    """The saved form: each source's ids listed once, its days pointing at them."""
+    sources = {}
+    for s, src in doc['sources'].items():
+        place = {}
+        days = {day: [v for cid, n in row.items() for v in (place.setdefault(cid, len(place)), n)]
+                for day, row in sorted(src['days'].items())}
+        sources[s] = {'ids': list(place), 'days': days, 'imports': src['imports']}
+    return {**doc, 'sources': sources}
 
 
 def load_reach(user):
@@ -2431,7 +2458,7 @@ def load_reach(user):
 
 def _reach_public(doc):
     """What the page reads: everything but the backed-up tags themselves."""
-    out = {k: v for k, v in doc.items() if k != 'backup'}
+    out = {k: v for k, v in _reach_pack(doc).items() if k != 'backup'}
     out['backup_at'] = doc.get('backup', {}).get('at')
     return out
 
@@ -2442,7 +2469,7 @@ def _parse_day(value, name):
     try:
         return datetime.strptime(value, '%Y-%m-%d').date()
     except ValueError:
-        raise ValueError(f'{name} must be a real date')
+        raise ValueError(f'{name} must be a real date') from None
 
 
 def _reach_import(doc, body):
@@ -2485,26 +2512,31 @@ def _reach_import(doc, body):
             clean[day] = row
 
     # Replace the covered days: everything on them, or just this chat. The
-    # last day is partial; if a download already added (of this chat) runs
-    # past it, that day was filled more fully then and is left as it is.
+    # first and last can be partial, so there the larger count wins, unless
+    # this is the same range again (say, now leaving out the person's own
+    # messages), which is a correction.
     log = doc['sources'][source]['imports']
-    newest_to = max((i.get('to', '') for i in log if isinstance(i, dict) and i.get('chat') == chat), default='')
-    if newest_to > body['to']:
-        end_partial = body['to']
-        clean.pop(end_partial, None)
-        end = end - timedelta(days=1)
+    again = any(i['from'] == body['from'] and i['to'] == body['to'] and i.get('chat') == chat for i in log)
+    edges = () if again else (body['from'], body['to'])
     have = doc['sources'][source]['days']
     for day in list(have):
-        if start <= datetime.strptime(day, '%Y-%m-%d').date() <= end:
-            if chat is None:
-                del have[day]
-            else:
-                have[day].pop(chat, None)
-                if not have[day]:
-                    del have[day]
+        if not body['from'] <= day <= body['to']:   # ISO dates sort as text
+            continue
+        old = have.pop(day) if chat is None else {chat: have[day].pop(chat)} if chat in have[day] else {}
+        if day in edges:
+            row = clean.setdefault(day, {})
+            for cid, n in old.items():
+                row[cid] = max(n, row.get(cid, 0))
+            if not row:
+                del clean[day]
+        if chat is not None and not have[day]:
+            del have[day]
     for day, row in clean.items():
         have.setdefault(day, {}).update(row)
 
+    # The log says which days are covered, so an entry goes only when this
+    # import covers all of its days.
+    log[:] = [i for i in log if i.get('chat') != chat or not (body['from'] <= i['from'] and i['to'] <= body['to'])]
     entry = {'at': _now_iso(), 'from': body['from'], 'to': body['to'], 'items': items, 'channels': len(channels)}
     if chat is not None:
         entry['chat'] = chat
@@ -2516,23 +2548,19 @@ def apply_reach_action(doc, body):
     """Mutate the reach doc for one POSTed action. Raises ValueError on bad input."""
     action = body.get('action')
     if action == 'import':
-        _reach_import(doc, body)
-
-    elif action == 'minutes':
-        source = body.get('source')
-        if source not in REACH_MINUTE_SOURCES:
-            raise ValueError('Unknown source')
-        week = _parse_day(body.get('week'), 'week')
-        if week.weekday() != 0:
-            raise ValueError('week must be a Monday')
-        minutes = body.get('minutes')
-        weeks = doc['minutes'].setdefault(source, {})
-        if minutes in (None, 0):
-            weeks.pop(body['week'], None)
-        else:
-            weeks[body['week']] = _int(minutes, 'minutes', 1, 7 * 24 * 60)
-        if not weeks:
-            doc['minutes'].pop(source, None)
+        # Everything one press of Save adds, so it's kept whole or not at all:
+        # several chats, or a long history in pieces.
+        key, imports = body.get('key'), body.get('imports')
+        if not isinstance(key, str) or not REACH_ID_RE.match(key):
+            raise ValueError('key must be 16 hex characters')
+        if not isinstance(imports, list) or not 0 < len(imports) <= REACH_IMPORTS_KEPT or not all(isinstance(i, dict) for i in imports):
+            raise ValueError(f'imports must be a list of 1 to {REACH_IMPORTS_KEPT}')
+        if doc.get('key') not in (None, key) and any(src['days'] for src in doc['sources'].values()):
+            raise ReachKeyMismatch('Your account has counts from another device. Restore your names and groups from it first, '
+                                   'or delete your Reach data and start again here.')
+        for one in imports:
+            _reach_import(doc, one)
+        doc['key'] = key
 
     elif action == 'delete_source':
         source = body.get('source')
@@ -2543,7 +2571,7 @@ def apply_reach_action(doc, body):
     elif action == 'backup':
         data = body.get('data')
         if not isinstance(data, str) or not data or len(data) > REACH_MAX_BACKUP:
-            raise ValueError('The backup must be text, up to 300,000 characters')
+            raise ValueError('The backup must be text, up to 1,000,000 characters')
         doc['backup'] = {'at': _now_iso(), 'data': data}
 
     elif action == 'delete_backup':
@@ -2559,10 +2587,10 @@ def apply_reach_action(doc, body):
         raise ValueError('Unknown action')
 
 
-def _write_compact(key, doc, etag):
-    """Like _write, without indentation: Reach files are mostly numbers."""
+def _write_reach(key, doc, etag):
+    """Like _write, for Reach's packed form and without indentation."""
     doc['metadata']['last_updated'] = utcnow().isoformat()
-    body = json.dumps(doc, separators=(',', ':'))
+    body = json.dumps(_reach_pack(doc), separators=(',', ':'))
     if len(body) > REACH_MAX_BYTES:
         raise ValueError('That is more than Reach can keep. Delete an older site or pick a shorter date range.')
     cond = {'IfMatch': etag} if etag else {'IfNoneMatch': '*'}
@@ -2579,7 +2607,7 @@ def handle_reach(event, headers, user):
         if method == 'GET':
             doc, _ = load_reach(user)
             if query.get('export'):
-                return reply(200, doc)                         # everything, backup included
+                return reply(200, _reach_pack(doc))            # everything, backup included
             if query.get('backup'):
                 return reply(200, {'backup': doc.get('backup')})
             return reply(200, _reach_public(doc))
@@ -2596,8 +2624,10 @@ def handle_reach(event, headers, user):
             doc, etag = load_reach(user)
             try:
                 apply_reach_action(doc, body)
-                _write_compact(key, doc, etag)
+                _write_reach(key, doc, etag)
                 return reply(200, _reach_public(doc))
+            except ReachKeyMismatch as e:
+                return reply(409, {'error': str(e), 'other_device': True})
             except ValueError as e:
                 return reply(400, {'error': str(e)})
             except ClientError as e:
