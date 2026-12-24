@@ -12,7 +12,11 @@
     "nutrition": "node scripts/build-nutrition.mjs",
     "tools-css": "tailwindcss -c tailwind.tools.config.cjs -i web/tracker/tools.tailwind.css -o public/tools.css --minify",
     "screenshots": "node scripts/screenshots.mjs",
-    "videos": "node scripts/videos.mjs"
+    "videos": "node scripts/videos.mjs",
+    "reach:test": "node --test scripts/reach/core.test.mjs",
+    "reach:samples": "node scripts/reach/samples.mjs",
+    "reach:stress": "node scripts/reach/stress.mjs",
+    "reach:check": "node scripts/reach/page-check.mjs"
   },
   "dependencies": {
     "astro": "7.4.11",
