@@ -10,7 +10,8 @@
 // `hold` is how long a silent scene stays up, in seconds.
 //
 // The voice is Kokoro (scripts/videos/tts.py), free and open source; `voice`
-// in the JSON picks which of its voices (af_heart unless set). It
+// in the JSON picks which of its voices (af_heart unless set), and `opening`
+// the first line's speed (tts.py's OPENING unless set). It
 // writes build/video/guides/<tool>.mp4, its captions (.vtt) and a poster
 // picture (.jpg). They stay out of the repo: GitHub builds them and, on
 // main, uploads them to the site's /static/video/guides/, which the tool's
@@ -98,7 +99,7 @@ function cardHtml(card, portrait = false) {
     // Talks: the end of a talk, and someone asking for the slides.
     slide: () => `<div class="slide"><div class="st">${esc(card.title)}</div><div class="ss">${esc(card.sub || '')}</div></div>
       <div class="ask">${esc(card.ask)}</div>`,
-    // Talks: a crumpled sign-up sheet beside an upload screen.
+    // Talks: a paper sign-up sheet beside an upload screen.
     sheet: () => `<div class="paper"><div class="ph">${esc(card.heading || 'Sign up')}</div>${(card.rows || []).map((r) =>
       `<div class="pr">${esc(r)}</div>`).join('')}<div class="pr"></div><div class="pr"></div></div>
       <div class="upload"><div class="uh">Upload</div><div class="ub">${esc(card.file || 'slides.pdf')}</div>
@@ -108,8 +109,10 @@ function cardHtml(card, portrait = false) {
       '<div class="link">· · ·</div>')}</div><div class="cap">${esc(card.caption || '')}</div>`,
     // A line of the story in large type, with an optional small heading above.
     words: () => `<div class="words">${card.kicker ? `<div class="wk">${esc(card.kicker)}</div>` : ''}<div class="wt">${esc(card.text)}</div></div>`,
+    // Nutrition: one question leading to the next, each a step further along.
+    questions: () => `<div class="qs">${card.items.map((q, i) => `<div class="q" style="margin-left:${i * 60}px">${esc(q)}</div>`).join('')}</div>`,
     end: () => `<div class="end"><div class="icon">${icon}</div><div class="name">${esc(spec.title)}</div>
-      <div class="by">A Setsuna tool</div><div class="url">${esc(spec.url)}</div></div>`,
+      <div class="by">From the desk of Setsuna</div><div class="url">${esc(spec.url)}</div></div>`,
   }[card.type]();
   return `<!doctype html><html><head><meta charset="utf-8">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Karla:400,700&display=swap">
@@ -151,6 +154,9 @@ function cardHtml(card, portrait = false) {
     .words { max-width: 940px; text-align: center; padding: 0 40px; }
     .wk { font-size: 22px; letter-spacing: .12em; text-transform: uppercase; color: #8a6500; font-weight: 700; margin-bottom: 22px; }
     .wt { font-size: 52px; line-height: 1.2; font-weight: 700; color: #292524; }
+    .qs { display: grid; gap: 26px; justify-items: start; }
+    .q { background: #fff; border-left: 8px solid #c7a97b; border-radius: 14px; padding: 22px 30px; font-size: 36px; font-weight: 700;
+         box-shadow: 0 8px 26px rgba(0,0,0,.08); }
     .end { text-align: center; } .icon svg { width: 120px; height: 120px; }
     .name { font-size: 64px; font-weight: 700; margin-top: 18px; } .by { font-size: 24px; color: #78716c; margin-top: 4px; }
     .url { font-size: 26px; color: #8a6500; margin-top: 28px; font-weight: 700; }
@@ -168,6 +174,7 @@ const PORTRAIT_CSS = `<style>
     .upload { right: 40px; top: 470px; width: 380px; }
     .phones { transform: scale(.8) translateY(-40px); }
     .cap { bottom: auto; top: 700px; left: 40px; right: 40px; text-align: center; }
+    .qs { width: 640px; } .q { font-size: 32px; }
     .words { max-width: 680px; } .wt { font-size: 46px; }
   </style>`;
 const cards = spec.scenes.map((s, i) => [s, i]).filter(([s]) => s.card);
@@ -199,7 +206,8 @@ const spoken = spec.scenes.filter((s) => s.say);
 const voiced = (text) => Object.entries(spec.pronounce || {}).reduce((t, [word, ph]) =>
   t.replace(new RegExp(`\\b${word}\\b`, 'gi'), (w) => `[${w}](/${ph}/)`), text);
 writeFileSync(join(audio, 'lines.json'), JSON.stringify(spoken.map((s) => voiced(s.say))));
-run('python3', ['scripts/videos/tts.py', join(audio, 'lines.json'), audio, '--voice', voice]);
+run('python3', ['scripts/videos/tts.py', join(audio, 'lines.json'), audio, '--voice', voice,
+  ...(spec.opening ? ['--opening', String(spec.opening)] : [])]);
 const lengths = JSON.parse(readFileSync(join(audio, 'durations.json'), 'utf8'));
 
 // 4. One clip per scene, then joined; captions alongside. Once for the full

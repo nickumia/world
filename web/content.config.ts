@@ -125,6 +125,9 @@ const guides = defineCollection({
       // A tool that isn't open to others: the guide shares the idea, with no
       // invite or open buttons.
       closed: z.boolean().default(false),
+      // In beta: people already invited can open it, but it isn't taking
+      // requests (closed_tools in infra/billing/variables.tf), so no Subscribe.
+      beta: z.boolean().default(false),
       draft: z.boolean().default(false),
     })
     .strict(),

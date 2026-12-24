@@ -1,5 +1,5 @@
-# Paid access to the tools (#232): the request form, the owner's requests
-# page, payment links, the Stripe webhook and a daily sweep, all in one
+# Paid access to the tools (#232): open signup, the owner's requests
+# page, payment, the Stripe webhook and a daily sweep, all in one
 # lambda. See README.md. It writes to the tools' invite table
 # (life-tracker-users) only to add or remove a paid tool.
 
@@ -29,11 +29,15 @@ resource "aws_dynamodb_table" "requests" {
     type = "S"
   }
 
-  # Earlier requests from the same person (repeat and blocked requests).
+  # Every signup from the same person (repeat and revoked ones).
   global_secondary_index {
     name            = "email"
-    hash_key        = "email"
     projection_type = "ALL"
+
+    key_schema {
+      attribute_name = "email"
+      key_type       = "HASH"
+    }
   }
 
   server_side_encryption {
@@ -47,8 +51,9 @@ resource "aws_dynamodb_table" "requests" {
   deletion_protection_enabled = true
 }
 
-# Invite links and group codes (/codes, /invite): made on the requests
-# page; each one opens one tool for the people it lets in.
+# No longer used: invite links and group codes, from before signup was open.
+# The lambda can't reach it. Kept because deletion protection has to come off
+# in one apply before a second can delete the table and who used each code.
 resource "aws_dynamodb_table" "codes" {
   name         = "setsuna-access-codes"
   billing_mode = "PAY_PER_REQUEST"
@@ -70,12 +75,7 @@ resource "aws_dynamodb_table" "codes" {
   deletion_protection_enabled = true
 }
 
-# Signs the form tickets and the links in emails (payment, portal).
-resource "random_password" "ticket_secret" {
-  length  = 48
-  special = false
-}
-
+# Signs the links in emails (manage, portal) and to /join.
 resource "random_password" "link_secret" {
   length  = 48
   special = false
@@ -137,14 +137,10 @@ resource "aws_iam_role_policy" "billing" {
         Resource = [aws_dynamodb_table.requests.arn, "${aws_dynamodb_table.requests.arn}/index/email"]
       },
       {
+        # Add or remove a paid tool on someone's invite, and list everyone
+        # for the owner's People tab (Scan); nothing else there.
         Effect   = "Allow"
-        Action   = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:Scan"]
-        Resource = aws_dynamodb_table.codes.arn
-      },
-      {
-        # Add or remove a paid tool on someone's invite; nothing else there.
-        Effect   = "Allow"
-        Action   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
+        Action   = ["dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:Scan"]
         Resource = data.aws_dynamodb_table.users.arn
       },
       {
@@ -207,7 +203,7 @@ resource "aws_lambda_function" "billing" {
   handler          = "billing.lambda_handler"
   runtime          = "python3.12"
   timeout          = 30
-  memory_size      = 256
+  memory_size      = 512 # more memory is more CPU: cold starts took ~3 s at 256
   filename         = data.archive_file.billing.output_path
   source_code_hash = data.archive_file.billing.output_base64sha256
   layers           = [aws_lambda_layer_version.deps.arn]
@@ -215,9 +211,7 @@ resource "aws_lambda_function" "billing" {
   environment {
     variables = {
       REQUESTS_TABLE   = aws_dynamodb_table.requests.name
-      CODES_TABLE      = aws_dynamodb_table.codes.name
       USERS_TABLE      = data.aws_dynamodb_table.users.name
-      TICKET_SECRET    = random_password.ticket_secret.result
       LINK_SECRET      = random_password.link_secret.result
       GOOGLE_CLIENT_ID = var.google_client_id
       ALLOWED_EMAILS   = join(",", var.allowed_emails)
@@ -237,12 +231,9 @@ resource "aws_lambda_function" "billing" {
       REPLY_TO              = "hello@${var.mail_domain}"
       OWNER_NOTIFY          = var.owner_notify
       PAY_LINK_DAYS         = tostring(var.pay_link_days)
-      REMINDER_DAYS         = tostring(var.reminder_days)
-      INVITE_LINK_DAYS      = tostring(var.invite_link_days)
       TOOLS                 = jsonencode(local.tools_config)
       TIERS                 = jsonencode(local.tiers_config)
       CLOSED_TOOLS          = jsonencode(var.closed_tools)
-      REASONS               = jsonencode(var.reasons)
     }
   }
 
@@ -273,7 +264,7 @@ resource "aws_apigatewayv2_integration" "billing" {
 }
 
 locals {
-  routes = ["GET /request", "POST /request", "GET /requests", "POST /requests", "GET /offer", "POST /checkout", "GET /portal", "GET /plan", "POST /plan", "GET /my-plan", "POST /stripe/webhook", "GET /codes", "POST /codes", "GET /invite", "POST /invite"]
+  routes = ["GET /subscribe", "POST /subscribe", "GET /requests", "POST /requests", "GET /offer", "POST /checkout", "GET /portal", "GET /plan", "POST /plan", "GET /my-plan", "POST /stripe/webhook"]
 }
 
 resource "aws_apigatewayv2_route" "billing" {
@@ -293,23 +284,10 @@ resource "aws_apigatewayv2_stage" "billing" {
     throttling_burst_limit = 20
   }
 
-  # The public form gets a small share of its own.
+  # Signing up gets a small share of its own, with room for a few people at
+  # about the same time.
   route_settings {
-    route_key              = "POST /request"
-    throttling_rate_limit  = 1
-    throttling_burst_limit = 5
-  }
-
-  # Invite links and codes: kept small too, so nobody can try codes quickly,
-  # with room for a group opening one link at about the same time.
-  route_settings {
-    route_key              = "GET /invite"
-    throttling_rate_limit  = 2
-    throttling_burst_limit = 10
-  }
-
-  route_settings {
-    route_key              = "POST /invite"
+    route_key              = "POST /subscribe"
     throttling_rate_limit  = 2
     throttling_burst_limit = 10
   }
@@ -326,11 +304,11 @@ resource "aws_lambda_permission" "api" {
 }
 
 # ------------------------------------------------------------------ daily sweep
-# One reminder for unpaid invites, then expiry. EventBridge rules are free.
+# Lapses unpaid signups and closes dropped tools. EventBridge rules are free.
 
 resource "aws_cloudwatch_event_rule" "sweep" {
   name                = "setsuna-billing-sweep"
-  description         = "Reminders and expiry for unpaid tool invites (infra/billing)"
+  description         = "Lapses unpaid signups and closes dropped tools (infra/billing)"
   schedule_expression = "cron(0 14 * * ? *)" # 9 AM New York (10 AM in summer)
 }
 

@@ -12,6 +12,9 @@ Owners come from Terraform's allowed_emails and need no entry here.
   AWS_PROFILE=... python3 infra/lifegrowth/manage_users.py remove someone@gmail.com
   AWS_PROFILE=... python3 infra/lifegrowth/manage_users.py purge someone@gmail.com
 
+`add` gives the tools for free and emails them a welcome for any that are
+new to them (--no-email skips it). Running it again sends nothing twice.
+
 `signout` ends every session they have open: tokens issued before now are
 refused, so each page has to sign in again (a lost phone: also have them
 sign out of Google on it, or it can sign straight back in). `remove` drops
@@ -46,7 +49,7 @@ import time
 from datetime import datetime, timezone
 
 import boto3
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 TABLE = 'life-tracker-users'
 BUCKET = 'kamutiv-life-tracker-data'
@@ -55,6 +58,9 @@ INBOX = 'shared/{}/checklist.json'   # what others share with an email (the lamb
 LAMBDA_MEMBER_CACHE_S = 60          # a warm lambda may act on an old invite this long
 TOOLS = ('nutrition', 'checklist', 'energy', 'tracker', 'talks')   # talks: hosting talks (infra/email-query, #229)
 TALKS_TABLE, SIGNUPS_TABLE = 'email-query-talks', 'email-query-signups'
+TOOL_NAMES = {'talks': 'Looseleaf', 'tracker': 'Life tracker'}   # where the name isn't just the id
+SITE_URL = 'https://setsunaya.com'
+MAIL_FROM, REPLY_TO = 'Setsuna <invites@setsunaya.com>', 'hello@setsunaya.com'   # as infra/billing
 REGION = os.environ.get('AWS_REGION') or 'us-east-1'   # where the lambda, table and bucket live
 
 
@@ -64,7 +70,8 @@ def main():
     a = sub.add_parser('add', help='invite someone (or update their name/tools)')
     a.add_argument('email')
     a.add_argument('--name', default='')
-    a.add_argument('--tools', default='nutrition', help=f"comma separated: {', '.join(TOOLS)}")
+    a.add_argument('--no-email', action='store_true', help="don't send the welcome email")
+    a.add_argument('--tools', required=True, help=f"comma separated: {', '.join(TOOLS)}")
     sub.add_parser('list')
     for c in ('disable', 'enable', 'signout', 'remove'):
         sub.add_parser(c).add_argument('email')
@@ -88,6 +95,8 @@ def main():
 
     if args.cmd == 'list':
         for it in sorted(table.scan().get('Items', []), key=lambda i: i['email']):
+            if 'role' not in it and 'tools' not in it:
+                continue   # not an invite: a tool's call count, or an owner's last use
             state = 'disabled' if it.get('disabled') else ('signed in' if it.get('sub') else 'invited')
             billed = it.get('billed') or set()   # tools opened by payment (infra/billing), shown with a $
             tools = ','.join(t + ('$' if t in billed else '') for t in it.get('tools', []))
@@ -103,7 +112,13 @@ def main():
         bad = [t for t in tools if t not in TOOLS]
         if bad:
             sys.exit(f"unknown tool(s): {', '.join(bad)}")
+        if not tools:
+            sys.exit('name at least one tool')
+        before = table.get_item(Key={'email': email}, ConsistentRead=True).get('Item') or {}
         add_member(table, email, args.name, tools)
+        new = [t for t in dict.fromkeys(tools) if t not in (before.get('tools') or [])]
+        if new and not args.no_email and not before.get('disabled'):
+            send_welcome(boto3.client('sesv2', region_name=REGION), email, new, first=not before.get('tools'))
     elif args.cmd in ('disable', 'enable'):
         try:
             table.update_item(Key={'email': email}, UpdateExpression='SET disabled = :d',
@@ -140,6 +155,39 @@ def add_member(table, email, name, tools):
     )
     print(f"invited {email}: {', '.join(tools)}")
     return tools
+
+
+def welcome_text(email, tools, first=True):
+    """(subject, text) for someone given tools for free. The paid one is
+    email_welcome in infra/billing/billing.py; keep their voice the same."""
+    named = [(TOOL_NAMES.get(t, t.capitalize()), f'{SITE_URL}/{t}') for t in tools]
+    one = len(named) == 1
+    names = named[0][0] if one else ', '.join(n for n, _ in named[:-1]) + ' and ' + named[-1][0]
+    are, links = 'is' if one else 'are', named[0][1] if one else '\n'.join(f'{n}: {u}' for n, u in named)
+    hello = "I'm so happy you're here! " if first else ''
+    return f'{names} {are} open', (
+        "Hi!\n\n"
+        f"{hello}{names} {are} open for you now:\n{links}\n\n"
+        f"{'It' if one else 'They'}'{'s' if one else 're'} on me, so there's nothing to pay. "
+        f"Just sign in with the Google account for {email}.\n\n"
+        "I'm always happy to hear from you! Tell me what you like, what's confusing or what you wish it did, or "
+        "just say hi and tell me a little about yourself. Reply any time, it comes straight to me.\n\n"
+        "From the desk of Setsuna\n")
+
+
+def send_welcome(ses, email, tools, first=True):
+    """Email the welcome. They have access either way, so a failure only
+    prints the text to send by hand."""
+    subject, text = welcome_text(email, tools, first)
+    try:
+        ses.send_email(FromEmailAddress=MAIL_FROM, Destination={'ToAddresses': [email]}, ReplyToAddresses=[REPLY_TO],
+                       Content={'Simple': {'Subject': {'Data': subject, 'Charset': 'UTF-8'},
+                                           'Body': {'Text': {'Data': text, 'Charset': 'UTF-8'}}}})
+    except (BotoCoreError, ClientError) as e:
+        print(f"They have access, but the welcome email wasn't sent ({e}). To send it yourself:\n\n{subject}\n\n{text}")
+        return False
+    print(f"emailed {email}: {subject}")
+    return True
 
 
 def set_member(table, email, **values):

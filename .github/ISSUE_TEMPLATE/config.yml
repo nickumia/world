@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security or private report
+    url: https://setsunaya.com/tools
+    about: Issues here are public. For a security problem, anything private, or without a GitHub account, email hello@setsunaya.com.

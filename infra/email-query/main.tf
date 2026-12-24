@@ -186,7 +186,7 @@ resource "aws_lambda_function" "email_query" {
   handler          = "email_query.lambda_handler"
   runtime          = "python3.12"
   timeout          = 15
-  memory_size      = 256
+  memory_size      = 512 # more memory is more CPU: cold starts took ~3 s at 256
   filename         = data.archive_file.email_query.output_path
   source_code_hash = data.archive_file.email_query.output_base64sha256
   layers           = [aws_lambda_layer_version.deps.arn]

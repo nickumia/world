@@ -89,6 +89,9 @@ class FakeDb:
         return {'Item': t} if t else {}
 
     def update_item(self, TableName, Key, ExpressionAttributeValues, **_):
+        if TableName == 'users' and ':now' in ExpressionAttributeValues:   # a call
+            self.calls = getattr(self, 'calls', []) + [Key['email']['S']]
+            return {}
         if TableName == 'users':
             u = self.users.get(Key['email']['S'])
             sub = ExpressionAttributeValues[':s']['S']
@@ -167,6 +170,14 @@ class HostsTest(unittest.TestCase):
     def slugs(self, who):
         return sorted(t['slug'] for t in self.call(who)[1]['talks'])
 
+    def test_hosts_and_the_public_form_count_and_being_refused_does_not(self):
+        eq._last_use_saved.clear()
+        for who in ('sam@example.com', 'pat@example.com', 'off@example.com', 'owner@example.com'):
+            self.call(who)
+        self.assertEqual(self.db.calls, ['tool:talks', 'sam@example.com', 'tool:talks', 'owner@example.com'])
+        eq.lambda_handler({'rawPath': '/signup', 'requestContext': {'http': {'method': 'GET'}}, 'queryStringParameters': {'t': 'sams-talk'}}, None)
+        self.assertEqual(self.db.calls[4:], ['tool:talks'])   # nobody's name with it
+
     def test_each_host_lists_only_their_own(self):
         self.assertEqual(self.slugs('owner@example.com'), ['old-talk', 'owners-new'])   # + talks from before hosts
         self.assertEqual(self.slugs('sam@example.com'), ['sams-talk'])
@@ -196,6 +207,59 @@ class HostsTest(unittest.TestCase):
         for who in ('who@example.com', 'off@example.com'):                    # not invited / disabled
             status, body = self.call(who)
             self.assertEqual((status, body.get('signed_out')), (403, True))
+
+    def signup(self, slug, email='new@x.com'):
+        def call(method, params=None, body=None):
+            res = eq.lambda_handler({'rawPath': '/signup', 'requestContext': {'http': {'method': method}},
+                                     'queryStringParameters': params, 'body': json.dumps(body)}, None)
+            return res['statusCode'], json.loads(res['body'])
+        with mock.patch.object(eq, 'TICKET_SECRET', b'x'), mock.patch.object(eq, 'MIN_FILL_SECONDS', 0), \
+                mock.patch.object(eq.store, 'add_signup', return_value='added', create=True) as add:
+            is_open = call('GET', {'t': slug})[1]['open']
+            ticket = eq.make_ticket(slug, int(time.time()))
+            return is_open, call('POST', body={'t': slug, 'email': email, 'ticket': ticket})[0], add.called
+
+    def test_export_is_only_their_own_talks_with_their_lists(self):
+        status, body = self.call('sam@example.com', params={'export': '1'})
+        self.assertEqual((status, [(t['slug'], [s['email'] for s in t['signups']]) for t in body['talks']]),
+                         (200, [('sams-talk', ['a@x.com'])]))
+
+    def test_delete_all_needs_confirming_and_leaves_others_alone(self):
+        self.assertEqual(self.call('sam@example.com', 'POST', body={'action': 'delete_all_data'})[0], 400)
+        self.assertIn('sams-talk', self.db.talks)
+        self.assertEqual(self.call('sam@example.com', 'POST', body={'action': 'delete_all_data', 'confirm': 'delete'})[0], 200)
+        self.assertEqual(sorted(self.db.talks), ['old-talk', 'owners-new'])
+        self.assertEqual(self.db.signups, {'sams-talk': [], 'old-talk': ['b@x.com']})
+
+    def test_after_access_ends_only_download_and_delete_are_open(self):
+        self.call('sam@example.com')
+        self.db.users['sam@example.com']['tools'] = ['nutrition']
+        eq._members.clear()
+        status, body = self.call('sam@example.com')
+        self.assertEqual((status, body['no_access'], body['can_export'], body['can_delete']), (403, True, True, True))
+        for body in ({'action': 'create', 'title': 'More'}, {'action': 'update', 't': 'sams-talk', 'days': 9},
+                     {'action': 'delete', 't': 'sams-talk'}):
+            self.assertEqual(self.call('sam@example.com', 'POST', body=body)[0], 403)
+        self.assertEqual(self.call('sam@example.com', params={'t': 'sams-talk'})[0], 403)
+        self.assertEqual(self.call('sam@example.com', params={'export': '1'})[1]['talks'][0]['slug'], 'sams-talk')
+        self.assertEqual(self.call('sam@example.com', 'POST', body={'action': 'delete_all_data', 'confirm': 'delete'})[0], 200)
+        self.assertNotIn('sams-talk', self.db.talks)
+        self.assertEqual(self.call('sam@example.com', params={'export': '1'})[0], 404)
+        self.assertEqual(self.call('off@example.com', params={'export': '1'})[0], 403)   # disabled: nothing
+
+    def test_sign_ups_stop_when_the_hosts_access_ends(self):
+        self.assertEqual(self.signup('sams-talk'), (True, 200, True))     # no host_email yet: as before
+        self.call('sam@example.com')                                      # opening the tool fills it in
+        self.assertEqual(self.db.talks['sams-talk']['host_email'], {'S': 'sam@example.com'})
+        self.assertEqual(self.signup('sams-talk'), (True, 200, True))
+        for change in ({'tools': ['nutrition']}, {'disabled': True}):
+            with mock.patch.dict(self.db.users['sam@example.com'], change):
+                eq._members.clear()
+                self.assertEqual(self.signup('sams-talk'), (False, 410, False))
+        eq._members.clear()
+        self.assertEqual(self.signup('sams-talk'), (True, 200, True))     # access is back
+        self.call('owner@example.com')
+        self.assertEqual(self.signup('owners-new'), (True, 200, True))    # owners need no invite
 
     def test_account_binding_and_signout(self):
         self.call('sam@example.com')

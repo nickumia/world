@@ -8,8 +8,8 @@
     <style>
         /* Steps run cool -> neutral -> warm (two hues and a sand midpoint);
            nothing red. One line hue for the timeline. */
-        :root { --m2: #5b7fc7; --m1: #93b2e2; --z0: #d9cdbb; --p1: #e8c47c; --p2: #d39a35;
-                --line: #4f6fa8; --flow: #4fa79b; --page: #faf7f2; --sand: #c7a97b; }
+        :root { --m2: #4a6cb0; --m1: #93b2e2; --z0: #d9cdbb; --p1: #e8c47c; --p2: #d39a35;
+                --line: #4f6fa8; --flow: #4fa79b; --page: #fffdf8; --sand: #5b4b9a; }   /* Energy's own color, violet (#240) */
         body { background: var(--page); }
         .card { background: #fff; border: 1px solid #ece6dc; border-radius: 1rem; }
         .tab[aria-selected="true"] { background: #fff; color: #1c1917; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
@@ -27,12 +27,12 @@
         .step:active { transform: translateY(0) scale(.97); }
         .step:disabled { filter: saturate(.4) opacity(.6); transform: none; }
         .step .n { font-size: 1.7rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
-        .step .w { font-size: .7rem; opacity: .75; }
-        .s-m2 { background: linear-gradient(160deg, #7d9bd6, var(--m2)); color: #fff; }
+        .step .w { font-size: .7rem; }
+        .s-m2 { background: linear-gradient(160deg, #5274b8, var(--m2)); color: #fff; }
         .s-m1 { background: linear-gradient(160deg, #b3c9ec, var(--m1)); }
         .s-z0 { background: linear-gradient(160deg, #ebe3d6, var(--z0)); }
         .s-p1 { background: linear-gradient(160deg, #f2d9a6, var(--p1)); }
-        .s-p2 { background: linear-gradient(160deg, #e6b65e, var(--p2)); color: #fff; }
+        .s-p2 { background: linear-gradient(160deg, #e6b65e, var(--p2)); }
         .ripple { position: absolute; border-radius: 999px; background: rgba(255,255,255,.55); transform: scale(0);
                   animation: ripple .6s ease-out forwards; pointer-events: none; }
         @keyframes ripple { to { transform: scale(4); opacity: 0; } }
@@ -99,7 +99,7 @@
                     <button class="step s-p1" data-step="1"><span class="n">+1</span><span class="w">more</span></button>
                     <button class="step s-p2" data-step="2"><span class="n">+2</span><span class="w">much more</span></button>
                 </div>
-                <p class="text-center text-xs text-stone-400 mt-3">One tap saves. Flow and notes are set before you tap.</p>
+                <p class="text-center text-xs text-stone-500 mt-3">One tap saves. Flow and notes are set before you tap.</p>
             </div>
         </section>
 
@@ -139,7 +139,7 @@
         const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const signed = (n) => n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0';
         const STEP_BG = { '-2': 'var(--m2)', '-1': 'var(--m1)', '0': 'var(--z0)', '1': 'var(--p1)', '2': 'var(--p2)' };
-        const STEP_FG = { '-2': '#fff', '2': '#fff' };
+        const STEP_FG = { '-2': '#fff' };
 
         let checkins = [];
         let range = Number(localStorage.getItem('energy_range') ?? 7);
@@ -149,6 +149,15 @@
         // The API stores each check-in's total; this only adds them up for an
         // older response without one, and runs once per load, not per render.
         let totalsCache = null, summary = null, full = false;
+        const CACHE = 'tool_cache:energy';
+        const signedInAs = () => String(window.trackerEmail?.() || '').toLowerCase();
+        function showCached() {
+            if (full) return;
+            try {
+                const c = JSON.parse(localStorage.getItem(CACHE) || 'null'), me = signedInAs();
+                if (me && c?.me === me && c.data?.last) { summary = c.data; renderNow(); }
+            } catch { /* no usable copy: wait for the server */ }
+        }
         function withTotals() {
             if (totalsCache?.src !== checkins) {
                 const stored = checkins.every((c) => typeof c.total === 'number');
@@ -172,6 +181,11 @@
             if (!res.ok) { const err = new Error(data.error || `Request failed (${res.status})`); err.status = res.status; throw err; }
             checkins = data.checkins || [];
             summary = null; full = true;
+            // Just the total and last check-in, kept on the device to show at
+            // once next time (only for the same signed-in email; signing out
+            // clears it). The history is never kept there.
+            const me = signedInAs();
+            if (me && 'total' in data) try { localStorage.setItem(CACHE, JSON.stringify({ me, data: { total: data.total, last: checkins[checkins.length - 1] || null } })); } catch { /* storage full or blocked: just no copy */ }
         }
 
         function relTime(d) {
@@ -185,7 +199,7 @@
 
         // ---- Check in -------------------------------------------------------------
         function renderNow() {
-            // Until the full history arrives, the summary (total + last check-in) is enough.
+            // Until the full history arrives, last time's total and check-in are shown.
             const all = summary ? null : withTotals();
             const last = summary ? summary.last && { ...summary.last, total: summary.total, time: new Date(summary.last.at) } : all[all.length - 1];
             $('total').textContent = last ? signed(last.total) : '–';
@@ -368,7 +382,7 @@
                             ${p.texture ? `<div class="text-stone-600 italic mt-0.5">${esc(p.texture)}</div>` : ''}
                         </div>
                         <span class="shrink-0 text-xs">
-                            <button class="px-2 py-1 rounded text-stone-400 hover:text-stone-700 hover:bg-stone-100" data-del="${p.id}">Delete</button>
+                            <button class="px-2 py-1 rounded text-stone-500 hover:text-stone-700 hover:bg-stone-100" data-del="${p.id}">Delete</button>
                             <span class="hidden" data-confirm="${p.id}">Delete?
                                 <button class="ml-1 px-2 py-1 rounded bg-stone-700 text-white" data-del-yes="${p.id}">Yes</button>
                                 <button class="px-2 py-1 rounded hover:bg-stone-100" data-del-no="${p.id}">Keep</button></span>
@@ -405,11 +419,10 @@
         setInterval(() => checkins.length && renderNow(), 60000);
 
         setTab(location.hash === '#timeline' ? 'timeline' : 'now');
-        // The total shows from a small summary first; the history (for the
-        // timeline and the next check-in) loads alongside it.
-        authFetch(API + '?view=summary').then((r) => r.ok ? r.json() : null).then((s) => {
-            if (s && !full && 'total' in s) { summary = s; renderNow(); }
-        }).catch(() => {});
+        // Last time's total shows at once; the history (for the timeline and
+        // the next check-in) loads once, and replaces it.
+        showCached();
+        if (!full) addEventListener('tracker-signin', showCached, { once: true });
         // A 403 means this account can't use Energy: authFetch already swapped
         // the page for the "Subscribe" panel (render.ts), so say nothing.
         call().then(() => { renderNow(); renderTimeline(); }, (e) => { if (e.status !== 403) showStatus(e.message); });

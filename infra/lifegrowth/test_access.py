@@ -50,6 +50,7 @@ class SignedInCase(unittest.TestCase):
         lf._verified_tokens.clear()
         lf._members.clear()
         lf._buckets.clear()
+        lf._last_use_saved.clear()
         self.table = FakeTable([
             {'email': 'sam@example.com', 'name': 'Sam', 'role': 'member', 'tools': ['nutrition']},
             {'email': 'pat@example.com', 'name': 'Pat', 'role': 'member', 'tools': ['nutrition'], 'disabled': True},
@@ -57,6 +58,7 @@ class SignedInCase(unittest.TestCase):
         patches = [
             mock.patch.object(lf, 'verify_google_token', side_effect=lambda t: dict(TOKENS[t], exp=4102444800, iat=1000) if t in TOKENS else None),
             mock.patch.object(lf, 'users_table', return_value=self.table),
+            mock.patch.object(lf, 'calls_db', return_value=mock.Mock()),   # test_calls.py covers it
             # Any S3 access means a request got past the access check.
             mock.patch.object(lf, 's3', mock.Mock(**{'get_object.side_effect': AssertionError('S3 read'), 'put_object.side_effect': AssertionError('S3 write')})),
         ]
@@ -123,6 +125,22 @@ class AccessTest(SignedInCase):
             self.assertTrue(lf.can_use(user, 'nutrition'))
             self.assertFalse(lf.can_use(user, 'checklist'))   # safe, but not in Sam's tools
             self.assertFalse(lf.can_use(user, 'energy'))
+
+    def test_after_access_ends_they_can_delete_everything_and_save_nothing(self):
+        def post(token, path, body):
+            return lf.lambda_handler({'httpMethod': 'POST', 'resource': path, 'body': json.dumps(body),
+                                      'headers': {'Authorization': f'Bearer {token}'}}, None)
+        self.assertTrue(self.body('sam', '/checklist')['can_delete'])
+        with mock.patch.object(lf, 'delete_checklist', return_value=lf._checklist_doc({})) as gone, \
+                mock.patch.object(lf, 'checklist_response', return_value={'items': []}):
+            for body in ({'action': 'save_item', 'confirm': 'delete'}, [], {'action': 'delete_all_data'}):
+                self.assertIn(post('sam', '/checklist', body)['statusCode'], (400, 403))
+            self.assertEqual(post('sam', '/energy', {'action': 'delete_all_data', 'confirm': 'delete'})['statusCode'], 403)
+            self.assertEqual(post('stranger', '/checklist', {'action': 'delete_all_data', 'confirm': 'delete'})['statusCode'], 403)
+            gone.assert_not_called()
+            res = post('sam', '/checklist', {'action': 'delete_all_data', 'confirm': 'delete'})
+            self.assertEqual((res['statusCode'], json.loads(res['body'])), (200, {'ok': True}))
+            self.assertEqual(gone.call_args.args[0]['sub'], 's-1')
 
     def test_after_access_ends_only_the_download_is_open(self):
         def export(token, path):

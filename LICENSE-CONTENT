@@ -1,9 +1,15 @@
-The writing and data in content/, docs/ and mermaid/, and the writing on the
-Setsuna Commons pages in web/pages/commons/, are Copyright (c) 2026 nickumia
-and are licensed under the Creative Commons Attribution 4.0 International
-License (CC BY 4.0). This does not cover the Setsuna name, logo, story,
-mission or tagline, which stay all rights reserved:
-https://creativecommons.org/licenses/by/4.0/
+The writing on the Setsuna Commons pages (web/pages/commons.astro and
+web/pages/commons/), and the guides and reference material in content/guides/,
+content/hacks.yaml, content/nutrition/, content/maps/,
+content/data/one-year-later.*, docs/ and mermaid/, are Copyright (c) 2026
+nickumia and are licensed under the Creative Commons Attribution 4.0
+International License (CC BY 4.0).
+
+This does not cover the Notebook (content/posts/, and resume.json, realms.json
+and syntax.json in content/data/), or the Setsuna name, logo, story, mission or
+tagline. Those are Copyright (c) 2026 nickumia, all rights reserved.
+
+License: https://creativecommons.org/licenses/by/4.0/
 
 How to credit: "by nickumia, setsunaya.com", with a link to the original page
 where you can, a link to the license, and a note if you changed anything.

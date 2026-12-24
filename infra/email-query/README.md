@@ -60,6 +60,13 @@ nothing else of the lifegrowth stack. Listing scans the talks table and
 filters by host, which is fine into the thousands of talks; add an index on
 `host` past that.
 
+**When a host's access ends** (plan over, revoked, disabled): their forms stop
+taking sign-ups within a minute (`host_active`, from the `host_email` kept on
+each talk; talks from before it get one when their host next opens the tool).
+Signing in still lets them download everything (`GET /talks?export=1`) or
+delete everything (`delete_all_data`), as in the other tools, and nothing
+else. A disabled account gets neither.
+
 Sign-in on `/talks` is checked inside the lambda with PyJWT against Google's
 published keys (as in `infra/lifegrowth`, #189). PyJWT + cryptography come
 from the `setsuna-talks-deps` layer, pinned in `requirements.txt`; CI runs

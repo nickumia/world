@@ -13,7 +13,7 @@ allowed_emails   = ["you@example.com"]
 #   "3" = { month_cents = 0, year_cents = 0 }
 # }
 
-# Optional. Tools closed to new invites (greyed out on the request form).
+# Optional. Tools closed to new people (greyed out on the signup page).
 # People who already have one keep it. Defaults to ["nutrition"]; set [] to
 # open them all.
 # closed_tools = ["nutrition"]

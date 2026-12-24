@@ -5,12 +5,14 @@
 // the API is infra/email-query. One static page serves every talk, so a new
 // talk needs no deploy.
 import Base from '../layouts/Base.astro';
+import NeedsJavaScript from '../components/NeedsJavaScript.astro';
 
 const endpoint = (process.env.EMAIL_QUERY_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
 ---
 <Base title="Talk materials" comments={false}>
   <meta slot="head" name="robots" content="noindex" />
   <main class="container talk ui">
+    <NeedsJavaScript todo="To get this talk's materials" />
     <p class="talk-kicker">Talk materials</p>
     <h1 id="talk-title">Loading…</h1>
 
@@ -30,6 +32,8 @@ const endpoint = (process.env.EMAIL_QUERY_ENDPOINT || 'http://localhost:5000').r
     </form>
 
     <p id="talk-msg" class="talk-msg" role="status" aria-live="polite"></p>
+
+    <p class="talk-tools">Looking for tools? <a href="/tools">See the Setsuna tools →</a></p>
   </main>
 </Base>
 
@@ -96,13 +100,15 @@ const endpoint = (process.env.EMAIL_QUERY_ENDPOINT || 'http://localhost:5000').r
   .talk-sub { margin-bottom: 1.25rem; }
   .talk form label { display: block; font-weight: 600; margin: .9rem 0 .3rem; }
   .talk-optional { font-weight: 400; color: var(--text-secondary); }
-  .talk form input { width: 100%; box-sizing: border-box; font: inherit; font-size: 1.05rem; padding: .65rem .75rem; border: 1px solid var(--divider); border-radius: .5rem; }
+  .talk form input { width: 100%; box-sizing: border-box; font: inherit; font-size: 1.05rem; padding: .65rem .75rem; border: 1px solid var(--border-strong); border-radius: .5rem; }
   .talk form input:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
   .talk-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
   .talk button { margin-top: 1.4rem; width: 100%; padding: .8rem; font-size: 1.05rem; font-weight: 600; color: #fff; background: var(--primary); border: 0; border-radius: .5rem; }
-  .talk button:hover { background: #b8986a; }
+  .talk button:hover { background: var(--primary-hover); }
   .talk button:disabled { opacity: .6; cursor: wait; }
   .talk-fine { margin-top: 1rem; font-size: .85rem; color: var(--text-secondary); }
+  .talk-tools { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--divider); }
+  .talk-tools a { font-weight: 600; }
   .talk-msg { margin-top: 1rem; font-weight: 600; }
   .talk-msg[data-kind="ok"] { color: #2f7a3e; }
   .talk-msg[data-kind="error"] { color: #a33a2a; }

@@ -1,0 +1,70 @@
+{
+  "title": "Nutrition",
+  "url": "setsunaya.com/tools/nutrition",
+  "voice": "af_heart",
+  "opening": 0.9,
+  "music": "refill",
+  "poster": "bar",
+  "pronounce": {
+    "nickumia": "nɪkˈumiə"
+  },
+  "scenes": [
+    {
+      "short": true,
+      "card": { "type": "words", "text": "What does \"eating well\" mean to you?" },
+      "say": "Most nutrition apps count calories, or stick to their own definition of what eating well means."
+    },
+    {
+      "short": true,
+      "card": {
+        "type": "questions",
+        "items": ["Am I getting enough protein?", "What else am I missing?", "I need proper, consistent fluids."]
+      },
+      "say": "This one started with a single question from nickumia: am I getting enough protein? Then, what else am I missing? And then, I need proper, consistent fluids, to prevent kidney stones."
+    },
+    {
+      "short": true,
+      "frame": "track",
+      "say": "So you start by choosing what counts. Keep the few things you care about, and untick the rest."
+    },
+    {
+      "short": true,
+      "frame": "star",
+      "say": "Star the foods you have most often."
+    },
+    {
+      "short": true,
+      "frame": "foods",
+      "say": "After that, logging is mostly ticking boxes."
+    },
+    {
+      "short": true,
+      "frame": "bar",
+      "say": "The bar at the top fills as you get closer to your targets. The blue strip is what you drink. And one short line tells you what's running low."
+    },
+    {
+      "frame": "details",
+      "say": "The bar looks back over the last twenty-four hours, so a late dinner still counts the next morning. That means your first day starts low, and that's normal.",
+      "caption": "The bar looks back over the last 24 hours, so a late dinner still counts the next morning. That means your first day starts low, and that's normal."
+    },
+    {
+      "frame": "search",
+      "say": "If something isn't on your list, search about seven thousand four hundred foods, or add your own from the label.",
+      "caption": "If something isn't on your list, search about 7,400 foods, or add your own from the label."
+    },
+    {
+      "frame": "targets",
+      "say": "Put what matters most to you at the top. The targets are general guidelines, not medical advice, so if your doctor gave you a number, use theirs."
+    },
+    {
+      "frame": "history",
+      "say": "History keeps the longer view. If you miss a day, nothing happens. There's no streak to lose."
+    },
+    {
+      "short": true,
+      "card": { "type": "words", "kicker": "In beta", "text": "Start with your one question." },
+      "say": "It's in beta with a few people for now. Start with your one question, and add the next when you have it."
+    },
+    { "card": { "type": "end" }, "hold": 3, "short": true }
+  ]
+}

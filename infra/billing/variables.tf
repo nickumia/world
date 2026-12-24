@@ -10,7 +10,7 @@ variable "allowed_emails" {
 
   validation {
     condition     = length(var.allowed_emails) > 0
-    error_message = "Set at least one allowed email, or nobody can review requests."
+    error_message = "Set at least one allowed email, or nobody can see who signed up or revoke anyone."
   }
 }
 
@@ -38,17 +38,17 @@ variable "session_secret_parameter" {
 }
 
 variable "tools" {
-  description = "Tools that can be requested and paid for, by their id in the invite table. Energy stays out until it keeps each person's data apart."
+  description = "Tools that can be subscribed to, by their id in the invite table. Energy stays out until it keeps each person's data apart."
   type        = map(string)
   default = {
     checklist = "Checklist"
     nutrition = "Nutrition"
-    talks     = "Handout"
+    talks     = "Looseleaf"
   }
 }
 
 variable "closed_tools" {
-  description = "Tools closed to new invites: the request form shows them greyed out and refuses them. People who already have one keep it, and approved requests can still be paid for."
+  description = "Tools closed to new people: the signup page shows them greyed out and they can't be bought. People who already have one keep it."
   type        = list(string)
   default     = ["nutrition"]
 }
@@ -85,38 +85,14 @@ variable "tech_help_price_cents" {
   default     = null
 }
 
-variable "reasons" {
-  description = "The request form's \"why this tool\" choices (one is required)"
-  type        = list(string)
-  default = [
-    "I want to try it for myself",
-    "Someone recommended it to me",
-    "I need it for my family or household",
-    "I need it for work or school",
-    "Something else (tell me in the note)",
-  ]
-}
-
 variable "pay_link_days" {
-  description = "Days an approved invite's payment links stay open before it lapses"
+  description = "Days someone who signed up can pay before their /join link lapses (signing in again renews it)"
   type        = number
   default     = 7
 }
 
-variable "invite_link_days" {
-  description = "Days a personal invite link works if nobody uses it"
-  type        = number
-  default     = 30
-}
-
-variable "reminder_days" {
-  description = "Days after approval that the one reminder goes out, if nothing's paid yet"
-  type        = number
-  default     = 4
-}
-
 variable "owner_notify" {
-  description = "Address that gets a short note for each new request (it forwards to the owner's inbox)"
+  description = "Address that gets a short note for each new subscriber (it forwards to the owner's inbox)"
   type        = string
   default     = "hello@setsunaya.com"
 }
@@ -134,7 +110,7 @@ variable "mail_from" {
 }
 
 variable "site_url" {
-  description = "The site: the request page and the requests page live here"
+  description = "The site: the signup page and the requests page live here"
   type        = string
   default     = "https://setsunaya.com"
 }

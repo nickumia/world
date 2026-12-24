@@ -1,25 +1,28 @@
 ---
 // Change the tools on a plan: setsunaya.com/manage?r=<request>&k=<signature>.
-// The welcome email links here (#232). Opened with no link (from /request,
+// The welcome email links here (#232). Opened with no link (from /subscribe,
 // /tools or a bookmark), it asks for Google sign-in and looks up the
 // person's own link with /my-plan; in the local preview (DEV_NO_AUTH) it
 // skips Google and uses the preview's account. It lists every plan the person pays
 // for and lets them drop a tool (open until the plan renews, then billed for
-// what's left, no refund), undo that, or swap a tool for another one the
-// owner approved (same price, nothing charged). Cancelling a whole plan,
+// what's left, no refund), undo that, or swap a tool for another one
+// that's open (same price, nothing charged). Cancelling a whole plan,
 // receipts and the card are in Stripe's portal. API: infra/billing (/plan).
-// Someone who signs in here without a plan (often a new visitor who clicked
-// "sign in" on /request before asking) gets the request form right here.
+// Someone who signs in here without a plan is pointed to /subscribe.
 import Base from '../layouts/Base.astro';
-import RequestForm from '../components/RequestForm.astro';
+import NeedsJavaScript from '../components/NeedsJavaScript.astro';
+import { tools } from '../data/tools';
 
 const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
 const clientId = process.env.GOOGLE_CLIENT_ID || '';
 const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
+// Billing's tool id -> the tool's page, for the "Open" buttons.
+const toolLinks = Object.fromEntries(tools.map((t) => [t.id, t.link]));
 ---
 <Base title="Your tools" comments={false}>
   <meta slot="head" name="robots" content="noindex" />
   <main class="container manage ui">
+    <NeedsJavaScript todo="To manage your plan" />
     <p class="manage-kicker">Setsuna tools</p>
     <h1>Your tools</h1>
     <p id="manage-state" class="manage-state-line" hidden></p>
@@ -29,10 +32,10 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
       <button id="manage-dev" type="button" hidden>Continue as the preview account</button>
     </div>
     <div id="manage-plans"></div>
-    <section id="manage-request" class="manage-request" hidden>
-      <h2>New here? Ask for an invite</h2>
-      <p>The tools are small and private, so I add people one at a time. Tell me a little about yourself and I'll email you. If I say yes, the email has a link to pick and pay ($1 a month or $10 a year per tool, less when you take more than one), and the tools open as soon as you've paid.</p>
-      <RequestForm endpoint={endpoint} />
+    <section id="manage-new" class="manage-new" hidden>
+      <h2>New here?</h2>
+      <p>Subscribe to a tool and it opens as soon as you've paid.</p>
+      <p><a class="manage-add" href="/subscribe">Subscribe</a></p>
     </section>
     <p id="manage-fine" class="manage-fine">Dropping a tool keeps it open until your plan renews, then your plan costs less. Nothing is refunded. Your data stays either way, and you can still download it after a tool closes. <span id="manage-portal"></span></p>
     <p id="manage-msg" class="manage-msg-line" role="status" aria-live="polite"></p>
@@ -49,8 +52,8 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
   .manage-signin { margin: 1rem 0 1.5rem; }
   .manage-signin p { margin: 0 0 .75rem; }
   #manage-dev { font: inherit; padding: .45rem .9rem; border: 1px solid var(--divider); border-radius: .45rem; background: #fff; cursor: pointer; }
-  .manage-msg-line[data-kind="ok"] { color: #2f7a3e; }
-  .manage-msg-line[data-kind="error"] { color: #a33a2a; }
+  .manage-msg-line[data-kind="ok"] { color: var(--success); }
+  .manage-msg-line[data-kind="error"] { color: var(--danger); }
   .manage-plan { margin-top: 1.25rem; padding: 1rem; border: 1px solid var(--divider); border-radius: .75rem; background: #fff; }
   .manage-plan h2 { font-size: 1.05rem; margin: 0 0 .25rem; }
   .manage-plan .manage-sub { color: var(--text-secondary); margin: 0 0 .75rem; }
@@ -58,16 +61,19 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
   .manage-row:first-of-type { border-top: 0; }
   .manage-name { font-weight: 600; flex: 1 1 8rem; }
   .manage-note { font-size: .85rem; color: var(--text-secondary); flex-basis: 100%; }
-  .manage-row button, .manage-row select { font: inherit; font-size: .9rem; padding: .35rem .75rem; border: 1px solid var(--divider); border-radius: .45rem; background: #fff; cursor: pointer; }
+  .manage-row button, .manage-row select { font: inherit; font-size: .9rem; min-height: 36px; padding: .35rem .75rem; border: 1px solid var(--border-strong); border-radius: .45rem; background: #fff; cursor: pointer; }
   .manage-row button:hover:not(:disabled) { border-color: var(--primary); }
   .manage-row button:disabled { opacity: .5; cursor: default; }
+  .manage-name a { color: inherit; }
+  .manage-row .manage-open { font-size: .95rem; font-weight: 600; padding: .4rem .9rem; border-radius: .45rem; background: var(--primary); color: #fff; text-decoration: none; }
+  .manage-row .manage-open:hover { background: var(--primary-hover); color: #fff; }
   .manage-add { font-size: .9rem; padding: .35rem .75rem; border-radius: .45rem; background: var(--primary); color: #fff; text-decoration: none; }
   .manage-add:hover { opacity: .9; }
-  .manage-request { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--divider); }
-  .manage-request h2 { font-size: 1.25rem; margin: 0 0 .5rem; }
+  .manage-new { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--divider); }
+  .manage-new h2 { font-size: 1.25rem; margin: 0 0 .5rem; }
 </style>
 
-<script is:inline define:vars={{ endpoint, clientId, dev }}>
+<script is:inline define:vars={{ endpoint, clientId, dev, toolLinks }}>
   (() => {
     const $ = (id) => document.getElementById(id);
     const q = new URLSearchParams(location.search);
@@ -77,6 +83,17 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
     const money = (c) => (c % 100 === 0 ? `$${c / 100}` : `$${(c / 100).toFixed(2)}`);
     const day = (t) => new Date(t * 1000).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+
+    // A tool they can use now: its name and an "Open" button both go to it.
+    function toolRow(t) {
+      const row = el('div', 'manage-row'), href = toolLinks[t.id];
+      if (!href) { row.append(el('span', 'manage-name', t.name)); return row; }
+      const name = el('span', 'manage-name'), link = el('a', '', t.name), open = el('a', 'manage-open', `Open ${t.name} →`);
+      link.href = open.href = href;
+      name.append(link);
+      row.append(name, open);
+      return row;
+    }
 
     function show(view) {
       box.replaceChildren();
@@ -100,8 +117,7 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
           : `Renews on ${when} at ${money(p.cents)} a ${p.plan}.`));
         const many = p.tools.length > 1 && !p.cancelling;
         for (const t of p.tools) {
-          const row = el('div', 'manage-row');
-          row.append(el('span', 'manage-name', t.name));
+          const row = toolRow(t);
           if (many) row.append(button('Drop', () => act({ action: 'drop', plan: p.id, tool: t.id },
             `Drop ${t.name}? It stays open until ${when}.`)));
           if (view.swaps.length && !p.cancelling) {
@@ -119,8 +135,7 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
           card.append(row);
         }
         for (const t of p.dropping) {
-          const row = el('div', 'manage-row');
-          row.append(el('span', 'manage-name', t.name));
+          const row = toolRow(t);
           if (!p.cancelling) row.append(button('Keep it', () => act({ action: 'undo', plan: p.id, tool: t.id })));
           row.append(el('span', 'manage-note', `Dropped: open until ${when}.`));
           card.append(row);
@@ -130,26 +145,19 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
         }
         box.append(card);
       }
-      // Tools they were approved for but don't have yet: added through
+      // Tools they could have but don't yet: added through
       // /join, which shows what the plan will cost and asks before charging.
+      if (!view.adds || !view.adds.length) return;
       const more = el('section', 'manage-plan');
       more.append(el('h2', '', 'Add a tool'));
-      if (view.adds && view.adds.length) {
-        more.append(el('p', 'manage-sub', 'You’ll see the new price before anything is charged.'));
-        for (const t of view.adds) {
-          const row = el('div', 'manage-row');
-          row.append(el('span', 'manage-name', t.name));
-          const a = el('a', 'manage-add', 'Add to my plan');
-          a.href = t.url;
-          row.append(a);
-          more.append(row);
-        }
-      } else {
-        const a = el('a', '', 'ask for an invite');
-        a.href = '/request';
-        const p = el('p', 'manage-sub');
-        p.append('Want another tool? You can ', a, '.');
-        more.append(p);
+      more.append(el('p', 'manage-sub', 'You’ll see the new price before anything is charged.'));
+      for (const t of view.adds) {
+        const row = el('div', 'manage-row');
+        row.append(el('span', 'manage-name', t.name));
+        const a = el('a', 'manage-add', 'Add to my plan');
+        a.href = t.url;
+        row.append(a);
+        more.append(row);
       }
       box.append(more);
     }
@@ -190,12 +198,6 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
       }
     }
 
-    // The email in a Google ID token, to fill in the request form.
-    function tokenEmail(token) {
-      try { return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email || ''; }
-      catch { return ''; }
-    }
-
     // No link: sign in and ask the server for this account's own link.
     async function findPlan(token) {
       say('One moment…');
@@ -205,15 +207,14 @@ const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
         if (!res.ok) { say(data.error || 'Something went wrong, try again.', 'error'); return; }
         if (data.url) { location.replace(data.url); return; }
         say('');
-        // No plan: a new visitor who signed in before asking, or someone with
-        // free access. Say both, and give the new visitor the form.
+        // No plan: a new visitor who signed in here first, or someone with
+        // free access. Say both, and point the new visitor to /subscribe.
         const s = $('manage-state');
         s.textContent = 'This Google account doesn’t pay for any tools yet. If you were given access for free, you’re all set and there’s nothing to do here.';
         s.hidden = false;
         $('manage-signin').hidden = true;
         $('manage-fine').hidden = true;
-        $('manage-request').hidden = false;
-        window.setsunaRequestForm.open({ email: token ? tokenEmail(token) : '' });
+        $('manage-new').hidden = false;
       } catch {
         say('Could not reach the server. Try again in a moment.', 'error');
       }

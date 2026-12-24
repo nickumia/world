@@ -12,5 +12,5 @@ export const GET = () => {
   const page = raw
     .replaceAll('{{EMAIL_QUERY_ENDPOINT}}', endpoint)
     .replace('<!--QRCODE-->', () => `<script>\n${qr}\n</script>`);
-  return renderTool(page, 'Handout', '', [endpoint]);
+  return renderTool(page, 'Looseleaf', '', [endpoint]);
 };
