@@ -22,9 +22,9 @@
         /* Heirloom (#240): Checklist's own color is jade (--sand, its buttons;
            --fresh, done). Amber marks what has come around (--open) and what's
            overdue. Rings and edges reach 3:1, text 4.5:1. */
-        :root { --fresh: #1d6b5a; --fresh-bg: #edf6ee;
+        :root { --fresh: #1f7a63; --fresh-bg: #edf6ee;
                 --open: #b07a12; --open-bg: #fdf8ee;
-                --sand: #1d6b5a; --sand-hover: #155246; --page: #fffdf8;
+                --sand: #1f7a63; --sand-hover: #18604e; --page: #fffdf8;
                 --obe: #675fa3; --obe-bg: #f2f0fa; }
         body { background: var(--page); }
         .btn-main { background: var(--sand); color: #fff; font-weight: 500; }
@@ -49,7 +49,7 @@
         .row.flash .check { border-color: var(--fresh); }
         .row.flash .bar span { background: var(--fresh); opacity: .85; transition: background .4s .15s; }
         .row.flash::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
-                             background: linear-gradient(90deg, #d2ead6, #e4f3e6 60%);
+                             background: linear-gradient(90deg, #c6ead0, #e0f4e5 60%);
                              animation: sweep .6s cubic-bezier(.2, .7, .3, 1) forwards; }
         @keyframes sweep { from { clip-path: circle(0 at 2.05rem 50%); } to { clip-path: circle(150% at 2.05rem 50%); } }
         .row .bar { height: 3px; border-radius: 3px; background: #f1ece4; overflow: hidden; margin-top: .4rem; max-width: 12rem; }
