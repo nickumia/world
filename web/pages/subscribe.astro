@@ -3,6 +3,9 @@
 // picked already). Open to anyone: they sign in with the Google account
 // they'll use, and the API sends them to /join to pick and pay. The old
 // /request and /invite addresses redirect here. API: infra/billing (/subscribe).
+// Someone already signed in to the tools in this browser (the 30-day
+// setsuna_session, web/tracker/render.ts) is pointed to /manage first, but
+// can still go on here, with any Google account.
 import Base from '../layouts/Base.astro';
 import NeedsJavaScript from '../components/NeedsJavaScript.astro';
 import { tools } from '../data/tools';
@@ -19,6 +22,12 @@ const about = Object.fromEntries(tools.map((t) => [t.id, { link: t.link, descrip
     <p class="subs-kicker">Setsuna tools</p>
     <h1 id="subs-title">Subscribe</h1>
     <p id="subs-lead">Sign in with Google, pick your tools and pay. They open right away.</p>
+
+    <div id="subs-member" class="subs-member" hidden>
+      <p>You're signed in to the tools as <b id="subs-member-email"></b>.</p>
+      <p><a class="subs-member-btn" href="/manage">Manage your plan</a> to see your tools and add more.</p>
+      <p class="subs-fine">Want to subscribe with a different Google account? Carry on below.</p>
+    </div>
 
     <ul id="subs-tools" class="subs-tools"></ul>
 
@@ -40,6 +49,17 @@ const about = Object.fromEntries(tools.map((t) => [t.id, { link: t.link, descrip
     const msg = $('subs-msg');
     const wanted = new URLSearchParams(location.search).get('tool') || '';
     let names = {};
+
+    // Already signed in to the tools here? Point them to /manage. The
+    // session is the tools' own token; only its email and expiry are read.
+    try {
+      const t = localStorage.getItem('setsuna_session');
+      const p = t && JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (p && p.email && p.exp * 1000 > Date.now()) {
+        $('subs-member-email').textContent = String(p.email);
+        $('subs-member').hidden = false;
+      }
+    } catch {}
 
     const say = (text, kind) => { msg.textContent = text; msg.dataset.kind = kind || ''; };
     const money = (c) => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
@@ -135,6 +155,12 @@ const about = Object.fromEntries(tools.map((t) => [t.id, { link: t.link, descrip
   .subs-tool { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem .75rem; }
   .subs-tool span, .subs-about { font-size: .9rem; color: var(--text-secondary); }
   .subs-tools .is-closed b { color: var(--text-secondary); font-weight: 400; }
+  .subs-member { margin: 1.25rem 0; padding: .9rem 1rem; border: 1px solid var(--divider); border-radius: .75rem; background: var(--shade); }
+  .subs-member p { margin: 0 0 .5rem; }
+  .subs-member .subs-fine { margin: .25rem 0 0; }
+  .subs-member b { overflow-wrap: anywhere; }
+  .subs-member-btn { display: inline-block; padding: .35rem .8rem; border-radius: .45rem; background: var(--primary); color: #fff; font-weight: 600; text-decoration: none; }
+  .subs-member-btn:hover { opacity: .9; }
   .subs-step { margin: 0 0 .75rem; }
   #subs-dev { font: inherit; min-height: 44px; padding: .55rem 1rem; border: 1px solid var(--divider); border-radius: .45rem; background: #fff; cursor: pointer; }
   .subs-fine { margin-top: 1.25rem; font-size: .85rem; color: var(--text-secondary); }
