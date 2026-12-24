@@ -63,11 +63,7 @@
         .usage dt { font-size: .72rem; color: #57534e; }
         .usage dd { font-size: 1.05rem; font-weight: 600; line-height: 1.3; }
         .usage dd span { display: block; font-size: .72rem; font-weight: 400; color: #57534e; }
-        .inv-form label { display: block; font-size: .8rem; font-weight: 600; color: #57534e; margin-bottom: .2rem; }
-        .inv-form input, .inv-form select { width: 100%; border: 1px solid #ddd5c8; border-radius: .5rem; padding: .4rem .6rem; font-size: .9rem; background: #fff; }
-        .inv-url { font-family: ui-monospace, monospace; font-size: .8rem; background: #f7f4ef; border-radius: .4rem; padding: .3rem .5rem; word-break: break-all; }
         .pill.on { background: #edf6ee; color: #2f7a3e; }
-        .pill.off, .pill.done { background: #f1ece4; color: #5f574c; }
         #toast { transition: opacity .25s, transform .25s; }
         #toast.hide { opacity: 0; transform: translate(-50%, 1rem); pointer-events: none; }
     </style>
@@ -77,8 +73,7 @@
     <div class="container mx-auto max-w-3xl px-4 py-8 space-y-6">
         <div>
             <h1 class="text-2xl font-semibold">Requests</h1>
-            <p class="text-sm text-stone-500">People ask at <span class="font-mono">/request</span>. Approve emails a payment link (open for a set number of days, with one reminder); the tool opens when they pay. Deny sends a kind note, and they can't ask again. Revoke ends access, cancels the subscription and refunds what's unused. Free access is given by hand with <span class="font-mono">manage_users.py</span>, never here; the People tab lists everyone, however they got in.</p>
-            <p class="text-sm text-stone-500 mt-1">For people you've already said yes to, make an invite link or a group code on the Invites tab: they sign in with Google and pay right away, with no form and no wait. Whoever uses one shows up under Accepted.</p>
+            <p class="text-sm text-stone-500">Anyone can sign up at <span class="font-mono">/subscribe</span>: they sign in with Google, pay, and the tool opens. Revoke ends access, cancels the subscription, refunds what's unused and keeps that account from signing up again. Free access is given by hand with <span class="font-mono">manage_users.py</span>, never here; the People tab lists everyone, however they got in.</p>
         </div>
 
         <div class="flex flex-wrap gap-1" role="tablist" id="tabs"></div>
@@ -90,16 +85,17 @@
     <script>
     (() => {
         const BASE = '{{BILLING_ENDPOINT}}'.replace(/\/$/, '');
-        const API = BASE + '/requests', CODES = BASE + '/codes';
+        const API = BASE + '/requests';
         const $ = (id) => document.getElementById(id);
         const TABS = [
-            ['pending', 'Pending', ['pending']],
-            ['accepted', 'Accepted', ['approved', 'active', 'ended']],
-            ['denied', 'Denied', ['denied', 'revoked', 'expired']],
+            ['paying', 'Paying', ['active']],
+            ['unpaid', 'Didn\u2019t pay', ['approved', 'expired', 'pending']],
+            ['ended', 'Ended', ['ended', 'revoked', 'denied']],
         ];
-        const LABEL = { pending: 'Pending', approved: 'Waiting for payment', active: 'Paying', ended: 'Ended',
-                        denied: 'Denied', revoked: 'Revoked', expired: 'Link expired' };
-        let tab = 'pending', rows = [], people = null, usage = null, codes = [], codeTools = [], now = 0, made = null;
+        // pending and denied: from when people asked first and each was approved.
+        const LABEL = { pending: 'Asked, never answered', approved: 'Signed up, hasn\u2019t paid', active: 'Paying', ended: 'Ended',
+                        denied: 'Denied', revoked: 'Revoked', expired: 'Signed up, didn\u2019t pay' };
+        let tab = 'paying', rows = [], people = null, usage = null, now = 0;
 
         function toast(text) {
             const t = $('toast'); t.textContent = text; t.classList.remove('hide');
@@ -108,8 +104,8 @@
         function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
         const date = (ts) => new Date(ts * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 
-        async function api(body, url = API) {
-            const res = await authFetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+        async function api(body) {
+            const res = await authFetch(API, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data.error || ('Request failed (' + res.status + ')'));
             return data;
@@ -124,11 +120,6 @@
                 b.onclick = () => { tab = id; draw(); };
                 box.append(b);
             }
-            const live = codes.filter((c) => codeState(c) === 'on').length;
-            const b = el('button', 'tab', `Invites (${live})`);
-            b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(tab === 'invites'));
-            b.onclick = () => { tab = 'invites'; draw(); };
-            box.append(b);
             const p = el('button', 'tab', people ? `People (${people.length})` : 'People');
             p.setAttribute('role', 'tab'); p.setAttribute('aria-selected', String(tab === 'people'));
             p.onclick = () => { tab = 'people'; draw(); };
@@ -169,10 +160,10 @@
         const DESK = [['talks', 'Looseleaf'], ['nutrition', 'Nutrition'], ['checklist', 'Checklist'], ['energy', 'Energy']];
         function toolColumns() {
             const known = DESK.map(([id]) => id);
-            const more = new Set([...codeTools.map((t) => t.id), ...people.flatMap((p) => p.tools)].filter((id) => !known.includes(id)));
-            return [...DESK, ...[...more].map((id) => [id, toolName(id)])];
+            const more = new Set([...people.flatMap((p) => p.tools)].filter((id) => !known.includes(id)));
+            return [...DESK, ...[...more].map((id) => [id, id])];
         }
-        const toolLabel = (id) => (DESK.find((t) => t[0] === id) || [])[1] || toolName(id);
+        const toolLabel = (id) => (DESK.find((t) => t[0] === id) || [])[1] || id;
         // Dates saved without a time zone are UTC.
         const seconds = (iso) => { const t = Date.parse(/(Z|[+-]\d\d:\d\d)$/.test(iso) ? iso : iso + 'Z'); return t ? t / 1000 : 0; };
 
@@ -188,7 +179,8 @@
             if (p.owner) return ['Owner', ''];
             const r = firstRequest(p);
             if (!r) return ['By hand', ''];
-            if (!r.via) return ['Request form', ''];
+            if (r.via === 'signup') return ['Signed up', ''];
+            if (!r.via) return ['Request form', r.reason];
             return [r.reason === 'Group code' ? 'Group code' : 'Personal link', r.note || ''];
         }
         // [paying or not, detail]: the plan, when it ends, and tools they have free besides.
@@ -244,7 +236,7 @@
             if (!people) { box.replaceChildren(el('p', 'p-4 text-sm text-red-700', 'The list of people couldn\u2019t be read. Reload to try again.')); return; }
             const tools = toolColumns(), guests = people.filter((p) => !p.owner);
             const table = el('table', 'people'), head = el('tr'), body = el('tbody'), thead = el('thead');
-            for (const [name, cls] of [['Person'], ['Paying?'], ['Signed in', 'mid'], ...tools.map((t) => [t[1], 'mid']), ['Last used'], ['Invited'], ['How']]) {
+            for (const [name, cls] of [['Person'], ['Paying?'], ['Signed in', 'mid'], ...tools.map((t) => [t[1], 'mid']), ['Last used'], ['Since'], ['How']]) {
                 const th = el('th', cls, name);
                 th.scope = 'col';
                 head.append(th);
@@ -254,7 +246,7 @@
             table.append(el('caption', 'sr-only', 'Everyone with access, owners first, then most recently used'), thead, body);
             const scroll = el('div', 'people-box');
             scroll.append(table);
-            box.replaceChildren(el('p', 'px-3 py-3 text-sm text-stone-600', `${guests.length} invited \u00b7 ${guests.filter((p) => p.billed.length).length} paying \u00b7 ${guests.filter((p) => p.signed_in).length} signed in`), scroll);
+            box.replaceChildren(el('p', 'px-3 py-3 text-sm text-stone-600', `${guests.length} with access \u00b7 ${guests.filter((p) => p.billed.length).length} paying \u00b7 ${guests.filter((p) => p.signed_in).length} signed in`), scroll);
         }
 
         function drawUsage() {
@@ -271,138 +263,14 @@
             }));
         }
 
-        // ---- invite links and group codes
-
-        const DAYMS = 86400000;
-        const toolName = (id) => (codeTools.find((t) => t.id === id) || {}).name || id;
-        function codeState(c) {
-            if (c.status !== 'on') return 'off';
-            if (now >= c.expires_at) return 'ended';
-            if (c.uses >= c.max_uses) return 'full';
-            return 'on';
-        }
-        const STATE_LABEL = { on: 'Working', off: 'Turned off', ended: 'Ended', full: 'Used up' };
-        const shareText = (c) => `Here's your invite to ${toolName(c.tool)}: ${c.url}`;
-
-        async function copy(text) {
-            try { await navigator.clipboard.writeText(text); toast('Copied'); }
-            catch { prompt('Copy this:', text); }
-        }
-
-        function linkTools(c) {
-            const bar = el('div', 'flex flex-wrap gap-2');
-            const cp = el('button', 'btn', 'Copy link'); cp.onclick = () => copy(c.url);
-            bar.append(cp);
-            if (c.kind === 'group') { const cc = el('button', 'btn', 'Copy code'); cc.onclick = () => copy(c.id); bar.append(cc); }
-            if (navigator.share) {
-                const sh = el('button', 'btn', 'Share');
-                sh.onclick = () => navigator.share({ text: shareText(c) }).catch(() => {});
-                bar.append(sh);
-            }
-            return bar;
-        }
-
-        function inviteForm() {
-            const card = el('div', 'p-4 space-y-3 inv-form');
-            card.append(el('h2', 'font-semibold', 'Make an invite'));
-            const grid = el('div', 'grid gap-3 sm:grid-cols-2');
-            const field = (label, input, wrapCls) => { const d = el('div', wrapCls || ''); const l = el('label', '', label); d.append(l, input); return d; };
-            const kind = el('select');
-            kind.append(new Option('Personal link (one person)', 'link'), new Option('Group code (a set number of people)', 'group'));
-            const tool = el('select');
-            for (const t of codeTools) { const o = new Option(t.name + (t.closed ? ' (closed to new people)' : ''), t.id); o.disabled = t.closed; tool.append(o); }
-            const firstOpen = codeTools.find((t) => !t.closed); if (firstOpen) tool.value = firstOpen.id;
-            const label = el('input'); label.maxLength = 80; label.placeholder = 'Patrick';
-            const uses = el('input'); uses.type = 'number'; uses.min = '1'; uses.max = '500'; uses.value = '20';
-            const until = el('input'); until.type = 'date';
-            const d = new Date(Date.now() + 30 * DAYMS);
-            until.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-            const custom = el('input'); custom.maxLength = 20; custom.placeholder = 'Made up for you if empty';
-            const groupOnly = [field('How many people', uses), field('Last day it works', until), field('Code (optional)', custom)];
-            grid.append(field('Kind', kind), field('Tool', tool), field('Who it\u2019s for (only you see this)', label, 'sm:col-span-2'), ...groupOnly);
-            card.append(grid);
-            const note = el('p', 'text-xs text-stone-500', '');
-            const btn = el('button', 'btn btn-main', '');
-            const sync = () => {
-                const group = kind.value === 'group';
-                groupOnly.forEach((g) => { g.hidden = !group; });
-                label.placeholder = group ? 'Spirit Team' : 'Patrick';
-                btn.textContent = group ? 'Make code' : 'Make link';
-                note.textContent = group
-                    ? 'Each person who uses the code gets their own subscription on their own Google account. Stops when it\u2019s used up, after the last day, or when you turn it off.'
-                    : 'The first Google account that uses it gets the tool; nobody else can use it after that. Works for 30 days unless you turn it off.';
-            };
-            kind.onchange = sync; sync();
-            btn.onclick = async () => {
-                const body = { action: 'create', kind: kind.value, tool: tool.value, label: label.value };
-                if (kind.value === 'group') {
-                    body.uses = parseInt(uses.value, 10);
-                    // The end of the chosen day, in this browser's time zone.
-                    const [y, m, dd] = until.value.split('-').map(Number);
-                    body.until = until.value ? Math.floor(new Date(y, m - 1, dd, 23, 59, 59).getTime() / 1000) : 0;
-                    if (custom.value.trim()) body.code = custom.value.trim();
-                }
-                btn.disabled = true;
-                try {
-                    made = (await api(body, CODES)).code;
-                    await load();
-                } catch (e) { toast(e.message); btn.disabled = false; }
-            };
-            card.append(note, btn);
-            if (made) {
-                const done = el('div', 'rounded-lg p-3 space-y-2');
-                done.style.background = '#edf6ee';
-                done.append(el('p', 'text-sm font-semibold', made.kind === 'group' ? `Code ${made.id} is ready for ${made.label}` : `Link for ${made.label} is ready`),
-                            el('p', 'inv-url', made.url), linkTools(made));
-                card.append(done);
-            }
-            return card;
-        }
-
-        function codeRow(c) {
-            const row = el('div', 'row p-4 space-y-2');
-            const top = el('div', 'flex flex-wrap items-center gap-2');
-            const state = codeState(c);
-            top.append(el('span', 'font-semibold', c.label),
-                       el('span', 'tool-badge tb-' + (TOOL_COLORS.includes(c.tool) ? c.tool : 'other')),
-                       el('span', 'pill ' + (state === 'on' ? 'on' : state === 'off' ? 'off' : 'done'), STATE_LABEL[state]));
-            top.children[1].append(el('b', '', toolName(c.tool)));
-            row.append(top);
-            const what = c.kind === 'group' ? `Group code ${c.id}` : 'Personal link';
-            const left = c.kind === 'group' ? `${c.uses} of ${c.max_uses} used` : (c.uses ? 'Used' : 'Not used yet');
-            row.append(el('p', 'text-sm text-stone-600', `${what} \u00b7 ${left} \u00b7 ${now >= c.expires_at ? 'ended' : 'works until'} ${date(c.expires_at)}`));
-            if (c.claims.length) row.append(el('p', 'text-sm text-stone-600', 'Used by ' + c.claims.map((x) => x.email).join(', ')));
-            row.append(el('p', 'inv-url', c.url));
-            const bar = linkTools(c);
-            const turn = el('button', 'btn ' + (c.status === 'on' ? 'btn-danger' : ''), c.status === 'on' ? 'Turn off' : 'Turn on');
-            turn.onclick = async () => {
-                if (c.status === 'on' && !confirm('Turn this off? Nobody new can use it. People who already used it keep their place.')) return;
-                turn.disabled = true;
-                try { await api({ action: c.status === 'on' ? 'off' : 'on', id: c.id }, CODES); toast('Done'); await load(); }
-                catch (e) { toast(e.message); turn.disabled = false; }
-            };
-            bar.append(turn);
-            row.append(bar);
-            return row;
-        }
-
-        function drawInvites() {
-            const box = $('list'); box.replaceChildren(inviteForm());
-            if (!codes.length) { box.append(el('p', 'row p-4 text-sm text-stone-500', 'No invite links or codes yet.')); return; }
-            for (const c of codes) box.append(codeRow(c));
-        }
-
         const ACTIONS = {
-            pending: [['approve', 'Approve', 'btn-main'], ['deny', 'Deny', 'btn-danger']],
-            approved: [['resend', 'Resend link', ''], ['deny', 'Withdraw', 'btn-danger']],
             active: [['revoke', 'Revoke and refund', 'btn-danger']],
             denied: [['allow', 'Allow again', '']],
             revoked: [['allow', 'Allow again', '']],
         };
         const CONFIRM = {
-            deny: 'Send this person a decline? They won\u2019t be able to ask again.',
-            revoke: 'End their access, cancel the subscription and refund the unused part? This can\u2019t be undone.',
-            allow: 'Let this person ask again from the request form? Nothing is sent to them, and a new request still waits for your approval.',
+            revoke: 'End their access, cancel the subscription and refund the unused part? They won\u2019t be able to sign up again unless you allow it. This can\u2019t be undone.',
+            allow: 'Let this person sign up again? Nothing is sent to them.',
         };
 
         async function act(action, r, btn) {
@@ -448,7 +316,8 @@
 
         function toolBadges(r) {
             const row = el('div', 'flex flex-wrap gap-2');
-            for (const t of r.tools) row.append(toolBadge(r, t));
+            // A signup can buy any open tool, so only the ones they took are shown.
+            for (const t of r.tools) if (r.subs[t] || r.via !== 'signup') row.append(toolBadge(r, t));
             return row;
         }
 
@@ -460,12 +329,11 @@
             top.append(el('span', 'pill ' + r.status, LABEL[r.status] || r.status));
             part.append(top);
             part.append(toolBadges(r));
-            part.append(el('p', 'text-sm text-stone-600', 'Why: ' + r.reason));
+            if (r.via !== 'signup') part.append(el('p', 'text-sm text-stone-600', 'Why: ' + r.reason));
             if (r.note) part.append(el('p', 'text-sm text-stone-600 italic', '\u201c' + r.note + '\u201d'));
-            let when = 'Asked ' + date(r.created_at);
-            if (r.status === 'approved' && r.expires_at) when += ' \u00b7 link open until ' + date(r.expires_at) + (r.reminded_at ? ' \u00b7 reminder sent' : '');
-            if (r.decided_at && r.status !== 'approved') when += ' \u00b7 decided ' + date(r.decided_at);
-            if (r.allowed_again_at) when += ' \u00b7 allowed to ask again ' + date(r.allowed_again_at);
+            let when = (r.via === 'signup' ? 'Signed up ' : 'Asked ') + date(r.created_at);
+            if (r.status === 'revoked' && r.decided_at) when += ' \u00b7 revoked ' + date(r.decided_at);
+            if (r.allowed_again_at) when += ' \u00b7 allowed to sign up again ' + date(r.allowed_again_at);
             if (r.refunded) when += ` \u00b7 refunded $${(r.refunded / 100).toFixed(2)}`;
             part.append(el('p', 'text-xs text-stone-500', when));
             const acts = (ACTIONS[r.status] || []).filter(([action]) => !(action === 'allow' && r.allowed_again_at));
@@ -484,15 +352,14 @@
         function draw() {
             drawTabs();
             $('list').classList.toggle('wide', tab === 'people');
-            if (tab === 'invites') { drawInvites(); return; }
             if (tab === 'people') { drawPeople(); return; }
             if (tab === 'usage') { drawUsage(); return; }
             const states = TABS.find((t) => t[0] === tab)[2];
             const shown = rows.filter((r) => states.includes(r.status));
             const box = $('list'); box.replaceChildren();
             if (!shown.length) { box.append(el('p', 'p-4 text-sm text-stone-500', 'Nothing here.')); return; }
-            // One card per person: someone who asked more than once (say, for a
-            // second tool later) gets their requests together, newest first.
+            // One card per person: someone who asked more than once (say, before
+            // and after signup was open) gets them together, newest first.
             const people = new Map();
             for (const r of shown) {
                 if (!people.has(r.email)) people.set(r.email, []);
@@ -506,7 +373,7 @@
                 } else {
                     const head = el('div', 'flex flex-wrap items-center gap-2');
                     head.append(el('span', 'font-semibold', list[0].name), el('span', 'text-sm text-stone-500', list[0].email),
-                                el('span', 'text-xs text-stone-500', `${list.length} requests`));
+                                el('span', 'text-xs text-stone-500', `${list.length} signups`));
                     row.append(head);
                     for (const r of list) {
                         const part = requestBlock(r, false);
@@ -520,9 +387,8 @@
 
         async function load() {
             try {
-                const [r, c] = await Promise.all([api(null), api(null, CODES).catch(() => null)]);
+                const r = await api(null);
                 rows = r.requests; people = r.people || null; usage = r.usage || null; now = r.now;
-                if (c) ({ codes, tools: codeTools } = c);
                 draw();
             } catch (e) {
                 $('list').replaceChildren(el('p', 'p-4 text-sm text-red-700', e.message));

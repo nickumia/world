@@ -485,7 +485,7 @@
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
                 const msg = res.status === 403 && !data.signed_out
-                    ? 'This Google account doesn\'t have access to Nutrition yet. Use Subscribe at the top, or sign out and use the account you were approved with.'
+                    ? 'This Google account doesn\'t have access to Nutrition yet. If you use Nutrition with another account, sign out and use that one.'
                     : data.error || 'Could not load (' + res.status + ')';
                 if (!doc) {
                     $('loading').innerHTML = `${esc(msg)} <button type="button" id="retry-load" class="ml-1 text-[#7a3b69] underline">Try again</button>`;

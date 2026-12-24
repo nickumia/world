@@ -85,10 +85,10 @@ const planScript = (billing: string) => `<script>
 // get in, not that it's private (the privacy line says what's kept).
 const signInText = (title: string) => `Sign in with Google to use ${title}.`;
 
-// Where "Subscribe" goes: the request form with this tool already ticked.
+// Where "Subscribe" goes: the signup page, with this tool picked.
 const subscribeHref = (title: string) => {
   const t = toolByName(title);
-  return t ? `/request?tool=${t.id}` : '/request';
+  return t ? `/subscribe?tool=${t.id}` : '/subscribe';
 };
 
 const authBar = (title: string, blurb = '') =>
@@ -126,7 +126,7 @@ function toolFooter(title: string) {
     `<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 max-w-[1200px] mx-auto px-2">` +
     `<p><a href="/" class="font-semibold text-[#8a6500] hover:underline">${site.name}</a> · ${site.tagline}</p>` +
     `<p class="flex flex-wrap gap-x-3.5 gap-y-1">` +
-    `<a href="/request" class="${fa}">Subscribe</a>` +
+    `<a href="/subscribe" class="${fa}">Subscribe</a>` +
     (t ? `<a href="${feedbackHref(t)}" class="${fa}">Feedback</a>` : '') +
     `<a href="/privacy#tools" class="${fa}">Privacy</a>` +
     `<a href="https://github.com/nickumia/world" class="${fa}">Source on GitHub</a>` +

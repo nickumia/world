@@ -11,7 +11,6 @@ restricted key: sk_test_... or rk_test_... A live key is refused. Then:
     lookup keys that start with dev_, so they're made once and reused;
   - instead of webhooks, a loop re-reads open checkouts and subscriptions
     from Stripe every few seconds (no Stripe CLI needed);
-  - invite links and group codes live in .dev-data/billing-codes.json;
   - you're signed in as the owner (owner@local) on /requests.
 Steps are in infra/billing/README.md, "Run it locally".
 """
@@ -34,7 +33,7 @@ DEFAULT_CONFIG = {
     'month_cents': 100,
     'year_cents': 1000,
     'tiers': {},
-    # Closed to new invites, as closed_tools in variables.tf.
+    # Closed to new people, as closed_tools in variables.tf.
     'closed': ['nutrition'],
 }
 
@@ -44,7 +43,6 @@ class Store:
 
     def __init__(self, data):
         self.path = data / 'billing-requests.json'
-        self.codes = data / 'billing-codes.json'
         self.members = data / 'members.json'
         self.lock = threading.RLock()
 
@@ -171,47 +169,6 @@ class Store:
         p = next((x for x in self._people() if x['email'].lower() == email), None)
         return {'tools': list(p.get('tools') or []), 'disabled': bool(p.get('disabled'))} if p else None
 
-    # Invite links and group codes, in .dev-data/billing-codes.json.
-
-    def _codes(self):
-        return json.loads(self.codes.read_text()) if self.codes.exists() else {}
-
-    def put_code(self, code):
-        with self.lock:
-            codes = self._codes()
-            if code['id'] in codes:
-                return False
-            codes[code['id']] = dict(code, uses=0, claims={}, status='on')
-            self.codes.write_text(json.dumps(codes, indent=1))
-            return True
-
-    def get_code(self, cid):
-        return self._codes().get(cid)
-
-    def list_codes(self):
-        return list(self._codes().values())
-
-    def claim_code(self, cid, email, rid, now):
-        with self.lock:
-            codes = self._codes()
-            c = codes.get(cid)
-            if (not c or c['status'] != 'on' or c['uses'] >= c['max_uses'] or c['expires_at'] <= now
-                    or email in c['claims']):
-                return False
-            c['claims'][email] = rid
-            c['uses'] += 1
-            self.codes.write_text(json.dumps(codes, indent=1))
-            return True
-
-    def set_code_status(self, cid, status):
-        with self.lock:
-            codes = self._codes()
-            if cid not in codes:
-                return False
-            codes[cid]['status'] = status
-            self.codes.write_text(json.dumps(codes, indent=1))
-            return True
-
 
 class ConsoleMailer:
     def send(self, to, subject, text):
@@ -300,13 +257,12 @@ def start(data, port, owner=True, email='owner@local'):
     tools, tiers = ensure_prices(sc, config)
     site = os.environ.get('SITE_URL', 'http://localhost:4321')
     os.environ.update({
-        'TICKET_SECRET': 'local-dev-only-ticket', 'LINK_SECRET': 'local-dev-only-link',
+        'LINK_SECRET': 'local-dev-only-link',
         'SITE_URL': site, 'API_URL': f'http://localhost:{port}{PREFIX}',
         'GOOGLE_CLIENT_ID': 'local', 'ALLOWED_EMAILS': 'owner@local', 'OWNER_NOTIFY': 'owner@local',
         'STRIPE_MODE': 'test', 'PORTAL_CONFIG': ensure_portal(sc, config, config_path),
         'TOOLS': json.dumps(tools), 'TIERS': json.dumps(tiers),
         'CLOSED_TOOLS': json.dumps(config.get('closed', ['nutrition'])),
-        'REASONS': json.dumps(['I want to try it for myself', 'Someone suggested it', 'Something else']),
     })
     sys.path.insert(0, str(ROOT / 'infra' / 'billing'))
     import billing
@@ -317,7 +273,7 @@ def start(data, port, owner=True, email='owner@local'):
     # /requests refuses you, as it does for them on the real site.
     billing.authenticate_owner = (lambda event: None) if owner else (lambda event: (403, 'This account is not allowed'))
     billing.signed_in_email = lambda event: (email, None)   # whoever the preview runs as
-    # /invite asks for Google sign-in; locally that's the preview's account too.
+    # /subscribe asks for Google sign-in; locally that's the preview's account too.
     billing.signed_in = lambda event: ({'email': email, 'name': email.split('@')[0], 'sub': 'dev',
                                         'exp': int(time.time()) + 3600, 'iat': int(time.time())}, None)
 

@@ -3,7 +3,7 @@
 #   - scripts/dev-api.py: the real lambda on :5000, data in .dev-data/
 #   - astro dev on :4321, pointed at it, with Google sign-in skipped
 # Ctrl-C stops both. Nothing here talks to AWS or Google. With
-# STRIPE_SANDBOX_KEY set, /request, /join and /requests also work, against
+# STRIPE_SANDBOX_KEY set, /subscribe, /join and /requests also work, against
 # your Stripe sandbox (infra/billing/README.md, "Run it locally").
 set -euo pipefail
 cd "$(dirname "$0")/.."

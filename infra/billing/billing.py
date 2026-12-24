@@ -1,39 +1,45 @@
-"""Paid access to the tools (#232): invite requests, approval, Stripe
-payment, and access that follows the subscription.
+"""Paid access to the tools (#232): open signup, Stripe payment, and access
+that follows the subscription.
 
-The flow: someone asks for one or more tools on the public request form;
-the owner approves or denies on the private requests page; approval emails
-one link to the site's /join page, a grid of the approved tools where they
-tick what they want, pick monthly or yearly and pay once in Stripe Checkout
-(two or more tools at once get the tier price for that many, if one is set); Stripe's webhook opens each paid tool in the tools' invite
-table (life-tracker-users) and closes it again when that subscription ends.
-One checkout is one subscription, which may hold several tools.
+The flow: someone signs in with Google on the site's /subscribe page, which
+sends them to /join, a grid of the tools open to new people where they tick
+what they want, pick monthly or yearly and pay once in Stripe Checkout (two
+or more tools at once get the tier price for that many, if one is set);
+Stripe's webhook opens each paid tool in the tools' invite table
+(life-tracker-users) and closes it again when that subscription ends.
+One checkout is one subscription, which may hold several tools. Nobody is
+approved first: the owner can revoke anyone on /requests, which refunds them
+and keeps that Google account from signing up again.
+
+A signup is kept as a "request" (the name from when people asked first and
+the owner approved each one). Its statuses: approved = signed up, can pay
+now; active = paying; expired = didn't pay in time; ended; revoked. Older
+rows may also be pending or denied, from that time.
 
 Routes (HTTP API, payload format 2.0):
 
-  /request          public, no sign-in (same abuse limits as talk sign-ups)
-    GET                                   -> {tools, reasons, ticket}
-    POST {name, email, tools, reason, note?, ticket, website} -> {ok: true}
+  /subscribe        public
+    GET                                   -> {tools, tiers}
+    POST {tool?} with Google sign-in      -> {url} (/join), or {state: have, tool}
 
   /requests         owners only (Google sign-in, ALLOWED_EMAILS)
     GET                                   -> {requests: [...], now}
-    POST {action: approve|deny|revoke|resend, ids: [...]}
+    POST {action: revoke|allow, ids: [...]}
 
-  /offer            public, for the /join page (link from the approval email)
+  /offer            public, for the /join page
     GET ?r=<request>&k=<signature>        -> {name, state, tools, tiers, expires_at}
   /checkout         public, from the /join page
     POST {r, k, plan: month|year, picks: [tool ids]} -> {url}
         a fresh Stripe Checkout page for exactly those picks. Checkout pages
-        only live a day, so the email links to /join and a page is made on
-        click; an open page for the same picks is reused, any other closed.
+        only live a day, so a page is made on click; an open page for the same picks is reused, any other closed.
 
   /portal           public, from the welcome email
     GET ?r=<request>&k=<signature>        -> 303 to Stripe's customer portal
 
   /stripe/webhook   Stripe events, signature checked on the raw body
 
-  scheduled         {"sweep": true} once a day: one reminder for unpaid
-                    invites, then expiry
+  scheduled         {"sweep": true} once a day: lapses signups that were never
+                    paid, and closes dropped tools
 
 Webhook rules (Stripe's production checklist): the signature is checked
 first; the event only says *which* object changed, so the session or
@@ -72,9 +78,7 @@ except ImportError:
     stripe = None
 
 REQUESTS_TABLE = os.environ.get('REQUESTS_TABLE', '')
-CODES_TABLE = os.environ.get('CODES_TABLE', '')   # invite links and group codes
 USERS_TABLE = os.environ.get('USERS_TABLE', '')
-TICKET_SECRET = os.environ.get('TICKET_SECRET', '').encode()
 LINK_SECRET = os.environ.get('LINK_SECRET', '').encode()
 STRIPE_KEY_PARAM = os.environ.get('STRIPE_KEY_PARAM', '')
 STRIPE_MODE = os.environ.get('STRIPE_MODE', 'test')   # "test" or "live"; the key must match
@@ -84,33 +88,26 @@ PORTAL_CONFIG = os.environ.get('PORTAL_CONFIG', '')
 SITE_URL = os.environ.get('SITE_URL', 'https://setsunaya.com').rstrip('/')
 MAIL_FROM = os.environ.get('MAIL_FROM', 'Setsuna <invites@setsunaya.com>')
 REPLY_TO = os.environ.get('REPLY_TO', 'hello@setsunaya.com')
-OWNER_NOTIFY = os.environ.get('OWNER_NOTIFY', '')   # gets a short note per new request; empty = none
+OWNER_NOTIFY = os.environ.get('OWNER_NOTIFY', '')   # gets a short note per new subscriber; empty = none
 PAY_LINK_DAYS = int(os.environ.get('PAY_LINK_DAYS', '7'))
-REMINDER_DAYS = int(os.environ.get('REMINDER_DAYS', '4'))
-INVITE_LINK_DAYS = int(os.environ.get('INVITE_LINK_DAYS', '30'))   # a personal link unused this long stops working
 # {"checklist": {"name": "Checklist", "month": "price_...", "year": "price_...",
 #                "month_cents": 100, "year_cents": 1000}, ...}
 TOOLS = json.loads(os.environ.get('TOOLS') or '{}')
-# Tools closed to new invites: the form shows them greyed out and refuses
-# them, while people who already have one keep it, and approved requests can
-# still be paid for. A JSON list of tool ids.
+# Tools closed to new people: the signup page shows them greyed out and they
+# can't be bought, while people who already have one keep it. A JSON list of
+# tool ids.
 CLOSED_TOOLS = set(json.loads(os.environ.get('CLOSED_TOOLS') or '[]'))
 # Price for buying N tools in one checkout ("any two", "all three"):
 # {"2": {"month": "price_...", "year": "price_...", "month_cents": .., "year_cents": ..}}.
 # Empty until tiers are set in TFVARS_BILLING; then each tool is priced alone.
 TIERS = json.loads(os.environ.get('TIERS') or '{}')
-REASONS = json.loads(os.environ.get('REASONS') or '[]')
 
 DAY = 86400
-MIN_FILL_SECONDS = 3
-TICKET_MAX_AGE = 4 * 3600
 MAX_BODY_BYTES = 4096
 PLANS = ('month', 'year')
-EMAIL_RE = re.compile(r'^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}$')
 ID_RE = re.compile(r'^[A-Za-z0-9_-]{16,32}$')
 
-OPEN = ('pending', 'approved')          # waiting on the owner or on payment
-BLOCKED = ('denied', 'revoked')         # can't ask again from the form...
+BLOCKED = ('denied', 'revoked')         # can't sign up again...
 
 
 def blocks(r):
@@ -166,8 +163,9 @@ class DynamoStore:
             'status': _s(req['status']), 'created_at': _n(req['created_at']),
             'subs': {'M': {}}, 'checkout': {'M': {}},
         }
-        if req.get('note'):
-            item['note'] = _s(req['note'])
+        for k in ('via', 'decided_at', 'expires_at'):
+            if req.get(k):
+                item[k] = _n(req[k]) if isinstance(req[k], int) else _s(req[k])
         self.db.put_item(TableName=REQUESTS_TABLE, Item=item, ConditionExpression='attribute_not_exists(#id)',
                          ExpressionAttributeNames={'#id': 'id'})
 
@@ -200,7 +198,7 @@ class DynamoStore:
         sets = ['#st = :new', 'updated_at = :now']
         for k, v in fields.items():
             names['#' + k] = k
-            values[':' + k] = _n(v) if isinstance(v, int) else _s(v)
+            values[':' + k] = _n(v) if isinstance(v, int) else {'L': [_s(x) for x in v]} if isinstance(v, list) else _s(v)
             sets.append(f'#{k} = :{k}')
         conds = []
         for i, e in enumerate(expected):
@@ -217,7 +215,7 @@ class DynamoStore:
             return False
 
     def set_once(self, rid, field, value):
-        """Set a field that's written once (the Stripe customer, the reminder time). True if this call set it."""
+        """Set a field that's written once (the Stripe customer, say). True if this call set it."""
         try:
             self.db.update_item(
                 TableName=REQUESTS_TABLE, Key={'id': _s(rid)},
@@ -357,57 +355,6 @@ class DynamoStore:
         res = self.db.get_item(TableName=USERS_TABLE, Key={'email': _s(f'tool:{tool}')})
         return {k: int(v['N']) for k, v in res.get('Item', {}).items() if 'N' in v}
 
-    # ---- invite links and group codes (codes table, pk id)
-
-    def put_code(self, code):
-        item = {'id': _s(code['id']), 'kind': _s(code['kind']), 'tool': _s(code['tool']), 'label': _s(code['label']),
-                'max_uses': _n(code['max_uses']), 'uses': _n(0), 'claims': {'M': {}}, 'status': _s('on'),
-                'created_at': _n(code['created_at']), 'expires_at': _n(code['expires_at'])}
-        try:
-            self.db.put_item(TableName=CODES_TABLE, Item=item, ConditionExpression='attribute_not_exists(#id)',
-                             ExpressionAttributeNames={'#id': 'id'})
-            return True
-        except self.Conflict:
-            return False   # that code is taken
-
-    def get_code(self, cid):
-        res = self.db.get_item(TableName=CODES_TABLE, Key={'id': _s(cid)}, ConsistentRead=True)
-        return _from_item(res['Item']) if 'Item' in res else None
-
-    def list_codes(self):
-        out, kwargs = [], {'TableName': CODES_TABLE}
-        while True:
-            res = self.db.scan(**kwargs)
-            out += [_from_item(i) for i in res.get('Items', [])]
-            if 'LastEvaluatedKey' not in res:
-                return out
-            kwargs['ExclusiveStartKey'] = res['LastEvaluatedKey']
-
-    def claim_code(self, cid, email, rid, now):
-        """Use one of the code's places for this email, only while it's on,
-        not past its end date, not full and not already used by them. True if
-        this call used it."""
-        try:
-            self.db.update_item(
-                TableName=CODES_TABLE, Key={'id': _s(cid)},
-                UpdateExpression='SET claims.#e = :rid ADD uses :one',
-                ConditionExpression='#st = :on AND uses < max_uses AND expires_at > :now AND attribute_not_exists(claims.#e)',
-                ExpressionAttributeNames={'#e': email, '#st': 'status'},
-                ExpressionAttributeValues={':rid': _s(rid), ':one': _n(1), ':on': _s('on'), ':now': _n(now)})
-            return True
-        except self.Conflict:
-            return False
-
-    def set_code_status(self, cid, status):
-        try:
-            self.db.update_item(
-                TableName=CODES_TABLE, Key={'id': _s(cid)}, UpdateExpression='SET #st = :s',
-                ConditionExpression='attribute_exists(#id)', ExpressionAttributeNames={'#st': 'status', '#id': 'id'},
-                ExpressionAttributeValues={':s': _s(status)})
-            return True
-        except self.Conflict:
-            return False
-
 
 store = None
 
@@ -507,87 +454,38 @@ def money(cents):
     return f'${cents // 100}' if cents % 100 == 0 else f'${cents / 100:.2f}'
 
 
-def price_line():
-    """'$1 a month or $10 a year' when every tool costs the same."""
-    prices = {(t.get('month_cents'), t.get('year_cents')) for t in TOOLS.values()}
-    if len(prices) != 1 or None in next(iter(prices)):
-        return ''
-    m, y = next(iter(prices))
-    return f'{money(m)} a month or {money(y)} a year'
-
-
 def first_name(req):
     return (req.get('name') or '').split(' ')[0] or 'there'
 
 # ---------------------------------------------------------------- emails
 # Plain text, short, from invites@ with replies to hello@ (#232).
 # Signed from the desk of Setsuna (the tools' name on the site, /tools), except
-# the two that bring bad news, which stay plain.
+# the one that brings bad news, which stays plain.
 
 
-def email_got_it(req):
-    mail(req['email'], 'Got your request',
-         f"Hi {first_name(req)},\n\n"
-         f"Thanks for asking about {tool_list(req['tools'])}. I read every request myself, and you'll hear back "
-         "from me at this address.\n\n"
-         "Nothing is charged unless your request is approved and you choose to pay.\n\n"
-         "From the desk of Setsuna\n")
-
-
-def email_owner(req):
+def email_owner_new(req, tools):
+    """A note to the owner about a first-time subscriber."""
     if OWNER_NOTIFY:
-        mail(OWNER_NOTIFY, 'New tool request',
-             f"A new request for {tool_list(req['tools'])} is waiting on the requests page:\n{SITE_URL}/requests\n")
+        mail(OWNER_NOTIFY, 'New subscriber',
+             f"{req['name']} ({req['email']}) just subscribed to {tool_list(tools)}. The welcome email "
+             "invited them to say hi, so a reply may come.\n\n"
+             f"Everyone is on the requests page, where you can also revoke and refund:\n{SITE_URL}/requests\n")
 
 
-def email_owner_claim(req, code):
-    if OWNER_NOTIFY:
-        what = 'personal invite link' if code['kind'] == 'link' else f"group code {code['id']}"
-        mail(OWNER_NOTIFY, 'Invite used',
-             f"{req['name']} ({req['email']}) used your {what} for {tool_name(code['tool'])} "
-             f"(\"{code['label']}\"). The tool opens when they pay. You can see them on the requests page:\n"
-             f"{SITE_URL}/requests\n")
-
-
-def deadline(req):
-    return time.strftime('%B %-d', time.gmtime(req['expires_at']))
-
-
-def email_approved(req):
-    each = f" Each tool is {price_line()}." if price_line() else ''
-    return mail(req['email'], 'Your invite is ready',
-                f"Hi {first_name(req)},\n\n"
-                f"You're invited to {tool_list(req['tools'])}.{each} Pick what you'd like, monthly or yearly, "
-                f"and pay here:\n{join_link(req['id'])}\n\n"
-                f"The link works until {deadline(req)}. Once you've paid, I'll email you a link to each "
-                f"tool. Sign in there with the Google account for {req['email']}.\n\n"
-                "From the desk of Setsuna\n")
-
-
-def email_reminder(req, unpaid):
-    mail(req['email'], 'Your invite is still open',
+def email_welcome(req, tools, first=False):
+    """The tools are open. The first time, it also starts a conversation:
+    replies go to REPLY_TO, which the owner reads."""
+    names, one = tool_list(tools), len(tools) == 1
+    links = '\n'.join(tool_link(t) if one else f'{tool_name(t)}: {tool_link(t)}' for t in tools)
+    # True whether they pay or not, so the same words suit people let in free.
+    thanks = "I'm so happy you're here! " if first else ''
+    hello = ("I'm always happy to hear from you! Tell me what you like, what's confusing or what you wish it did, or "
+             "just say hi and tell me a little about yourself. Reply any time, it comes straight to me.\n\n") if first else ''
+    mail(req['email'], f"{names} {'is' if one else 'are'} open",
          f"Hi {first_name(req)},\n\n"
-         f"A gentle reminder that your invite to {tool_list(unpaid)} is still open until {deadline(req)}. "
-         "After that it lapses, and you're welcome to request again later.\n\n"
-         f"{join_link(req['id'])}\n\n"
-         "From the desk of Setsuna\n")
-
-
-def email_declined(req):
-    mail(req['email'], 'About your request',
-         f"Hi {first_name(req)},\n\n"
-         f"Thank you for asking about {tool_list(req['tools'])}. I'm not able to offer access right now. "
-         "Nothing was charged.\n\n"
-         "Setsuna\n")
-
-
-def email_welcome(req, tools):
-    names = tool_list(tools)
-    links = '\n'.join(tool_link(t) if len(tools) == 1 else f'{tool_name(t)}: {tool_link(t)}' for t in tools)
-    mail(req['email'], f"{names} {'is' if len(tools) == 1 else 'are'} open",
-         f"Hi {first_name(req)},\n\n"
-         f"Thanks for subscribing. {names} {'is' if len(tools) == 1 else 'are'} open now:\n{links}\n\n"
+         f"{thanks}{names} {'is' if one else 'are'} open now:\n{links}\n\n"
          f"Sign in there with the Google account for {req['email']}.\n\n"
+         f"{hello}"
          f"To drop a tool or swap one for another, use this link:\n{manage_link(req['id'])}\n\n"
          f"To see your receipts, change your card or cancel, use this link:\n{portal_link(req['id'])}\n\n"
          "From the desk of Setsuna\n")
@@ -822,9 +720,9 @@ def redirect(url):
     return {'statusCode': 303, 'headers': {'Location': url, 'Cache-Control': 'no-store'}, 'body': ''}
 
 
-def to_site(state):
-    """Back to the request page, which explains the state (paid, expired, ...)."""
-    return redirect(f'{SITE_URL}/request?state={state}')
+def to_manage():
+    """A stale portal link: /manage asks them to sign in and finds their plan."""
+    return redirect(f'{SITE_URL}/manage')
 
 
 def raw_body(event):
@@ -854,29 +752,16 @@ def clean_text(value, limit):
     return ' '.join(value.split())[:limit]
 
 
-def make_ticket(now):
-    sig = hmac.new(TICKET_SECRET, f'request|{now}'.encode(), hashlib.sha256).hexdigest()[:32]
-    return f'{now}.{sig}'
+def has_tools(email):
+    """Every tool someone has now: paid on any signup, or given by hand."""
+    has = {t for r in get_store().requests_for_email(email) for t in paid_tools(r)}
+    return has | set((get_store().invite(email) or {}).get('tools') or [])
 
 
-def ticket_ok(ticket, now):
-    if not isinstance(ticket, str) or '.' not in ticket:
-        return False
-    issued, _, sig = ticket.partition('.')
-    if not issued.isdigit():
-        return False
-    expected = make_ticket(int(issued)).partition('.')[2]
-    return hmac.compare_digest(sig, expected) and MIN_FILL_SECONDS <= now - int(issued) <= TICKET_MAX_AGE
-
-
-def held_tools(reqs):
-    """Tools someone already has, or has an open request for."""
-    held = set()
-    for r in reqs:
-        if r['status'] in OPEN:
-            held.update(r['tools'])
-        held.update(t for t, s in (r.get('subs') or {}).items() if s.get('status') == 'active')
-    return held
+def is_blocked(email):
+    """Revoked (or denied, from when requests were approved), or disabled by hand."""
+    db = get_store()
+    return any(blocks(r) for r in db.requests_for_email(email)) or bool((db.invite(email) or {}).get('disabled'))
 
 
 def public_request(r):
@@ -1096,21 +981,27 @@ def sync_subscription(sub_id, now):
             print('Webhook: unexpected payment, refunding in full')
             refund_and_cancel(sub, now, prorate=False)
             return
-        if all(c.get('id') == sub_id and c.get('status') in ('revoked', 'ended') for c in current.values()):
-            return   # this one is finished; Stripe's view will catch up
+        # Revoked is final: Stripe's view will catch up. A tool that ended on
+        # this same subscription may be back (dropped, or swapped away, and
+        # then added again), so that one does reopen.
+        if all(c.get('id') == sub_id and c.get('status') == 'revoked' for c in current.values()):
+            return
+        first_time = not any(r.get('subs') for r in db.requests_for_email(email))
         plan, opened = plan_of(sub), []
         for t, rid in pairs:
             c = current[(t, rid)]
-            db.set_sub(rid, t, sub_id, plan, 'active', now,
-                       since=(c.get('since') if c.get('id') == sub_id else None) or now)
-            if current[(t, rid)].get('id') != sub_id:
+            running = c.get('id') == sub_id and c.get('status') == 'active'
+            changed = db.set_sub(rid, t, sub_id, plan, 'active', now, since=(c.get('since') if running else None) or now)
+            if changed and not running:   # two webhooks at once: only the one that opened it sends the email
                 opened.append(t)
             if email not in ALLOWED_EMAILS:
                 db.grant_tool(email, reqs[rid]['name'], t, now)
         for rid in dict.fromkeys(rid for _, rid in pairs):
             db.set_status(rid, 'active', ('pending', 'approved', 'expired', 'ended', 'active'), now)
         if opened:
-            email_welcome(first, opened)
+            if first_time:
+                email_owner_new(first, opened)
+            email_welcome(first, opened, first_time)
         end_dropped(sub, drops, current, now)
         return
 
@@ -1165,54 +1056,54 @@ def sync_checkout(session_id, now):
 # ---------------------------------------------------------------- routes
 
 
-def handle_request_form(event, method):
-    if not TICKET_SECRET:
-        return reply(500, {'error': 'Requests are not configured'})
-    now = int(time.time())
+def open_signup(email, name, now):
+    """Someone's signup, ready to pay: one per person, holding every tool
+    open to new people. Made the first time; after that the same one is
+    renewed, and gets any tool that has opened since. None if they already
+    have everything that's open."""
+    db = get_store()
+    for _ in range(3):
+        missing = [t for t in TOOLS if t not in CLOSED_TOOLS and t not in has_tools(email)]
+        if not missing:
+            return None
+        mine = [r for r in db.requests_for_email(email) if r.get('via') == 'signup' and r['status'] not in BLOCKED]
+        expires = now + PAY_LINK_DAYS * DAY
+        if not mine:
+            req = {'id': secrets.token_urlsafe(16), 'email': email, 'name': name, 'tools': missing, 'reason': 'Signed up',
+                   'status': 'approved', 'created_at': now, 'decided_at': now, 'expires_at': expires, 'via': 'signup'}
+            db.put_request(req)
+            return db.get_request(req['id'])
+        old = db.get_request(max(mine, key=lambda r: r['created_at'])['id'])
+        status = 'active' if old['status'] == 'active' else 'approved'
+        tools = old['tools'] + [t for t in missing if t not in old['tools']]
+        if db.set_status(old['id'], status, (old['status'],), now, tools=tools, expires_at=expires):
+            return db.get_request(old['id'])
+    raise RuntimeError('signup kept changing')   # its status moved under us each time
+
+
+def handle_subscribe(event, method):
+    price = lambda v: {'month': v.get('month_cents'), 'year': v.get('year_cents')}   # noqa: E731
     if method == 'GET':
-        return reply(200, {'tools': [{'id': t, 'name': tool_name(t), 'closed': t in CLOSED_TOOLS} for t in TOOLS],
-                           'reasons': REASONS, 'ticket': make_ticket(now)})
-    if method != 'POST':
-        return reply(405, {'error': 'Method not allowed'})
+        return reply(200, {
+            'tools': [{'id': t, 'name': tool_name(t), 'closed': t in CLOSED_TOOLS, 'price': price(v)} for t, v in TOOLS.items()],
+            'tiers': [{'count': int(n), 'price': price(v)} for n, v in sorted(TIERS.items(), key=lambda x: int(x[0]))]})
     data = read_json(event)
     if data is None:
         return reply(400, {'error': 'Bad request'})
-    if data.get('website'):
-        return reply(200, {'ok': True})   # honeypot
-    if not ticket_ok(data.get('ticket'), now):
-        return reply(400, {'error': 'This form has expired or was sent too fast. Reload the page and try again.'})
-    name = clean_text(data.get('name'), 100)
-    email = data.get('email').strip().lower() if isinstance(data.get('email'), str) else ''
-    tools = data.get('tools') if isinstance(data.get('tools'), list) else []
-    tools = [t for t in TOOLS if t in tools]   # known tools, in a fixed order, no repeats
-    reason = data.get('reason') if data.get('reason') in REASONS else ''
-    note = clean_text(data.get('note'), 500)
-    if not name:
-        return reply(400, {'error': 'Add your name.'})
-    if len(email) > 254 or not EMAIL_RE.match(email):
-        return reply(400, {'error': 'That email address doesn\'t look right.'})
-    if not tools:
-        return reply(400, {'error': 'Pick at least one tool.'})
-    closed = [t for t in tools if t in CLOSED_TOOLS]
-    if closed:
-        return reply(400, {'error': f"{tool_list(closed)} {'is' if len(closed) == 1 else 'are'}n't taking new people right now. "
-                                    f"Untick {'it' if len(closed) == 1 else 'them'} to ask for the rest."})
-    if not reason:
-        return reply(400, {'error': 'Pick the reason that fits best.'})
-
-    db = get_store()
-    earlier = db.requests_for_email(email)
-    if any(blocks(r) for r in earlier):
-        return reply(200, {'ok': True})   # looks the same; they can email if they care (#232)
-    wanted = [t for t in tools if t not in held_tools(earlier)]
-    if not wanted:
-        return reply(200, {'ok': True})   # already has or asked for these
-    req = {'id': secrets.token_urlsafe(16), 'email': email, 'name': name, 'tools': wanted, 'reason': reason,
-           'note': note, 'status': 'pending', 'created_at': now}
-    db.put_request(req)
-    email_got_it(req)
-    email_owner(req)
-    return reply(200, {'ok': True})
+    identity, denied = signed_in(event)
+    if denied:
+        return reply(denied[0], {'error': denied[1]})
+    email, tool = identity['email'], data.get('tool')
+    tool = tool if isinstance(tool, str) and tool in TOOLS else None
+    if is_blocked(email):
+        return reply(403, {'state': 'blocked', 'error': f"This Google account can\u2019t sign up. If that seems wrong, email {REPLY_TO}."})
+    if email in ALLOWED_EMAILS or (tool and tool in has_tools(email)):
+        return reply(200, {'state': 'have', 'tool': tool})   # nothing to pay
+    req = open_signup(email, clean_text(identity.get('name'), 100) or email.split('@')[0], int(time.time()))
+    if not req:
+        return reply(200, {'state': 'have', 'tool': None})
+    pick = f'&pick={tool}' if tool and tool not in CLOSED_TOOLS else ''
+    return reply(200, {'url': join_link(req['id']) + pick})
 
 
 def handle_requests(event, method):
@@ -1246,32 +1137,9 @@ def handle_requests(event, method):
     return reply(200, {'done': done, 'skipped': skipped})
 
 
-def approve(req, now):
-    expires = now + PAY_LINK_DAYS * DAY
-    if not get_store().set_status(req['id'], 'approved', ('pending',), now, decided_at=now, expires_at=expires):
-        return False
-    req.update(status='approved', decided_at=now, expires_at=expires)
-    email_approved(req)
-    return True
-
-
-def resend(req, now):
-    return req['status'] == 'approved' and email_approved(req)
-
-
-def deny(req, now):
-    if not get_store().set_status(req['id'], 'denied', OPEN, now, decided_at=now):
-        return False
-    expire_open_sessions(req)
-    email_declined(req)
-    return True
-
-
 def revoke(req, now):
     """Close every tool on the request, cancel its subscriptions and refund (prorated)."""
     db = get_store()
-    if req['status'] in OPEN:
-        return deny(req, now)
     if not db.set_status(req['id'], 'revoked', ('active', 'ended', 'revoked'), now, decided_at=now):
         return False
     refunded, done = 0, set()
@@ -1286,17 +1154,19 @@ def revoke(req, now):
         if not has_tool_elsewhere(req['email'], tool, x['id']):
             db.remove_tool(req['email'], tool)
     db.set_status(req['id'], 'revoked', ('revoked',), now, refunded=refunded)
+    for r in db.requests_for_email(req['email']):
+        expire_open_sessions(r)   # no payment page left open anywhere
     email_revoked(req, refunded)
     return True
 
 
 def allow_again(req, now):
-    """Lift a deny or revoke so they can ask again from the form. It sends
-    nothing and opens nothing: a new request still waits for approval."""
+    """Lift a deny or revoke so they can sign up again. It sends nothing and
+    opens nothing."""
     return req['status'] in BLOCKED and get_store().set_once(req['id'], 'allowed_again_at', now)
 
 
-ACTIONS = {'approve': approve, 'deny': deny, 'revoke': revoke, 'resend': resend, 'allow': allow_again}
+ACTIONS = {'revoke': revoke, 'allow': allow_again}
 
 
 def offer_ok(rid, k):
@@ -1309,6 +1179,12 @@ def can_pay(req, now):
 
 def paid_tools(req):
     return {t for t, x in (req.get('subs') or {}).items() if x.get('status') == 'active'}
+
+
+def buyable(req):
+    """The tools on a signup that are on sale now. A tool closed since is
+    left out, except on an older request the owner approved by hand."""
+    return [t for t in req['tools'] if t in TOOLS and not (req.get('via') == 'signup' and t in CLOSED_TOOLS)]
 
 
 def price_items(tools, plan):
@@ -1340,7 +1216,7 @@ def cents(tools, plan):
 
 
 def handle_offer(params):
-    """What the /join page shows: the approved tools, the tier prices (cents),
+    """What the /join page shows: the tools on offer, the tier prices (cents),
     and any plan of theirs the picks would be added to."""
     rid, k = params.get('r', ''), params.get('k', '')
     if not offer_ok(rid, k):
@@ -1349,9 +1225,10 @@ def handle_offer(params):
     if not req:
         return reply(404, {'state': 'invalid'})
     now = int(time.time())
-    paid = paid_tools(req)
-    state = 'open' if can_pay(req, now) else 'paid' if paid else 'expired'
-    if state == 'open' and set(req['tools']) <= paid:
+    paid = has_tools(req['email'])
+    listed = [t for t in req['tools'] if t in paid or t in buyable(req)]
+    state = 'open' if can_pay(req, now) and not is_blocked(req['email']) else 'paid' if paid_tools(req) else 'expired'
+    if state == 'open' and set(listed) <= paid:
         state = 'paid'
     price = lambda v: {'month': v.get('month_cents'), 'year': v.get('year_cents')}   # noqa: E731
     tool = lambda t: {'id': t, 'name': tool_name(t), 'price': price(TOOLS.get(t, {}))}   # noqa: E731
@@ -1362,7 +1239,7 @@ def handle_offer(params):
             current[plan] = {'tools': [tool(t) for t in base['tools'] if t in TOOLS]}
     return reply(200, {
         'name': first_name(req), 'state': state, 'expires_at': req.get('expires_at'),
-        'tools': [dict(tool(t), paid=t in paid) for t in req['tools'] if t in TOOLS],
+        'tools': [dict(tool(t), paid=t in paid) for t in listed if t in TOOLS],
         'tiers': [{'count': int(n), 'price': price(v)} for n, v in sorted(TIERS.items(), key=lambda x: int(x[0]))],
         'current': current,
         # Signed by the same secret as this link, so it's theirs alone.
@@ -1422,22 +1299,25 @@ def handle_checkout(event):
     rid, k, plan = data.get('r', ''), data.get('k', ''), data.get('plan')
     picks = data.get('picks') if isinstance(data.get('picks'), list) else []
     if not offer_ok(rid, k) or plan not in PLANS:
-        return reply(400, {'error': 'That link doesn\'t work. Use the whole link from the email.'})
+        return reply(400, {'error': 'That link doesn\'t work. Start again from the Subscribe page.'})
     db = get_store()
     req = db.get_request(rid)
     now = int(time.time())
     if not req:
-        return reply(400, {'error': 'That link doesn\'t work. Use the whole link from the email.'})
-    if not can_pay(req, now):
-        return reply(409, {'error': 'This invite has expired. You\'re welcome to send a new request.'})
-    paid = paid_tools(req)
+        return reply(400, {'error': 'That link doesn\'t work. Start again from the Subscribe page.'})
+    if not can_pay(req, now) or is_blocked(req['email']):
+        return reply(409, {'error': 'This page has expired. Start again from the Subscribe page.'})
+    has = has_tools(req['email'])
     tools = list(dict.fromkeys(x for x in picks if isinstance(x, str)))
-    if any(t not in TOOLS or t not in req['tools'] for t in tools):
+    if any(t not in req['tools'] for t in tools):
         return reply(400, {'error': 'Pick from the options on the page.'})
     if not tools:
         return reply(400, {'error': 'Pick at least one option.'})
-    if any(t in paid for t in tools) or any(has_tool_elsewhere(req['email'], t, '') for t in tools):
+    if any(t in has for t in tools):
         return reply(409, {'error': 'You already have one of those. Reload the page to see what\'s left.'})
+    closed = [t for t in tools if t not in buyable(req)]
+    if closed:
+        return reply(409, {'error': f"{tool_list(closed)} just closed to new people. Reload the page to see what's open."})
 
     return start_payment(req, k, plan, tools, data, now)
 
@@ -1483,253 +1363,6 @@ def start_payment(req, k, plan, tools, data, now):
     return reply(200, {'url': s['url']})
 
 
-# ---------------------------------------------------------------- invite links and group codes
-# A faster way in for people the owner already said yes to. Making a link or
-# a code is the approval, done ahead of time, so it skips the request form
-# and the wait on /requests:
-#   link   one person: the first Google account that uses it gets it, and
-#          nobody else can. Works for INVITE_LINK_DAYS unless turned off.
-#   group  one code for a group (say, a team): up to max_uses people, each
-#          with their own subscription on their own Google account, until an
-#          end date. The owner can turn either off at any time.
-# Both open /invite?c=<code>, which signs them in with Google and sends them
-# straight to Stripe Checkout for that one tool (or to /join when it would
-# join a plan they already pay for, so they see the new price first). Using
-# one makes an approved request like any other, so payment, reminders,
-# expiry, /manage, revoke and refunds all work as before.
-#
-#   /codes    owners only
-#     GET                                   -> {codes: [...], tools, now}
-#     POST {action: create, kind: link|group, tool, label, uses?, until?, code?}
-#     POST {action: off|on, id}
-#   /invite   public
-#     GET ?c=<code>                         -> {state, kind, tool}
-#     POST {c, plan} with Google sign-in    -> {url} (Stripe or /join), or {state: have, tool}
-# A tool closed to new invites can't get a new link or code, and a group code
-# stops working while its tool is closed. A personal link made before closing
-# still works, like a request approved before closing.
-
-GROUP_CODE_RE = re.compile(r'^[A-Z0-9-]{6,20}$')
-CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'   # no 0/O or 1/I, for reading aloud
-MAX_CODE_USES = 500
-MAX_CODE_DAYS = 366
-
-CODE_ERRORS = {
-    'invalid': ('That invite doesn\u2019t work. Check you have the whole link or code.', 404),
-    'off': ('This invite has been turned off. Ask the person who sent it for a new one.', 409),
-    'ended': ('This invite has ended. Ask the person who sent it for a new one.', 409),
-    'used': ('This link was already used by another Google account. Each link is for one person, so ask for your own.', 409),
-    'full': ('Everyone this code was meant for has already signed up. Ask the person who sent it about another way in.', 409),
-    'closed': ('{tool} isn\u2019t taking new people right now.', 409),
-    'blocked': ('This invite can\u2019t be used with this Google account. If that seems wrong, email hello@setsunaya.com.', 403),
-}
-
-
-def invite_link(cid):
-    return f'{SITE_URL}/invite?c={cid}'
-
-
-def find_code(c):
-    """The link or code someone typed or tapped, or None."""
-    if not isinstance(c, str):
-        return None
-    c = c.strip()
-    if not (ID_RE.match(c) or GROUP_CODE_RE.match(c.upper())):
-        return None
-    db = get_store()
-    return db.get_code(c) or (db.get_code(c.upper()) if c != c.upper() else None)
-
-
-def code_live(code, now):
-    return code['status'] == 'on' and now < code['expires_at']
-
-
-def code_state(code, now, email=None):
-    """open, yours (this email already used it), or why it can't be used."""
-    if not code or code['tool'] not in TOOLS:
-        return 'invalid'
-    if email and email in (code.get('claims') or {}):
-        return 'yours'
-    if code['status'] != 'on':
-        return 'off'
-    if now >= code['expires_at']:
-        return 'ended'
-    if code['uses'] >= code['max_uses']:
-        return 'used' if code['kind'] == 'link' else 'full'
-    if code['kind'] == 'group' and code['tool'] in CLOSED_TOOLS:
-        return 'closed'
-    return 'open'
-
-
-def code_error(state, code=None):
-    text, status = CODE_ERRORS[state]
-    return reply(status, {'state': state, 'error': text.format(tool=tool_name(code['tool']) if code else 'This tool')})
-
-
-def public_code(c):
-    return {'id': c['id'], 'kind': c['kind'], 'tool': c['tool'], 'label': c['label'], 'uses': c['uses'],
-            'max_uses': c['max_uses'], 'status': c['status'], 'created_at': c['created_at'],
-            'expires_at': c['expires_at'], 'url': invite_link(c['id']),
-            'claims': [{'email': e, 'request': rid} for e, rid in sorted((c.get('claims') or {}).items())]}
-
-
-def new_code_id(kind):
-    if kind == 'link':
-        return secrets.token_urlsafe(16)
-    return ''.join(secrets.choice(CODE_ALPHABET) for _ in range(8))
-
-
-def create_code(data, now):
-    """Make a personal link or a group code. Returns (reply status, body)."""
-    kind, tool = data.get('kind'), data.get('tool')
-    label = clean_text(data.get('label'), 80)
-    if kind not in ('link', 'group'):
-        return 400, {'error': 'Pick a personal link or a group code.'}
-    if tool not in TOOLS:
-        return 400, {'error': 'Pick a tool.'}
-    if tool in CLOSED_TOOLS:
-        return 400, {'error': f"{tool_name(tool)} is closed to new people. Open it to new invites first."}
-    if not label:
-        return 400, {'error': 'Add who it\u2019s for, so you can tell who used it.'}
-    custom = ''
-    if kind == 'link':
-        uses, until = 1, now + INVITE_LINK_DAYS * DAY
-    else:
-        uses, until = data.get('uses'), data.get('until')
-        if not isinstance(uses, int) or isinstance(uses, bool) or not 1 <= uses <= MAX_CODE_USES:
-            return 400, {'error': f'Set how many people can use it (1 to {MAX_CODE_USES}).'}
-        if not isinstance(until, int) or isinstance(until, bool) or not now < until <= now + MAX_CODE_DAYS * DAY:
-            return 400, {'error': 'Pick a last day between tomorrow and a year from now.'}
-        custom = (data.get('code') or '').strip().upper() if isinstance(data.get('code'), str) else ''
-        if custom and not GROUP_CODE_RE.match(custom):
-            return 400, {'error': 'A code is 6 to 20 letters, numbers or dashes.'}
-    for _ in range(1 if custom else 5):
-        code = {'id': custom or new_code_id(kind), 'kind': kind, 'tool': tool, 'label': label,
-                'max_uses': uses, 'created_at': now, 'expires_at': until}
-        if get_store().put_code(code):
-            return 200, {'code': public_code(dict(code, uses=0, claims={}, status='on'))}
-    return 409, {'error': 'That code is already taken. Try another.'}
-
-
-def handle_codes(event, method):
-    denied = authenticate_owner(event)
-    if denied:
-        body = {'error': denied[1], 'no_access': True} if denied[0] == 403 else {'error': denied[1]}
-        return reply(denied[0], body)
-    db = get_store()
-    now = int(time.time())
-    if method == 'GET':
-        codes = sorted(db.list_codes(), key=lambda c: c['created_at'], reverse=True)
-        return reply(200, {'codes': [public_code(c) for c in codes], 'now': now,
-                           'tools': [{'id': t, 'name': tool_name(t), 'closed': t in CLOSED_TOOLS} for t in TOOLS]})
-    if method != 'POST':
-        return reply(405, {'error': 'Method not allowed'})
-    data = read_json(event)
-    if data is None:
-        return reply(400, {'error': 'Bad request'})
-    action = data.get('action')
-    if action == 'create':
-        return reply(*create_code(data, now))
-    if action in ('off', 'on'):
-        cid = data.get('id')
-        if not isinstance(cid, str) or not db.get_code(cid):
-            return reply(404, {'error': 'That link or code wasn\u2019t found. Reload the page.'})
-        db.set_code_status(cid, action)
-        return reply(200, {'ok': True})
-    return reply(400, {'error': 'Unknown action'})
-
-
-def has_paid_tool(reqs, tool):
-    return any(((r.get('subs') or {}).get(tool) or {}).get('status') == 'active' for r in reqs)
-
-
-def request_from_code(code, rid, email, name, now):
-    """The approved request a link or code makes: one tool, ready to pay."""
-    db = get_store()
-    req = {'id': rid, 'email': email, 'name': name, 'tools': [code['tool']],
-           'reason': 'Personal invite link' if code['kind'] == 'link' else 'Group code',
-           'note': code['label'], 'status': 'pending', 'created_at': now}
-    try:
-        db.put_request(req)
-    except Exception as e:
-        if db.get_request(rid) is None:
-            raise
-        print(f'Request already saved: {type(e).__name__}')
-    db.set_status(rid, 'approved', ('pending',), now, decided_at=now, expires_at=now + PAY_LINK_DAYS * DAY,
-                  via=code['id'])
-    return db.get_request(rid)
-
-
-def use_code(code, email, name, plan, now):
-    """Someone signed in with Google uses a link or code: an approved request
-    for its tool (made once, or reused), then straight to payment."""
-    state = code_state(code, now, email)
-    if state not in ('open', 'yours'):
-        return code_error(state, code)
-    tool, db = code['tool'], get_store()
-    reqs = db.requests_for_email(email)
-    inv = db.invite(email)
-    if any(blocks(r) for r in reqs) or (inv and inv['disabled']):
-        return code_error('blocked')
-    if email in ALLOWED_EMAILS or has_paid_tool(reqs, tool) or (inv and tool in inv['tools']):
-        return reply(200, {'state': 'have', 'tool': tool})   # nothing to pay; the code stays unused
-
-    req, fresh = None, False
-    rid = (code.get('claims') or {}).get(email)
-    if not rid:
-        # Already approved for this tool from the form: use that, not a place on the code.
-        req = next((r for r in sorted(reqs, key=lambda r: -r['created_at'])
-                    if tool in r['tools'] and can_pay(r, now)), None)
-    if not req and not rid:
-        rid = secrets.token_urlsafe(16)
-        if not db.claim_code(code['id'], email, rid, now):
-            code = db.get_code(code['id'])   # it just filled up or ended, or they used it in another tab
-            rid = (code.get('claims') or {}).get(email) if code else None
-            if not rid:
-                return code_error(code_state(code, now, email), code)
-        else:
-            fresh = True
-    if not req:
-        req = db.get_request(rid) or request_from_code(code, rid, email, name, now)
-    if not can_pay(req, now):
-        # Their earlier try lapsed unpaid (or they cancelled): open it again
-        # while the code itself still works.
-        if req['status'] not in ('approved', 'expired', 'ended') or not code_live(code, now) \
-                or not db.set_status(req['id'], 'approved', ('approved', 'expired', 'ended'), now,
-                                     decided_at=now, expires_at=now + PAY_LINK_DAYS * DAY):
-            return code_error('ended')
-        req = db.get_request(req['id'])
-    if fresh:
-        email_owner_claim(req, code)
-    if plan_to_join(email, plan):
-        return reply(200, {'url': join_link(req['id'])})   # joins a plan they have: /join shows the new price first
-    return start_payment(req, sign('offer', req['id']), plan, [tool], {}, now)
-
-
-def handle_invite(event, method, params):
-    now = int(time.time())
-    if method == 'GET':
-        code = find_code(params.get('c'))
-        state = code_state(code, now)
-        if state == 'invalid':
-            return reply(404, {'state': state})
-        t = TOOLS[code['tool']]
-        return reply(200, {'state': state, 'kind': code['kind'],
-                           'tool': {'id': code['tool'], 'name': tool_name(code['tool']),
-                                    'price': {'month': t.get('month_cents'), 'year': t.get('year_cents')}}})
-    if method != 'POST':
-        return reply(405, {'error': 'Method not allowed'})
-    data = read_json(event)
-    if data is None:
-        return reply(400, {'error': 'Bad request'})
-    identity, denied = signed_in(event)
-    if denied:
-        return reply(denied[0], {'error': denied[1]})
-    email = identity['email']
-    name = clean_text(identity.get('name'), 100) or email.split('@')[0]
-    plan = data.get('plan') if data.get('plan') in PLANS else 'month'
-    return use_code(find_code(data.get('c')), email, name, plan, now)
-
 # ---------------------------------------------------------------- managing a plan
 # /manage?r=<request>&k=<signature>, linked from the welcome email. It shows
 # every plan the person pays for (by the request's email) and lets them:
@@ -1737,8 +1370,8 @@ def handle_invite(event, method, params):
 #          plan renews, which is then billed at the price for what's left.
 #          Nothing is refunded (Stripe keeps its fee on refunds).
 #   undo   put a dropped tool back before then.
-#   swap   change one tool for another that the owner approved and that isn't
-#          paid yet; same number of tools, so the same price, nothing charged.
+#   swap   change one tool for another that's open to new people and that
+#          they don't have yet; same number of tools, so the same price, nothing charged.
 # Cancelling a whole plan, receipts and the card stay in Stripe's portal.
 
 
@@ -1757,16 +1390,14 @@ def my_subs(email):
 
 
 def swap_options(email, now):
-    """Tools the owner approved for this person that they don't have yet:
-    {tool: request id}."""
-    out = {}
-    held = {t for pairs in my_subs(email).values() for t, _ in pairs}
+    """Tools this person could have but doesn't: {tool: id of a signup that
+    can pay for it now, or None}."""
+    has, out = has_tools(email), {}
     for r in get_store().requests_for_email(email):
         if can_pay(r, now):
-            for t in r['tools']:
-                if t in TOOLS and t not in held and t not in paid_tools(r):
-                    out.setdefault(t, r['id'])
-    return out
+            out.update({t: r['id'] for t in buyable(r) if t not in has and t not in out})
+    out.update({t: None for t in TOOLS if t not in CLOSED_TOOLS and t not in has and t not in out})
+    return {} if is_blocked(email) else out
 
 
 def plan_view(email, now):
@@ -1790,7 +1421,8 @@ def plan_view(email, now):
         'plans': plans,
         'swaps': [{'id': t, 'name': tool_name(t)} for t in options],
         # Adding goes through /join, which shows the new price and asks first.
-        'adds': [{'id': t, 'name': tool_name(t), 'url': join_link(rid)} for t, rid in options.items()],
+        'adds': [{'id': t, 'name': tool_name(t), 'url': join_link(rid) + f'&pick={t}' if rid else f'{SITE_URL}/subscribe?tool={t}'}
+                 for t, rid in options.items()],
     }
 
 
@@ -1828,9 +1460,10 @@ def change_plan(req, data, now):
         tools_after = [t for t, _ in keep]
     elif action == 'swap':
         new = data.get('to')
-        rid2 = swap_options(email, now).get(new) if isinstance(new, str) else None
-        if not pair or not rid2:
+        options = swap_options(email, now)
+        if not pair or not isinstance(new, str) or new not in options:
             return 'That swap isn\'t possible. Reload the page.'
+        rid2 = options[new] or open_signup(email, req['name'], now)['id']
         keep = [(new, rid2) if x == pair else x for x in pairs]
         update = {'tools': pairs_text(keep)}
         tools_after = [t for t, _ in keep]
@@ -1841,7 +1474,7 @@ def change_plan(req, data, now):
     # at the price for what's on it then.
     sc.v1.subscriptions.update(sid, params={
         'items': item_changes(sub, tools_after, plan), 'metadata': update, 'proration_behavior': 'none',
-    }, options={'idempotency_key': f'{action}-{sid}-{tool}-{data.get("to") or ""}-{now // 600}'})
+    }, options={'idempotency_key': f'{action}-{sid}-{tool}-{data.get("to") or ""}-{now // 10}'})
     db = get_store()
     if action == 'drop':
         db.set_sub_end(pair[1], tool, end or now)
@@ -1890,10 +1523,10 @@ def handle_my_plan(event):
 def handle_portal(params):
     rid, k = params.get('r', ''), params.get('k', '')
     if not (ID_RE.match(rid) and isinstance(k, str) and hmac.compare_digest(k, sign('portal', rid))):
-        return to_site('invalid')
+        return to_manage()
     req = get_store().get_request(rid)
     if not req or not req.get('customer'):
-        return to_site('invalid')
+        return to_manage()
     params = {'customer': req['customer'], 'return_url': SITE_URL}
     if PORTAL_CONFIG:
         params['configuration'] = PORTAL_CONFIG
@@ -1923,10 +1556,11 @@ def handle_webhook(event):
 
 
 def sweep(now):
-    """Daily: one reminder for an unpaid invite, then expiry (#232), and
-    closing tools dropped from a plan once it has renewed."""
+    """Daily: lapses signups that were never paid, and closes tools dropped
+    from a plan once it has renewed. No reminders: someone who signed in and
+    didn't pay isn't chased."""
     db = get_store()
-    reminded = expired = 0
+    expired = 0
     due = {x['id'] for req in db.list_requests() for x in (req.get('subs') or {}).values()
            if x.get('status') == 'active' and x.get('ends_at') and now >= x['ends_at']}
     for sid in due:
@@ -1934,17 +1568,11 @@ def sweep(now):
     for req in db.list_requests():
         if req['status'] != 'approved' or 'expires_at' not in req:
             continue
-        if now >= req['expires_at']:
-            if db.set_status(req['id'], 'expired', ('approved',), now):
-                expire_open_sessions(req)
-                expired += 1
-        elif now >= req.get('decided_at', now) + REMINDER_DAYS * DAY and db.set_once(req['id'], 'reminded_at', now):
-            unpaid = [t for t in req['tools'] if ((req.get('subs') or {}).get(t) or {}).get('status') != 'active']
-            if unpaid:
-                email_reminder(req, unpaid)
-                reminded += 1
-    print(f'Sweep: {reminded} reminded, {expired} expired')
-    return {'reminded': reminded, 'expired': expired}
+        if now >= req['expires_at'] and db.set_status(req['id'], 'expired', ('approved',), now):
+            expire_open_sessions(req)
+            expired += 1
+    print(f'Sweep: {expired} expired')
+    return {'expired': expired}
 
 
 def lambda_handler(event, context):
@@ -1961,12 +1589,8 @@ def lambda_handler(event, context):
             return handle_webhook(event)
         if path.endswith('/requests'):
             return with_session(handle_requests(event, method), event)
-        if path.endswith('/codes'):
-            return with_session(handle_codes(event, method), event)
-        if path.endswith('/invite') and method in ('GET', 'POST'):
-            return handle_invite(event, method, params)
-        if path.endswith('/request'):
-            return handle_request_form(event, method)
+        if path.endswith('/subscribe') and method in ('GET', 'POST'):
+            return handle_subscribe(event, method)
         if path.endswith('/offer') and method == 'GET':
             return handle_offer(params)
         if path.endswith('/checkout') and method == 'POST':

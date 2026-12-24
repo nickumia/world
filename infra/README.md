@@ -9,7 +9,7 @@ in the private S3 bucket `setsuna-terraform-state` (us-east-1):
 | `email-query/` | `email-query.tfstate` | talk email lists |
 | `lottery/` | `lottery.tfstate` | daily numbers email |
 | `site/` | `site.tfstate` | domains, certificate, CloudFront, and mail: hello@setsunaya.com forwarding and sending as the domain (see [site/MAIL.md](site/MAIL.md); its own `mail` stack until December 2026) |
-| `billing/` | `billing.tfstate` | tool access requests, Stripe products/prices/webhook, payment links, owner admin page (see [billing/README.md](billing/README.md)) |
+| `billing/` | `billing.tfstate` | open signup for the tools, Stripe products/prices/webhook, owner admin page (see [billing/README.md](billing/README.md)) |
 | `bootstrap/` | `bootstrap.tfstate` | the state bucket and CI's AWS roles. **Applied by hand only**, see [bootstrap/README.md](bootstrap/README.md) |
 
 ## How it runs
