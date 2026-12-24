@@ -16,7 +16,8 @@ const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').repla
 // Tool pages, by id ("/checklist" -> "checklist"), for the links after paying.
 const toolLinks = Object.fromEntries(tools.map((t) => [t.link.replace(/^\//, ''), t.link]));
 ---
-<Base title="Pick your tools" comments={false}>
+<Base title="Pick your tools" comments={false}
+  description="Choose the Setsuna tools for your plan.">
   <meta slot="head" name="robots" content="noindex" />
   <main class="container join ui">
     <NeedsJavaScript todo="To pick your tools and pay" />
@@ -294,12 +295,12 @@ const toolLinks = Object.fromEntries(tools.map((t) => [t.link.replace(/^\//, '')
   .join-h { font-size: 1rem; margin: 1.5rem 0 .6rem; }
   .join-plan { display: inline-flex; border: 1px solid var(--divider); border-radius: .6rem; padding: .2rem; gap: .2rem; }
   .join-plan button { font: inherit; font-weight: 600; padding: .5rem 1rem; border: 0; border-radius: .45rem; background: transparent; cursor: pointer; }
-  .join-plan button[aria-checked="true"] { background: var(--primary); color: #fff; }
+  .join-plan button[aria-checked="true"] { background: var(--primary); color: var(--on-primary); }
   .join-save { font-size: .75rem; font-weight: 400; opacity: .85; }
   .join-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .75rem; }
-  .join-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; text-align: left; font: inherit; padding: 1rem; border: 1px solid var(--border-strong); border-radius: .75rem; background: #fff; cursor: pointer; }
+  .join-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; text-align: left; font: inherit; padding: 1rem; border: 1px solid var(--border-strong); border-radius: .75rem; background: var(--card-bg); color: var(--text); cursor: pointer; }
   .join-card:hover:not(:disabled) { border-color: var(--primary); }
-  .join-card[aria-pressed="true"] { border: 2px solid var(--primary); padding: calc(1rem - 1px); background: #fbf7f0; }
+  .join-card[aria-pressed="true"] { border: 2px solid var(--primary); padding: calc(1rem - 1px); background: var(--tint); }
   .join-card:disabled { cursor: default; opacity: .75; }
   .join-card-title { font-weight: 700; font-size: 1.05rem; }
   .join-card-price { color: var(--text-secondary); }
@@ -308,7 +309,7 @@ const toolLinks = Object.fromEntries(tools.map((t) => [t.link.replace(/^\//, '')
   .join-tier { cursor: pointer; }
   .join-total { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--divider); }
   .join-total p { font-weight: 600; margin: 0 0 .75rem; }
-  .join-total button { width: 100%; padding: .8rem; font-size: 1.05rem; font-weight: 600; color: #fff; background: var(--primary); border: 0; border-radius: .5rem; cursor: pointer; }
+  .join-total button { width: 100%; padding: .8rem; font-size: 1.05rem; font-weight: 600; color: var(--on-primary); background: var(--primary); border: 0; border-radius: .5rem; cursor: pointer; }
   .join-total button:hover:not(:disabled) { background: var(--primary-hover); }
   .join-total button:disabled { opacity: .5; cursor: default; }
   .join-add p { font-weight: 400; }

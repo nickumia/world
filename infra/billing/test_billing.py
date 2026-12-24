@@ -842,6 +842,15 @@ class BillingTest(unittest.TestCase):
 
     # ------------------------------------------------------------ keys and sign-in
 
+    def test_webhook_waits_for_its_secrets(self):
+        # Not readable: a 500, so Stripe sends it again, and nothing is saved.
+        ssm = mock.Mock(**{'get_parameter.side_effect': OSError})
+        for name in ('STRIPE_WEBHOOK_SECRET', 'LINK_SECRET'):
+            with mock.patch.dict(b._stored, clear=True), mock.patch.dict(b.os.environ, {name: '', f'{name}_PARAM': '/x'}), \
+                    mock.patch('boto3.client', return_value=ssm), mock.patch.object(b, 'sync_checkout') as sync:
+                res = b.lambda_handler({'rawPath': '/stripe/webhook', 'requestContext': {'http': {'method': 'POST'}}}, None)
+                self.assertEqual((res['statusCode'], sync.called), (500, False))
+
     def test_key_from_the_wrong_mode_is_refused(self):
         ssm = mock.Mock(**{'get_parameter.return_value': {'Parameter': {'Value': 'sk_live_abc'}}})
         with mock.patch.object(b, '_stripe', None), mock.patch('boto3.client', return_value=ssm):

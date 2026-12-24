@@ -5,7 +5,7 @@ three roles CI assumes (#179):
 
 | Role | Who can assume it | Can do |
 |---|---|---|
-| `setsuna-terraform-plan` | pull requests in this repo | read settings, read state; no data |
+| `setsuna-terraform-plan` | pull requests in this repo | read settings, read state; no data, no secrets but `/setsuna/generated/` |
 | `setsuna-terraform-apply` | jobs in the `production` environment (`main` only, after approval) | admin, except changing this stack or creating access keys |
 | `setsuna-site-deploy` | `main` only | upload to the site bucket, plus `nutrition_knowledge.json` |
 

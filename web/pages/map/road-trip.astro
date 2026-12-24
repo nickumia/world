@@ -191,6 +191,14 @@ const side = days
       }
       @keyframes pulse { 70% { box-shadow: 0 0 0 14px rgba(13, 110, 253, 0); } 100% { box-shadow: 0 0 0 0 rgba(13, 110, 253, 0); } }
       @media (prefers-reduced-motion: reduce) { .here span { animation: none; } }
+      @media (prefers-color-scheme: dark) {
+        :root { color-scheme: dark; }
+        .scrub { background: #1c1915; border-color: #3a342a; }
+        .scrub button { background: #26211a; border-color: #6f6553; color: #e3bb52; }
+        #label { color: #efe8da; }
+        #label span { color: #b8ad9a; }
+        #label a { color: #e3bb52; }
+      }
     </style>
   </body>
 </html>

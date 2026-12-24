@@ -32,6 +32,25 @@ resource "aws_s3_bucket_ownership_controls" "life_tracker_data" {
   }
 }
 
+# Refuses any request that isn't over HTTPS. The lambda already uses it; this
+# makes it impossible to read or save anyone's data without it.
+resource "aws_s3_bucket_policy" "life_tracker_data" {
+  bucket = aws_s3_bucket.life_tracker_data.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "TLSOnly"
+      Effect    = "Deny"
+      Principal = "*"
+      Action    = "s3:*"
+      Resource  = [aws_s3_bucket.life_tracker_data.arn, "${aws_s3_bucket.life_tracker_data.arn}/*"]
+      Condition = { Bool = { "aws:SecureTransport" = "false" } }
+    }]
+  })
+
+  depends_on = [aws_s3_bucket_public_access_block.life_tracker_data]
+}
+
 resource "aws_s3_bucket_server_side_encryption_configuration" "life_tracker_data" {
   bucket = aws_s3_bucket.life_tracker_data.id
   rule {

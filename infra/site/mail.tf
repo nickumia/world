@@ -160,6 +160,14 @@ resource "aws_s3_bucket_policy" "inbound" {
         StringEquals = { "AWS:SourceAccount" = local.mail_account }
         ArnLike      = { "AWS:SourceArn" = local.mail_rule_arn }
       }
+      }, {
+      # Forwarded mail is read and written over HTTPS or not at all.
+      Sid       = "TLSOnly"
+      Effect    = "Deny"
+      Principal = "*"
+      Action    = "s3:*"
+      Resource  = [aws_s3_bucket.inbound.arn, "${aws_s3_bucket.inbound.arn}/*"]
+      Condition = { Bool = { "aws:SecureTransport" = "false" } }
     }]
   })
 }

@@ -197,7 +197,8 @@ class PurgeTest(unittest.TestCase):
         self.assertEqual(db.scan.call_args.kwargs['ExpressionAttributeValues'], {':h': {'S': '222'}})
         deleted = db.batch_write_item.call_args.kwargs['RequestItems'][mu.SIGNUPS_TABLE]
         self.assertEqual(deleted, [{'DeleteRequest': {'Key': {'talk': {'S': 'sams-talk'}, 'email': {'S': 'a@x.com'}}}}])
-        db.delete_item.assert_called_once_with(TableName=mu.TALKS_TABLE, Key={'slug': {'S': 'sams-talk'}})
+        self.assertEqual([c.kwargs for c in db.delete_item.call_args_list],
+                         [{'TableName': n, 'Key': {'slug': {'S': 'sams-talk'}}} for n in (mu.LOGOS_TABLE, mu.TALKS_TABLE)])
 
     def test_signout_sets_the_cutoff(self):
         self.assertTrue(mu.set_member(self.table, 'sam@example.com', tokens_after=123))

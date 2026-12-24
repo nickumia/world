@@ -35,7 +35,7 @@ const pic = (key: string) => `/static/img/${pics[key]}`;
 const fixLink = (link: string) =>
   link === '/coming_soon' ? null : link === '/nlp/syntax' ? '/syntax' : link;
 ---
-<Base title={titles[realm]} comments={false}>
+<Base title={titles[realm]} comments={false} description={`The ${titles[realm]} realm: early research on language and meaning, kept as a historical reference.`}>
   <div class="realm-bg" style={`background-image: url(${pic(domain['0'])})`}>
     <section class="paper ui">
       <h1 set:html={domain['1']} />
@@ -103,19 +103,20 @@ const fixLink = (link: string) =>
   .paper {
     padding: 24px;
     border-radius: 8px;
-    background: #fff;
+    background: var(--card-bg);
     box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.12);
   }
-  h1 { font-size: 2.125rem; font-weight: 700; color: var(--primary); margin-bottom: 16px; }
+  h1 { margin-bottom: 16px; }
   .realm-intro { font-size: 1.1rem; line-height: 1.6; color: var(--text-secondary); text-align: left; font-family: inherit; }
 
-  .asteroid { margin-bottom: 8px; border-radius: 4px; background: rgba(18, 18, 18, 0.6); color: #fff;
+  .asteroid { margin-bottom: 8px; border-radius: 4px; background: rgba(18, 18, 18, 0.82); color: #fff;
     box-shadow: 0 2px 1px -1px rgba(0, 0, 0, 0.2), 0 1px 1px 0 rgba(0, 0, 0, 0.14), 0 1px 3px 0 rgba(0, 0, 0, 0.12); }
   .asteroid summary {
     display: flex; align-items: center; justify-content: space-between;
     min-height: 48px; padding: 12px 16px; cursor: pointer; list-style: none;
     font-size: 1.25rem; font-weight: 500; color: var(--secondary);
   }
+  .asteroid :global(a) { color: var(--secondary); }
   .asteroid summary::-webkit-details-marker { display: none; }
   .asteroid summary svg { width: 24px; height: 24px; fill: var(--secondary); transition: transform 150ms; }
   .asteroid[open] summary svg { transform: rotate(180deg); }
@@ -126,19 +127,19 @@ const fixLink = (link: string) =>
   .asteroid-desc { font-size: 0.875rem; line-height: 1.43; color: rgba(255, 255, 255, 0.7); }
   .asteroid-card img { width: 33%; object-fit: cover; }
 
-  .subjects { list-style: none; margin: 0; padding: 8px 0; background: #fff; border-radius: 4px; }
+  .subjects { list-style: none; margin: 0; padding: 8px 0; background: var(--card-bg); border-radius: 4px; }
   .subjects li { font-family: inherit; text-align: left; }
   .subject { display: flex; align-items: center; gap: 16px; padding: 12px 16px; color: inherit; text-decoration: none; }
-  a.subject:hover { background: rgba(0, 0, 0, 0.04); border-radius: 0; }
+  a.subject:hover { background: var(--hover); border-radius: 0; }
   .subject img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255, 255, 255, 0.23); }
-  .subject-type { display: block; font-size: 0.875rem; font-weight: 500; color: #c9a227; }
+  .subject-type { display: block; font-size: 0.875rem; font-weight: 500; color: var(--primary); }
   .subject-desc {
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
     font-size: 0.875rem; color: var(--text-secondary);
   }
   .soon { font-size: 0.75rem; font-style: italic; color: var(--text-secondary); }
 
-  .realm-next { margin-top: 32px; text-align: center; background: #fff; border: 1px solid var(--divider);
+  .realm-next { margin-top: 32px; text-align: center; background: var(--card-bg); border: 1px solid var(--divider);
     transition: all 0.3s ease-in-out; }
   .realm-next:hover { transform: translateY(-2px); box-shadow: 0 6px 24px 0 rgba(0, 0, 0, 0.15); }
   @media (min-width: 900px) { .realm-next { padding: 32px; } }
@@ -153,9 +154,9 @@ const fixLink = (link: string) =>
   }
   .btn svg { width: 20px; height: 20px; fill: currentColor; }
   .btn:hover { transform: translateY(-2px); border-radius: 8px; }
-  .btn-contained { background: var(--primary); color: #fff; font-weight: 600;
+  .btn-contained { background: var(--primary); color: var(--on-primary); font-weight: 600;
     box-shadow: 0 3px 1px -2px rgba(0, 0, 0, 0.2), 0 2px 2px 0 rgba(0, 0, 0, 0.14), 0 1px 5px 0 rgba(0, 0, 0, 0.12); }
-  .btn-contained:hover { background: #8b7656; }
-  .btn-outlined { border: 1px solid rgba(199, 169, 123, 0.5); color: var(--primary); font-weight: 500; }
-  .btn-outlined:hover { background: rgba(199, 169, 123, 0.04); }
+  .btn-contained:hover { background: var(--primary-hover); }
+  .btn-outlined { border: 1px solid var(--gold); color: var(--primary); font-weight: 500; }
+  .btn-outlined:hover { background: var(--hover); }
 </style>

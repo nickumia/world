@@ -21,17 +21,17 @@ table {
 }
 
 table th {
-    background-color: #f5f7fa;
-    color: #2c3e50;
+    background-color: var(--tint);
+    color: var(--text);
     font-weight: 600;
     text-align: left;
     padding: 12px 15px;
-    border-bottom: 2px solid #e1e4e8;
+    border-bottom: 2px solid var(--divider);
 }
 
 table td {
     padding: 12px 15px;
-    border-bottom: 1px solid #e1e4e8;
+    border-bottom: 1px solid var(--divider);
     vertical-align: top;
 }
 
@@ -40,7 +40,7 @@ table tr:last-child td {
 }
 
 table tr:hover {
-    background-color: #f8f9fa;
+    background-color: var(--hover);
 }
 
 /* Comparison Layout */
@@ -70,7 +70,7 @@ table tr:hover {
 }
 
 .quantity {
-    border-left: 3px solid #1e3a8a; /* Navy blue */
+    border-left: 3px solid #4a6fd0; /* Blue */
     background-color: rgba(196, 30, 58, 0.05);
     margin-bottom: 0;
 }
@@ -89,12 +89,12 @@ table td:first-child {
 
 /* Preface styling for blog posts */
 .preface {
-    background-color: #f8f9fa;
-    border-left: 4px solid #6c757d;
+    background-color: var(--tint);
+    border-left: 4px solid var(--border-strong);
     padding: 1rem;
     margin: 1.5rem 0;
     font-style: italic;
-    color: #495057;
+    color: var(--text-secondary);
     font-size: 0.95em;
     line-height: 1.6;
     border-radius: 0 4px 4px 0;
@@ -102,7 +102,7 @@ table td:first-child {
 
 .preface-title {
     font-weight: 600;
-    color: #495057;
+    color: var(--text);
     margin-bottom: 0.5rem;
     font-style: normal;
 }
@@ -123,12 +123,12 @@ table td:last-child {
 }
 
 blockquote {
-  border-left: 4px solid #4a90e2;
+  border-left: 4px solid var(--gold);
   margin: 1.5em 0;
   padding: 0.5em 1em;
-  color: #555;
+  color: var(--text-secondary);
   font-style: italic;
-  background-color: #f8f9fa;
+  background-color: var(--tint);
   border-radius: 0 4px 4px 0;
   position: relative;
 }
@@ -136,7 +136,7 @@ blockquote {
 blockquote::before {
   content: '"';
   font-size: 3em;
-  color: #4a90e2;
+  color: var(--gold);
   opacity: 0.3;
   position: absolute;
   left: 10px;
@@ -179,13 +179,6 @@ blockquote p {
 		bottom: 0px;
 		padding-top: 10px;
 	}
-  .trailer-box {
-    display: flex;
-    margin-left: auto;
-    margin-right: auto;
-    float: left;
-    width: 100%;
-  }
   .mobilec {
     padding-left: 64px;
     padding-right: 64px;
@@ -204,9 +197,11 @@ blockquote p {
 }
 
 
-a:hover {
-  background: rgba(76, 175, 80, 0.3);
-  border-radius: 25px;
+/* :where() keeps this weaker than any class, so a button keeps its own
+   background on hover without having to say so. */
+:where(a:hover) {
+  background: var(--link-hover);
+  border-radius: 6px;
 }
 
 #carouselFirst, .postimgright {
@@ -238,15 +233,25 @@ iframe {
   margin-bottom: 2%;
 }
 
-.trailer {
-  margin: auto;
-  padding-bottom: 2%;
+/* YouTube players fill their column at 16:9, whatever size the pasted embed
+   code asks for. */
+iframe[src*='youtube'] {
+  width: 100%;
+  max-width: 720px;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin-inline: auto;
+  border-radius: 10px;
 }
 
+/* One video, or several: two to a row when there's room. */
 .trailer-box {
-  margin-left: auto;
-  margin-right: auto;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  margin-bottom: 24px;
 }
+.trailer-box iframe { margin-bottom: 0; }
 
 .chip-button, .chip-button:hover {
   background-color: transparent;
@@ -254,22 +259,18 @@ iframe {
 }
 
 .chip-chip:hover {
-  background-color: #240d00;
-  color: #fff;
-}
-
-.chip-svg {
-  color: #fff;
+  background-color: var(--primary);
+  color: var(--on-primary);
 }
 
 .note {
   margin-bottom: 2em;
   padding: 15px;
-  border-left: 4px solid #4CAF50;
-  background-color: #f9f9f9;
+  border-left: 4px solid var(--gold);
+  background-color: var(--tint);
 }
 .timestamp {
-  color: #666;
+  color: var(--text-secondary);
   font-size: 0.9em;
   margin-bottom: 0.5em;
 }

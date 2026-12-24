@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import Navbar from '../components/Navbar.astro';
 import SectionNav from '../components/SectionNav.astro';
 import { site, commons, personal } from '../data/site';
-import { notebookSection } from '../data/featured';
+import { notebookSection, travel, resources } from '../data/featured';
 import '../styles/global.css';
 import '../styles/content.css'; // post-content styles, after global so they win
 
@@ -29,13 +29,16 @@ interface Props {
   fonts?: string[];
   scripts?: string[];
   comments?: boolean;
-  /**
-   * "auto" follows the visitor's light or dark setting (see the end of
-   * styles/global.css). Pages stay light unless they've been checked in both.
-   */
-  theme?: 'light' | 'auto';
+  /** One or two sentences, for search results and link previews. */
+  description?: string;
+  /** Picture for link previews (a site path); one per side of the site otherwise. */
+  image?: string;
+  /** "article" for posts and letters, in link previews. */
+  type?: 'website' | 'article';
+  /** Just the page, with a one-line footer: for a form people reach from a QR code. */
+  bare?: boolean;
 }
-const { title, commentsKey, css = [], fonts = [], scripts = [], comments = true, theme = 'light' } = Astro.props;
+const { title, commentsKey, css = [], fonts = [], scripts = [], comments = true, description = site.mission, image, type = 'website', bare = false } = Astro.props;
 
 // Post CSS/JS from public/ are served under fixed names with no cache-control,
 // so browsers keep stale copies after a change. A short content hash in the
@@ -71,15 +74,29 @@ const current =
           commons.pages.find((p) => p.link !== commons.link && path.startsWith(`${p.link}/`)))?.name
       : undefined;
 
+// Link previews (messages, social posts) need full addresses.
+const pageUrl = new URL(path === '/index' ? '/' : path, Astro.site).href;
+// A page with a tile in the Notebook uses that picture.
+const tile = [...travel, ...resources].find((t) => t.link === id)?.url;
+const imageUrl = new URL(tile ?? image ?? (side === 'notebook' ? personal.image : commons.image), Astro.site).href;
+
 const year = new Date().getFullYear();
 ---
 <!doctype html>
-<html lang="en" data-theme={theme}>
+<html lang="en" data-theme="auto">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content={theme === 'auto' ? 'light dark' : 'light'} />
+    <meta name="color-scheme" content="light dark" />
     <title>{docTitle}</title>
+    <meta name="description" content={description} />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:title" content={title ?? site.name} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content={type} />
+    <meta property="og:url" content={pageUrl} />
+    <meta property="og:image" content={imageUrl} />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/favicon.ico" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -92,12 +109,17 @@ const year = new Date().getFullYear();
     <slot name="head" />
   </head>
   <body>
-    <Navbar side={side} current={current} desk={desk} />
-    {side && <SectionNav side={side} current={current} />}
+    {!bare && <Navbar side={side} current={current} desk={desk} />}
+    {!bare && side && <SectionNav side={side} current={current} />}
     <div class="page">
       <slot />
     </div>
 
+    {bare ? (
+    <footer class="bare-footer">
+      <a href="/">{site.name}</a> · <a href="/tools">Tools</a> · <a href="/privacy">Privacy</a>
+    </footer>
+    ) : (
     <footer class="site-footer">
       <div class="site-footer-inner">
         <div>
@@ -144,6 +166,7 @@ const year = new Date().getFullYear();
         </p>
       </div>
     </footer>
+    )}
 
     <script>
       import '../scripts/carousel';
@@ -167,7 +190,7 @@ const year = new Date().getFullYear();
         src="https://utteranc.es/client.js"
         repo="nickumia/world"
         issue-term={issueTerm}
-        theme="github-dark-orange"
+        theme="preferred-color-scheme"
         crossorigin="anonymous"
         async
       ></script>

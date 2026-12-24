@@ -2,6 +2,7 @@
 
 Real RS256 tokens from a throwaway key; Google's key set is faked.
 """
+import base64
 import json
 import os
 import sys
@@ -70,7 +71,7 @@ class FakeDb:
             pass
 
     def __init__(self):
-        self.users, self.talks, self.signups = {}, {}, {}
+        self.users, self.talks, self.signups, self.logos = {}, {}, {}, {}
 
     def get_item(self, TableName, Key, **_):
         if TableName == 'users':
@@ -85,7 +86,7 @@ class FakeDb:
             if u.get('tokens_after'):
                 item['tokens_after'] = {'N': str(u['tokens_after'])}
             return {'Item': item}
-        t = self.talks.get(Key['slug']['S'])
+        t = (self.logos if TableName == 'logos' else self.talks).get(Key['slug']['S'])
         return {'Item': t} if t else {}
 
     def update_item(self, TableName, Key, ExpressionAttributeValues, **_):
@@ -107,7 +108,7 @@ class FakeDb:
         return {}
 
     def put_item(self, TableName, Item, **_):
-        self.talks[Item['slug']['S']] = Item
+        (self.logos if TableName == 'logos' else self.talks)[Item['slug']['S']] = Item
 
     def scan(self, TableName, **_):
         return {'Items': list(self.talks.values())}
@@ -123,7 +124,7 @@ class FakeDb:
         return {}
 
     def delete_item(self, TableName, Key):
-        self.talks.pop(Key['slug']['S'], None)
+        (self.logos if TableName == 'logos' else self.talks).pop(Key['slug']['S'], None)
 
 
 def talk_item(slug, host=None):
@@ -158,6 +159,7 @@ class HostsTest(unittest.TestCase):
         mock.patch.object(eq, 'USERS_TABLE', 'users').start()
         mock.patch.object(eq, 'TALKS_TABLE', 'talks').start()
         mock.patch.object(eq, 'SIGNUPS_TABLE', 'signups').start()
+        mock.patch.object(eq, 'LOGOS_TABLE', 'logos').start()
         self.addCleanup(mock.patch.stopall)
 
     def call(self, who, method='GET', params=None, body=None):
@@ -213,11 +215,65 @@ class HostsTest(unittest.TestCase):
             res = eq.lambda_handler({'rawPath': '/signup', 'requestContext': {'http': {'method': method}},
                                      'queryStringParameters': params, 'body': json.dumps(body)}, None)
             return res['statusCode'], json.loads(res['body'])
-        with mock.patch.object(eq, 'TICKET_SECRET', b'x'), mock.patch.object(eq, 'MIN_FILL_SECONDS', 0), \
+        with mock.patch.dict(eq._stored, TICKET_SECRET='x'), mock.patch.object(eq, 'MIN_FILL_SECONDS', 0), \
                 mock.patch.object(eq.store, 'add_signup', return_value='added', create=True) as add:
             is_open = call('GET', {'t': slug})[1]['open']
             ticket = eq.make_ticket(slug, int(time.time()))
             return is_open, call('POST', body={'t': slug, 'email': email, 'ticket': ticket})[0], add.called
+
+    def logo(self, who, image, slug='sams-talk'):
+        image = base64.b64encode(image).decode() if isinstance(image, bytes) else image
+        return self.call(who, 'POST', body={'action': 'logo', 't': slug, 'image': image})
+
+    def form(self, slug):
+        with mock.patch.dict(eq._stored, TICKET_SECRET='x'):
+            res = eq.lambda_handler({'rawPath': '/signup', 'requestContext': {'http': {'method': 'GET'}},
+                                     'queryStringParameters': {'t': slug}}, None)
+        return json.loads(res['body'])
+
+    def test_logo_shows_on_the_form_and_comes_off(self):
+        self.assertNotIn('logo', self.form('sams-talk'))
+        for head, kind in ((b'\x89PNG\r\n\x1a\n', 'png'), (b'\xff\xd8\xff', 'jpeg'), (b'RIFF1234WEBP', 'webp')):
+            status, body = self.logo('sam@example.com', head + b'...')
+            self.assertEqual((status, body['logo'].split(';')[0]), (200, f'data:image/{kind}'))
+            self.assertEqual(self.form('sams-talk')['logo'], body['logo'])
+        self.assertEqual(self.call('sam@example.com', params={'t': 'sams-talk'})[1]['logo'], body['logo'])
+        self.assertEqual(self.call('sam@example.com', params={'export': '1'})[1]['talks'][0]['logo'], body['logo'])
+        self.assertEqual(self.logo('sam@example.com', '')[0], 200)
+        self.assertNotIn('logo', self.form('sams-talk'))
+
+    def test_logo_refusals(self):
+        png = b'\x89PNG\r\n\x1a\n'
+        self.assertEqual(self.logo('sam@example.com', png + bytes(eq.MAX_LOGO_BYTES - len(png)))[0], 200)   # the most
+        self.db.logos.clear()
+        for bad in (png + bytes(eq.MAX_LOGO_BYTES), b'<svg onload="x()"/>', b'GIF89a', 'not base64!', 7, ['x']):
+            self.assertEqual(self.logo('sam@example.com', bad)[0], 400)
+        self.assertEqual(self.logo('sam@example.com', png, 'old-talk')[0], 404)    # someone else's talk
+        self.assertEqual(self.logo('pat@example.com', png)[0], 403)
+        self.assertEqual(self.db.logos, {})
+
+    def test_ticket_secret_comes_from_ssm_once_and_never_empty(self):
+        ssm = mock.Mock(**{'get_parameter.return_value': {'Parameter': {'Value': 'from-ssm'}}})
+        env = {'TICKET_SECRET': '', 'TICKET_SECRET_PARAM': '/setsuna/generated/talks-ticket-secret'}
+        with mock.patch.dict(eq._stored, clear=True), mock.patch.dict(eq.os.environ, env), mock.patch('boto3.client', return_value=ssm):
+            ticket = eq.make_ticket('a-talk', 1000)
+            self.assertTrue(eq.ticket_ok('a-talk', ticket, 1010))
+            ssm.get_parameter.assert_called_once_with(Name=env['TICKET_SECRET_PARAM'], WithDecryption=True)
+            eq._stored.clear()
+            ssm.get_parameter.side_effect = OSError
+            res = eq.lambda_handler({'rawPath': '/signup', 'requestContext': {'http': {'method': 'GET'}},
+                                     'queryStringParameters': {'t': 'sams-talk'}}, None)
+            self.assertEqual(res['statusCode'], 500)
+
+    def test_the_form_works_when_the_logo_cannot_be_read(self):
+        with mock.patch.object(eq.store, 'get_logo', side_effect=RuntimeError, create=True):
+            self.assertTrue(self.form('sams-talk')['open'])
+
+    def test_deleting_takes_the_logo_too(self):
+        png = b'\x89PNG\r\n\x1a\n'
+        self.logo('sam@example.com', png)
+        self.call('sam@example.com', 'POST', body={'action': 'delete', 't': 'sams-talk'})
+        self.assertEqual(self.db.logos, {})
 
     def test_export_is_only_their_own_talks_with_their_lists(self):
         status, body = self.call('sam@example.com', params={'export': '1'})

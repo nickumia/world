@@ -20,7 +20,10 @@ const steps = [
   { id: 'change', theme: 'Change', title: 'Make one change' },
 ];
 ---
-<Commons title={`${letters.name}, Letter ${letter.number}`}>
+<Commons
+  title={`${letters.name}, Letter ${letter.number}`} type="article"
+  description={`${letter.title}: four steps you can read and try on your own.`}
+>
   <article class="letter">
     <p class="letter-series"><a href={letters.link}>{letters.name}</a> · Letter {letter.number}</p>
     <h1>{letter.title}</h1>

@@ -17,7 +17,8 @@ const groups = [
   'Enclosed statements (parentheses, brackets, braces)', 'Numbers', 'Number expressions',
 ];
 ---
-<Base title="Syntax" comments={false}>
+<Base title="Syntax" comments={false}
+  description="Notes on syntax and grammar from early language research, kept as a historical reference.">
   <main class="container syntax ui">
     <h1>Basic Text: Syntax / Grammar</h1>
     {paras(syntax.opening).map((p) => <p set:html={p} />)}
@@ -42,8 +43,7 @@ const groups = [
 
 <style>
   .syntax { max-width: 900px; padding-block: 16px 32px; }
-  h1 { color: var(--primary); font-weight: 700; }
   h2 { margin-top: 24px; }
-  pre { white-space: pre-wrap; font-family: inherit; background: #f8f9fa; padding: 16px; border-radius: 4px; }
-  .archived { margin-top: 32px; padding: 16px 24px; border-left: 4px solid var(--primary); background: #fff8e1; }
+  pre { white-space: pre-wrap; font-family: inherit; background: var(--tint); padding: 16px; border-radius: 4px; }
+  .archived { margin-top: 32px; padding: 16px 24px; border-left: 4px solid var(--primary); background: var(--tint); }
 </style>

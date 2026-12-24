@@ -45,6 +45,13 @@
   --shade: #f7f0e1;
   --shade-strong: #f1e7d2;
   --shade-line: rgba(138, 101, 0, 0.22);
+  /* Quiet panels inside a page or card: table headers, callouts, notes. */
+  --tint: #faf6ef;
+  /* Behind a link or a row under the pointer. */
+  --hover: rgba(184, 134, 11, 0.12);
+  --link-hover: rgba(184, 134, 11, 0.16);
+  /* Text on a --primary (or --tool-*) fill. */
+  --on-primary: #fff;
   --ui-font: Karla, Mirza, Muli, 'Noto Sans', 'Hind Guntur', Arial, sans-serif;
   --body-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans',
     'Liberation Sans', Arial, sans-serif;
@@ -66,6 +73,8 @@ h1 { font-size: calc(1.375rem + 1.5vw); }
 h2 { font-size: calc(1.325rem + 0.9vw); }
 h3 { font-size: calc(1.3rem + 0.6vw); }
 h4 { font-size: calc(1.275rem + 0.3vw); }
+/* Every page's title looks the same: gold, bold, and sized to the screen. */
+h1 { color: var(--primary); font-weight: 700; }
 h5 { font-size: 1.25rem; }
 h6 { font-size: 1rem; }
 @media (min-width: 1200px) {
@@ -213,6 +222,9 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
 .site-footer-base .footer-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 /* Private-tools link: there for the owner, easy to miss for everyone else. */
 
+.bare-footer { padding: 4px 16px 28px; text-align: center; font-family: var(--ui-font); font-size: 0.875rem; color: var(--text-secondary); }
+.bare-footer a { display: inline-block; padding: 8px 4px; color: inherit; }
+
 /* ---- Shared page pieces ---- */
 .ui { font-family: var(--ui-font); }
 /* content.css justifies every paragraph for posts; on the site's own pages
@@ -233,10 +245,7 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
 /* ---- Single post (was jsx/post.js) ---- */
 .post-title {
   font-family: var(--ui-font);
-  font-size: 3rem;
-  font-weight: 700;
-  line-height: 1.167;
-  color: var(--primary);
+  overflow-wrap: break-word;
   margin-bottom: 8px;
 }
 .post-date {
@@ -248,6 +257,9 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
 }
 .post-content a { color: var(--primary); text-decoration: none; }
 .post-content a:hover { text-decoration: underline; }
+/* A long web address or word wraps instead of pushing the page sideways. */
+.post-content { overflow-wrap: break-word; }
+.post-content pre { white-space: pre-wrap; }
 
 /* ---- Carousel (Bootstrap 5 markup; behavior in scripts/carousel.ts) ---- */
 .carousel { position: relative; }
@@ -290,9 +302,8 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
 }
 
 /* ---- Dark mode ---- */
-/* Follows the visitor's system setting, only on pages that opt in with
-   <Base theme="auto"> (home and Commons for now). Posts set many of their
-   own light colors, so they stay light until each is checked. */
+/* Follows the visitor's system setting on every page that uses Base. Use the
+   variables above for anything new, so it works in both. */
 @media (prefers-color-scheme: dark) {
   html[data-theme='auto'] {
     color-scheme: dark;
@@ -319,5 +330,9 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
     --shade: #221e17;
     --shade-strong: #1a1712;
     --shade-line: rgba(227, 187, 82, 0.2);
+    --tint: #26211a;
+    --hover: rgba(227, 187, 82, 0.12);
+    --link-hover: rgba(227, 187, 82, 0.18);
+    --on-primary: #1c1508;
   }
 }

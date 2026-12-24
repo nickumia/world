@@ -153,12 +153,43 @@ resource "aws_cloudfront_function" "redirect" {
 # --- Guide videos -----------------------------------------------------------
 # An iPhone plays a <video> by first asking for two bytes (Range: bytes=0-1)
 # and needs 206 Partial Content back with Content-Range; a 200 with the whole
-# file makes the player give up (WebKit bug 284443). The bucket's website
-# endpoint answers ranges, but it never sends Accept-Ranges: bytes, so
-# /static/video/* gets its own behavior that adds it and keeps the file at the
+# file makes the player give up (WebKit bug 284443). So /static/video/* gets
+# its own behavior that makes sure of Accept-Ranges: bytes and keeps the file at the
 # edge (for the max-age=300 that scripts/upload-guide-files.sh sets), so
 # CloudFront answers every range itself. Same CORS header as the rest of the
 # site (Managed-SimpleCORS).
+
+# Tells browsers to use HTTPS for this domain for a year without asking, so
+# not even a first http:// request (which CloudFront only redirects) goes out
+# unencrypted. Same CORS header as before (Managed-SimpleCORS).
+resource "aws_cloudfront_response_headers_policy" "site" {
+  name    = "setsuna-site"
+  comment = "SimpleCORS plus HTTPS only (HSTS), for the pages"
+
+  cors_config {
+    access_control_allow_credentials = false
+    origin_override                  = false
+
+    access_control_allow_headers {
+      items = ["*"]
+    }
+    access_control_allow_methods {
+      items = ["GET", "HEAD"]
+    }
+    access_control_allow_origins {
+      items = ["*"]
+    }
+  }
+
+  security_headers_config {
+    strict_transport_security {
+      access_control_max_age_sec = 31536000
+      include_subdomains         = false
+      preload                    = false
+      override                   = true
+    }
+  }
+}
 
 resource "aws_cloudfront_response_headers_policy" "video" {
   name    = "setsuna-video"
@@ -229,7 +260,42 @@ resource "aws_cloudfront_distribution" "site" {
   is_ipv6_enabled     = true
   price_class         = "PriceClass_100"
 
-  # S3 website endpoint of the offline.kamutiv.com bucket (bucket not managed here).
+  # The site's files, from the offline.kamutiv.com bucket (not managed here)
+  # over HTTPS. The bucket is in the path because the dots in its name don't
+  # fit S3's certificate (*.s3.us-east-1.amazonaws.com covers one label).
+  origin {
+    origin_id   = "site-files"
+    domain_name = "s3.us-east-1.amazonaws.com"
+    origin_path = "/offline.kamutiv.com"
+
+    custom_origin_config {
+      http_port              = 80
+      https_port             = 443
+      origin_protocol_policy = "https-only"
+      origin_ssl_protocols   = ["TLSv1.2"]
+    }
+  }
+
+  # A file that isn't there: S3 answers 403 above, so CloudFront asks the
+  # bucket's website address, which answers 404 with the site's own error
+  # page. (CloudFront's custom error pages would also replace the APIs' 403
+  # and 404 answers.) That address has no HTTPS, so it's only for those.
+  # 5xx is left out on purpose: trouble with HTTPS must not fall back to HTTP.
+  origin_group {
+    origin_id = "site"
+
+    failover_criteria {
+      status_codes = [403, 404]
+    }
+    member {
+      origin_id = "site-files"
+    }
+    member {
+      origin_id = "offline.kamutiv.com.s3.us-east-1.amazonaws.com"
+    }
+  }
+
+  # The bucket's website address, for missing pages only (see above).
   origin {
     origin_id   = "offline.kamutiv.com.s3.us-east-1.amazonaws.com"
     domain_name = "offline.kamutiv.com.s3-website-us-east-1.amazonaws.com"
@@ -272,13 +338,13 @@ resource "aws_cloudfront_distribution" "site" {
   }
 
   default_cache_behavior {
-    target_origin_id           = "offline.kamutiv.com.s3.us-east-1.amazonaws.com"
+    target_origin_id           = "site"
     allowed_methods            = ["GET", "HEAD"]
     cached_methods             = ["GET", "HEAD"]
     compress                   = true
     viewer_protocol_policy     = "redirect-to-https"
     cache_policy_id            = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad" # Managed-CachingDisabled
-    response_headers_policy_id = "60669652-455b-4ae9-85a4-c4c02393f86c" # Managed-SimpleCORS
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id
     default_ttl                = 0
     max_ttl                    = 0
     min_ttl                    = 0
@@ -293,7 +359,7 @@ resource "aws_cloudfront_distribution" "site" {
   # already compressed, and byte ranges must count the file as stored.
   ordered_cache_behavior {
     path_pattern               = "/static/video/*"
-    target_origin_id           = "offline.kamutiv.com.s3.us-east-1.amazonaws.com"
+    target_origin_id           = "site"
     allowed_methods            = ["GET", "HEAD"]
     cached_methods             = ["GET", "HEAD"]
     compress                   = false

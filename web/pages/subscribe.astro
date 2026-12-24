@@ -15,7 +15,8 @@ const clientId = process.env.GOOGLE_CLIENT_ID || '';
 const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
 const about = Object.fromEntries(tools.map((t) => [t.id, { link: t.link, description: t.description }]));
 ---
-<Base title="Subscribe" comments={false}>
+<Base title="Subscribe" comments={false}
+  description="Pick the Setsuna tools you want: $1 a month or $10 a year each, cancel any time.">
   <meta slot="head" name="robots" content="noindex" />
   <main class="container subs ui">
     <NeedsJavaScript todo="To subscribe" />
@@ -159,10 +160,10 @@ const about = Object.fromEntries(tools.map((t) => [t.id, { link: t.link, descrip
   .subs-member p { margin: 0 0 .5rem; }
   .subs-member .subs-fine { margin: .25rem 0 0; }
   .subs-member b { overflow-wrap: anywhere; }
-  .subs-member-btn { display: inline-block; padding: .35rem .8rem; border-radius: .45rem; background: var(--primary); color: #fff; font-weight: 600; text-decoration: none; }
+  .subs-member-btn { display: inline-block; padding: .35rem .8rem; border-radius: .45rem; background: var(--primary); color: var(--on-primary); font-weight: 600; text-decoration: none; }
   .subs-member-btn:hover { opacity: .9; }
   .subs-step { margin: 0 0 .75rem; }
-  #subs-dev { font: inherit; min-height: 44px; padding: .55rem 1rem; border: 1px solid var(--divider); border-radius: .45rem; background: #fff; cursor: pointer; }
+  #subs-dev { font: inherit; min-height: 44px; padding: .55rem 1rem; border: 1px solid var(--divider); border-radius: .45rem; background: var(--card-bg); color: var(--text); cursor: pointer; }
   .subs-fine { margin-top: 1.25rem; font-size: .85rem; color: var(--text-secondary); }
   .subs-msg { margin-top: 1rem; font-weight: 600; }
   .subs-msg[data-kind="ok"] { color: var(--success); }

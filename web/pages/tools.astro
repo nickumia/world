@@ -14,7 +14,8 @@ import { tools, guideHref, statusLabel, accentVar } from '../data/tools';
 const guides = await getCollection('guides', ({ data }) => !data.draft);
 const headline = (id: string, fallback: string) => guides.find((g) => g.data.tool === id)?.data.tagline ?? fallback;
 ---
-<Base title="Desk" comments={false}>
+<Base title="Desk" comments={false}
+  description="Small tools for everyday life, private to you.">
   <meta slot="head" name="robots" content="noindex" />
   <main class="tools ui">
     <h1>From the desk of Setsuna</h1>
@@ -100,7 +101,7 @@ const headline = (id: string, fallback: string) => guides.find((g) => g.data.too
   }
   .tool-guide-name { font-weight: 700; white-space: nowrap; }
   .tool-guide-note { display: none; font-size: 0.88rem; line-height: 1.35; }
-  a.tool-guide:hover { background: var(--accent); color: #fff; }
+  a.tool-guide:hover { background: var(--accent); color: var(--on-primary); }
   a.tool-guide:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
   .tool-guide.is-soon { color: var(--text-secondary); font-size: 0.9rem; }
   @media (min-width: 600px) {

@@ -81,6 +81,24 @@ resource "random_password" "link_secret" {
   special = false
 }
 
+# In Parameter Store, not the lambda's settings, which anyone who may look at
+# the lambda can read. /setsuna/generated/ is for secrets Terraform makes
+# (they're in its private, encrypted state too); CI's plan role may read only
+# that folder (infra/bootstrap).
+resource "aws_ssm_parameter" "link_secret" {
+  name        = "/setsuna/generated/billing-link-secret"
+  description = "Signs the links in billing emails"
+  type        = "SecureString" # under the free AWS-managed aws/ssm key
+  value       = random_password.link_secret.result
+}
+
+resource "aws_ssm_parameter" "webhook_secret" {
+  name        = "/setsuna/generated/billing-webhook-secret"
+  description = "Checks that a webhook call is from Stripe"
+  type        = "SecureString" # under the free AWS-managed aws/ssm key
+  value       = stripe_webhook_endpoint.billing.secret
+}
+
 # ------------------------------------------------------------------ lambda
 
 locals {
@@ -151,11 +169,11 @@ resource "aws_iam_role_policy" "billing" {
         Resource = local.stripe_key_arn
       },
       {
-        # The tools' session secret (a SecureString under the AWS-managed
+        # The tools' session secret and the two above (each a SecureString under the AWS-managed
         # aws/ssm key, which already lets this account decrypt through SSM).
         Effect   = "Allow"
         Action   = "ssm:GetParameter"
-        Resource = local.session_secret_arn
+        Resource = [local.session_secret_arn, aws_ssm_parameter.link_secret.arn, aws_ssm_parameter.webhook_secret.arn]
       },
       {
         Effect   = "Allow"
@@ -210,9 +228,11 @@ resource "aws_lambda_function" "billing" {
 
   environment {
     variables = {
-      REQUESTS_TABLE   = aws_dynamodb_table.requests.name
-      USERS_TABLE      = data.aws_dynamodb_table.users.name
-      LINK_SECRET      = random_password.link_secret.result
+      REQUESTS_TABLE    = aws_dynamodb_table.requests.name
+      USERS_TABLE       = data.aws_dynamodb_table.users.name
+      LINK_SECRET_PARAM = aws_ssm_parameter.link_secret.name
+      # A new version restarts the lambda, which reads the secrets once.
+      SECRETS_VERSION  = "${aws_ssm_parameter.link_secret.version}.${aws_ssm_parameter.webhook_secret.version}"
       GOOGLE_CLIENT_ID = var.google_client_id
       ALLOWED_EMAILS   = join(",", var.allowed_emails)
       STRIPE_MODE      = var.stripe_mode
@@ -220,24 +240,24 @@ resource "aws_lambda_function" "billing" {
       # The tools' 30-day sign-in (infra/lifegrowth/README_TRACKER.md).
       SESSION_SECRET_PARAM = var.session_secret_parameter
       # Stripe gives the signing secret only when the endpoint is created;
-      # Terraform keeps it in the (encrypted, private) state. A forged event
+      # Terraform puts it in Parameter Store. A forged event
       # couldn't open anything anyway: the lambda re-reads every object from
       # Stripe with its own key before acting.
-      STRIPE_WEBHOOK_SECRET = stripe_webhook_endpoint.billing.secret
-      PORTAL_CONFIG         = stripe_billing_portal_configuration.billing.id
-      API_URL               = aws_apigatewayv2_api.billing.api_endpoint
-      SITE_URL              = var.site_url
-      MAIL_FROM             = "Setsuna <${var.mail_from}>"
-      REPLY_TO              = "hello@${var.mail_domain}"
-      OWNER_NOTIFY          = var.owner_notify
-      PAY_LINK_DAYS         = tostring(var.pay_link_days)
-      TOOLS                 = jsonencode(local.tools_config)
-      TIERS                 = jsonencode(local.tiers_config)
-      CLOSED_TOOLS          = jsonencode(var.closed_tools)
+      STRIPE_WEBHOOK_SECRET_PARAM = aws_ssm_parameter.webhook_secret.name
+      PORTAL_CONFIG               = stripe_billing_portal_configuration.billing.id
+      API_URL                     = aws_apigatewayv2_api.billing.api_endpoint
+      SITE_URL                    = var.site_url
+      MAIL_FROM                   = "Setsuna <${var.mail_from}>"
+      REPLY_TO                    = "hello@${var.mail_domain}"
+      OWNER_NOTIFY                = var.owner_notify
+      PAY_LINK_DAYS               = tostring(var.pay_link_days)
+      TOOLS                       = jsonencode(local.tools_config)
+      TIERS                       = jsonencode(local.tiers_config)
+      CLOSED_TOOLS                = jsonencode(var.closed_tools)
     }
   }
 
-  depends_on = [aws_cloudwatch_log_group.billing]
+  depends_on = [aws_cloudwatch_log_group.billing, aws_iam_role_policy.billing]
 }
 
 # ------------------------------------------------------------------ API

@@ -57,7 +57,7 @@ FILES = {'nutrition': 'users/{}/nutrition.json', 'checklist': 'users/{}/checklis
 INBOX = 'shared/{}/checklist.json'   # what others share with an email (the lambda's inbox_key)
 LAMBDA_MEMBER_CACHE_S = 60          # a warm lambda may act on an old invite this long
 TOOLS = ('nutrition', 'checklist', 'energy', 'tracker', 'talks')   # talks: hosting talks (infra/email-query, #229)
-TALKS_TABLE, SIGNUPS_TABLE = 'email-query-talks', 'email-query-signups'
+TALKS_TABLE, SIGNUPS_TABLE, LOGOS_TABLE = 'email-query-talks', 'email-query-signups', 'setsuna-talk-logos'
 TOOL_NAMES = {'talks': 'Looseleaf', 'tracker': 'Life tracker'}   # where the name isn't just the id
 SITE_URL = 'https://setsunaya.com'
 MAIL_FROM, REPLY_TO = 'Setsuna <invites@setsunaya.com>', 'hello@setsunaya.com'   # as infra/billing
@@ -282,6 +282,7 @@ def delete_talk(db, slug):
         if 'LastEvaluatedKey' not in res:
             break
         kwargs['ExclusiveStartKey'] = res['LastEvaluatedKey']
+    db.delete_item(TableName=LOGOS_TABLE, Key={'slug': {'S': slug}})
     db.delete_item(TableName=TALKS_TABLE, Key={'slug': {'S': slug}})
 
 

@@ -12,6 +12,11 @@ in the private S3 bucket `setsuna-terraform-state` (us-east-1):
 | `billing/` | `billing.tfstate` | open signup for the tools, Stripe products/prices/webhook, owner admin page (see [billing/README.md](billing/README.md)) |
 | `bootstrap/` | `bootstrap.tfstate` | the state bucket and CI's AWS roles. **Applied by hand only**, see [bootstrap/README.md](bootstrap/README.md) |
 
+**Secrets** are SSM SecureStrings, read by the lambdas when they start, never
+lambda settings. Ones made by hand (Stripe's key, the session secret) stay out
+of Terraform. Ones Terraform makes go under `/setsuna/generated/`, the only
+folder CI's plan role may read (`bootstrap/main.tf`).
+
 ## How it runs
 
 `.github/workflows/infra.yml` runs Terraform inside GitHub Actions, per changed
