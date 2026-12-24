@@ -89,7 +89,7 @@ download what they saved, or delete it for good.
 ## Free access stays manual
 
 Payment is one way onto the invite table, not the only one. Give anyone
-(yourself included) free access exactly as before:
+(yourself included) free access, with a welcome email of its own:
 
 ```sh
 python infra/lifegrowth/manage_users.py add someone@gmail.com --name "Their name" --tools checklist,nutrition

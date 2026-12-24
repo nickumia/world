@@ -26,6 +26,10 @@ can write the `life-tracker-users` table) and `boto3` installed
    python3 infra/lifegrowth/manage_users.py add them@gmail.com --name Sam --tools nutrition,checklist
    ```
 
+   This is free access, and it emails them a welcome with links to the tools
+   that are new to them. Add `--no-email` to skip that. If the email can't be
+   sent, they still have access and the text is printed for you to send.
+
    Running `add` again for the same email updates their name or tools.
    Add `talks` to let them host their own talks at `/talks` (they see only
    their own sign-up lists; see `infra/email-query/README.md`).
@@ -67,7 +71,7 @@ They can share their own items with you the same way.
 | Command | What it does |
 |---|---|
 | `manage_users.py list` | Everyone invited, their tools, and whether they've signed in |
-| `manage_users.py add EMAIL --tools ...` | Invite, or change their name or tools |
+| `manage_users.py add EMAIL --tools ...` | Invite for free and email a welcome, or change their name or tools |
 | `manage_users.py disable EMAIL` | Block sign-in; keeps the invite and their data |
 | `manage_users.py enable EMAIL` | Undo `disable` |
 | `manage_users.py signout EMAIL` | End every open session; they can sign in again |
