@@ -4,7 +4,7 @@ materials can be sent to them afterwards. Each talk has its own list.
 Two routes (HTTP API, payload format 2.0):
 
   /signup   public, no sign-in
-    GET  ?t=<slug>          -> {title, open, ticket}
+    GET  ?t=<slug>          -> {title, open, ticket, logo?}
     POST {t, email, name?, ticket, website}  -> {ok: true}
 
   /talks    Google sign-in (same as the other tools): owners, and members
@@ -14,6 +14,7 @@ Two routes (HTTP API, payload format 2.0):
     GET  ?t=<slug>          -> {talk, signups: [...]}
     POST {action: "create", title, days?, cap?}
     POST {action: "update", t, open?, days?}
+    POST {action: "logo", t, image}   base64 PNG, JPEG or WebP; "" removes it
     POST {action: "delete", t}
     GET  ?export=1          -> every talk they host, with its sign-ups
     POST {action: "delete_all_data", confirm: "delete"}
@@ -51,11 +52,14 @@ except ImportError:   # layer missing, or local dev without it: /talks answers 5
 
 TALKS_TABLE = os.environ.get('TALKS_TABLE', '')
 SIGNUPS_TABLE = os.environ.get('SIGNUPS_TABLE', '')
+LOGOS_TABLE = os.environ.get('LOGOS_TABLE', '')
 TICKET_SECRET = os.environ.get('TICKET_SECRET', '').encode()
 
 MIN_FILL_SECONDS = 3
 TICKET_MAX_AGE = 4 * 3600
 MAX_BODY_BYTES = 2048
+MAX_LOGO_BYTES = 60 * 1024   # the page shrinks pictures to fit (web/tracker/talks.html)
+MAX_TALKS_BODY_BYTES = MAX_LOGO_BYTES * 4 // 3 + MAX_BODY_BYTES   # base64 is a third bigger
 DEFAULT_DAYS, MAX_DAYS = 7, 60
 DEFAULT_CAP, MAX_CAP = 500, 5000
 EMAIL_RE = re.compile(r'^[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}$')
@@ -65,7 +69,9 @@ SLUG_RE = re.compile(r'^[a-z0-9-]{3,64}$')
 
 
 class DynamoStore:
-    """Two tables: talks (pk slug) and signups (pk talk, sk email)."""
+    """Three tables: talks (pk slug), signups (pk talk, sk email) and logos
+    (pk slug). Logos are apart because every sign-up updates the talk, and
+    DynamoDB bills and slows by the size of the whole item."""
 
     def __init__(self):
         import boto3
@@ -189,7 +195,22 @@ class DynamoStore:
                 requests = res.get('UnprocessedItems', {}).get(SIGNUPS_TABLE, [])
                 if requests:
                     time.sleep(0.5)
+        self.delete_logo(slug)
         self.db.delete_item(TableName=TALKS_TABLE, Key={'slug': {'S': slug}})
+
+    def get_logo(self, slug):
+        """The picture's bytes, or None."""
+        if not LOGOS_TABLE:
+            return None
+        item = self.db.get_item(TableName=LOGOS_TABLE, Key={'slug': {'S': slug}}).get('Item')
+        return item['image']['B'] if item else None
+
+    def set_logo(self, slug, image):
+        self.db.put_item(TableName=LOGOS_TABLE, Item={'slug': {'S': slug}, 'image': {'B': image}})
+
+    def delete_logo(self, slug):
+        if LOGOS_TABLE:
+            self.db.delete_item(TableName=LOGOS_TABLE, Key={'slug': {'S': slug}})
 
 
 store = None  # created on first use; scripts/dev-api.py swaps in a local one
@@ -536,14 +557,14 @@ def reply(status, body):
             'body': json.dumps(body)}
 
 
-def read_json(event):
+def read_json(event, limit=MAX_BODY_BYTES):
     body = event.get('body') or ''
     if event.get('isBase64Encoded'):
         try:
             body = base64.b64decode(body).decode('utf-8')
         except Exception:
             return None
-    if len(body.encode('utf-8')) > MAX_BODY_BYTES:
+    if len(body.encode('utf-8')) > limit:
         return None
     try:
         data = json.loads(body)
@@ -556,6 +577,30 @@ def clean_text(value, limit):
     if not isinstance(value, str):
         return ''
     return ' '.join(value.split())[:limit]
+
+
+def image_type(data):
+    """What the bytes really are, whatever the sender says; None if not allowed.
+    No SVG: it can carry scripts."""
+    if data.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'image/png'
+    if data.startswith(b'\xff\xd8\xff'):
+        return 'image/jpeg'
+    if data[:4] == b'RIFF' and data[8:12] == b'WEBP':
+        return 'image/webp'
+    return None
+
+
+def logo_url(slug):
+    """The talk's logo as a data: address for an <img>, or None. The form must
+    work without it, so a failure here only costs the picture."""
+    try:
+        image = get_store().get_logo(slug)
+    except Exception as e:
+        print(f'Logo not read: {type(e).__name__}')
+        return None
+    kind = image_type(image) if image else None
+    return f'data:{kind};base64,{base64.b64encode(image).decode()}' if kind else None
 
 
 def is_open(talk, now):
@@ -608,6 +653,7 @@ def own_talks(user):
 def export_data(user):
     fields = ('title', 'slug', 'created_at', 'closes_at', 'open', 'cap')
     return {'talks': [{**{k: t[k] for k in fields},
+                       'logo': logo_url(t['slug']),
                        'signups': sorted(get_store().list_signups(t['slug']), key=lambda s: s['created_at'])}
                       for t in own_talks(user)]}
 
@@ -651,6 +697,9 @@ def handle_signup(event, method, params):
         out = {'title': talk['title'], 'open': is_open(talk, now) and host_active(talk)}
         if out['open']:
             out['ticket'] = make_ticket(slug, now)
+        logo = logo_url(slug)
+        if logo:
+            out['logo'] = logo
         return reply(200, out)
 
     if method != 'POST':
@@ -712,7 +761,7 @@ def handle_talks(event, method, params):
             if not talk:
                 return reply(404, {'error': 'No such talk'})
             signups = sorted(db.list_signups(slug), key=lambda r: r['created_at'])
-            return reply(200, {'talk': talk, 'signups': signups, 'now': now})
+            return reply(200, {'talk': talk, 'signups': signups, 'logo': logo_url(slug), 'now': now})
         talks = own_talks(user)
         for t in talks:   # talks from before host_email, or a changed address
             if t.get('host') and t.get('host_email') != user['email']:
@@ -721,7 +770,7 @@ def handle_talks(event, method, params):
 
     if method != 'POST':
         return reply(405, {'error': 'Method not allowed'})
-    data = read_json(event)
+    data = read_json(event, MAX_TALKS_BODY_BYTES)
     if data is None:
         return reply(400, {'error': 'Bad request'})
     action = data.get('action')
@@ -772,6 +821,21 @@ def handle_talks(event, method, params):
         if not db.update_talk(slug, fields):
             return reply(404, {'error': 'No such talk'})
         return reply(200, {'talk': db.get_talk(slug)})
+
+    if action == 'logo':
+        if not data.get('image'):
+            db.delete_logo(slug)
+            return reply(200, {'logo': None})
+        try:
+            image = base64.b64decode(data['image'], validate=True)
+        except (TypeError, ValueError):
+            image = b''
+        if len(image) > MAX_LOGO_BYTES:
+            return reply(400, {'error': f'That picture is too big. The most is {MAX_LOGO_BYTES // 1024} KB.'})
+        if not image_type(image):
+            return reply(400, {'error': 'Use a PNG, JPEG or WebP picture'})
+        db.set_logo(slug, image)
+        return reply(200, {'logo': logo_url(slug)})
 
     if action == 'delete':
         db.delete_talk(slug)

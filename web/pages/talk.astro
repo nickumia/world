@@ -10,31 +10,42 @@ import NeedsJavaScript from '../components/NeedsJavaScript.astro';
 const endpoint = (process.env.EMAIL_QUERY_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
 ---
 <Base title="Talk materials" comments={false}
-  description="Leave your email to get the materials from a talk.">
+  description="Leave your email to get the materials from a talk." bare>
   <meta slot="head" name="robots" content="noindex" />
-  <main class="container talk ui">
+  <main class="talk ui">
     <NeedsJavaScript todo="To get this talk's materials" />
-    <p class="talk-kicker">Talk materials</p>
-    <h1 id="talk-title">Loading…</h1>
+    <div class="talk-card">
+      <header class="talk-head">
+        <img id="talk-logo" class="talk-logo" alt="Speaker's logo" hidden />
+        <p class="talk-kicker">Talk materials</p>
+        <h1 id="talk-title">Loading…</h1>
+      </header>
 
-    <form id="talk-form" hidden novalidate>
-      <p class="talk-sub">Leave your email and I'll send you the slides and materials from this talk.</p>
-      <label for="talk-email">Email</label>
-      <input id="talk-email" name="email" type="email" autocomplete="email" inputmode="email" maxlength="254" required />
-      <label for="talk-name">Name <span class="talk-optional">(optional)</span></label>
-      <input id="talk-name" name="name" type="text" autocomplete="name" maxlength="100" />
-      <!-- Honeypot: hidden from people, filled in by bots. -->
-      <div class="talk-hp" aria-hidden="true">
-        <label for="talk-website">Website</label>
-        <input id="talk-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+      <form id="talk-form" hidden novalidate>
+        <p class="talk-sub">Leave your email and I'll send you the slides and materials.</p>
+        <label for="talk-email">Email</label>
+        <input id="talk-email" name="email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false"
+          enterkeyhint="next" placeholder="you@example.com" maxlength="254" aria-describedby="talk-msg" required />
+        <label for="talk-name">Name <span class="talk-optional">(optional)</span></label>
+        <input id="talk-name" name="name" type="text" autocomplete="name" enterkeyhint="send" maxlength="100" />
+        <!-- Honeypot: hidden from people, filled in by bots. -->
+        <div class="talk-hp" aria-hidden="true">
+          <label for="talk-website">Website</label>
+          <input id="talk-website" name="website" type="text" tabindex="-1" autocomplete="off" />
+        </div>
+        <button id="talk-submit" type="submit">Send me the materials</button>
+      </form>
+
+      <div id="talk-done" class="talk-done" tabindex="-1" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" /></svg>
+        <h2>You're on the list</h2>
+        <p>The materials will come to <b id="talk-sent-to"></b>.</p>
+        <button id="talk-again" type="button">Use a different email</button>
       </div>
-      <button id="talk-submit" type="submit">Send me the materials</button>
-      <p class="talk-fine">Your email is used only to send you this talk's materials. It isn't shared or added to any mailing list.</p>
-    </form>
 
-    <p id="talk-msg" class="talk-msg" role="status" aria-live="polite"></p>
-
-    <p class="talk-tools">Looking for tools? <a href="/tools">See the Setsuna tools →</a></p>
+      <p id="talk-msg" class="talk-msg" role="status" aria-live="polite"></p>
+      <p id="talk-fine" class="talk-fine" hidden>Used only to send you this talk's materials. Not shared, and never added to a mailing list.</p>
+    </div>
   </main>
 </Base>
 
@@ -46,6 +57,11 @@ const endpoint = (process.env.EMAIL_QUERY_ENDPOINT || 'http://localhost:5000').r
     let ticket = '', ticketAt = 0;
 
     const say = (text, kind) => { msg.textContent = text; msg.dataset.kind = kind || ''; };
+    const showForm = (on) => { form.hidden = !on; $('talk-fine').hidden = !on; };
+    const emailBad = (bad) => {
+      if (bad) $('talk-email').setAttribute('aria-invalid', 'true');
+      else $('talk-email').removeAttribute('aria-invalid');
+    };
 
     async function load() {
       if (!slug) { $('talk-title').textContent = 'No talk selected'; say('Scan the code on the slide, or check the link you were given.', 'error'); return; }
@@ -55,9 +71,11 @@ const endpoint = (process.env.EMAIL_QUERY_ENDPOINT || 'http://localhost:5000').r
         if (!res.ok) { $('talk-title').textContent = 'Talk not found'; say(data.error || 'Something went wrong.', 'error'); return; }
         $('talk-title').textContent = data.title;
         document.title = data.title + ' | Setsuna';
+        // The speaker's own logo; the server only ever sends a small PNG, JPEG or WebP.
+        if (/^data:image\/(png|jpeg|webp);base64,/.test(data.logo || '')) { $('talk-logo').src = data.logo; $('talk-logo').hidden = false; }
         if (!data.open) { say('Sign-ups for this talk are closed.', 'error'); return; }
         ticket = data.ticket; ticketAt = Date.now();
-        form.hidden = false;
+        showForm(true);
       } catch {
         $('talk-title').textContent = 'Talk materials';
         say('Could not reach the server. Check your connection and reload.', 'error');
@@ -67,7 +85,8 @@ const endpoint = (process.env.EMAIL_QUERY_ENDPOINT || 'http://localhost:5000').r
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const email = $('talk-email').value.trim();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) { say('That email address doesn\'t look right.', 'error'); $('talk-email').focus(); return; }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) { emailBad(true); say('That email address doesn\'t look right.', 'error'); $('talk-email').focus(); return; }
+      emailBad(false);
       btn.disabled = true; say('Sending…');
       // The server refuses forms sent within 3s of loading (bot check); with
       // autofill a person can be that quick, so just wait out the rest.
@@ -80,7 +99,7 @@ const endpoint = (process.env.EMAIL_QUERY_ENDPOINT || 'http://localhost:5000').r
           const res = await fetch(endpoint + '/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
           if (res.status === 429 || res.status >= 500) { await new Promise((r) => setTimeout(r, 800 * 2 ** attempt + Math.random() * 500)); continue; }
           const data = await res.json();
-          if (res.ok) { form.hidden = true; say('Thanks! You\'re on the list for this talk.', 'ok'); return; }
+          if (res.ok) { showForm(false); say(''); $('talk-sent-to').textContent = email; $('talk-done').hidden = false; $('talk-done').focus(); return; }
           say(data.error || 'Something went wrong.', 'error'); btn.disabled = false; return;
         } catch {
           await new Promise((r) => setTimeout(r, 800 * 2 ** attempt));
@@ -90,27 +109,60 @@ const endpoint = (process.env.EMAIL_QUERY_ENDPOINT || 'http://localhost:5000').r
       btn.disabled = false;
     });
 
+    $('talk-email').addEventListener('input', () => { if ($('talk-email').hasAttribute('aria-invalid')) { emailBad(false); say(''); } });
+    // A typo in the address, or a second person on the same phone.
+    $('talk-again').addEventListener('click', () => {
+      $('talk-done').hidden = true; btn.disabled = false; $('talk-email').value = ''; showForm(true); $('talk-email').focus();
+    });
+
     load();
   })();
 </script>
 
 <style>
-  .talk { max-width: 30rem; padding: 2.5rem 1rem 3rem; }
-  .talk-kicker { color: var(--text-secondary); text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; margin: 0; }
-  .talk h1 { margin: .25rem 0 1rem; }
-  .talk-sub { margin-bottom: 1.25rem; }
-  .talk form label { display: block; font-weight: 600; margin: .9rem 0 .3rem; }
+  /* Built for a phone in one hand at the end of a talk: everything fits on one
+     screen, in one typeface, with big targets. Inputs stay at 16px or more, or
+     iPhones zoom in on them. */
+  .talk { max-width: 27rem; margin: 0 auto; padding: 1rem 1rem 0.5rem; }
+  @media (min-width: 600px) { .talk { padding-top: 3.5rem; } }
+  .talk p { font-family: inherit; margin: 0; }
+  .talk-card { padding: 1.5rem 1.25rem 1.25rem; border: 1px solid var(--divider); border-radius: 16px; background: var(--card-bg); }
+  @media (min-width: 600px) { .talk-card { padding: 2rem 2rem 1.5rem; } }
+
+  .talk-head { text-align: center; }
+  /* On white in dark mode too, so a dark logo with a see-through background shows. */
+  .talk-logo { display: block; width: auto; height: auto; max-width: min(100%, 15rem); max-height: 5.5rem; margin: 0 auto 1rem; padding: 0.4rem; border-radius: 10px; background: #fff; }
+  .talk-logo[hidden] { display: none; }
+  .talk .talk-kicker { font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; text-align: center; color: var(--text-secondary); }
+  .talk h1 { margin: 0.25rem 0 0; font-size: 1.5rem; line-height: 1.25; overflow-wrap: break-word; text-wrap: balance; }
+  .talk .talk-sub { margin-top: 0.5rem; text-align: center; line-height: 1.45; }
+
+  .talk form label { display: block; margin: 1rem 0 0.3rem; font-weight: 600; font-size: 0.9375rem; }
   .talk-optional { font-weight: 400; color: var(--text-secondary); }
-  .talk form input { width: 100%; box-sizing: border-box; font: inherit; font-size: 1.05rem; padding: .65rem .75rem; border: 1px solid var(--border-strong); border-radius: .5rem; }
+  .talk form input {
+    width: 100%; min-height: 48px; padding: 0.6rem 0.8rem; font: inherit; font-size: 1.0625rem;
+    border: 1px solid var(--border-strong); border-radius: 10px; background: var(--page-bg); color: var(--text);
+  }
+  .talk form input::placeholder { color: var(--text-secondary); opacity: 0.75; }
   .talk form input:focus { outline: 2px solid var(--primary); border-color: var(--primary); }
+  .talk form input[aria-invalid] { border-color: var(--danger); outline-color: var(--danger); }
   .talk-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
-  .talk button { margin-top: 1.4rem; width: 100%; padding: .8rem; font-size: 1.05rem; font-weight: 600; color: var(--on-primary); background: var(--primary); border: 0; border-radius: .5rem; }
-  .talk button:hover { background: var(--primary-hover); }
-  .talk button:disabled { opacity: .6; cursor: wait; }
-  .talk-fine { margin-top: 1rem; font-size: .85rem; color: var(--text-secondary); }
-  .talk-tools { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--divider); }
-  .talk-tools a { font-weight: 600; }
-  .talk-msg { margin-top: 1rem; font-weight: 600; }
-  .talk-msg[data-kind="ok"] { color: var(--success); }
+  #talk-submit {
+    width: 100%; min-height: 50px; margin-top: 1.25rem; font-size: 1.0625rem; font-weight: 700;
+    color: var(--on-primary); background: var(--primary); border: 0; border-radius: 10px;
+  }
+  #talk-submit:hover { background: var(--primary-hover); }
+  #talk-submit:disabled { opacity: 0.6; cursor: wait; }
+
+  .talk .talk-msg { margin-top: 0.75rem; font-weight: 600; text-align: center; }
+  .talk .talk-msg:empty { display: none; }
   .talk-msg[data-kind="error"] { color: var(--danger); }
+  .talk .talk-fine { margin-top: 0.75rem; font-size: 0.875rem; line-height: 1.45; text-align: center; color: var(--text-secondary); }
+
+  .talk-done { margin-top: 1rem; text-align: center; outline: none; }
+  .talk-done[hidden] { display: none; }
+  .talk-done svg { width: 44px; height: 44px; padding: 8px; border-radius: 50%; background: color-mix(in srgb, var(--success) 15%, var(--card-bg)); fill: var(--success); }
+  .talk-done h2 { margin: 0.6rem 0 0.25rem; font-size: 1.25rem; }
+  .talk-done p { overflow-wrap: anywhere; text-align: center; }
+  .talk-done button { min-height: 44px; margin-top: 0.5rem; padding: 0 0.75rem; border: 0; background: none; color: var(--primary); text-decoration: underline; }
 </style>

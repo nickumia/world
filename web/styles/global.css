@@ -222,6 +222,9 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
 .site-footer-base .footer-links { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 /* Private-tools link: there for the owner, easy to miss for everyone else. */
 
+.bare-footer { padding: 4px 16px 28px; text-align: center; font-family: var(--ui-font); font-size: 0.875rem; color: var(--text-secondary); }
+.bare-footer a { display: inline-block; padding: 8px 4px; color: inherit; }
+
 /* ---- Shared page pieces ---- */
 .ui { font-family: var(--ui-font); }
 /* content.css justifies every paragraph for posts; on the site's own pages

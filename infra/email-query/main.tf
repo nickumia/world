@@ -85,6 +85,34 @@ resource "aws_dynamodb_table" "signups" {
   }
 }
 
+# A host's own logo for a talk's form (optional), one small picture each.
+# Apart from the talks, since every sign-up rewrites the talk's item.
+resource "aws_dynamodb_table" "logos" {
+  name         = "setsuna-talk-logos"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "slug"
+
+  attribute {
+    name = "slug"
+    type = "S"
+  }
+
+  # false = the AWS-owned key, not "unencrypted" (see note above).
+  server_side_encryption {
+    enabled = false
+  }
+
+  point_in_time_recovery {
+    enabled = true
+  }
+
+  deletion_protection_enabled = true
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 # Signs the form tickets (see email_query.py). Lives in the workspace state.
 resource "random_password" "ticket_secret" {
   length  = 48
@@ -130,7 +158,7 @@ resource "aws_iam_role_policy" "email_query" {
           "dynamodb:BatchWriteItem",
           "dynamodb:ConditionCheckItem",
         ]
-        Resource = [aws_dynamodb_table.talks.arn, aws_dynamodb_table.signups.arn]
+        Resource = [aws_dynamodb_table.talks.arn, aws_dynamodb_table.signups.arn, aws_dynamodb_table.logos.arn]
       },
       {
         # Who may host: read an invite, and bind the Google account ID on a
@@ -195,6 +223,7 @@ resource "aws_lambda_function" "email_query" {
     variables = {
       TALKS_TABLE      = aws_dynamodb_table.talks.name
       SIGNUPS_TABLE    = aws_dynamodb_table.signups.name
+      LOGOS_TABLE      = aws_dynamodb_table.logos.name
       TICKET_SECRET    = random_password.ticket_secret.result
       GOOGLE_CLIENT_ID = var.google_client_id
       ALLOWED_EMAILS   = join(",", var.allowed_emails)

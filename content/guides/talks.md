@@ -37,11 +37,12 @@ The room gets exactly what it asked for, and you keep control of the rest. For p
 
 1. Sign in with your Google account and open Looseleaf.
 2. Create a talk and give it a title. That title is what your audience sees when they scan the code.
-3. Show its QR code full screen, or put it on your last slide.
-4. Scan it from your phone and sign up, to see what your audience sees.
-5. After the talk, copy the emails for Bcc or download them as a CSV file.
-6. Send the materials from your own email.
-7. Close sign-ups, then delete the list.
+3. If you like, add your logo, so the form looks familiar to the people filling it out.
+4. Show its QR code full screen, or put it on your last slide.
+5. Scan it from your phone and sign up, to see what your audience sees.
+6. After the talk, copy the emails for Bcc or download them as a CSV file.
+7. Send the materials from your own email.
+8. Close sign-ups, then delete the list.
 
 ![The list of talks, with a new one being started from just its title](/static/img/guides/talks/list.png)
 
@@ -55,7 +56,7 @@ Keep Looseleaf one tap away for the end of your next talk. [Put it on your home 
 
 ## Your data
 
-Only you can see your talks and their lists. The people who sign up give only an email and, if they like, a name. Delete a list and it's gone. You can also download everything, or delete everything, from the bottom of your list of talks, even after your plan ends. The [privacy policy](/privacy#talks) says more.
+Only you can see your talks and their lists. A logo you add is shown to anyone with that talk's link. The people who sign up give only an email and, if they like, a name. Delete a list and it's gone. You can also download everything, or delete everything, from the bottom of your list of talks, even after your plan ends. The [privacy policy](/privacy#talks) says more.
 
 ## Get it
 

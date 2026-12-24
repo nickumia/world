@@ -24,6 +24,7 @@ Nothing here touches AWS. Usually started by `npm run dev:local`
 stay open or closed the same way on every run; scripts/screenshots.mjs uses it.
 """
 import argparse
+import base64
 import datetime
 import hashlib
 import json
@@ -176,6 +177,23 @@ class LocalTalkStore:
             data = self._load()
             data['talks'].pop(slug, None)
             data['signups'].pop(slug, None)
+            data.get('logos', {}).pop(slug, None)
+            self._save(data)
+
+    def get_logo(self, slug):
+        logo = self._load().get('logos', {}).get(slug)
+        return base64.b64decode(logo) if logo else None
+
+    def set_logo(self, slug, image):
+        with self.lock:
+            data = self._load()
+            data.setdefault('logos', {})[slug] = base64.b64encode(image).decode()
+            self._save(data)
+
+    def delete_logo(self, slug):
+        with self.lock:
+            data = self._load()
+            data.get('logos', {}).pop(slug, None)
             self._save(data)
 
 

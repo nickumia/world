@@ -35,8 +35,10 @@ interface Props {
   image?: string;
   /** "article" for posts and letters, in link previews. */
   type?: 'website' | 'article';
+  /** Just the page, with a one-line footer: for a form people reach from a QR code. */
+  bare?: boolean;
 }
-const { title, commentsKey, css = [], fonts = [], scripts = [], comments = true, description = site.mission, image, type = 'website' } = Astro.props;
+const { title, commentsKey, css = [], fonts = [], scripts = [], comments = true, description = site.mission, image, type = 'website', bare = false } = Astro.props;
 
 // Post CSS/JS from public/ are served under fixed names with no cache-control,
 // so browsers keep stale copies after a change. A short content hash in the
@@ -107,12 +109,17 @@ const year = new Date().getFullYear();
     <slot name="head" />
   </head>
   <body>
-    <Navbar side={side} current={current} desk={desk} />
-    {side && <SectionNav side={side} current={current} />}
+    {!bare && <Navbar side={side} current={current} desk={desk} />}
+    {!bare && side && <SectionNav side={side} current={current} />}
     <div class="page">
       <slot />
     </div>
 
+    {bare ? (
+    <footer class="bare-footer">
+      <a href="/">{site.name}</a> · <a href="/tools">Tools</a> · <a href="/privacy">Privacy</a>
+    </footer>
+    ) : (
     <footer class="site-footer">
       <div class="site-footer-inner">
         <div>
@@ -159,6 +166,7 @@ const year = new Date().getFullYear();
         </p>
       </div>
     </footer>
+    )}
 
     <script>
       import '../scripts/carousel';

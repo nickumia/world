@@ -10,8 +10,8 @@ and later get the slides and materials. Each talk has its own list.
   the emails for Bcc or download a CSV, and delete the list once the
   materials have gone out.
 - **API**: `email_query.py` on its own Lambda behind an API Gateway HTTP API,
-  storing data in two DynamoDB tables (`email-query-talks`,
-  `email-query-signups`). Its IAM role can reach only those tables, never the
+  storing data in three DynamoDB tables (`email-query-talks`,
+  `email-query-signups`, `setsuna-talk-logos`). Its IAM role can reach only those tables, never the
   lifegrowth data bucket.
 
 Nothing here ever sends email. You send the materials yourself.
@@ -29,6 +29,7 @@ Nothing here ever sends email. You send the materials yourself.
 | Email format, 254-char email, 100-char name, 2 KB body | lambda |
 | Browser calls only from setsunaya.com and, until it retires, kamutiv.com (+ localhost) | CORS (`cors_origins`) |
 | A repeat sign-up looks the same as a new one (no checking who is on a list) | lambda |
+| Logo: 60 KB, PNG/JPEG/WebP checked by its bytes (no SVG), set only by the talk's host; the page shrinks it first | lambda + `/talks` |
 | Emails never logged; logs kept 30 days | lambda + log group |
 
 The throttle applies to the whole API, not per caller. Per-IP limits would
