@@ -1,0 +1,59 @@
+---
+// Letter 1, step 1: the trap (outside factors lead your actions) beside the
+// goal (your value leads, and technology works for it).
+import './figure.css';
+const W = 260, H = 48;
+const panels = [
+  { cx: 196, head: 'The trap: outside factors lead', kind: 'bad', top: 'loosely tied', bottom: 'tightly tied',
+    result: '✕ You act less true to yourself' },
+  { cx: 564, head: 'The goal: your value leads', kind: 'good', top: 'tightly tied', bottom: 'in service of your value',
+    result: '✓ Technology augments your value' },
+];
+---
+<figure class="letter-fig value-action">
+  <svg viewBox="0 0 760 420" role="img" aria-labelledby="va-title">
+    <title id="va-title">Your actions follow whatever holds them most tightly. On the left, outside factors lead and you act less true to yourself. On the right, your value leads and technology augments it.</title>
+    <defs>
+      <marker id="va-line" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="quiet" /></marker>
+      <marker id="va-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="bad-fill" /></marker>
+      <marker id="va-good" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="good-fill" /></marker>
+    </defs>
+    {panels.map((p) => {
+      const ideasToActions = p.kind === 'good';
+      return (
+        <g>
+          <text x={p.cx} y="24" text-anchor="middle" font-size="15" font-weight="700" class={p.kind === 'good' ? 'good-fill' : 'bad-fill'}>{p.head}</text>
+          <rect x={p.cx - 150} y="40" width="300" height="204" rx="10" class="tint" />
+          <text x={p.cx - 136} y="60" font-size="12" class="quiet">You</text>
+          <rect x={p.cx - W / 2} y="72" width={W} height={H} rx="8" class="panel" />
+          <text x={p.cx} y="101" text-anchor="middle" font-size="14" class="ink">Your ideas of your value</text>
+          <rect x={p.cx - W / 2} y="176" width={W} height={H} rx="8" class="panel" />
+          <text x={p.cx} y="205" text-anchor="middle" font-size="14" class="ink">Your actions and decisions</text>
+          <rect x={p.cx - W / 2} y="288" width={W} height={H} rx="8" class="panel" />
+          <text x={p.cx} y="317" text-anchor="middle" font-size="14" class="ink">Outside factors, tech included</text>
+          {ideasToActions
+            ? <path d={`M${p.cx} 120V176`} class="good-stroke" stroke-width="3" fill="none" marker-end="url(#va-good)" />
+            : <path d={`M${p.cx} 120V176`} class="line" stroke-dasharray="5 4" marker-end="url(#va-line)" />}
+          {ideasToActions
+            ? <path d={`M${p.cx} 288V224`} class="line" stroke-dasharray="5 4" marker-end="url(#va-line)" />
+            : <path d={`M${p.cx} 288V224`} class="bad-stroke" stroke-width="3" fill="none" marker-end="url(#va-bad)" />}
+          <text x={p.cx + 12} y="152" font-size="12" class={ideasToActions ? 'ink' : 'quiet'}>{p.top}</text>
+          <text x={p.cx + 12} y="270" font-size="12" class={ideasToActions ? 'quiet' : 'ink'}>{p.bottom}</text>
+          <text x={p.cx} y="378" text-anchor="middle" font-size="15" font-weight="700" class={p.kind === 'good' ? 'good-fill' : 'bad-fill'}>{p.result}</text>
+        </g>
+      );
+    })}
+  </svg>
+  <figcaption>Value and action: two ways your actions get pulled. Your ideas and your actions are both inside you.</figcaption>
+</figure>
+
+<style>
+  .value-action { --bad: #b3261e; --good: #2e7d32; }
+  @media (prefers-color-scheme: dark) {
+    :global(html[data-theme='auto']) .value-action { --bad: #f2867c; --good: #81c784; }
+  }
+  .value-action :global(.bad-fill) { fill: var(--bad); }
+  .value-action :global(.good-fill) { fill: var(--good); }
+  .value-action :global(.bad-stroke) { stroke: var(--bad); }
+  .value-action :global(.good-stroke) { stroke: var(--good); }
+</style>

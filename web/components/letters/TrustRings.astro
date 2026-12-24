@@ -1,0 +1,42 @@
+---
+// Letter 1, step 3: trust grows outward from your own judgment, to the
+// people who trust you, to their communities.
+import './figure.css';
+const cx = 250, cy = 230;
+const steps = [
+  ['1. Trust your own judgment.'],
+  ['2. Then others can trust you.'],
+  ['3. As you grow, the people who', 'trust you grow, and so do', 'the people who trust them.'],
+];
+let y = 186;
+const lines = steps.flatMap((s) => s.map((t, i) => ({ t, x: i ? 530 : 516, y: (y += 16) })));
+---
+<figure class="letter-fig">
+  <svg viewBox="0 0 760 450" role="img" aria-labelledby="tr-title">
+    <title id="tr-title">Three circles, one inside the other: you and your own judgment at the center, the people who trust you around you, and their communities around them. Each circle grows stronger as the one inside it grows.</title>
+    <defs>
+      <marker id="tr-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="gold-fill" /></marker>
+    </defs>
+    <circle cx={cx} cy={cy} r="200" class="frame" />
+    <text x={cx} y={cy - 160} text-anchor="middle" font-size="14" font-weight="700" class="ink">Their communities</text>
+    <circle cx={cx} cy={cy} r="130" class="tint" />
+    <text x={cx} y={cy - 90} text-anchor="middle" font-size="14" font-weight="700" class="ink">People who trust you</text>
+    <circle cx={cx} cy={cy} r="60" class="you" />
+    <text x={cx} y={cy - 6} text-anchor="middle" font-size="15" font-weight="700" class="gold">You</text>
+    <text x={cx} y={cy + 12} text-anchor="middle" font-size="12" class="ink">your own</text>
+    <text x={cx} y={cy + 28} text-anchor="middle" font-size="12" class="ink">judgment</text>
+    <path d={`M${cx + 60} ${cy}H498`} class="arrow" marker-end="url(#tr-arrow)" />
+    <rect x="500" y="146" width="236" height="168" rx="10" class="panel" />
+    <text x="516" y="172" font-size="14" font-weight="700" class="ink">How it repeats</text>
+    {lines.map((l) => <text x={l.x} y={l.y} font-size="12" class="ink">{l.t}</text>)}
+    <text x="516" y="286" font-size="12" class="quiet">Each circle grows stronger</text>
+    <text x="516" y="302" font-size="12" class="quiet">as the one inside it grows.</text>
+  </svg>
+  <figcaption>Trust: you, the people who trust you, and their communities.</figcaption>
+</figure>
+
+<style>
+  .you { fill: color-mix(in srgb, var(--gold) 14%, transparent); stroke: var(--gold); stroke-width: 2; }
+  .arrow { fill: none; stroke: var(--gold); stroke-width: 3; }
+  .gold-fill { fill: var(--gold); }
+</style>

@@ -1,0 +1,17 @@
+---
+// An APA in-text citation, such as (nickumia, 2024c, 2026), with each year
+// linking to its entry in the letter's Sources list.
+import { letter1Sources } from '../../data/letters';
+interface Props { refs: string[] }
+const found = Astro.props.refs.map((k) => {
+  const s = letter1Sources.find((x) => x.key === k);
+  if (!s) throw new Error(`Unknown source "${k}"`);
+  return s;
+});
+---
+<span class="cite">(nickumia, {found.map((s, i) => <>{i > 0 && ', '}<a href={`#ref-${s.key}`}>{s.year}</a></>)})</span>
+
+<style>
+  .cite { white-space: nowrap; font-size: 0.95em; color: var(--text-secondary); }
+  .cite a { font-weight: 400 !important; }
+</style>

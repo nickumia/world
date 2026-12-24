@@ -5,7 +5,7 @@ import Base from '../layouts/Base.astro';
 import roadtrip from '../data/roadtrip.json';
 
 const links = [
-  { label: 'We met in person!', href: '/spiritualtech-collab', cls: 'collab',
+  { label: 'We met in person!', href: '/commons/work-with-me', cls: 'collab',
     icon: 'M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z' },
   { label: 'Github', href: 'https://github.com/nickumia/world/issues/131', cls: 'github',
     icon: 'M12 1.27a11 11 0 0 0-3.48 21.46c.55.09.73-.28.73-.55v-1.84c-3.03.64-3.67-1.46-3.67-1.46-.55-1.29-1.28-1.65-1.28-1.65-.92-.65.1-.65.1-.65 1.1 0 1.73 1.1 1.73 1.1.92 1.65 2.57 1.2 3.21.92a2 2 0 0 1 .64-1.47c-2.47-.27-5.04-1.19-5.04-5.5 0-1.1.46-2.1 1.2-2.84a3.76 3.76 0 0 1 0-2.93s.91-.28 3.11 1.1c1.8-.49 3.7-.49 5.5 0 2.1-1.38 3.02-1.1 3.02-1.1a3.76 3.76 0 0 1 0 2.93c.83.74 1.2 1.74 1.2 2.94 0 4.21-2.57 5.13-5.04 5.4.45.37.82.92.82 2.02v3.03c0 .27.1.64.73.55A11 11 0 0 0 12 1.27' },
@@ -78,6 +78,10 @@ const links = [
         <li style={{ marginBottom: '8px' }}>
           <a href="/road-change-home" style={{ textDecoration: 'none', color: '#1976d2' }}>Update: When the Road Changes You, but Home Stays the Same</a>
           <span class="t-caption">November 27, 2025</span>
+        </li>
+        <li style={{ marginBottom: '8px' }}>
+          <a href="/commons/letters/the-future-is-where-you-are" style={{ textDecoration: 'none', color: '#1976d2' }}>Letters from the Edge, Letter 1: The future is where you are</a>
+          <span class="t-caption">December 2026</span>
         </li>
       </ol>
     </div>
@@ -163,36 +167,20 @@ const links = [
     <br/>
 
     <h2 class="t-h4">
-      Maps
+      Map
     </h2>
     <div class="t-sub2">
-      There are two maps that outline (1) the points of interest that will define the trip and (2) the
-      rough path that I'll take across America.  The points of interest range from state capitals to
-      amusement parks (specifically rollercoaster) to nature pockets (state parks, geographical
-      wonders and more) to major tourism spots to historical landmarks (specifically technological ones) to
-      spiritual centers and more.  The map is subject to updates (both before the start and during the trip).
-      It seems like the path is pretty robust, but it is also subject to change as weather, cultural
-      interactions or other events highlight important considerations that affect maneuverability or safety.
-    </div>
-    <br/>
-    <div class="t-sub2">
-      Feel free to add the map to your favorite map viewer.  It can be exported as KML/KMZ or directly
-      imported into google maps.  Sorry Apple users 😣 I don't have a direct solution for you.
+      The trip is done, so the planning maps have been retired. In their place is the route I actually
+      drove, one stop per day, with the side quests marked in teal. Drag the slider or click a stop to
+      follow along. For the full day-by-day story, with each day's notes and videos next to this same
+      map, head to <a href="/spiritualtech/one-year-later">One year later</a>.
     </div>
     <br/>
 
-    <div class="trailer-box">
-      <iframe 
-        class="trailer" 
-        src="https://www.google.com/maps/d/u/0/embed?mid=1oWfaNPsgA3cwiXu2pXvIBZT81r2FEnQ&ehbc=2E312F" 
-        frameborder="0" 
-        allowfullscreen></iframe>
-      <iframe 
-        class="trailer" 
-        src="https://www.google.com/maps/d/u/0/embed?mid=1qRUtINRkfm8DJ-hUngADUpqztMpWRF0&ehbc=2E312F" 
-        frameborder="0" 
-        allowfullscreen></iframe>
+    <div class="st-map">
+      <iframe src="/map/road-trip" title="Road trip route map" loading="lazy"></iframe>
     </div>
+    <br/>
     <h2 class="t-h4">Timeline</h2>
     <ol class="timeline">
       {roadtrip.map((stop) => (
@@ -289,6 +277,8 @@ const links = [
 </Base>
 
 <style>
+  .st-map { border: 1px solid #e6dfd2; border-radius: 12px; overflow: hidden; }
+  .st-map iframe { display: block; width: 100%; height: 480px; border: 0; }
   .st-paper {
     margin-top: 10px; padding-block: 32px; border-radius: 4px; background: #fff; /* sx "amber.50" never resolved in MUI, so it was white */
     box-shadow: 0 2px 1px -1px rgba(0, 0, 0, 0.2), 0 1px 1px 0 rgba(0, 0, 0, 0.14), 0 1px 3px 0 rgba(0, 0, 0, 0.12);

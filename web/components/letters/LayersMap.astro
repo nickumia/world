@@ -1,0 +1,81 @@
+---
+// Letter 1, step 2: an example map of a digital life, in the style of an
+// open-world racing game's city map (dark land, glowing coast, grey roads),
+// with an original layout. The colors stay dark in light and dark mode on
+// purpose: it reads as a map laid on the page.
+import './figure.css';
+const roadC = '#9aa0a6', roadEdge = '#16171a', label = '#eceff1', sub = '#c3c8cd', blue = '#4aa3ff';
+const coastline = 'M560 76C540 140 600 180 640 230C690 290 600 330 560 380C520 420 470 430 440 436';
+const roads: [string, boolean][] = [
+  ['M100 200C70 205 50 230 18 236', false],
+  ['M300 190C330 175 350 175 380 182', false],
+  ['M220 262C230 300 250 318 262 322', false],
+  ['M455 262C440 300 420 330 405 345', false],
+  ['M100 190C100 130 160 115 210 118C270 120 300 150 300 190C300 240 250 262 200 262C140 262 100 240 100 190Z', false],
+  ['M380 180C380 130 430 115 480 118C540 120 560 160 556 195C552 240 510 262 470 262C420 262 380 235 380 180Z', false],
+  ['M200 360C200 330 260 318 310 318C370 318 410 335 410 360C410 388 360 402 305 402C250 402 200 390 200 360Z', true],
+];
+const streets = ['M130 170H270', 'M150 215C190 200 230 230 275 212', 'M200 120V262', 'M400 165H545', 'M420 215H540', 'M470 118V262', 'M515 120V255'];
+const places: [number, number, string, 'start' | 'end'][] = [
+  [150, 150, 'People', 'start'], [130, 228, 'Sites', 'start'], [222, 240, 'Groups', 'start'],
+  [420, 150, 'Work', 'start'], [535, 142, 'Home', 'end'], [420, 240, 'Errands', 'start'],
+];
+const halo = { stroke: roadEdge, 'paint-order': 'stroke' };
+---
+<figure class="letter-fig layers-map">
+  <svg viewBox="24 76 712 360" role="img" aria-labelledby="lm-title">
+    <title id="lm-title">An example map of a digital life. Two districts, social channels and tasks and responsibilities, sit on an island, with a third district only you could name. A road brings in news, ads and alerts. A dashed route runs from you, now, to you, later.</title>
+    <defs>
+      <clipPath id="lm-frame"><rect x="24" y="76" width="712" height="360" rx="12" /></clipPath>
+      <marker id="lm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill={blue} /></marker>
+    </defs>
+    <g clip-path="url(#lm-frame)">
+      <rect x="24" y="76" width="712" height="360" fill="#2b2d31" />
+      <ellipse cx="200" cy="185" rx="160" ry="105" fill="#33363b" />
+      <ellipse cx="465" cy="250" rx="150" ry="95" fill="#33363b" />
+      <ellipse cx="305" cy="385" rx="135" ry="55" fill="#33363b" />
+      <ellipse cx="185" cy="170" rx="75" ry="48" fill="#3c3f45" />
+      <ellipse cx="475" cy="175" rx="62" ry="40" fill="#3c3f45" />
+      <path d={`${coastline}L736 436L736 76Z`} fill="#0e2a40" />
+      <path d={coastline} fill="none" stroke="#6cb4e0" stroke-opacity="0.25" stroke-width="8" />
+      <path d={coastline} fill="none" stroke="#6cb4e0" stroke-width="1.5" />
+      {streets.map((d) => (
+        <g><path d={d} fill="none" stroke={roadEdge} stroke-width="5" stroke-linecap="round" /><path d={d} fill="none" stroke={roadC} stroke-width="2.5" stroke-linecap="round" /></g>
+      ))}
+      {roads.map(([d, dashed]) => (
+        <g>
+          <path d={d} fill="none" stroke={roadEdge} stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+          <path d={d} fill="none" stroke={roadC} stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray={dashed ? '9 6' : undefined} />
+        </g>
+      ))}
+      {places.map(([x, y, name, anchor]) => (
+        <g>
+          <circle cx={x} cy={y} r="3.5" fill={label} stroke={roadEdge} stroke-width="1.5" />
+          <text x={anchor === 'end' ? x - 8 : x + 8} y={y + 4} text-anchor={anchor} font-size="11.5" fill={sub} stroke-width="3" {...halo}>{name}</text>
+        </g>
+      ))}
+      <g font-weight="700" letter-spacing="0.06em" fill={label} {...halo}>
+        <text x="200" y="106" text-anchor="middle" font-size="13" stroke-width="4">SOCIAL CHANNELS</text>
+        <text x="470" y="106" text-anchor="middle" font-size="13" stroke-width="4">TASKS AND RESPONSIBILITIES</text>
+        <text x="305" y="356" text-anchor="middle" font-size="11.5" stroke-width="4">A DISTRICT ONLY</text>
+        <text x="305" y="372" text-anchor="middle" font-size="11.5" stroke-width="4">YOU COULD NAME</text>
+        <text x="32" y="284" font-size="10.5" fill={sub} stroke-width="3">NEWS, ADS, ALERTS</text>
+      </g>
+      <path d="M276 176C320 180 350 178 380 182C420 188 455 190 482 190" fill="none" stroke={blue} stroke-width="2" stroke-dasharray="6 5" marker-end="url(#lm-arrow)" />
+      <circle cx="262" cy="170" r="40" fill="none" stroke={blue} stroke-opacity="0.3" stroke-width="1.25" />
+      <circle cx="262" cy="170" r="26" fill="none" stroke={blue} stroke-opacity="0.5" stroke-width="1.25" />
+      <circle cx="262" cy="170" r="12" fill={blue} fill-opacity="0.25" stroke={blue} stroke-width="1.5" />
+      <circle cx="262" cy="170" r="5" fill={blue} />
+      <circle cx="492" cy="190" r="6" fill="#2b2d31" stroke={blue} stroke-width="1.5" stroke-dasharray="3 2" />
+      <g font-size="10.5" font-weight="700" letter-spacing="0.06em" fill={label} stroke-width="3" {...halo}>
+        <text x="262" y="226" text-anchor="middle">YOU, NOW</text>
+        <text x="492" y="180" text-anchor="middle">YOU, LATER</text>
+      </g>
+    </g>
+  </svg>
+  <figcaption>An example map of your layers. The closer a district, the louder it reaches you, and when you move, the mix changes. You can’t control what’s on the map, only where you spend your time and how you travel it.</figcaption>
+</figure>
+
+<style>
+  .layers-map svg { border-radius: 12px; }
+</style>

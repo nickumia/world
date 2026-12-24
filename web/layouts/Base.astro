@@ -66,7 +66,9 @@ const current =
   side === 'notebook'
     ? notebookSection(id)
     : side === 'commons'
-      ? commons.pages.find((p) => p.link === path)?.name
+      ? (commons.pages.find((p) => p.link === path) ??
+          // a page under a tab, such as one letter under Letters
+          commons.pages.find((p) => p.link !== commons.link && path.startsWith(`${p.link}/`)))?.name
       : undefined;
 
 const year = new Date().getFullYear();
