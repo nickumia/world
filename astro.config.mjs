@@ -65,6 +65,11 @@ export default defineConfig({
       // older names found in the bucket audit (#167)
       ['london', '2023-london'],
       ['begin-2014', 'd20141228'],
+      // the collaboration page moved into the Commons (Dec 2026)
+      ['spiritualtech-collab', 'commons/work-with-me'],
+      // signup is open: no request form or invite codes any more (#232)
+      ['request', 'subscribe'],
+      ['invite', 'subscribe'],
     ].map(([from, to]) => [`/${from}`, `/${to}`]),
   ),
 });

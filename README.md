@@ -1,9 +1,10 @@
-[![Deploy](https://github.com/nickumia/world/actions/workflows/update_offline.yml/badge.svg)](https://github.com/nickumia/world/actions/workflows/update_offline.yml)
+[![CI](https://github.com/nickumia/world/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nickumia/world/actions/workflows/ci.yml)
 
 # setsunaya.com
 
-Personal site: posts, travel, the SpiritualTech road trip, resume, and the
-archived PLaN / NLP research. Static [Astro](https://astro.build) build
+Setsuna's site: Setsuna Commons (open research), the Notebook (nickumia's own
+writing, travel, the SpiritualTech road trip, resume and the archived PLaN / NLP
+research) and the Desk (small tools behind sign-in). Static [Astro](https://astro.build) build
 served from S3 behind CloudFront.
 
 ## Layout
@@ -15,7 +16,7 @@ served from S3 behind CloudFront.
 | `content/maps/` | Trip route maps (`/map/<name>`), see below |
 | `mermaid/` | Mermaid diagrams, rendered to `/diagrams/<name>.svg` at build |
 | `web/` | Astro source: `layouts/`, `components/`, `pages/`, `styles/`, `scripts/` |
-| `web/tracker/` | Private tools behind Google sign-in (backed by the lambda): checklist, energy, talks, nutrition, reach, and the archived life tracker. Each listed tool gets a **Guide** link in its bar; the list and where each Guide link goes live in `web/data/tools.ts` |
+| `web/tracker/` | Private tools behind Google sign-in (backed by the lambda): checklist, energy, talks, nutrition, reach, and the archived life tracker. Each listed tool gets a **Guide** link in its bar; the list and where each Guide link goes live in `web/data/tools.ts`. A **Feedback** link in the footer opens the end of its guide: email, or the GitHub forms in `.github/ISSUE_TEMPLATE/`, whose issues get a `Tool: <name>` label (`label_tool.yml`) |
 | `public/` | Static files served as-is (`/static/img/*`, per-page css/js, favicon) |
 | `scripts/` | `render-mermaid.mjs`, `build-nutrition.mjs`, `deploy.sh`; `sankey/` (career-path Sankey for sankeymatic.com, not part of the build) |
 | `infra/` | Terraform stacks (tools lambda, email lists, lottery, site), state in S3, see `infra/README.md` |
@@ -140,7 +141,7 @@ pinned to the sample data's date, and saves the pictures to
 `build/screenshots/guides/<tool>/<name>.png`; `npm run screenshots --
 checklist` takes one tool's. The pictures never go in the repo. On a pull
 request that changes the tools or the scenes, GitHub takes them
-(`.github/workflows/screenshots.yml`) and offers them as the
+(`.github/workflows/guides.yml`) and offers them as the
 "guide-screenshots" download on the run's page; after the merge, main takes
 them again and uploads them to the site's `/static/img/guides/`
 (`scripts/upload-guide-files.sh`). Running the site locally shows no guide
@@ -154,13 +155,21 @@ cards, has Kokoro (a free, open-source voice) read each scene's line from
 `scripts/videos/<tool>.json`, and joins them into
 `build/video/guides/<tool>.mp4` with captions (`.vtt`) and a poster.
 It needs ffmpeg, espeak-ng and `pip install -r scripts/videos/requirements.txt`,
-so GitHub usually does it (`.github/workflows/videos.yml`). The videos never
-go in the repo. On a pull request that changes a video, its scenes or a tool
-page, GitHub builds them to watch (the "guide-videos" download on the run's
-page), with a short sample of each voice. After the merge, main builds them
+so GitHub usually does it (`.github/workflows/guides.yml`). The videos never
+go in the repo. On a pull request that changes a video or its scenes, or that
+has the `videos` label, GitHub builds them to watch (the "guide-videos" download on the run's
+page), one job per tool side by side. After the merge, main builds them
 again and uploads them to the site's `/static/video/guides/`
 (`scripts/upload-guide-files.sh`). Running the site locally shows no video. To
-change the voice, set `voice` in the tool's JSON.
+change the voice, set `voice` in the tool's JSON. The voice rushes some lines,
+so `tts.py` reads the opening one more slowly (`OPENING`, or `opening` in the tool's JSON) and any other that
+rushes again to match the rest; the build log shows each line's pace.
+
+`music` in the tool's JSON names a theme in `scripts/videos/music.py`:
+original retro game-style music made entirely in code, mixed quietly under
+the voice. Scenes marked `"short": true` also make
+`build/video/guides/<tool>-short.mp4`, an upright 1080x1920 version under a
+minute for Instagram Reels and YouTube Shorts, with the captions drawn on.
 
 ## Life hacks
 
@@ -185,8 +194,12 @@ something `tested` that they didn't say they tested.
 
 ## Deploy
 
-Pushes to `main` run `.github/workflows/update_offline.yml`: `npm ci`,
-`npm run build`, then `scripts/deploy.sh`. Pull requests run the build only.
+Pushes to `main` run `.github/workflows/ci.yml`, whose site part
+(`site.yml`) runs `npm ci`, `npm run build`, then `scripts/deploy.sh`. Pull
+requests run the build only. Each pull request or push is one CI run: the
+first job (`.github/scripts/changes.py`) decides which parts it needs
+(checks, site, guides, Terraform), and **All checks** at the end is green only
+if everything that ran passed.
 
 `deploy.sh` uploads pages as extensionless keys with `text/html`, syncs
 assets, and never deletes anything from the bucket. To run it by hand:
@@ -198,8 +211,17 @@ DRY_RUN=1 ./scripts/deploy.sh   # preview
 ```
 
 Secrets used by CI: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
-`API_ENDPOINT` (life tracker API Gateway URL, injected into the tracker
-pages at build).
+`API_ENDPOINT` (the tools' API, injected into the tool pages at build).
+Variables: `EMAIL_QUERY_ENDPOINT` (Looseleaf) and `BILLING_ENDPOINT`.
+
+| Name | On the site's domain | Direct (works too, with more requests) |
+|---|---|---|
+| `API_ENDPOINT` | `https://setsunaya.com/api/tools/tracker` | lifegrowth's `api_endpoint` output |
+| `EMAIL_QUERY_ENDPOINT` | `https://setsunaya.com/api/looseleaf` | email-query's `api_endpoint` output |
+| `BILLING_ENDPOINT` | `https://setsunaya.com/api/billing` | billing's `api_endpoint` output |
+
+The `/api/*` paths are CloudFront's (`infra/site/main.tf`). Rebuild the site
+after changing one (Actions → CI → Run workflow).
 
 ## History
 
@@ -209,7 +231,9 @@ that is in git history before the `revamp/slim-down` branch.
 
 ## License
 
-- **Code** (everything not listed below): [MIT](LICENSE), Copyright (c) 2026 nickumia.
-- **Writing and data** in `content/`, `docs/` and `mermaid/`: [CC BY 4.0](LICENSE-CONTENT). Credit it as "by nickumia, setsunaya.com".
+- **Code**, all of it, including the tools: [MIT](LICENSE), Copyright (c) 2026 nickumia. Run your own copy for free; a subscription is only for using the copy hosted at setsunaya.com.
+- **Setsuna Commons writing** (`web/pages/commons.astro` and `web/pages/commons/`): [CC BY 4.0](LICENSE-CONTENT). Credit it as "by nickumia, setsunaya.com".
+- **Guides and reference material**: also [CC BY 4.0](LICENSE-CONTENT). That's `content/guides/`, `content/hacks.yaml`, `content/nutrition/`, `content/maps/`, the road trip data (`content/data/one-year-later.*`), `docs/` and `mermaid/`.
+- **The Notebook** is nickumia's personal writing: © nickumia, all rights reserved. That's `content/posts/`, the resume and NLP text (`resume.json`, `realms.json` and `syntax.json` in `content/data/`), and the words on the Notebook's pages in `web/`.
+- **The Setsuna name, logo, story, mission and tagline**, and any other words on the site not listed above: © nickumia, all rights reserved. Setsuna Commons uses them with permission.
 - **Photos, logos and other images** in `public/static/img/` are not covered by either license. Some are other people's logos or show other people, so they stay all rights reserved.
-- **Words on the site** (the text in `web/`, such as `web/data/site.ts` and the pages) are © nickumia, all rights reserved. MIT covers the code around them, not the text. That includes the Setsuna name, logo, story, mission and tagline, and the Notebook writing. The exception is the research Setsuna Commons publishes (`web/pages/commons/`), whose writing is [CC BY 4.0](LICENSE-CONTENT).

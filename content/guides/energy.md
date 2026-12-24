@@ -5,9 +5,8 @@ tool: energy
 closed: true
 ---
 
-<video class="guide-video" controls preload="metadata" poster="/static/video/guides/energy-poster.jpg">
+<video class="guide-video" controls playsinline preload="metadata" poster="/static/video/guides/energy-poster.jpg" data-captions="/static/video/guides/energy.vtt">
   <source src="/static/video/guides/energy.mp4" type="video/mp4">
-  <track kind="captions" src="/static/video/guides/energy.vtt" srclang="en" label="English">
 </video>
 
 ## Why it exists

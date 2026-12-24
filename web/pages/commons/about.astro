@@ -1,7 +1,8 @@
 ---
 // Setsuna Commons: who runs it, how it's funded and kept separate, licenses
-// and contact. The Commons has no fiscal sponsor yet, so the Funding section
-// must not say gifts are tax-deductible. Name the sponsor here once there is one.
+// and contact. No active grants yet (Dec 2026), and it doesn't ask
+// individuals for gifts; that waits until a fiscal sponsor is in place. Update
+// Funding here when a grant or a sponsor is confirmed.
 import Commons from '../../layouts/Commons.astro';
 import { site, commons } from '../../data/site';
 ---
@@ -12,6 +13,21 @@ import { site, commons } from '../../data/site';
     shared with everyone.
   </p>
 
+  <h2 id="principles">What guides the work</h2>
+  <ul>
+    <li><strong>Knowledge should be free.</strong> No paywalls, ever.</li>
+    <li><strong>Not all growth and knowledge needs to evolve into a business.</strong> It needs to support all applications.</li>
+    <li>
+      <strong>Value comes before money.</strong> The aim is to understand the truer stores of value and exchange
+      them naturally, instead of being forced through money, an interim tool far removed from the value it translates.
+    </li>
+    <li>
+      <strong>Use what already exists.</strong> A lot has already been built. The work is helping people apply it
+      to their lives and connect the pieces, rather than adding more for its own sake.
+    </li>
+    <li><strong>Yourself first, then others.</strong> Change starts with the person, then the people they trust, then their communities.</li>
+  </ul>
+
   <h2>Who runs it</h2>
   <p>
     The Commons is led by nickumia, who drove the SpiritualTech road trip and recorded its
@@ -20,24 +36,42 @@ import { site, commons } from '../../data/site';
 
   <h2>Funding</h2>
   <p>
-    The Commons is funded by research grants awarded to nickumia, and by gifts from people who
-    want to support the work. It isn’t a nonprofit, so gifts aren’t tax-deductible yet. The Commons
-    is working toward a nonprofit fiscal sponsor so that they can be.
-    {!commons.giveLink && ' A way to give will be added to this page soon.'}
+    The goal is research grants and public funding. There are none yet, and the Commons is working toward
+    a nonprofit fiscal sponsor, so that it can receive grants from foundations and public funders. It isn’t
+    crowdfunded, and it isn’t asking individuals for gifts.
   </p>
-  {commons.giveLink && (
-    <p>{commons.giveText} <a href={commons.giveLink}>Give to the Commons →</a></p>
-  )}
+
+  <h2>What’s free, and what isn’t</h2>
+  <p>
+    Knowledge is always free: what the Commons publishes is never behind a paywall. The code for the tools
+    is free too, and anyone can run their own copy. The subscription is only for using the copy nickumia
+    hosts and looks after.
+  </p>
 
   <h2>Kept separate</h2>
   <p>
-    Money raised for the Commons goes only to its research and public work. Any paid work under
-    the Setsuna name is kept separate from the Commons.
+    Any grant or public funding the Commons receives will go only to its research and public work. Paid
+    projects for organizations are kept separate from the Commons.
+  </p>
+
+  <h2>Working together</h2>
+  <p>
+    There are two sides to working with nickumia. People nickumia met in person on the road trip can
+    get free help with a tech problem for their nonprofit, small business or community group, as part
+    of the Commons. And organizations that see nickumia as a fit to help with a transformation are
+    invited to reach out directly{site.contactEmail && (
+      <> at <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a></>
+    )}, for community projects, paid or free.
+  </p>
+  <p>
+    Every project goes through nickumia, who decides each one in a way that looks out for everyone
+    involved. Paid projects are kept separate from the Commons, as above.{' '}
+    <a href={`${commons.link}/work-with-me`}>Work with me →</a>
   </p>
 
   <h2>Open licenses</h2>
   <p>
-    The research the Commons publishes is shared openly: writing under{' '}
+    What the Commons publishes here is shared openly: writing under{' '}
     <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> and code under the{' '}
     <a href="https://github.com/nickumia/world/blob/main/LICENSE">MIT license</a>.{' '}
     You’re welcome to use and build on it with credit.

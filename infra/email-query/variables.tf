@@ -40,6 +40,12 @@ variable "throttle_burst" {
   default     = 50
 }
 
+variable "session_secret_parameter" {
+  description = "SSM SecureString holding the secret that signs the tools' 30-day sign-in, shared by the tools, talks and billing lambdas. Created by hand, never by Terraform, so it stays out of state (lifegrowth/README_TRACKER.md, Sessions). Until it exists, pages sign in with Google per tab as before."
+  type        = string
+  default     = "/setsuna/tools/session-secret"
+}
+
 variable "aws_region" {
   description = "AWS region"
   type        = string

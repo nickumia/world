@@ -1,4 +1,5 @@
 # The voice for the guide videos (scripts/videos/tts.py). Torch comes first,
-# CPU-only, from pytorch.org (see .github/workflows/videos.yml).
+# CPU-only, from pytorch.org (see .github/workflows/guides.yml).
 kokoro>=0.9.2
 soundfile
+numpy

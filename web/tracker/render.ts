@@ -10,8 +10,10 @@
 //                     the privacy link (/privacy#tools), before </body>
 //   sign-in           a Google sign-in bar under the navbar, plus
 //                     window.authFetch(), which waits for sign-in and sends
-//                     the Google ID token as a Bearer token. The client ID
-//                     comes from GOOGLE_CLIENT_ID (GitHub variable in CI).
+//                     the sign-in as a Bearer token: the 30-day session the
+//                     API hands back after a Google sign-in, else the Google
+//                     ID token. The client ID comes from GOOGLE_CLIENT_ID
+//                     (GitHub variable in CI).
 //   CSP               a content security policy <meta> (see csp.ts)
 
 import { createHash } from 'node:crypto';
@@ -19,24 +21,30 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { withContentSecurityPolicy } from './csp';
 import { site, commons, personal } from '../data/site';
-import { toolByName, guideHref } from '../data/tools';
+import { toolByName, guideHref, feedbackHref } from '../data/tools';
 
-// The same places as the site header (Commons, Notebook), plus Tools, in
-// words rather than icons so it reads the same as the rest of the site.
+// The same places as the site header (Commons, Notebook), plus the Desk, in
+// words rather than icons so it reads the same as the rest of the site. The
+// bar matches the site header too (#240): warm shade, gold name, dark links
+// (the old white-on-tan read at 2.2:1). Desk is marked as the current place,
+// since every tool lives on it.
 const NAV = [
   { name: commons.name.replace(/^Setsuna /, ''), link: commons.link },
   { name: personal.name, link: personal.link },
-  { name: 'Tools', link: '/tools' },
+  { name: 'Desk', link: '/tools', current: true },
 ];
 
 function navbar() {
   const links = NAV.map(
-    (i) => `<a href="${i.link}" class="px-3 py-2 rounded-md text-white no-underline hover:bg-white/10">${i.name}</a>`,
+    (i) =>
+      `<a href="${i.link}" class="flex items-center min-h-11 px-1 min-[346px]:px-[5px] min-[440px]:px-2 sm:px-3 text-[0.9rem] min-[346px]:text-base font-semibold no-underline hover:text-[#8a6500]` +
+      (i.current ? ` text-[#8a6500] shadow-[inset_0_-2px_0_#b8860b]" aria-current="true">` : ` text-[#231f1a]">`) +
+      `${i.name}</a>`,
   ).join('');
   return (
-    `<header class="flex flex-wrap items-center justify-between gap-x-4 min-h-16 px-6 text-white shadow-md" style="background:#c7a97b">` +
-    `<a href="/" class="text-xl font-medium text-white no-underline">Setsuna</a>` +
-    `<nav class="flex text-sm font-medium" aria-label="Main">${links}</nav></header>`
+    `<header class="flex flex-wrap items-center justify-between gap-x-2 sm:gap-x-4 min-h-[60px] px-3 min-[440px]:px-4 sm:px-6 bg-[#f7f0e1] border-b border-[rgba(138,101,0,0.22)]">` +
+    `<a href="/" class="text-[1.25rem] min-[440px]:text-[1.4rem] font-bold tracking-[0.02em] text-[#8a6500] no-underline">Setsuna</a>` +
+    `<nav class="flex self-stretch" aria-label="Main">${links}</nav></header>`
   );
 }
 
@@ -77,11 +85,17 @@ const planScript = (billing: string) => `<script>
 // get in, not that it's private (the privacy line says what's kept).
 const signInText = (title: string) => `Sign in with Google to use ${title}.`;
 
+// Where "Subscribe" goes: the signup page, with this tool picked.
+const subscribeHref = (title: string) => {
+  const t = toolByName(title);
+  return t ? `/subscribe?tool=${t.id}` : '/subscribe';
+};
+
 const authBar = (title: string, blurb = '') =>
   `<div id="auth-bar" class="flex flex-wrap items-center justify-end gap-3 px-6 py-2 text-sm text-stone-700 bg-white border-b">` +
   `<span id="auth-status">${signInText(title)}</span>` +
   `<div id="auth-button"></div>` +
-  `<a id="auth-request" href="/request" class="hidden underline text-stone-600 hover:text-stone-900">Request access</a>` +
+  `<a id="auth-request" href="${subscribeHref(title)}" class="hidden underline text-stone-600 hover:text-stone-900">Subscribe</a>` +
   planLink +
   guideLink(title) +
   `<button id="auth-signout" type="button" class="hidden underline text-stone-600 hover:text-stone-900">Sign out</button>` +
@@ -95,23 +109,25 @@ const authBar = (title: string, blurb = '') =>
   (toolByName(title)
     ? `<p class="text-sm">New here? <a href="${guideHref(toolByName(title)!)}" class="underline">See how ${title} works</a>.</p>`
     : '') +
-  `<p class="text-sm">No access yet? <a href="/request" class="underline">Request it here</a>.</p>` +
+  `<p class="text-sm">No access yet? <a href="${subscribeHref(title)}" class="underline">Subscribe here</a>.</p>` +
   `<p class="text-xs text-stone-500">What's stored, who can see it and how long it's kept: <a href="/privacy#tools" class="underline">privacy policy</a>.</p>` +
   `</div>`;
 
 // A slim footer for the tool pages: one line, so it never becomes the
 // biggest thing on screen while a tool loads (the site's full footer, with
 // its columns, stays on the rest of the site). The header already links
-// Commons, Notebook and Tools; this keeps the privacy and source links.
-const fa = 'hover:text-[#8a6500] hover:underline';
-function toolFooter() {
+// Commons, Notebook and Desk; this keeps the privacy and source links.
+const fa = 'inline-flex items-center min-h-6 hover:text-[#8a6500] hover:underline';
+function toolFooter(title: string) {
+  const t = toolByName(title);
   const year = new Date().getFullYear();
   return (
-    `<footer class="mt-12 px-4 py-4 border-t border-[rgba(138,101,0,0.18)] bg-[#f8f2e5] text-sm text-black/60">` +
+    `<footer class="mt-12 px-4 py-4 border-t border-[rgba(138,101,0,0.22)] bg-[#f7f0e1] text-sm text-[#5f574c]">` +
     `<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 max-w-[1200px] mx-auto px-2">` +
     `<p><a href="/" class="font-semibold text-[#8a6500] hover:underline">${site.name}</a> · ${site.tagline}</p>` +
     `<p class="flex flex-wrap gap-x-3.5 gap-y-1">` +
-    `<a href="/request" class="${fa}">Request access</a>` +
+    `<a href="/subscribe" class="${fa}">Subscribe</a>` +
+    (t ? `<a href="${feedbackHref(t)}" class="${fa}">Feedback</a>` : '') +
     `<a href="/privacy#tools" class="${fa}">Privacy</a>` +
     `<a href="https://github.com/nickumia/world" class="${fa}">Source on GitHub</a>` +
     (site.contactEmail ? `<a href="mailto:${site.contactEmail}" class="${fa}">${site.contactEmail}</a>` : '') +
@@ -131,12 +147,13 @@ const noAccessPanel = (title: string, ownerOnly: boolean) =>
     ? `<p class="max-w-md">This page is only for the site's owner.</p>` +
       `<a href="/tools" class="px-4 py-2 rounded-lg text-white font-medium" style="background:#8a6500">See the tools</a>`
     : `<p class="max-w-md">This account doesn't have access to ${title} yet.</p>` +
-      `<a href="/request" class="px-4 py-2 rounded-lg text-white font-medium" style="background:#8a6500">Request access</a>` +
+      `<a href="${subscribeHref(title)}" class="px-4 py-2 rounded-lg text-white font-medium" style="background:#8a6500">Subscribe</a>` +
       (toolByName(title) ? `<p class="text-sm">Curious first? <a href="${guideHref(toolByName(title)!)}" class="underline">See how ${title} works</a>.</p>` : '') +
-      // Shown only when the API says a download is possible (access ended,
-      // data kept): what they saved here stays theirs to take.
+      // Shown only when the API says so (access ended, data kept): what they
+      // saved here stays theirs to take, or to delete for good.
       `<p id="no-access-export" hidden class="max-w-md text-sm text-stone-600">Used ${title} before? Your data is kept. ` +
       `<button type="button" class="underline hover:text-stone-900" data-file="${title.toLowerCase()}">Download what you saved</button>` +
+      `<span id="no-access-delete" hidden> or <button type="button" class="underline hover:text-stone-900">delete it for good</button></span>.` +
       `<span class="block mt-1" role="status"></span></p>`) +
   `</div>`;
 // The tool stays hidden (tool-checking) until the API's first answer says
@@ -146,23 +163,45 @@ const noAccessPanel = (title: string, ownerOnly: boolean) =>
 // Someone whose device already holds their own copy of this tool's data
 // (localStorage "tool_cache:<page>", for the signed-in email) has used it
 // before, so the tool shows at once from that copy while the API warms up.
+// With JavaScript off or blocked nothing here can work, so this shows in place
+// of the tool and the sign-in bar, not a form that never answers. It shows
+// until the page's own script adds html.js (noAccessScript, in <head>), rather
+// than through <noscript>, which blockers often leave out or rewrite.
+const needsJsPanel = (title: string) => {
+  const t = toolByName(title);
+  return `<div id="needs-js" class="flex flex-col items-center gap-4 px-6 py-24 text-center text-stone-700">` +
+    `<h1 class="text-2xl font-semibold text-stone-900">Please allow JavaScript</h1>` +
+    `<p class="max-w-md">${title} needs JavaScript to sign you in and work. Allow it for setsunaya.com and accounts.google.com in your browser or blocker, then reload this page.</p>` +
+    (t ? `<p class="text-sm">Curious first? <a href="${guideHref(t)}" class="underline">See how ${title} works</a>.</p>` : '') +
+    `</div>`;
+};
 const loadingPanel = (title: string) =>
   `<p id="tool-loading" class="px-6 py-16 text-center text-stone-500" role="status">Opening ${title}…</p>`;
 const noAccessScript = `<style>
+  html.js #needs-js { display: none; }
+  html:not(.js) #needs-js ~ :not(footer) { display: none !important; }
   html:not(.no-access) #no-access { display: none; }
   html.no-access body > .container, html.tool-checking body > .container { display: none; }
   html:not(.tool-checking) #tool-loading, html.signed-out #tool-loading, html.no-access #tool-loading { display: none; }
+  /* While "Opening <tool>…" holds the page, the footer waits too, so the
+     page is just the header and that line rather than a footer mid-screen. */
+  html.tool-checking:not(.signed-out):not(.no-access) body > footer { display: none; }
 </style>
 <script>
 (() => {
   const root = document.documentElement;
+  root.classList.add('js');
   const done = () => root.classList.remove('tool-checking');
   const page = location.pathname.replace(/^\\/+|\\.html$/g, '');
   function hasOwnCopy() {
     try {
-      const t = sessionStorage.getItem('tracker_id_token');
-      if (!t) return false;
-      const me = String(JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email || '').toLowerCase();
+      // The sign-in authScript will use: the 30-day session, else this tab's Google token.
+      const me = ['setsuna_session', 'tracker_id_token'].map((k) => {
+        const t = (k === 'setsuna_session' ? localStorage : sessionStorage).getItem(k);
+        const p = t && JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+        return p && p.exp * 1000 > Date.now() + 60000 ? String(p.email || '').toLowerCase() : '';
+      }).find(Boolean);
+      if (!me) return false;
       const c = JSON.parse(localStorage.getItem('tool_cache:' + page) || 'null');
       return !!(me && c && String(c.me || '').toLowerCase() === me);
     } catch { return false; }
@@ -174,17 +213,18 @@ const noAccessScript = `<style>
     if (res.status === 403) {
       const body = await res.clone().json().catch(() => ({}));
       if (body.no_access) root.classList.add('no-access');
-      if (body.can_export) offerExport(res.url);
+      if (body.can_export) offerExport(res.url, body.can_delete);
     }
     done();
   };
-  function offerExport(apiUrl) {
+  function offerExport(apiUrl, canDelete) {
     const box = document.getElementById('no-access-export');
     if (!box || !box.hidden) return;
     const btn = box.querySelector('button'), say = box.querySelector('[role=status]');
     const url = new URL(apiUrl);
     url.search = '?export=1';
     box.hidden = false;
+    if (canDelete) offerDelete(url.origin + url.pathname, say);
     btn.addEventListener('click', async () => {
       say.textContent = 'One moment…';
       try {
@@ -202,12 +242,38 @@ const noAccessScript = `<style>
       }
     });
   }
+  function offerDelete(apiUrl, say) {
+    const box = document.getElementById('no-access-delete');
+    box.hidden = false;
+    box.querySelector('button').addEventListener('click', async () => {
+      const typed = prompt('This deletes everything you saved here, for good. Download a copy first if you want one.\\n\\nType "delete" to confirm:');
+      if (typed == null) return;
+      say.textContent = 'One moment…';
+      try {
+        const res = await window.authFetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete_all_data', confirm: typed.trim().toLowerCase() }) });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          try { localStorage.removeItem('tool_cache:' + page); } catch {}
+          say.parentElement.replaceChildren(say);   // nothing left to download or delete
+        }
+        say.textContent = res.ok ? 'Everything you saved here was deleted.' : data.error || 'Could not delete it.';
+      } catch {
+        say.textContent = 'Could not reach the server. Try again in a moment.';
+      }
+    });
+  }
 })();
 </script>`;
 
 // Kept dependency-free: Google Identity Services gives us an ID token (a JWT,
-// valid ~1h) which the lambda verifies. sessionStorage keeps it across the
-// tracker <-> analytics hop without outliving the tab.
+// valid ~1h) which the lambda verifies. sessionStorage keeps it for this tab.
+// Once the API has accepted it, the answer carries a session of its own
+// (header X-Setsuna-Session, see "tool session" in infra/lifegrowth/
+// lambda_function.py): good for 30 days of use, kept in localStorage so
+// every tab and every reopen is signed in without asking Google. The API
+// still checks access on every request, so a removed person is refused as
+// fast as before, and Sign out here clears it in every tab.
 function authScript(clientId: string, title: string) {
   return `<script src="https://accounts.google.com/gsi/client" async></script>
 <style>
@@ -218,8 +284,12 @@ function authScript(clientId: string, title: string) {
 (() => {
   const CLIENT_ID = ${JSON.stringify(clientId)};
   const SIGN_IN = ${JSON.stringify(signInText(title))};
-  const KEY = 'tracker_id_token';
+  const KEY = 'tracker_id_token';     // Google ID token, this tab only (sessionStorage)
+  const SESSION = 'setsuna_session';   // the API's 30-day session, every tab (localStorage)
+  const HEADER = 'X-Setsuna-Session';
+  const SIGNED_OUT = 'setsuna_signed_out';   // written on sign-out, so every open tab signs out too
   const waiting = [];
+  let generation = 0;   // bumped on sign-out, so a late answer can't sign back in
   const $ = (id) => document.getElementById(id);
 
   function claims(token) {
@@ -229,8 +299,23 @@ function authScript(clientId: string, title: string) {
       return p.exp * 1000 > Date.now() + 60000 ? p : null; // treat <1 min left as expired
     } catch { return null; }
   }
-  function load() { try { const t = sessionStorage.getItem(KEY); return t && claims(t) ? t : null; } catch { return null; } }
+  function stored(area, key) { try { const t = area.getItem(key); return t && claims(t) ? t : null; } catch { return null; } }
+  function load() { return stored(localStorage, SESSION) || stored(sessionStorage, KEY); }
   function save(t) { try { t ? sessionStorage.setItem(KEY, t) : sessionStorage.removeItem(KEY); } catch {} }
+  function saveSession(t) { try { t ? localStorage.setItem(SESSION, t) : localStorage.removeItem(SESSION); } catch {} }
+  // Drops a sign-in the API refused, so the next request uses the other or asks Google.
+  function forget(t) {
+    try {
+      if (localStorage.getItem(SESSION) === t) saveSession(null);
+      if (sessionStorage.getItem(KEY) === t) save(null);
+    } catch {}
+  }
+  // Keeps the session an answer carries (new after a Google sign-in, or renewed).
+  function keepSession(res, gen) {
+    const t = res.headers.get(HEADER);
+    if (t && gen === generation && claims(t)) saveSession(t);
+  }
+  window.trackerToken = load;   // for keepalive saves that can't wait on authFetch
   // Runs in <head>, before first paint, so the form never flashes for signed-out visitors.
   document.documentElement.classList.toggle('signed-out', !load());
 
@@ -257,19 +342,35 @@ function authScript(clientId: string, title: string) {
   // re-sign-in (so the next sign-in is a click). Used by Sign out, and when
   // the API says the account itself was refused (disabled, removed, signed
   // out by the admin), so a removed person's page stops showing their data.
-  function endSession(message) {
+  // fromOtherTab: another tab ended it (SIGNED_OUT below), so don't announce it again.
+  function endSession(message, fromOtherTab) {
+    generation++;
     save(null);
+    saveSession(null);
+    if (!fromOtherTab) { try { localStorage.setItem(SIGNED_OUT, String(Date.now())); } catch {} }
     clearCaches();
     if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
     render(message);
   }
 
-  function onCredential(resp) {
-    save(resp.credential);
+  function signedIn(t) {
     render();
     window.dispatchEvent(new Event('tracker-signin'));
-    waiting.splice(0).forEach((resolve) => resolve(resp.credential));
+    waiting.splice(0).forEach((resolve) => resolve(t));
   }
+  function onCredential(resp) {
+    save(resp.credential);
+    signedIn(resp.credential);
+  }
+
+  // Another tab signed out, or got a session: follow it.
+  window.addEventListener('storage', (e) => {
+    if (e.key === SIGNED_OUT && e.newValue) return endSession(undefined, true);
+    if (e.key !== SESSION) return;
+    const t = load();
+    if (t && waiting.length) signedIn(t);
+    else render();
+  });
 
   function token() {
     const t = load();
@@ -287,13 +388,20 @@ function authScript(clientId: string, title: string) {
   let pausedUntil = 0;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  // fetch() that waits for sign-in and attaches the ID token.
+  // fetch() that waits for sign-in and attaches it. A 401 that doesn't end
+  // the session (expired, or the server's secret changed) drops that sign-in
+  // and sends once more after the next one (Google's, silent when it can).
   window.authFetch = async (url, opts = {}) => {
-    let res;
+    let res, retried = false;
     for (let attempt = 0; ; attempt++) {
       if (pausedUntil > Date.now()) await sleep(pausedUntil - Date.now());
-      const t = await token();
+      const t = await token(), gen = generation;
       res = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: 'Bearer ' + t } });
+      keepSession(res, gen);
+      if (res.status === 401 && !retried) {
+        const body = await res.clone().json().catch(() => ({}));
+        if (!body.signed_out) { retried = true; forget(t); continue; }
+      }
       if (res.status !== 429 || attempt >= 3) break;
       const body = await res.clone().json().catch(() => ({}));
       const secs = Number(body.retry_after) || 2 ** attempt;
@@ -302,7 +410,7 @@ function authScript(clientId: string, title: string) {
     if (res.status === 401 || res.status === 403) {
       const body = await res.clone().json().catch(() => ({}));
       if (body.signed_out) endSession(body.error || 'You were signed out.');
-      else if (res.status === 401) { save(null); render('Your sign-in expired. Sign in again, then retry.'); }
+      else if (res.status === 401) { save(null); saveSession(null); render('Your sign-in expired. Sign in again, then retry.'); }
       else {
         render('That Google account does not have access to this tool yet.');
         $('auth-request')?.classList.remove('hidden');
@@ -315,7 +423,8 @@ function authScript(clientId: string, title: string) {
   window.addEventListener('load', () => {
     $('auth-signout').addEventListener('click', () => endSession());
     if (!CLIENT_ID) { render('Sign-in is not configured (GOOGLE_CLIENT_ID missing at build time).'); return; }
-    if (!window.google) { render('Could not load Google sign-in. Check your connection or blockers.'); return; }
+    // Signed in with a session, the tool works without Google's script.
+    if (!window.google) { render(load() ? undefined : 'Could not load Google sign-in. Check your connection or blockers.'); return; }
     google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onCredential, auto_select: true, use_fedcm_for_prompt: true });
     google.accounts.id.renderButton($('auth-button'), { theme: 'outline', size: 'medium', text: 'signin_with' });
     google.accounts.id.renderButton($('auth-gate-button'), { theme: 'filled_blue', size: 'large', text: 'signin_with' });
@@ -353,7 +462,7 @@ function toolsCss(): string {
 
 // otherApis: endpoints a page calls besides API_ENDPOINT (talks.html.ts
 // passes the email-query API), for the page's content security policy.
-// ownerOnly: a page only the owner can use (no "Request access" offered).
+// ownerOnly: a page only the owner can use (no "Subscribe" offered).
 export function renderTool(raw: string, title: string, blurb = '', otherApis: string[] = [], ownerOnly = false): Response {
   const endpoint = process.env.API_ENDPOINT || 'http://localhost:5000/tracker';
   const clientId = process.env.GOOGLE_CLIENT_ID || '';
@@ -361,9 +470,9 @@ export function renderTool(raw: string, title: string, blurb = '', otherApis: st
   const billing = process.env.BILLING_ENDPOINT || '';
   const intro = blurb || toolByName(title)?.description || '';
   const html = raw
-    .replace('<!--NAVBAR-->', navbar() + (dev ? devBar(title) : authBar(title, intro)) + noAccessPanel(title, ownerOnly) + loadingPanel(title))
+    .replace('<!--NAVBAR-->', navbar() + needsJsPanel(title) + (dev ? devBar(title) : authBar(title, intro)) + noAccessPanel(title, ownerOnly) + loadingPanel(title))
     .replace('</head>', noAccessScript + '\n' + (dev ? devScript : authScript(clientId, title)) + '\n' + (billing ? planScript(billing) + '\n' : '') + toolsCss() + '\n</head>')
-    .replace('</body>', toolFooter() + '\n</body>')
+    .replace('</body>', toolFooter(title) + '\n</body>')
     .replaceAll('{{API_ENDPOINT}}', endpoint);
   const apis = [...new Set([endpoint, ...otherApis, ...(billing ? [billing] : [])])];
   return new Response(withContentSecurityPolicy(html, apis), {

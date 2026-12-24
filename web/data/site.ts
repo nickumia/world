@@ -10,6 +10,7 @@ export const site = {
   // empty, the contact lines are simply not rendered. The address is
   // received and forwarded by infra/site (mail.tf).
   contactEmail: 'hello@setsunaya.com',
+  repo: 'https://github.com/nickumia/world',
 };
 
 // The public-interest research side of the site. `image` fills the top of
@@ -22,16 +23,11 @@ export const commons = {
     'It starts with conversations from the SpiritualTech road trip.',
   image: '/static/img/doors/commons.jpg',
   // Sub-navigation shown on every Commons page.
-  // Where people can give to the Commons (any amount, nothing locked). Left
-  // empty, the giving line and its link are not rendered.
-  giveLink: '',
-  giveText:
-    'Knowledge here is free, and it always will be. If something here helped you and you’d like ' +
-    'to give back, give whatever feels right. Gifts aren’t tax-deductible yet, and the Commons is ' +
-    'working on that.',
   pages: [
     { name: 'Overview', link: '/commons' },
     { name: 'Research', link: '/commons/research' },
+    { name: 'Letters', link: '/commons/letters' },
+    { name: 'Work with me', link: '/commons/work-with-me' },
     { name: 'About', link: '/commons/about' },
   ],
 };

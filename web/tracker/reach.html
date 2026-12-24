@@ -884,7 +884,7 @@
         $('d-all-no').addEventListener('click', () => confirming(false));
         $('d-all-yes').addEventListener('click', async () => {
             try {
-                await refresh({ action: 'delete_all', confirm: 'delete' });
+                await refresh({ action: 'delete_all_data', confirm: 'delete' });
                 if ($('d-local').checked) { localStorage.removeItem(localKey()); local = loadLocal(); }
                 confirming(false); renderAll(); toast('Deleted.');
             } catch (err) { showStatus(err.message); }

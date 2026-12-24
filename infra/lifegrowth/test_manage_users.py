@@ -238,3 +238,43 @@ class AddMemberTest(unittest.TestCase):
         got, out = self.add(table, ['nutrition'])
         self.assertEqual(got, ['nutrition', 'checklist'])
         self.assertIn('keeping paid tool(s): checklist', out)
+
+
+class WelcomeEmailTest(unittest.TestCase):
+    """`add` emails people about tools that are new to them, and only those."""
+
+    def add(self, *args, item=None, fail=None):
+        table, ses = AddMemberTest.Table(item), mock.Mock()
+        table.get_item = lambda **_: {'Item': item} if item else {}
+        ses.send_email.side_effect = fail
+        with mock.patch.object(mu.boto3, 'resource', return_value=mock.Mock(**{'Table.return_value': table})), \
+                mock.patch.object(mu.boto3, 'client', return_value=ses), \
+                mock.patch.object(sys, 'argv', ['manage_users.py', 'add', 'Sam@Example.com', *args]), \
+                redirect_stdout(io.StringIO()) as out:
+            mu.main()
+        self.assertIsNotNone(table.update)   # access is given every time
+        return [c.kwargs for c in ses.send_email.call_args_list], out.getvalue()
+
+    def test_a_new_person_gets_a_friendly_welcome(self):
+        (sent,), _ = self.add('--tools', 'talks')
+        body = sent['Content']['Simple']
+        self.assertEqual((sent['Destination']['ToAddresses'], sent['ReplyToAddresses']), (['sam@example.com'], ['hello@setsunaya.com']))
+        self.assertEqual(body['Subject']['Data'], 'Looseleaf is open')
+        text = body['Body']['Text']['Data']
+        self.assertTrue(text.startswith("Hi!\n\nI'm so happy you're here! Looseleaf is open for you now:\nhttps://setsunaya.com/talks\n"))
+        self.assertIn("It's on me, so there's nothing to pay.", text)
+        self.assertNotIn('/manage', text)
+
+    def test_only_new_tools_are_announced(self):
+        has = {'email': 'sam@example.com', 'tools': ['checklist']}
+        (sent,), _ = self.add('--tools', 'checklist,talks', item=has)
+        self.assertEqual(sent['Content']['Simple']['Subject']['Data'], 'Looseleaf is open')
+        self.assertNotIn('so happy', sent['Content']['Simple']['Body']['Text']['Data'])
+        self.assertEqual(self.add('--tools', 'checklist', item=has)[0], [])
+        self.assertEqual(self.add('--tools', 'talks', item=dict(has, disabled=True))[0], [])
+
+    def test_no_email_and_a_failed_send(self):
+        self.assertEqual(self.add('--tools', 'talks', '--no-email')[0], [])
+        _, out = self.add('--tools', 'checklist,talks', fail=mu.ClientError({'Error': {'Code': 'AccessDenied'}}, 'SendEmail'))
+        self.assertIn("wasn't sent", out)
+        self.assertIn('Checklist and Looseleaf are open', out)   # the text to send by hand

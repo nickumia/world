@@ -43,6 +43,10 @@ pass. Then it decides who the person is and what they may use (see *Who can
 use what* below). If the client ID or the owner list is unset, every request
 is refused.
 
+Once a Google sign-in is accepted, the answer also carries a 30-day session
+of the site's own, so other tabs and later visits don't ask Google again
+(*Sessions and removing someone* below).
+
 **Packages:** PyJWT + cryptography come from a Lambda layer
 (`setsuna-tools-deps`), pinned in `requirements.txt`. CI runs
 `build_layer.sh` before each plan (it calls `infra/build_layer.sh`: Linux x86_64 wheels for python3.15 into
@@ -136,18 +140,54 @@ The access check adds almost nothing, and it never becomes the expensive part:
 
 ### Sessions and removing someone (#189)
 
-- **What a session is:** the page holds a Google ID token in that tab's
-  `sessionStorage` (gone with the tab, valid up to ~1 hour) and, for speed,
-  a copy of the person's own data in `localStorage` (`tool_cache:*`).
+- **What a session is:** after a Google sign-in the API hands the page a
+  session token of its own (response header `X-Setsuna-Session`, HS256,
+  claims `sub`, `email`, `auth_time` = the Google sign-in). The page keeps it
+  in `localStorage` (`setsuna_session`), so every tab and every reopen is
+  signed in without asking Google. It lasts 30 days, is renewed at most once
+  a day while in use, and never runs past 90 days from the Google sign-in;
+  then Google signs them in again (silently when it can). The tools, talks
+  and billing lambdas share the code (the "tool session" block, kept the
+  same in all three; `test_session.py` checks) and the secret. Every request
+  still runs the full access check below, so the session changes how often
+  someone sees Google, not who gets in. The page also keeps a copy of the
+  person's own data in `localStorage` (`tool_cache:*`), and the Google ID
+  token in that tab's `sessionStorage` until the session arrives.
+- **The session secret:** an SSM SecureString, `/setsuna/tools/session-secret`
+  (variable `session_secret_parameter` in the lifegrowth, email-query and
+  billing stacks), made by hand so it stays out of Terraform state. Until it
+  exists, no sessions are issued or accepted and every page works as before
+  (Google, per tab). To turn sessions on, once:
+
+  ```
+  aws ssm put-parameter --name /setsuna/tools/session-secret --type SecureString \
+    --value "$(openssl rand -hex 32)"
+  ```
+
+  Warm lambdas read it within 10 minutes. Overwriting it (same command with
+  `--overwrite`) ends every session, owners' too; each page then gets a 401,
+  drops the session and signs in with Google again. Deleting it turns
+  sessions off.
+- **Calls:** each tool has an item in the invite table (`tool:nutrition`)
+  with its calls in total and per month (`calls`, `calls_YYYY_MM`, UTC) and
+  the last one, for the Usage tab on `/requests`; nothing says who called.
+  AWS only counts per lambda, and three tools share one. Each person's item
+  keeps just `last_used_at`, saved at most every 5 minutes. Owners have no invite, so theirs is an item with
+  only that, which gives no access. Refused calls are left out. The tools and
+  talks lambdas share the code (the "calls" block; `test_calls.py` checks),
+  and the privacy page says what's kept.
 - **Disabled, removed or purged while a page is open:** the next request
-  gets 403 with `signed_out: true` (within ~60 s, the member cache). The
-  page then drops the token, wipes its on-device copies, turns off Google's
-  silent re-sign-in and shows the sign-in screen. A page left idle makes no
+  gets 403 with `signed_out: true` (within ~60 s, the member cache), whether
+  it carries a session or a Google token. The page then drops both, wipes
+  its on-device copies, turns off Google's silent re-sign-in and shows the
+  sign-in screen, and its other open tabs do the same (Sign out works the
+  same way: one tab signs out every tab). A page left idle makes no
   requests, so it keeps showing what it already had until its next request
   or reload; nothing new reaches it.
 - **Sign out everywhere:** `manage_users.py signout EMAIL` sets
-  `tokens_after` on the invite; tokens issued before it get 401 with
-  `signed_out: true`, so every open page signs out as above. They can sign
+  `tokens_after` on the invite; Google tokens issued before it, and sessions
+  whose Google sign-in (`auth_time`, kept through renewals) was before it,
+  get 401 with `signed_out: true`, so every open page signs out as above. They can sign
   in again with a click. Google's own session on a device is out of our
   reach: for a lost phone, have them also sign out of Google on it
   (Google Account → Security → Your devices), or it can sign straight back in.
@@ -155,8 +195,9 @@ The access check adds almost nothing, and it never becomes the expensive part:
     Because of that Google session it would look stronger than it is; the
     admin command plus Google's device sign-out covers the real case.
   - *Owners* can't be signed out this way (they have no invite to hold the
-    cutoff, so a table problem can't lock them out). Their tokens expire
-    within an hour; sign out of Google on the device.
+    cutoff, so a table problem can't lock them out). Sign out on the device,
+    or overwrite the session secret (above), which ends every session; then
+    sign out of Google on the device too.
 - **Removing someone in one step:** `manage_users.py purge EMAIL` (asks for
   the email to confirm, `--yes` skips). In order: disable them and sign them
   out, wait ~65 s for warm lambdas, remove what they shared from other
@@ -318,7 +359,10 @@ stays visible for 7 days. How to add someone and share with them:
 POST actions: `save_item`, `share_from`, `done`, `undo_done`, `obe`, `archive`, `delete_item`,
 `save_space`, `archive_space`, `delete_space`, `import_items`, `forget_contact`.
 `GET /checklist?export=1` returns your own file as it's stored (the
-"Download my checklist" button), without shared copies or people.
+"Download my checklist" button), without shared copies or people. *Delete all
+my data* (`delete_all_data`, typed confirmation) clears the copies others have
+first, then the list. Both work after someone's access ends, for nutrition too.
+What they shared stops showing to others while they have no access.
 
 **Spaces.** A space is a bigger effort kept out of the everyday list: one
 row on the main checklist ("4 open · 1 waiting · next due Dec 20") that
@@ -402,7 +446,7 @@ above `REACH_SOURCES` in `lambda_function.py` gives its layout.
 - **Minutes** are typed in per app per week (no download carries time spent).
 
 POST actions: `import`, `minutes`, `delete_source`, `backup`,
-`delete_backup`, `delete_all` (with `confirm: "delete"`). `GET ?export=1`
+`delete_backup`, `delete_all_data` (with `confirm: "delete"`). `GET ?export=1`
 downloads the whole file, also after access ends.
 
 Members can use it (it's in `MULTI_USER_TOOLS`), but it isn't in the billing

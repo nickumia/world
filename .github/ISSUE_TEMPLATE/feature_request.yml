@@ -1,0 +1,44 @@
+name: Feature request
+description: Suggest something new, or a change
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public, so leave out anything personal. For anything private, email hello@setsunaya.com instead.
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Tool
+      # Same list and label as in bug_report.yml.
+      options: [Looseleaf, Nutrition, Checklist, Energy, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: What you'd like to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: What you do today instead, or other ways it could work.
+    validations:
+      required: false
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Anything else that helps, such as screenshots or examples.
+    validations:
+      required: false

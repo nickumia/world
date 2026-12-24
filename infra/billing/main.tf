@@ -1,5 +1,5 @@
-# Paid access to the tools (#232): the request form, the owner's requests
-# page, payment links, the Stripe webhook and a daily sweep, all in one
+# Paid access to the tools (#232): open signup, the owner's requests
+# page, payment, the Stripe webhook and a daily sweep, all in one
 # lambda. See README.md. It writes to the tools' invite table
 # (life-tracker-users) only to add or remove a paid tool.
 
@@ -29,11 +29,15 @@ resource "aws_dynamodb_table" "requests" {
     type = "S"
   }
 
-  # Earlier requests from the same person (repeat and blocked requests).
+  # Every signup from the same person (repeat and revoked ones).
   global_secondary_index {
     name            = "email"
-    hash_key        = "email"
     projection_type = "ALL"
+
+    key_schema {
+      attribute_name = "email"
+      key_type       = "HASH"
+    }
   }
 
   server_side_encryption {
@@ -47,12 +51,31 @@ resource "aws_dynamodb_table" "requests" {
   deletion_protection_enabled = true
 }
 
-# Signs the form tickets and the links in emails (payment, portal).
-resource "random_password" "ticket_secret" {
-  length  = 48
-  special = false
+# No longer used: invite links and group codes, from before signup was open.
+# The lambda can't reach it. Kept because deletion protection has to come off
+# in one apply before a second can delete the table and who used each code.
+resource "aws_dynamodb_table" "codes" {
+  name         = "setsuna-access-codes"
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "id"
+
+  attribute {
+    name = "id"
+    type = "S"
+  }
+
+  server_side_encryption {
+    enabled = false
+  }
+
+  point_in_time_recovery {
+    enabled = true
+  }
+
+  deletion_protection_enabled = true
 }
 
+# Signs the links in emails (manage, portal) and to /join.
 resource "random_password" "link_secret" {
   length  = 48
   special = false
@@ -61,7 +84,8 @@ resource "random_password" "link_secret" {
 # ------------------------------------------------------------------ lambda
 
 locals {
-  stripe_key_arn = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${trimprefix(var.stripe_key_parameter, "/")}"
+  stripe_key_arn     = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${trimprefix(var.stripe_key_parameter, "/")}"
+  session_secret_arn = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${trimprefix(var.session_secret_parameter, "/")}"
   tools_config = {
     for tool, name in var.tools : tool => {
       name        = name
@@ -113,9 +137,10 @@ resource "aws_iam_role_policy" "billing" {
         Resource = [aws_dynamodb_table.requests.arn, "${aws_dynamodb_table.requests.arn}/index/email"]
       },
       {
-        # Add or remove a paid tool on someone's invite; nothing else there.
+        # Add or remove a paid tool on someone's invite, and list everyone
+        # for the owner's People tab (Scan); nothing else there.
         Effect   = "Allow"
-        Action   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
+        Action   = ["dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:Scan"]
         Resource = data.aws_dynamodb_table.users.arn
       },
       {
@@ -124,6 +149,13 @@ resource "aws_iam_role_policy" "billing" {
         Effect   = "Allow"
         Action   = "ssm:GetParameter"
         Resource = local.stripe_key_arn
+      },
+      {
+        # The tools' session secret (a SecureString under the AWS-managed
+        # aws/ssm key, which already lets this account decrypt through SSM).
+        Effect   = "Allow"
+        Action   = "ssm:GetParameter"
+        Resource = local.session_secret_arn
       },
       {
         Effect   = "Allow"
@@ -171,7 +203,7 @@ resource "aws_lambda_function" "billing" {
   handler          = "billing.lambda_handler"
   runtime          = "python3.12"
   timeout          = 30
-  memory_size      = 256
+  memory_size      = 512 # more memory is more CPU: cold starts took ~3 s at 256
   filename         = data.archive_file.billing.output_path
   source_code_hash = data.archive_file.billing.output_base64sha256
   layers           = [aws_lambda_layer_version.deps.arn]
@@ -180,12 +212,13 @@ resource "aws_lambda_function" "billing" {
     variables = {
       REQUESTS_TABLE   = aws_dynamodb_table.requests.name
       USERS_TABLE      = data.aws_dynamodb_table.users.name
-      TICKET_SECRET    = random_password.ticket_secret.result
       LINK_SECRET      = random_password.link_secret.result
       GOOGLE_CLIENT_ID = var.google_client_id
       ALLOWED_EMAILS   = join(",", var.allowed_emails)
       STRIPE_MODE      = var.stripe_mode
       STRIPE_KEY_PARAM = var.stripe_key_parameter
+      # The tools' 30-day sign-in (infra/lifegrowth/README_TRACKER.md).
+      SESSION_SECRET_PARAM = var.session_secret_parameter
       # Stripe gives the signing secret only when the endpoint is created;
       # Terraform keeps it in the (encrypted, private) state. A forged event
       # couldn't open anything anyway: the lambda re-reads every object from
@@ -198,11 +231,9 @@ resource "aws_lambda_function" "billing" {
       REPLY_TO              = "hello@${var.mail_domain}"
       OWNER_NOTIFY          = var.owner_notify
       PAY_LINK_DAYS         = tostring(var.pay_link_days)
-      REMINDER_DAYS         = tostring(var.reminder_days)
       TOOLS                 = jsonencode(local.tools_config)
       TIERS                 = jsonencode(local.tiers_config)
       CLOSED_TOOLS          = jsonencode(var.closed_tools)
-      REASONS               = jsonencode(var.reasons)
     }
   }
 
@@ -217,10 +248,11 @@ resource "aws_apigatewayv2_api" "billing" {
   protocol_type = "HTTP"
 
   cors_configuration {
-    allow_origins = var.cors_origins
-    allow_methods = ["GET", "POST", "OPTIONS"]
-    allow_headers = ["content-type", "authorization"]
-    max_age       = 3600
+    allow_origins  = var.cors_origins
+    allow_methods  = ["GET", "POST", "OPTIONS"]
+    allow_headers  = ["content-type", "authorization"]
+    expose_headers = ["x-setsuna-session"] # the tools' 30-day sign-in
+    max_age        = 3600
   }
 }
 
@@ -232,7 +264,7 @@ resource "aws_apigatewayv2_integration" "billing" {
 }
 
 locals {
-  routes = ["GET /request", "POST /request", "GET /requests", "POST /requests", "GET /offer", "POST /checkout", "GET /portal", "GET /plan", "POST /plan", "GET /my-plan", "POST /stripe/webhook"]
+  routes = ["GET /subscribe", "POST /subscribe", "GET /requests", "POST /requests", "GET /offer", "POST /checkout", "GET /portal", "GET /plan", "POST /plan", "GET /my-plan", "POST /stripe/webhook"]
 }
 
 resource "aws_apigatewayv2_route" "billing" {
@@ -252,11 +284,12 @@ resource "aws_apigatewayv2_stage" "billing" {
     throttling_burst_limit = 20
   }
 
-  # The public form gets a small share of its own.
+  # Signing up gets a small share of its own, with room for a few people at
+  # about the same time.
   route_settings {
-    route_key              = "POST /request"
-    throttling_rate_limit  = 1
-    throttling_burst_limit = 5
+    route_key              = "POST /subscribe"
+    throttling_rate_limit  = 2
+    throttling_burst_limit = 10
   }
 
   depends_on = [aws_apigatewayv2_route.billing]
@@ -271,11 +304,11 @@ resource "aws_lambda_permission" "api" {
 }
 
 # ------------------------------------------------------------------ daily sweep
-# One reminder for unpaid invites, then expiry. EventBridge rules are free.
+# Lapses unpaid signups and closes dropped tools. EventBridge rules are free.
 
 resource "aws_cloudwatch_event_rule" "sweep" {
   name                = "setsuna-billing-sweep"
-  description         = "Reminders and expiry for unpaid tool invites (infra/billing)"
+  description         = "Lapses unpaid signups and closes dropped tools (infra/billing)"
   schedule_expression = "cron(0 14 * * ? *)" # 9 AM New York (10 AM in summer)
 }
 

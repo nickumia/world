@@ -1,7 +1,9 @@
 {
-  "title": "Handout",
+  "title": "Looseleaf",
   "url": "setsunaya.com/tools/talks",
   "voice": "af_heart",
+  "pronounce": { "Looseleaf": "lˈuslˌif" },
+  "music": "share",
   "poster": "talk",
   "scenes": [
     {
@@ -11,7 +13,8 @@
         "sub": "Questions?",
         "ask": "Can I get the slides?"
       },
-      "say": "At the end of a talk, someone always asks: can I get the slides?"
+      "say": "At the end of a talk, someone always asks: can I get the slides?",
+      "short": true
     },
     {
       "card": {
@@ -20,48 +23,56 @@
         "rows": [
           "jo@…",
           "sam.k@…",
-          "illegible…"
+          "ana.r@…"
         ],
         "file": "my-talk-slides.pdf"
       },
-      "say": "Collecting contact details is a drag. And most ways to share mean uploading your work somewhere, and leaving it there."
+      "say": "You used to pass a sheet of paper around: one page, for one room, and it was yours. Now, most ways to share mean uploading your work somewhere, and leaving it there.",
+      "short": true
     },
     {
       "card": {
         "type": "phones",
         "caption": "The first idea: fully offline, over Bluetooth"
       },
-      "say": "Handout started as a fully offline idea, over Bluetooth, with nothing stored anywhere. When it works, it's perfect. But it's hard to set up, easy to break, and asks a lot of everyone in the room. So Handout makes two honest compromises."
+      "say": "Looseleaf started as a fully offline idea, over Bluetooth, with nothing stored anywhere. When it works, it's perfect. But it's hard to set up, easy to break, and asks a lot of everyone in the room. So Looseleaf makes two honest compromises."
     },
     {
       "frame": "new",
-      "say": "A small system collects the emails for one talk, and nothing else."
+      "say": "A small system collects the emails for one talk, and nothing else.",
+      "short": true
     },
     {
       "frame": "qr",
-      "say": "Put its QR code on your last slide."
+      "say": "Put its QR code on your last slide.",
+      "short": true
     },
     {
       "frame": "sign-up",
-      "say": "People scan it and leave their email. The form tells them it's only for this talk's materials."
+      "say": "People scan it and leave their email. The form tells them it's only for this talk's materials.",
+      "short": true
     },
     {
       "frame": "emails",
-      "say": "Afterwards, you copy the emails and send the materials yourself. Handout never sends anything on its own."
+      "say": "Afterwards, you copy the emails and send the materials yourself. Looseleaf never sends anything on its own.",
+      "short": true
     },
     {
       "frame": "close",
-      "say": "Then close it, and delete the list. Nothing lingers."
+      "say": "Then close it, and delete the list. Nothing lingers.",
+      "short": true
     },
     {
       "frame": "talk",
-      "say": "The room gets what it asked for, and you keep control of the rest. That's Handout."
+      "say": "One page, for one room, and it's yours. That's Looseleaf.",
+      "short": true
     },
     {
       "card": {
         "type": "end"
       },
-      "hold": 3
+      "hold": 3,
+      "short": true
     }
   ]
 }

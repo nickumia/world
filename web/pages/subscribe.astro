@@ -1,0 +1,170 @@
+---
+// Sign up for the tools: setsunaya.com/subscribe (?tool=<id> has that one
+// picked already). Open to anyone: they sign in with the Google account
+// they'll use, and the API sends them to /join to pick and pay. The old
+// /request and /invite addresses redirect here. API: infra/billing (/subscribe).
+// Someone already signed in to the tools in this browser (the 30-day
+// setsuna_session, web/tracker/render.ts) is pointed to /manage first, but
+// can still go on here, with any Google account.
+import Base from '../layouts/Base.astro';
+import NeedsJavaScript from '../components/NeedsJavaScript.astro';
+import { tools } from '../data/tools';
+
+const endpoint = (process.env.BILLING_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
+const clientId = process.env.GOOGLE_CLIENT_ID || '';
+const dev = import.meta.env.DEV && process.env.DEV_NO_AUTH === '1';
+const about = Object.fromEntries(tools.map((t) => [t.id, { link: t.link, description: t.description }]));
+---
+<Base title="Subscribe" comments={false}>
+  <meta slot="head" name="robots" content="noindex" />
+  <main class="container subs ui">
+    <NeedsJavaScript todo="To subscribe" />
+    <p class="subs-kicker">Setsuna tools</p>
+    <h1 id="subs-title">Subscribe</h1>
+    <p id="subs-lead">Sign in with Google, pick your tools and pay. They open right away.</p>
+
+    <div id="subs-member" class="subs-member" hidden>
+      <p>You're signed in to the tools as <b id="subs-member-email"></b>.</p>
+      <p><a class="subs-member-btn" href="/manage">Manage your plan</a> to see your tools and add more.</p>
+      <p class="subs-fine">Want to subscribe with a different Google account? Carry on below.</p>
+    </div>
+
+    <ul id="subs-tools" class="subs-tools"></ul>
+
+    <section id="subs-start" hidden>
+      <p class="subs-step">Use the Google account you'll open the tools with. Nothing is charged until you pay on the next pages.</p>
+      <div id="subs-google"></div>
+      <button id="subs-dev" type="button" hidden>Continue as the preview account</button>
+      <p class="subs-fine">Payment is on Stripe's page; I never see your card. Cancel any time from <a href="/manage">Manage my plan</a>, and you keep your tools to the end of what you paid for. More in the <a href="/privacy#paying">privacy policy</a>.</p>
+    </section>
+
+    <p id="subs-msg" class="subs-msg" role="status" aria-live="polite"></p>
+    <p class="subs-fine">Already a member? <a href="/manage">Manage your plan</a>.</p>
+  </main>
+</Base>
+
+<script is:inline define:vars={{ endpoint, clientId, dev, about }}>
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    const msg = $('subs-msg');
+    const wanted = new URLSearchParams(location.search).get('tool') || '';
+    let names = {};
+
+    // Already signed in to the tools here? Point them to /manage. The
+    // session is the tools' own token; only its email and expiry are read.
+    try {
+      const t = localStorage.getItem('setsuna_session');
+      const p = t && JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (p && p.email && p.exp * 1000 > Date.now()) {
+        $('subs-member-email').textContent = String(p.email);
+        $('subs-member').hidden = false;
+      }
+    } catch {}
+
+    const say = (text, kind) => { msg.textContent = text; msg.dataset.kind = kind || ''; };
+    const money = (c) => '$' + (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+
+    // Signed in: the API starts (or renews) their signup and hands back /join.
+    async function go(token) {
+      say('One moment\u2026');
+      try {
+        const res = await fetch(endpoint + '/subscribe', {
+          method: 'POST',
+          headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: 'Bearer ' + token } : {}),
+          body: JSON.stringify({ tool: wanted }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.url) { location.href = data.url; return; }
+        if (res.ok && data.state === 'have') {
+          const t = data.tool && about[data.tool], a = el('a', '', t ? 'Open ' + names[data.tool] : 'See the tools');
+          a.href = t ? t.link : '/tools';
+          $('subs-start').hidden = true;
+          say('This Google account already has ' + (t ? names[data.tool] : 'every tool that\u2019s open') + ', so there\u2019s nothing to pay. ', 'ok');
+          msg.append(a, '.');
+          return;
+        }
+        say(data.error || 'Something went wrong, try again.', 'error');
+      } catch {
+        say('Could not reach the server. Check your connection and try again.', 'error');
+      }
+    }
+
+    function signIn() {
+      if (dev) {
+        const b = $('subs-dev'); b.hidden = false;
+        b.onclick = () => go('');
+        return;
+      }
+      if (!clientId) { say('Sign-in isn\u2019t set up yet.', 'error'); return; }
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client';
+      s.async = true;
+      s.onload = () => {
+        google.accounts.id.initialize({ client_id: clientId, callback: (c) => go(c.credential), use_fedcm_for_prompt: true });
+        google.accounts.id.renderButton($('subs-google'), { theme: 'filled_black', size: 'large', text: 'continue_with', shape: 'pill' });
+      };
+      s.onerror = () => say('Google sign-in didn\u2019t load. Check your connection and try again.', 'error');
+      document.head.append(s);
+    }
+
+    async function load() {
+      say('Loading\u2026');
+      try {
+        const res = await fetch(endpoint + '/subscribe');
+        const data = await res.json();
+        if (!res.ok) throw new Error();
+        names = Object.fromEntries(data.tools.map((t) => [t.id, t.name]));
+        // Open ones first, and the one they came for at the very top.
+        const rank = (t) => (t.closed ? 2 : t.id === wanted ? 0 : 1);
+        for (const t of [...data.tools].sort((a, b) => rank(a) - rank(b))) {
+          const li = el('li', t.closed ? 'is-closed' : ''), top = el('p', 'subs-tool');
+          top.append(el('b', '', t.name), ' ', el('span', '', t.closed ? 'Not taking new people right now' : `${money(t.price.month)} a month or ${money(t.price.year)} a year`));
+          li.append(top);
+          if (about[t.id]) li.append(el('p', 'subs-about', about[t.id].description));
+          $('subs-tools').append(li);
+        }
+        say('');
+        const open = data.tools.filter((t) => !t.closed);
+        if (!open.length) { say('No tools are taking new people right now.'); return; }
+        const pick = open.find((t) => t.id === wanted);
+        if (pick) $('subs-title').textContent = 'Subscribe to ' + pick.name;
+        // Taking two costs less only if there's a price for it.
+        const save = data.tiers.some((x) => x.count <= open.length && ['month', 'year'].some((p) => x.price[p] < x.count * open[0].price[p]));
+        if (save) $('subs-lead').append(' It costs less when you take more than one.');
+        $('subs-start').hidden = false;
+        signIn();
+      } catch {
+        say('Could not reach the server. Check your connection and reload.', 'error');
+      }
+    }
+    load();
+  })();
+</script>
+
+<!-- Global (every selector starts with .subs): the list is made by the script. -->
+<style is:global>
+  .subs [hidden] { display: none !important; }
+  .subs { max-width: 34rem; padding: 2.5rem 1rem 3rem; }
+  .subs-kicker { color: var(--text-secondary); text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; margin: 0; }
+  .subs h1 { margin: .25rem 0 .75rem; }
+  .subs-tools { list-style: none; margin: 1.25rem 0; padding: 0; }
+  .subs-tools li { margin: 0; padding: .75rem 0; border-top: 1px solid var(--divider); }
+  .subs-tools li:last-child { border-bottom: 1px solid var(--divider); }
+  .subs-tools p { margin: 0; }
+  .subs-tool { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem .75rem; }
+  .subs-tool span, .subs-about { font-size: .9rem; color: var(--text-secondary); }
+  .subs-tools .is-closed b { color: var(--text-secondary); font-weight: 400; }
+  .subs-member { margin: 1.25rem 0; padding: .9rem 1rem; border: 1px solid var(--divider); border-radius: .75rem; background: var(--shade); }
+  .subs-member p { margin: 0 0 .5rem; }
+  .subs-member .subs-fine { margin: .25rem 0 0; }
+  .subs-member b { overflow-wrap: anywhere; }
+  .subs-member-btn { display: inline-block; padding: .35rem .8rem; border-radius: .45rem; background: var(--primary); color: #fff; font-weight: 600; text-decoration: none; }
+  .subs-member-btn:hover { opacity: .9; }
+  .subs-step { margin: 0 0 .75rem; }
+  #subs-dev { font: inherit; min-height: 44px; padding: .55rem 1rem; border: 1px solid var(--divider); border-radius: .45rem; background: #fff; cursor: pointer; }
+  .subs-fine { margin-top: 1.25rem; font-size: .85rem; color: var(--text-secondary); }
+  .subs-msg { margin-top: 1rem; font-weight: 600; }
+  .subs-msg[data-kind="ok"] { color: var(--success); }
+  .subs-msg[data-kind="error"] { color: var(--danger); }
+</style>

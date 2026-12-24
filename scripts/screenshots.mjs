@@ -11,7 +11,7 @@
 // servers, never the real site), so links and QR codes read as they will for
 // people; anything else outside but the site's Google Fonts is refused,
 // analytics included. GitHub runs this on pull requests that touch the tools or the guides
-// (.github/workflows/screenshots.yml).
+// (.github/workflows/guides.yml).
 //
 //   npm run screenshots                  every scene
 //   npm run screenshots -- checklist     one tool's scenes
@@ -19,6 +19,9 @@
 //                                        the stills for that tool's guide video
 //                                        (videoFrames in scenes.mjs), into
 //                                        build/video/frames/ for scripts/videos.mjs
+//   node scripts/screenshots.mjs --frames --portrait checklist
+//                                        the same, upright (900x1350), into
+//                                        build/video/frames-portrait/ for the short
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,13 +37,16 @@ const LOCAL_SITE = `http://localhost:${SITE_PORT}`, LOCAL_API = `http://localhos
 const SITE = 'https://setsunaya.com', API = SITE + '/__api';
 const args = process.argv.slice(2);
 const FRAMES = args.includes('--frames');
-const OUT = join(ROOT, FRAMES ? 'build/video/frames' : 'build/screenshots/guides');
+// --portrait: the same stills, upright, for the short vertical videos.
+const PORTRAIT = args.includes('--portrait');
+const OUT = join(ROOT, FRAMES ? `build/video/frames${PORTRAIT ? '-portrait' : ''}` : 'build/screenshots/guides');
 const SIZES = {
-  video: { width: 960, height: 540, deviceScaleFactor: 2 },
+  video: PORTRAIT ? { width: 420, height: 630, deviceScaleFactor: 1350 / 630, isMobile: true, hasTouch: true }
+    : { width: 960, height: 540, deviceScaleFactor: 2 },
   desktop: { width: 1280, height: 860, deviceScaleFactor: 1 },
   phone: { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
 };
-const only = args.filter((a) => a !== '--frames');
+const only = args.filter((a) => !a.startsWith('--'));
 const wanted = (FRAMES ? videoFrames : scenes).filter((s) => !only.length || only.includes(s.tool) || only.includes(`${s.tool}/${s.name}`));
 if (!wanted.length) { console.error(`No scenes match ${only.join(' ')}`); process.exit(1); }
 

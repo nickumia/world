@@ -1,40 +1,35 @@
----
-name: Offline Update
+name: Site
 
-# Builds the Astro site on every PR (as a check) and deploys it to the
-# S3 bucket behind CloudFront on pushes to main.
+# Builds the Astro site, called by ci.yml on every pull request (as a check)
+# and every push to main, where it also deploys to the S3 bucket behind
+# CloudFront.
 
 on:
-  workflow_dispatch:
-  pull_request:
-  push:
-    branches:
-      - main
+  workflow_call:
+    inputs:
+      deploy:
+        description: Upload the build (main only).
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   id-token: write   # GitHub's OIDC token, exchanged for the deploy role (#179)
 
-concurrency:
-  group: deploy-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  build-deploy:
+  build:
     name: Build site and upload to S3
     runs-on: ubuntu-latest
+    # One deploy at a time per branch; a newer one replaces a waiting one.
+    concurrency:
+      group: deploy-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - name: checkout
         uses: actions/checkout@v7
 
-      - name: setup node
-        uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: install
-        run: npm ci
+      - name: setup
+        uses: ./.github/actions/setup
 
       - name: build
         env:
@@ -42,28 +37,26 @@ jobs:
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
           # infra/email-query's api_endpoint output (public /talk form, private /talks).
           EMAIL_QUERY_ENDPOINT: ${{ vars.EMAIL_QUERY_ENDPOINT }}
-          # infra/billing's api_endpoint output (public /request form, private /requests).
+          # infra/billing's api_endpoint output (public /subscribe page, private /requests).
           BILLING_ENDPOINT: ${{ vars.BILLING_ENDPOINT }}
         run: npm run build
 
-      # One-hour session as setsuna-site-deploy (infra/bootstrap), which only
-      # trusts main and may only upload. Branches build but never deploy.
-      - name: Configure AWS credentials
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - name: deploy role
+        if: inputs.deploy
         uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/setsuna-site-deploy
           role-session-name: site-deploy-${{ github.run_id }}
           aws-region: us-east-1
 
-      - name: Upload
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - name: upload
+        if: inputs.deploy
         run: ./scripts/deploy.sh
 
       # Nutrition knowledge (content/nutrition/, validated during the build)
       # goes to the PRIVATE tracker bucket, never the public site bucket.
-      - name: Upload nutrition knowledge
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - name: upload nutrition knowledge
+        if: inputs.deploy
         run: >
           aws s3 cp build/nutrition_knowledge.json
           s3://kamutiv-life-tracker-data/nutrition_knowledge.json

@@ -259,7 +259,7 @@ resource "aws_iam_role_policy" "apply_guard" {
 }
 
 # ------------------------------------------------------------------ site deploy
-# update_offline.yml on main: upload dist/ (scripts/deploy.sh never deletes)
+# CI's site part (site.yml) on main: upload dist/ (scripts/deploy.sh never deletes)
 # and the one knowledge file in the private bucket.
 
 resource "aws_iam_role" "deploy" {

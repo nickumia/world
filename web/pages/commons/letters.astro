@@ -1,0 +1,37 @@
+---
+// Letters from the Edge: the list of letters. Each letter is its own page
+// under web/pages/commons/letters/; add it to web/data/letters.ts too.
+import Commons from '../../layouts/Commons.astro';
+import { letters, letterList } from '../../data/letters';
+---
+<Commons title="Letters">
+  <h1>{letters.name}</h1>
+  <p class="lead">
+    Letters from nickumia about where the SpiritualTech work is going and what it’s finding, written for
+    anyone on the road with them. Each one stands on its own, so you can start with any of them.
+  </p>
+
+  <div class="letter-list">
+    {letterList.map((l) => (
+      <a class="commons-card letter-item" href={l.link}>
+        <span class="letter-no">Letter {l.number} · {l.date}</span>
+        <h2>{l.title}</h2>
+        <p>{l.summary}</p>
+      </a>
+    ))}
+  </div>
+
+  <p class="quiet">
+    Letters are free to read and share under{' '}
+    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The road trip they come from is on the{' '}
+    <a href="/spiritual-tech">SpiritualTech page</a>.
+  </p>
+</Commons>
+
+<style>
+  .letter-list { display: grid; gap: 16px; margin: 24px 0 32px; }
+  .commons-main .letter-item { display: block; color: var(--text); font-weight: 400; }
+  .commons-main .letter-item:hover { border-color: var(--gold); text-decoration: none; }
+  .letter-item h2 { font-size: 1.3rem; margin: 4px 0 8px; color: var(--primary); }
+  .letter-no { font-family: var(--ui-font); font-size: 0.85rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }
+</style>

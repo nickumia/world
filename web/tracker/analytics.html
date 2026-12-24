@@ -713,7 +713,7 @@
             console.log('Time range:', daysDiff, 'days from', earliestDate.toISOString().split('T')[0], 'to', latestDate.toISOString().split('T')[0]);
 
             let groupedData = {};
-            let labelFormat = '';
+            let labelFormat;
 
             if (daysDiff <= 31) {
                 // Group by day for short periods

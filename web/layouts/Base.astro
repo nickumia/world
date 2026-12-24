@@ -58,13 +58,17 @@ const issueTerm = commentsKey ?? `[${path}]`;
 // row of pages. The home page and site-wide pages (the tool guides under
 // /tools/ included) belong to neither.
 const id = path.replace(/^\//, '');
-const siteWide = ['index', 'tools', 'privacy', 'error', '404', 'talk', 'request', 'join', 'manage'];
+const siteWide = ['index', 'tools', 'privacy', 'error', '404', 'talk', 'subscribe', 'join', 'manage'];
 const side = id === 'commons' || id.startsWith('commons/') ? 'commons' : siteWide.includes(id) || id.startsWith('tools/') ? undefined : 'notebook';
+// The Desk and the pages that belong to it, to underline Desk in the header.
+const desk = id === 'tools' || id.startsWith('tools/') || ['subscribe', 'join', 'manage'].includes(id);
 const current =
   side === 'notebook'
     ? notebookSection(id)
     : side === 'commons'
-      ? commons.pages.find((p) => p.link === path)?.name
+      ? (commons.pages.find((p) => p.link === path) ??
+          // a page under a tab, such as one letter under Letters
+          commons.pages.find((p) => p.link !== commons.link && path.startsWith(`${p.link}/`)))?.name
       : undefined;
 
 const year = new Date().getFullYear();
@@ -88,7 +92,7 @@ const year = new Date().getFullYear();
     <slot name="head" />
   </head>
   <body>
-    <Navbar side={side} current={current} />
+    <Navbar side={side} current={current} desk={desk} />
     {side && <SectionNav side={side} current={current} />}
     <div class="page">
       <slot />
@@ -119,11 +123,11 @@ const year = new Date().getFullYear();
           </ul>
         </div>
         <div>
-          <h2><a href="/tools">Tools</a></h2>
+          <h2><a href="/tools">Desk</a></h2>
           <p class="footer-blurb">Small tools for everyday life, private to you.</p>
           <ul>
             <li><a href="/tools">See the tools</a></li>
-            <li><a href="/request">Request access</a></li>
+            <li><a href="/subscribe">Subscribe</a></li>
           </ul>
         </div>
       </div>

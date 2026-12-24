@@ -89,6 +89,12 @@ resource "aws_iam_role" "life_tracker_lambda_role" {
   }
 }
 
+data "aws_caller_identity" "current" {}
+
+locals {
+  session_secret_arn = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${trimprefix(var.session_secret_parameter, "/")}"
+}
+
 resource "aws_iam_policy" "life_tracker_lambda_policy" {
   name        = "life_tracker_lambda_policy"
   description = "Policy for Life Tracker Lambda function"
@@ -118,6 +124,13 @@ resource "aws_iam_policy" "life_tracker_lambda_policy" {
         Effect   = "Allow"
         Action   = "s3:ListBucket"
         Resource = aws_s3_bucket.life_tracker_data.arn
+      },
+      {
+        # The tools' session secret (a SecureString under the AWS-managed
+        # aws/ssm key, which already lets this account decrypt through SSM).
+        Effect   = "Allow"
+        Action   = "ssm:GetParameter"
+        Resource = local.session_secret_arn
       }
     ]
   })
@@ -147,6 +160,8 @@ resource "aws_lambda_function" "life_tracker_lambda" {
       OWNER_EMAILS     = join(",", var.allowed_emails)
       USERS_TABLE      = aws_dynamodb_table.users.name
       DEBUG            = "false"
+      # The 30-day sign-in shared with the talks and billing lambdas.
+      SESSION_SECRET_PARAM = var.session_secret_parameter
       # Each person's own share of the shared limit below (#196).
       PERSON_RATE  = tostring(var.person_rate)
       PERSON_BURST = tostring(var.person_burst)
@@ -304,6 +319,7 @@ resource "aws_api_gateway_method_response" "life_tracker_options_method_response
     "method.response.header.Access-Control-Allow-Headers" = true
     "method.response.header.Access-Control-Allow-Methods" = true
     "method.response.header.Access-Control-Allow-Origin"  = true
+    "method.response.header.Access-Control-Max-Age"       = true
   }
 }
 
@@ -317,6 +333,9 @@ resource "aws_api_gateway_integration_response" "life_tracker_options_response" 
     "method.response.header.Access-Control-Allow-Headers" = "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,X-Amz-User-Agent'"
     "method.response.header.Access-Control-Allow-Methods" = "'GET,POST,OPTIONS'"
     "method.response.header.Access-Control-Allow-Origin"  = "'*'"
+    # Browsers keep this answer 2 hours (Chrome's cap), so each request
+    # after the first skips the extra OPTIONS round trip before it.
+    "method.response.header.Access-Control-Max-Age" = "'7200'"
   }
 
   # Ensure this is created after the method response
@@ -366,6 +385,7 @@ resource "aws_api_gateway_method_response" "nutrition_options" {
     "method.response.header.Access-Control-Allow-Headers" = true
     "method.response.header.Access-Control-Allow-Methods" = true
     "method.response.header.Access-Control-Allow-Origin"  = true
+    "method.response.header.Access-Control-Max-Age"       = true
   }
 }
 
@@ -378,6 +398,9 @@ resource "aws_api_gateway_integration_response" "nutrition_options" {
     "method.response.header.Access-Control-Allow-Headers" = "'Content-Type,Authorization'"
     "method.response.header.Access-Control-Allow-Methods" = "'GET,POST,OPTIONS'"
     "method.response.header.Access-Control-Allow-Origin"  = "'*'"
+    # Browsers keep this answer 2 hours (Chrome's cap), so each request
+    # after the first skips the extra OPTIONS round trip before it.
+    "method.response.header.Access-Control-Max-Age" = "'7200'"
   }
   depends_on = [aws_api_gateway_method_response.nutrition_options, aws_api_gateway_integration.nutrition_options]
 }
@@ -438,6 +461,7 @@ resource "aws_api_gateway_method_response" "tool_options" {
     "method.response.header.Access-Control-Allow-Headers" = true
     "method.response.header.Access-Control-Allow-Methods" = true
     "method.response.header.Access-Control-Allow-Origin"  = true
+    "method.response.header.Access-Control-Max-Age"       = true
   }
 }
 
@@ -451,6 +475,9 @@ resource "aws_api_gateway_integration_response" "tool_options" {
     "method.response.header.Access-Control-Allow-Headers" = "'Content-Type,Authorization'"
     "method.response.header.Access-Control-Allow-Methods" = "'GET,POST,OPTIONS'"
     "method.response.header.Access-Control-Allow-Origin"  = "'*'"
+    # Browsers keep this answer 2 hours (Chrome's cap), so each request
+    # after the first skips the extra OPTIONS round trip before it.
+    "method.response.header.Access-Control-Max-Age" = "'7200'"
   }
   depends_on = [aws_api_gateway_method_response.tool_options, aws_api_gateway_integration.tool_options]
 }
@@ -482,6 +509,11 @@ resource "aws_api_gateway_deployment" "life_tracker_deployment" {
       values(aws_api_gateway_integration.tool_options)[*].id,
       values(aws_api_gateway_method_response.tool_options)[*].id,
       values(aws_api_gateway_integration_response.tool_options)[*].id,
+      # Changing a header on a response keeps its id, so the headers
+      # themselves are here too, or the change never reaches the stage.
+      aws_api_gateway_integration_response.life_tracker_options_response.response_parameters,
+      aws_api_gateway_integration_response.nutrition_options.response_parameters,
+      values(aws_api_gateway_integration_response.tool_options)[*].response_parameters,
     ]))
   }
 

@@ -111,7 +111,7 @@ def _pdf_lines(data):
                 tokens.append((x, y, m.group(3).decode("latin1")))
         starts = sorted({round(x) for x, _, t in tokens if _DATE.match(t)}) or [0]
 
-        def column(x):
+        def column(x, starts=starts):
             return max([i for i, s in enumerate(starts) if s <= x + 1] or [0])
 
         lines = {}

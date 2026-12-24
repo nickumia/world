@@ -1,0 +1,19 @@
+---
+// First thing inside a page's <main> when the page can't work without
+// JavaScript: only this shows until a script runs, in place of a form that
+// does nothing. Not a <noscript>: blockers often stop the scripts without the
+// browser counting as "JavaScript off", or swap the <noscript> for a plain
+// element, so its text shows but rules naming it miss. The tool pages have
+// their own (web/tracker/render.ts).
+const { todo } = Astro.props as { todo: string };   // what the page is for: "To sign up for this talk"
+---
+<div class="needs-js">
+  <h1>Please allow JavaScript</h1>
+  <p>{todo}, allow JavaScript for setsunaya.com in your browser or blocker, then reload this page.</p>
+</div>
+<script is:inline>document.documentElement.classList.add('js');</script>
+
+<style is:global>
+  html.js .needs-js { display: none; }
+  html:not(.js) .needs-js ~ * { display: none !important; }
+</style>

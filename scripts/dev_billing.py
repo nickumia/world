@@ -29,11 +29,11 @@ DEFAULT_CONFIG = {
     # Same tools and prices as infra/billing/variables.tf. Add tier prices
     # (US cents, keyed by tool count) to try "any two" and "all three":
     #   "tiers": {"2": {"month_cents": ..., "year_cents": ...}}
-    'tools': {'checklist': 'Checklist', 'nutrition': 'Nutrition', 'talks': 'Handout'},
+    'tools': {'checklist': 'Checklist', 'nutrition': 'Nutrition', 'talks': 'Looseleaf'},
     'month_cents': 100,
     'year_cents': 1000,
     'tiers': {},
-    # Closed to new invites, as closed_tools in variables.tf.
+    # Closed to new people, as closed_tools in variables.tf.
     'closed': ['nutrition'],
 }
 
@@ -84,6 +84,16 @@ class Store:
             if not r or field in r:
                 return False
             r[field] = value
+            self._save(reqs)
+            return True
+
+    def replace_customer(self, rid, old, new):
+        with self.lock:
+            reqs = self._load()
+            r = reqs.get(rid)
+            if not r or r.get('customer') != old:
+                return False
+            r['customer'] = new
             self._save(reqs)
             return True
 
@@ -146,6 +156,18 @@ class Store:
             p['billed'] = [t for t in p['billed'] if t != tool]
             p['tools'] = [t for t in p.get('tools', []) if t != tool]
             self.members.write_text(json.dumps(people, indent=1))
+
+    def tool_calls(self, tool):
+        return {}   # not counted locally
+
+    def list_people(self):
+        return [{'email': m['email'], 'name': m.get('name', ''), 'tools': list(m.get('tools', [])),
+                 'billed': sorted(m.get('billed', [])), 'signed_in': bool(m.get('sub')),
+                 'disabled': bool(m.get('disabled')), 'invited_at': m.get('invited_at', ''), 'last_used_at': m.get('last_used_at', 0)} for m in self._people()]
+
+    def invite(self, email):
+        p = next((x for x in self._people() if x['email'].lower() == email), None)
+        return {'tools': list(p.get('tools') or []), 'disabled': bool(p.get('disabled'))} if p else None
 
 
 class ConsoleMailer:
@@ -235,13 +257,12 @@ def start(data, port, owner=True, email='owner@local'):
     tools, tiers = ensure_prices(sc, config)
     site = os.environ.get('SITE_URL', 'http://localhost:4321')
     os.environ.update({
-        'TICKET_SECRET': 'local-dev-only-ticket', 'LINK_SECRET': 'local-dev-only-link',
+        'LINK_SECRET': 'local-dev-only-link',
         'SITE_URL': site, 'API_URL': f'http://localhost:{port}{PREFIX}',
         'GOOGLE_CLIENT_ID': 'local', 'ALLOWED_EMAILS': 'owner@local', 'OWNER_NOTIFY': 'owner@local',
         'STRIPE_MODE': 'test', 'PORTAL_CONFIG': ensure_portal(sc, config, config_path),
         'TOOLS': json.dumps(tools), 'TIERS': json.dumps(tiers),
         'CLOSED_TOOLS': json.dumps(config.get('closed', ['nutrition'])),
-        'REASONS': json.dumps(['I want to try it for myself', 'Someone suggested it', 'Something else']),
     })
     sys.path.insert(0, str(ROOT / 'infra' / 'billing'))
     import billing
@@ -252,6 +273,9 @@ def start(data, port, owner=True, email='owner@local'):
     # /requests refuses you, as it does for them on the real site.
     billing.authenticate_owner = (lambda event: None) if owner else (lambda event: (403, 'This account is not allowed'))
     billing.signed_in_email = lambda event: (email, None)   # whoever the preview runs as
+    # /subscribe asks for Google sign-in; locally that's the preview's account too.
+    billing.signed_in = lambda event: ({'email': email, 'name': email.split('@')[0], 'sub': 'dev',
+                                        'exp': int(time.time()) + 3600, 'iat': int(time.time())}, None)
 
     def sync_loop():
         """Stand-in for the webhook: re-read what could have changed."""

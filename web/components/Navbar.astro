@@ -3,7 +3,8 @@
 // the right. Hovering over (or tabbing to) Commons or Notebook opens a thin
 // row under the header with a few more pages on that side. Touch screens
 // can't hover, so Base.astro shows the current side's row in the page
-// instead (components/SectionNav.astro).
+// instead (components/SectionNav.astro). The Desk (the tools) is a plain
+// link with no row, so the tools are one tap away from every page.
 import { site, commons, personal } from '../data/site';
 
 interface Props {
@@ -11,8 +12,10 @@ interface Props {
   side?: 'commons' | 'notebook';
   /** Name of the current page within that side, to mark in its row. */
   current?: string;
+  /** The page is the Desk or one of its pages (a guide, Subscribe). */
+  desk?: boolean;
 }
-const { side, current } = Astro.props;
+const { side, current, desk = false } = Astro.props;
 
 const groups = [
   { key: 'commons', name: 'Commons', link: commons.link, pages: commons.pages },
@@ -35,6 +38,9 @@ const groups = [
           </div>
         </div>
       ))}
+      <div class="nav-group">
+        <a class="nav-top" href="/tools" aria-current={desk ? 'true' : undefined}>Desk</a>
+      </div>
     </nav>
   </div>
 </header>

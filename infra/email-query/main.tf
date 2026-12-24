@@ -8,6 +8,12 @@ data "aws_dynamodb_table" "users" {
   name = var.users_table_name
 }
 
+data "aws_caller_identity" "current" {}
+
+locals {
+  session_secret_arn = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${trimprefix(var.session_secret_parameter, "/")}"
+}
+
 # ------------------------------------------------------------------ storage
 # On-demand billing: no charge while idle. Encryption at rest uses DynamoDB's
 # AWS-owned key, which is free. server_side_encryption enabled = true would
@@ -133,6 +139,13 @@ resource "aws_iam_role_policy" "email_query" {
         Action   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
         Resource = data.aws_dynamodb_table.users.arn
       },
+      {
+        # The tools' session secret (a SecureString under the AWS-managed
+        # aws/ssm key, which already lets this account decrypt through SSM).
+        Effect   = "Allow"
+        Action   = "ssm:GetParameter"
+        Resource = local.session_secret_arn
+      },
     ]
   })
 }
@@ -173,7 +186,7 @@ resource "aws_lambda_function" "email_query" {
   handler          = "email_query.lambda_handler"
   runtime          = "python3.12"
   timeout          = 15
-  memory_size      = 256
+  memory_size      = 512 # more memory is more CPU: cold starts took ~3 s at 256
   filename         = data.archive_file.email_query.output_path
   source_code_hash = data.archive_file.email_query.output_base64sha256
   layers           = [aws_lambda_layer_version.deps.arn]
@@ -186,6 +199,8 @@ resource "aws_lambda_function" "email_query" {
       GOOGLE_CLIENT_ID = var.google_client_id
       ALLOWED_EMAILS   = join(",", var.allowed_emails)
       USERS_TABLE      = data.aws_dynamodb_table.users.name
+      # The tools' 30-day sign-in (infra/lifegrowth/README_TRACKER.md).
+      SESSION_SECRET_PARAM = var.session_secret_parameter
     }
   }
 
@@ -200,10 +215,11 @@ resource "aws_apigatewayv2_api" "email_query" {
   protocol_type = "HTTP"
 
   cors_configuration {
-    allow_origins = var.cors_origins
-    allow_methods = ["GET", "POST", "OPTIONS"]
-    allow_headers = ["content-type", "authorization"]
-    max_age       = 3600
+    allow_origins  = var.cors_origins
+    allow_methods  = ["GET", "POST", "OPTIONS"]
+    allow_headers  = ["content-type", "authorization"]
+    expose_headers = ["x-setsuna-session"] # the tools' 30-day sign-in
+    max_age        = 3600
   }
 }
 

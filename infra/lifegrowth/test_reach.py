@@ -112,8 +112,8 @@ class ReachTest(unittest.TestCase):
         doc = self.call('POST', {'action': 'delete_source', 'source': 'youtube'})
         self.assertEqual(self.days(doc, 'youtube'), {})
         self.assertEqual(len(self.days(doc, 'instagram')), 1)
-        self.call('POST', {'action': 'delete_all'}, status=400)
-        doc = self.call('POST', {'action': 'delete_all', 'confirm': 'delete'})
+        self.call('POST', {'action': 'delete_all_data'}, status=400)
+        doc = self.call('POST', {'action': 'delete_all_data', 'confirm': 'delete'})
         self.assertEqual(self.days(doc, 'instagram'), {})
 
     def test_a_save_that_races_another_tries_again(self):
@@ -130,6 +130,21 @@ class ReachTest(unittest.TestCase):
         self.imp('instagram', '2026-12-01', '2026-12-01', {'2026-12-01': {A: 3}})
         saved = self.s3.objects['users/1234/reach.json'].decode()
         self.assertNotIn('sam@example.com', saved)
+
+    def test_after_access_ends_delete_erases_reach_and_nothing_else(self):
+        # The "delete it for good" button people see once their access ended.
+        self.imp('youtube', '2026-12-01', '2026-12-01', {'2026-12-01': {A: 1}})
+        checklist = json.dumps({'items': [{'id': 'x'}]}).encode()
+        self.s3.objects['users/1234/checklist.json'] = checklist
+        event = {'httpMethod': 'POST', 'resource': '/reach', 'headers': {},
+                 'body': json.dumps({'action': 'delete_all_data', 'confirm': 'delete'})}
+        ended = dict(USER, tools=['nutrition'])
+        with mock.patch.object(lf, 'authenticate', return_value=(ended, None)), \
+                mock.patch.object(lf, 'take_request', return_value=0):
+            res = lf.handle_request(event, None)
+        self.assertEqual((res['statusCode'], json.loads(res['body'])), (200, {'ok': True}))
+        self.assertEqual(self.days(self.call('GET'), 'youtube'), {})
+        self.assertEqual(self.s3.objects['users/1234/checklist.json'], checklist)
 
     def test_path_routes_to_reach_and_members_need_it(self):
         self.assertEqual(lf.tool_for_path('/prod/reach'), 'reach')

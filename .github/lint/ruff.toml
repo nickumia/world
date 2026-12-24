@@ -1,0 +1,11 @@
+# Ruff for the tools' Python (.github/workflows/checks.yml): the lambdas under
+# infra/, scripts/ and .github/scripts. Bug-catching rules only, no style:
+#   F   pyflakes: undefined names, unused imports, broken f-strings
+#   E9  syntax errors
+#   B   bugbear: likely bugs, e.g. mutable default arguments
+# Run it locally from the repo root:
+#   pip install ruff==0.16.9
+#   ruff check --config .github/lint/ruff.toml infra scripts .github/scripts
+
+[lint]
+select = ["F", "E9", "B"]
