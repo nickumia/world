@@ -160,6 +160,38 @@ resource "aws_cloudfront_function" "redirect" {
 # CloudFront answers every range itself. Same CORS header as the rest of the
 # site (Managed-SimpleCORS).
 
+# Tells browsers to use HTTPS for this domain for a year without asking, so
+# not even a first http:// request (which CloudFront only redirects) goes out
+# unencrypted. Same CORS header as before (Managed-SimpleCORS).
+resource "aws_cloudfront_response_headers_policy" "site" {
+  name    = "setsuna-site"
+  comment = "SimpleCORS plus HTTPS only (HSTS), for the pages"
+
+  cors_config {
+    access_control_allow_credentials = false
+    origin_override                  = false
+
+    access_control_allow_headers {
+      items = ["*"]
+    }
+    access_control_allow_methods {
+      items = ["GET", "HEAD"]
+    }
+    access_control_allow_origins {
+      items = ["*"]
+    }
+  }
+
+  security_headers_config {
+    strict_transport_security {
+      access_control_max_age_sec = 31536000
+      include_subdomains         = false
+      preload                    = false
+      override                   = true
+    }
+  }
+}
+
 resource "aws_cloudfront_response_headers_policy" "video" {
   name    = "setsuna-video"
   comment = "SimpleCORS plus Accept-Ranges: bytes, for /static/video/*"
@@ -278,7 +310,7 @@ resource "aws_cloudfront_distribution" "site" {
     compress                   = true
     viewer_protocol_policy     = "redirect-to-https"
     cache_policy_id            = "4135ea2d-6df8-44a3-9df3-4b5a84be39ad" # Managed-CachingDisabled
-    response_headers_policy_id = "60669652-455b-4ae9-85a4-c4c02393f86c" # Managed-SimpleCORS
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.site.id
     default_ttl                = 0
     max_ttl                    = 0
     min_ttl                    = 0
