@@ -164,7 +164,7 @@ resource "aws_cloudfront_function" "redirect" {
 # unencrypted. Same CORS header as before (Managed-SimpleCORS).
 resource "aws_cloudfront_response_headers_policy" "site" {
   name    = "setsuna-site"
-  comment = "SimpleCORS plus HTTPS only (HSTS), for the pages"
+  comment = "SimpleCORS, HTTPS only (HSTS) and no framing by other sites"
 
   cors_config {
     access_control_allow_credentials = false
@@ -187,6 +187,31 @@ resource "aws_cloudfront_response_headers_policy" "site" {
       include_subdomains         = false
       preload                    = false
       override                   = true
+    }
+
+    # Only this site may show its pages in a frame (posts embed /map/<id>),
+    # so another site can't lay a tool page under its own buttons. The tool
+    # pages' own policy (web/tracker/csp.ts) is a <meta> tag, which can't say
+    # this; browsers apply both. X-Frame-Options is for older browsers.
+    content_security_policy {
+      content_security_policy = "frame-ancestors 'self'"
+      override                = true
+    }
+    frame_options {
+      frame_option = "SAMEORIGIN"
+      override     = true
+    }
+
+    # Browsers use each file as the type it's sent as, never a guess.
+    content_type_options {
+      override = true
+    }
+
+    # Other sites see only that a visitor came from setsunaya.com, not from
+    # which page. YouTube's player needs at least that much.
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
     }
   }
 }

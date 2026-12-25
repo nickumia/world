@@ -184,6 +184,8 @@ resource "aws_lambda_function" "life_tracker_lambda" {
       # Each person's own share of the shared limit below (#196).
       PERSON_RATE  = tostring(var.person_rate)
       PERSON_BURST = tostring(var.person_burst)
+      # Sites whose pages may read the answers.
+      CORS_ORIGINS = join(",", var.cors_origins)
       # Archived life tracker: reads stay on, writes only when re-enabled.
       TRACKER_ACCEPTS_ENTRIES = var.tracker_accepts_entries ? "true" : "false"
     }

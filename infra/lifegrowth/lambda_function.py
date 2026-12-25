@@ -481,7 +481,22 @@ def lambda_handler(event, context):
     AWS Lambda function to handle life tracker data operations
     Supports POST requests to add new data and GET requests to retrieve data
     """
-    return with_session(handle_request(event, context), event)
+    return with_origin(with_session(handle_request(event, context), event), event)
+
+
+# The sites whose pages may read this API's answers in a browser
+# (var.cors_origins). Sign-in is a header, never a cookie, so another site
+# couldn't act as someone anyway; this is a second lock on the same door.
+CORS_ORIGINS = [o for o in os.environ.get('CORS_ORIGINS', 'https://setsunaya.com').split(',') if o]
+
+
+def with_origin(response, event):
+    """Name the calling site if it's allowed, or else the first allowed one,
+    which makes the browser keep the answer from the page that asked."""
+    sent = {k.lower(): v for k, v in (event.get('headers') or {}).items()}.get('origin')
+    response['headers'] = {**(response.get('headers') or {}), 'Vary': 'Origin',
+                           'Access-Control-Allow-Origin': sent if sent in CORS_ORIGINS else CORS_ORIGINS[0]}
+    return response
 
 
 def handle_request(event, context):
@@ -489,7 +504,7 @@ def handle_request(event, context):
     try:
         # Standard CORS headers for all responses
         headers = {
-            'Access-Control-Allow-Origin': '*',
+            # Access-Control-Allow-Origin is added by with_origin.
             'Access-Control-Allow-Headers': 'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,X-Amz-User-Agent',
             'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
             # Lets the pages read the session token (see "tool session").
@@ -625,10 +640,7 @@ def handle_request(event, context):
         print(f"Error: {type(e).__name__}")
         return {
             'statusCode': 500,
-            'headers': {
-                'Access-Control-Allow-Origin': '*',
-                'Content-Type': 'application/json'
-            },
+            'headers': {'Content-Type': 'application/json'},
             'body': json.dumps({'error': 'Internal server error'})
         }
 

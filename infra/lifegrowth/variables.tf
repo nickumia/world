@@ -27,6 +27,17 @@ variable "tracker_accepts_entries" {
   default     = false
 }
 
+variable "cors_origins" {
+  description = "Sites whose pages may read the tools API's answers in a browser. The lambda answers with these; the permission check before a call (OPTIONS) stays open, since it returns no data."
+  type        = list(string)
+  default     = ["https://setsunaya.com", "http://localhost:4321"]
+
+  validation {
+    condition     = length(var.cors_origins) > 0
+    error_message = "List at least one site, or no page can read the API."
+  }
+}
+
 variable "throttle_rate" {
   description = "Steady requests per second across the whole tools API, everyone together. This sets the worst-case API Gateway bill if someone floods it: 2/s is about 5M requests, ~$18, a month."
   type        = number

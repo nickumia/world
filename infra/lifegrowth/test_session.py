@@ -77,6 +77,18 @@ class SessionTest(SignedInCase):
         res = self.call('sam')
         self.assertEqual(res['headers']['Access-Control-Expose-Headers'], lf.SESSION_HEADER)
 
+    def test_only_our_sites_can_read_answers(self):
+        def allowed(origin, method='GET'):
+            event = {'httpMethod': method, 'headers': {'origin': origin} if origin else None}
+            return lf.lambda_handler(event, None)['headers']['Access-Control-Allow-Origin']
+        with mock.patch.object(lf, 'CORS_ORIGINS', ['https://setsunaya.com', 'http://localhost:4321']):
+            for method in ('GET', 'OPTIONS'):   # signed out: refusals carry the header too
+                self.assertEqual(allowed('https://setsunaya.com', method), 'https://setsunaya.com')
+                self.assertEqual(allowed('http://localhost:4321', method), 'http://localhost:4321')
+                for other in ('https://evil.example', 'https://setsunaya.com.evil.example', 'null', None):
+                    self.assertEqual(allowed(other, method), 'https://setsunaya.com')
+        self.assertNotIn("'Access-Control-Allow-Origin': '*'", open(lf.__file__, encoding='utf-8').read())
+
     def test_refused_people_get_no_session(self):
         for token in ('stranger', 'pat', 'forged'):
             self.assertIsNone(self.issued(self.call(token)), token)
