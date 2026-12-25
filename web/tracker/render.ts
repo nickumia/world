@@ -110,7 +110,9 @@ const authBar = (title: string, blurb = '') =>
     ? `<p class="text-sm">New here? <a href="${guideHref(toolByName(title)!)}" class="underline">See how ${title} works</a>.</p>`
     : '') +
   `<p class="text-sm">No access yet? <a href="${subscribeHref(title)}" class="underline">Subscribe here</a>.</p>` +
-  `<p class="text-xs text-stone-500">What's stored, who can see it and how long it's kept: <a href="/privacy#tools" class="underline">privacy policy</a>.</p>` +
+  `<p class="text-xs text-stone-500">What's stored, who can see it and how long it's kept: <a href="/privacy#tools" class="underline">privacy policy</a>` +
+  (title === 'Nutrition' ? ` and <a href="/health-privacy" class="underline">health data privacy notice</a>` : '') +
+  `.</p>` +
   `</div>`;
 
 // A slim footer for the tool pages: one line, so it never becomes the
@@ -129,6 +131,7 @@ function toolFooter(title: string) {
     `<a href="/subscribe" class="${fa}">Subscribe</a>` +
     (t ? `<a href="${feedbackHref(t)}" class="${fa}">Feedback</a>` : '') +
     `<a href="/privacy#tools" class="${fa}">Privacy</a>` +
+    `<a href="/health-privacy" class="${fa}">Health data privacy</a>` +
     `<a href="https://github.com/nickumia/world" class="${fa}">Source on GitHub</a>` +
     (site.contactEmail ? `<a href="mailto:${site.contactEmail}" class="${fa}">${site.contactEmail}</a>` : '') +
     `<span>© ${year} nickumia</span></p>` +
