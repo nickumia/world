@@ -9,8 +9,8 @@
 //   frames   Google sign-in's button and prompt only
 // Google sign-in's own CSP needs:
 // https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid#content_security_policy
-// A <meta> policy can't set frame-ancestors; that needs a CloudFront
-// response header.
+// A <meta> policy can't set frame-ancestors; CloudFront sends that one as a
+// header, for every page (infra/site/main.tf).
 import { createHash } from 'node:crypto';
 
 const GSI = 'https://accounts.google.com/gsi/';
