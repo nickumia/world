@@ -137,6 +137,7 @@ logs/
 terraform.tfvars
 terraform.tfstate*
 .terraform*
+!.terraform.lock.hcl
 *env*
 mermaid/*.png
 

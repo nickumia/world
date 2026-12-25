@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: setup
         uses: ./.github/actions/setup
@@ -54,14 +54,14 @@ jobs:
 
       - name: keep a copy
         if: ${{ !inputs.upload }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: guide-screenshots
           path: build/screenshots/guides/
 
       - name: deploy role
         if: inputs.upload
-        uses: aws-actions/configure-aws-credentials@v6
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/setsuna-site-deploy
           role-session-name: guide-screenshots-${{ github.run_id }}
@@ -80,7 +80,7 @@ jobs:
       tools: ${{ steps.list.outputs.tools }}
     steps:
       - name: checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: scripts/videos
 
@@ -103,28 +103,29 @@ jobs:
       TOOL: ${{ matrix.tool }}
     steps:
       - name: checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: setup
         uses: ./.github/actions/setup
         with:
           python-version: '3.12'   # Kokoro doesn't support newer yet
-          pip-cache: scripts/videos/requirements.txt
+          pip-cache: scripts/videos/requirements.lock
           apt: ffmpeg espeak-ng
           fonts: 'true'
 
       # The voice model itself, kept between runs.
       - name: voice model cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/huggingface
-          key: kokoro-${{ hashFiles('scripts/videos/requirements.txt') }}
+          key: kokoro-${{ hashFiles('scripts/videos/requirements.lock') }}
 
       - name: voice
         run: |
-          # CPU-only torch keeps the download small; then the voice.
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -q -r scripts/videos/requirements.txt
+          # Exact versions, checked by checksum. CPU-only torch (from
+          # pytorch.org) keeps the download small.
+          pip install -q --require-hashes --extra-index-url https://download.pytorch.org/whl/cpu \
+            -r scripts/videos/requirements.lock
           # Kokoro's text helper brings spaCy's transformer add-on, which
           # imports torch.jit.script at load time and breaks on current
           # torch. Only the small English model is used, which doesn't need it.
@@ -136,14 +137,14 @@ jobs:
 
       - name: keep a copy
         if: ${{ !inputs.upload }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: guide-videos-${{ matrix.tool }}
           path: build/video/guides/
 
       - name: deploy role
         if: inputs.upload
-        uses: aws-actions/configure-aws-credentials@v6
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/setsuna-site-deploy
           role-session-name: guide-videos-${{ matrix.tool }}-${{ github.run_id }}
@@ -160,7 +161,7 @@ jobs:
     if: ${{ !inputs.upload }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/upload-artifact/merge@v7
+      - uses: actions/upload-artifact/merge@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: guide-videos
           pattern: guide-videos-*

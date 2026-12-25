@@ -229,7 +229,7 @@ data "archive_file" "lambda_zip" {
 # sign-in tokens locally, #189). build_layer.sh fills build/layer first; if
 # it hasn't run, the plan fails here instead of shipping without them. The
 # zip is byte-identical for the same pinned versions, so a new layer version
-# is published only when requirements.txt changes.
+# is published only when requirements.lock changes.
 data "archive_file" "deps_zip" {
   type        = "zip"
   source_dir  = "${path.module}/build/layer"

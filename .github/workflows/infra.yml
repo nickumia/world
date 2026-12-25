@@ -65,7 +65,7 @@ jobs:
       STRIPE_API_KEY: ${{ matrix.stack == 'billing' && secrets.STRIPE_API_KEY || '' }}
     steps:
       - name: checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # These logs are public, and plans print ARNs that contain the account
       # ID (imports print every attribute). Mask it before anything runs.
@@ -95,7 +95,7 @@ jobs:
       # the layer, so an unchanged layer zips the same and isn't replaced.
       - name: setup python
         if: hashFiles(format('infra/{0}/build_layer.sh', matrix.stack)) != ''
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'
 
@@ -140,14 +140,14 @@ jobs:
           printf '%s\n' "$value" > ci.auto.tfvars
 
       - name: aws credentials
-        uses: aws-actions/configure-aws-credentials@v6
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/${{ inputs.apply && 'setsuna-terraform-apply' || 'setsuna-terraform-plan' }}
           role-session-name: tf-${{ matrix.stack }}-${{ github.run_id }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: setup terraform
-        uses: hashicorp/setup-terraform@v4
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           # Same version as each stack's required_version.
           terraform_version: 1.17.3
@@ -173,7 +173,9 @@ jobs:
           fi
 
       - name: init
-        run: terraform init -input=false
+        # The exact providers in .terraform.lock.hcl, checked by checksum; a
+        # stack without a lock, or one that's out of date, fails here.
+        run: terraform init -input=false -lockfile=readonly
 
       - name: validate
         run: terraform validate -no-color
@@ -203,7 +205,7 @@ jobs:
       - name: keep the plan
         if: always() && !inputs.apply && steps.plan.outcome != 'skipped'
         continue-on-error: true
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: terraform-plan-${{ matrix.stack }}
           path: ${{ runner.temp }}/plan-comment/
@@ -223,13 +225,13 @@ jobs:
     continue-on-error: true
     steps:
       - name: checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: .github/scripts
           persist-credentials: false
 
       - name: plans
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           pattern: terraform-plan-*
           merge-multiple: true

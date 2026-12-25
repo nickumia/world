@@ -161,7 +161,7 @@ Each guide can open with a short narrated video, built the same way:
 cards, has Kokoro (a free, open-source voice) read each scene's line from
 `scripts/videos/<tool>.json`, and joins them into
 `build/video/guides/<tool>.mp4` with captions (`.vtt`) and a poster.
-It needs ffmpeg, espeak-ng and `pip install -r scripts/videos/requirements.txt`,
+It needs ffmpeg, espeak-ng and the packages in `scripts/videos/requirements.lock`,
 so GitHub usually does it (`.github/workflows/guides.yml`). The videos never
 go in the repo. On a pull request that changes a video or its scenes, or that
 has the `videos` label, GitHub builds them to watch (the "guide-videos" download on the run's

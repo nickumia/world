@@ -116,11 +116,29 @@ terraform plan
 
 If only Lambda code changed, `scripts/deploy-lambda.sh <stack>` is quicker.
 
+## Pinned versions
+
+CI only runs outside code at exact versions, checked where possible by checksum,
+so a hijacked release can't slip in:
+
+- **GitHub Actions:** by commit, with the version in a comment
+  (`uses: actions/checkout@<commit> # v7.0.1`). To update one, change both.
+- **Terraform providers:** each stack's `.terraform.lock.hcl`. CI's `init`
+  refuses anything else. To update: `terraform init -upgrade` in the stack's
+  folder, then commit the lock file.
+- **Python packages:** each `requirements.lock`, made from the
+  `requirements.txt` next to it. To update: `scripts/lock.sh`.
+
+Nothing updates these by itself, so look now and then, and when Snyk or
+GitHub reports a problem in one.
+
 ## Adding a stack
 
 1. `infra/<name>/versions.tf` with the same `backend "s3"` block and
    `key = "<name>.tfstate"`.
 2. If it has required variables, add the `TFVARS_<NAME>` secret and a line
    for it in infra.yml's tfvars step.
-3. Add an empty `infra/<name>/.first-apply` file so CI lets it start without a
+3. Run `terraform init -backend=false` there and commit the
+   `.terraform.lock.hcl` it writes.
+4. Add an empty `infra/<name>/.first-apply` file so CI lets it start without a
    state. Delete it in a follow-up once the first apply has run.
