@@ -61,7 +61,7 @@ const issueTerm = commentsKey ?? `[${path}]`;
 // row of pages. The home page and site-wide pages (the tool guides under
 // /tools/ included) belong to neither.
 const id = path.replace(/^\//, '');
-const siteWide = ['index', 'tools', 'privacy', 'error', '404', 'talk', 'subscribe', 'join', 'manage'];
+const siteWide = ['index', 'tools', 'privacy', 'health-privacy', 'error', '404', 'talk', 'subscribe', 'join', 'manage'];
 const side = id === 'commons' || id.startsWith('commons/') ? 'commons' : siteWide.includes(id) || id.startsWith('tools/') ? undefined : 'notebook';
 // The Desk and the pages that belong to it, to underline Desk in the header.
 const desk = id === 'tools' || id.startsWith('tools/') || ['subscribe', 'join', 'manage'].includes(id);
@@ -117,7 +117,7 @@ const year = new Date().getFullYear();
 
     {bare ? (
     <footer class="bare-footer">
-      <a href="/">{site.name}</a> · <a href="/tools">Tools</a> · <a href="/privacy">Privacy</a>
+      <a href="/">{site.name}</a> · <a href="/tools">Tools</a> · <a href="/privacy">Privacy</a> · <a href="/health-privacy">Health data privacy</a>
     </footer>
     ) : (
     <footer class="site-footer">
@@ -162,6 +162,7 @@ const year = new Date().getFullYear();
         </p>
         <p class="footer-links">
           <a href="/privacy">Privacy</a>
+          <a href="/health-privacy">Health data privacy</a>
           <a href="https://github.com/nickumia/world">Source on GitHub</a>
         </p>
       </div>
