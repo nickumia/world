@@ -204,7 +204,7 @@ data "archive_file" "email_query" {
 # PyJWT + cryptography for checking Google sign-in on /talks (#189), from
 # requirements.txt. build_layer.sh fills build/layer first (CI runs it before
 # every plan); without it the plan fails here. Same pinned versions = same
-# zip, so a new layer version is published only when requirements.txt changes.
+# zip, so a new layer version is published only when requirements.lock changes.
 data "archive_file" "deps" {
   type        = "zip"
   source_dir  = "${path.module}/build/layer"
