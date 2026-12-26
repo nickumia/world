@@ -56,7 +56,13 @@ next time (× removes one from those suggestions).
 
 - Ticking a person shares the item **view-only**. They see its name and
   status, e.g. "last done Dec 9 · every 10 days", under **Shared with you**.
-  They can't check it off or change it.
+  They can't change it, or check it off unless you allow that (next).
+- Ticking **check it off** lets them check it off for both of you, one-offs
+  included, and undo their own check-off. You see "by Mom" on it. Off by
+  default; editing, archiving, OBE and deleting stay yours.
+- To share a **whole space**, use **Share with** when editing the space. It
+  covers everything in it, including items added later. Moving an item out,
+  or archiving the space, stops sharing it.
 - Ticking **notes** or **check-off history** as well sends those too. Both
   are off by default.
 - Their copy updates whenever you save anything, so it follows edits,

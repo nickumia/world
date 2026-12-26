@@ -1616,6 +1616,8 @@ def handle_nutrition(event, headers, user):
 #   since: optional YYYY-MM-DD counted as "last done" when nothing later
 #          was checked off here (starting point for new items)
 #   done: completion timestamps (UTC ISO), oldest first
+#   done_by: {timestamp: {email, name}} for the ones someone it's shared with
+#          checked off (see shared_check_off); left off when there are none
 #   archived: hidden from the main list until unarchived
 # Optional, and left off the item when empty:
 #   space: id of a space (see SPACES below); the item then shows only there
@@ -1645,13 +1647,18 @@ def _int(value, name, lo, hi):
 
 # Each person's checklist is its own file, users/<sub>/checklist.json (the
 # owner's starts as a copy of the single-user CHECKLIST_FILE, which is left in
-# place). Items can be shared view-only with another person who uses the
-# checklist: item['share'] = [{email, notes, history}]. Sharing copies just
+# place). Items can be shared with another person who uses the checklist,
+# view-only unless `check` is on: item['share'] = [{email, notes, history,
+# check}]. A space can be shared the same way (space['share']), which covers
+# every item in it, including ones added later (_shares). Sharing copies just
 # what's needed for the current status (name, recurrence, last done) into
 # that person's inbox, shared/<hash of email>/checklist.json, keyed by the
 # sharer; notes and the full check-off history go along only if chosen.
 # The inbox is rewritten whenever the sharer saves, so it follows edits,
-# check-offs and un-sharing. A recipient can't change anything shared.
+# check-offs and un-sharing. A recipient can't change anything shared, except
+# that with `check` on they can check the item off and take their own
+# check-off back (shared_check_off). That is saved in the sharer's file, the
+# only place one person's request writes to another's.
 # Nothing tells the sharer whether a typed email uses the checklist (the item
 # keeps every email typed; only people who use it get a copy), so sharing
 # can't be used to find out who's a member. A recipient sees a new sharer's
@@ -1740,7 +1747,8 @@ def clean_share(share):
         email = str((s or {}).get('email', '')).strip().lower() if isinstance(s, dict) else ''
         if not EMAIL_RE.match(email):
             raise ValueError(f'"{email}" is not an email address' if email else 'Each person needs an email address')
-        out[email] = {'email': email, 'notes': s.get('notes') is True, 'history': s.get('history') is True}
+        out[email] = {'email': email, 'notes': s.get('notes') is True, 'history': s.get('history') is True,
+                      'check': s.get('check') is True}
     return list(out.values())
 
 
@@ -1751,12 +1759,32 @@ def remember_contacts(doc, emails, names):
     doc['contacts'] = (new + old)[:MAX_CONTACTS]
 
 
+SHARE_OPTIONS = ('notes', 'history', 'check')
+
+
+def _shares(doc, item):
+    """{email: share} for everyone who sees this item: shared on its own,
+    through its space (space['share'], same shape; it covers whatever is in
+    the space now, so items added or moved in are shared and ones moved out
+    aren't), or both, which adds up. `space` ({id, name}) is there only when
+    the space is shared with them. An archived space shares nothing."""
+    out = {s['email']: dict(s) for s in item.get('share') or []}
+    space = next((sp for sp in doc['spaces'] if sp['id'] == item.get('space')), None) if item.get('space') else None
+    if space and not space.get('archived'):
+        for s in space.get('share') or []:
+            own = out.get(s['email'], {})
+            out[s['email']] = {'email': s['email'], 'space': {'id': space['id'], 'name': space['name']},
+                               **{k: s.get(k) is True or own.get(k) is True for k in SHARE_OPTIONS}}
+    return out
+
+
 def _recipients(doc):
-    return {s['email'] for it in doc['items'] for s in it.get('share') or []}
+    return {email for it in doc['items'] for email in _shares(doc, it)}
 
 
 def _shared_copy(item, share, now):
-    """What a recipient sees of one item, or None if it's not worth showing."""
+    """What a recipient sees of one item, or None if it's not worth showing.
+    share: their entry from _shares."""
     rec = item['recurrence']
     closed = item.get('obe_at') or (item['done'][-1] if rec['type'] == 'once' and item['done'] else None)
     if item.get('archived'):
@@ -1774,6 +1802,14 @@ def _shared_copy(item, share, now):
         out['notes'] = item.get('notes', '')
     if share['history']:
         out['done'] = list(item['done'])
+    if share.get('space'):
+        out['space'] = share['space']
+    if share.get('check'):
+        out['can_check'] = True
+        # Only whether the last one was theirs: who else it's shared with is
+        # the sharer's business.
+        if _done_by(item, out['last_done']) == share['email']:
+            out['yours'] = True
     return out
 
 
@@ -1782,9 +1818,10 @@ def sync_shares(user, before, doc, people):
     sharing with). people: who uses the checklist; nobody else gets a copy.
     False if an inbox stayed busy and still has the old copy."""
     now, done = utcnow(), True
+    everyone = [(it, _shares(doc, it)) for it in doc['items']]
     for email in sorted(before | _recipients(doc)):
-        items = [c for it in doc['items'] for sh in it.get('share') or [] if sh['email'] == email
-                 for c in [_shared_copy(it, sh, now)] if c] if email in people else []
+        items = [c for it, shares in everyone if email in shares
+                 for c in [_shared_copy(it, shares[email], now)] if c] if email in people else []
         key = inbox_key(email)
         for _ in range(SAVE_ATTEMPTS):
             raw, etag = _read(key)
@@ -2033,6 +2070,87 @@ def _close_one_off(item):
     item.pop('waiting_on', None)
 
 
+def _check_off(item):
+    at = _now_iso()
+    item['done'].append(at)
+    if item['recurrence']['type'] == 'once':
+        item['archived'] = True     # a one-off is finished once it's done
+        _close_one_off(item)
+    return at
+
+
+def _take_back(item, at):
+    item['done'].remove(at)
+    if at not in item['done'] and at in (item.get('done_by') or {}):
+        del item['done_by'][at]
+        if not item['done_by']:
+            del item['done_by']
+    if item['recurrence']['type'] == 'once' and not item['done']:
+        item['archived'] = False    # undoing a one-off brings it back
+
+
+def _done_by(item, at):
+    """The email of the person who checked it off at `at`; None = the item's owner."""
+    return ((item.get('done_by') or {}).get(at) or {}).get('email')
+
+
+NOT_YOURS_TO_CHECK = "You can't check this off. It may not be shared with you any more"
+
+
+def _sharer(user, sub):
+    """Whose list a shared item is on, as a user. Raises ValueError unless
+    this user said yes to seeing their items and both still use the checklist
+    (this user's own access is checked before any tool runs)."""
+    if not isinstance(sub, str) or not USER_KEY_RE.match(sub) or sub == user['sub']:
+        raise ValueError(NOT_YOURS_TO_CHECK)
+    (doc, _), inbox = _at_once(lambda: load_checklist(user), lambda: _read(inbox_key(user['email']))[0] or {})
+    entry = (inbox.get('from') or {}).get(sub)
+    if doc['share_from'].get(sub) != 'shown' or not entry or not still_shares(entry['email'].lower()):
+        raise ValueError(NOT_YOURS_TO_CHECK)
+    # role: only matters for copying the owner's old single-user file, long done by now
+    return {'email': entry['email'], 'sub': sub, 'name': entry['name'], 'role': 'member'}
+
+
+def shared_check_off(user, body):
+    """Check off someone else's item, or take back one's own check-off
+    (actions shared_done and shared_undo). It's saved in the sharer's file, and
+    that file, not the copy in the inbox, says whether it's allowed. Nothing
+    of the sharer's is returned."""
+    sharer = _sharer(user, body.get('from'))
+    key = checklist_key(sharer)
+    for _ in range(SAVE_ATTEMPTS):
+        doc, etag = load_checklist(sharer)
+        item = next((i for i in doc['items'] if i.get('id') == body.get('item_id')), None)
+        share = _shares(doc, item).get(user['email']) if item else None
+        if not share or share.get('check') is not True or not _shared_copy(item, share, utcnow()):
+            raise ValueError(NOT_YOURS_TO_CHECK)
+        if body['action'] == 'shared_done':
+            if item.get('archived') or item.get('obe_at'):
+                raise ValueError('Already finished')
+            if _now_iso() in item['done']:
+                return              # someone checked it off this very second
+            at = _check_off(item)
+            item.setdefault('done_by', {})[at] = {'email': user['email'], 'name': user.get('name') or user['email']}
+        else:
+            # Only the latest one, and only if it's theirs.
+            at = item['done'][-1] if item['done'] else None
+            if not at or _done_by(item, at) != user['email']:
+                raise ValueError('You can only undo your own check-off')
+            _take_back(item, at)
+        try:
+            etag = _write(key, doc, etag)
+        except ClientError as e:
+            if not _is_conflict(e):
+                raise
+            continue
+        try:
+            share_saved(sharer, _recipients(doc), doc, etag)
+        except Exception as e:      # it's saved; the copies catch up next time
+            print(f"Checklist share error: {type(e).__name__}")
+        return
+    raise SaveConflict()
+
+
 def _find_space(doc, space_id):
     space = next((sp for sp in doc['spaces'] if sp.get('id') == space_id), None)
     if not space:
@@ -2150,19 +2268,14 @@ def apply_checklist_action(doc, body):
 
     elif action == 'done':
         item = _find_item(doc, body.get('item_id'))
-        item['done'].append(_now_iso())
-        if item['recurrence']['type'] == 'once':
-            item['archived'] = True     # a one-off is finished once it's done
-            _close_one_off(item)
+        _check_off(item)
 
     elif action == 'undo_done':
         # Takes back one completion (the toast's Undo), matched exactly.
         item = _find_item(doc, body.get('item_id'))
         if body.get('at') not in item['done']:
             raise ValueError('That completion is not in the history')
-        item['done'].remove(body.get('at'))
-        if item['recurrence']['type'] == 'once' and not item['done']:
-            item['archived'] = False    # undoing a one-off brings it back
+        _take_back(item, body.get('at'))
 
     elif action == 'obe':
         # Let a one-off go ("overtaken by events"), or take that back.
@@ -2193,6 +2306,9 @@ def apply_checklist_action(doc, body):
     elif action == 'save_space':
         space = body.get('space')
         fields = clean_space_fields(space)
+        if 'share' in space:
+            fields['share'] = clean_share(space['share'])
+            remember_contacts(doc, [sh['email'] for sh in fields['share']], {})
         if space.get('id'):
             _find_space(doc, space['id']).update(fields)
         else:
@@ -2248,6 +2364,12 @@ def handle_checklist(event, headers, user):
             if body.get('confirm') != DELETE_CONFIRM:
                 return reply(400, {'error': f'Type "{DELETE_CONFIRM}" to confirm'})
             return reply(200, checklist_response(user, delete_checklist(user)))
+        if body.get('action') in ('shared_done', 'shared_undo'):
+            try:
+                shared_check_off(user, body)
+            except ValueError as e:
+                return reply(400, {'error': str(e)})
+            return reply(200, checklist_response(user, load_checklist(user)[0]))
         key = checklist_key(user)
         for _ in range(SAVE_ATTEMPTS):
             doc, etag = load_checklist(user)
