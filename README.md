@@ -75,7 +75,8 @@ on touch screens the current side's row shows under the header instead.
   the public-interest research, sharing `web/layouts/Commons.astro`. Add
   each monthly release to `episodes` in `web/pages/commons/research.astro`.
   How-to guides are `content/commons-guides/<id>.md`, at `/commons/guides/<id>`;
-  scripts they offer for download go in `public/guides/<id>/`.
+  scripts they offer for download go in `public/guides/<id>/`. `draft: true`
+  keeps one off the live site; `npm run dev` still shows it.
 - **Notebook** (`/notebook`): the personal side (the old home page), in
   Travel, Resources and Writing parts. Tiles live in `web/data/featured.ts`,
   which also decides which part a page belongs to (`notebookSection`).

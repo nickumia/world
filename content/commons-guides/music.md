@@ -1,6 +1,7 @@
 ---
 title: Play your own music anywhere
 tagline: Keep your songs on a computer at home and play them on your phone or laptop, with no subscription and no account.
+draft: true
 ---
 
 You'll put your music in one folder, share that folder on your home Wi-Fi, and play it in VLC. If you want it away from home too, the last part adds a private, encrypted connection back to your house.

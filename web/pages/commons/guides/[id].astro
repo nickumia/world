@@ -2,13 +2,14 @@
 // Commons guides: how to set something up yourself with free tools. One page
 // per content/commons-guides/<id>.md, at /commons/guides/<id>; link a new one
 // from "What's available" on web/pages/commons.astro. Scripts a guide offers
-// for download live in public/guides/<id>/.
+// for download live in public/guides/<id>/. `draft: true` keeps a guide off the
+// live site; `npm run dev` still shows it.
 // (Guides to Setsuna's own tools are separate: content/guides/, at /tools/<id>.)
 import { getCollection, render } from 'astro:content';
 import Commons from '../../../layouts/Commons.astro';
 
 export async function getStaticPaths() {
-  const guides = await getCollection('commonsGuides');
+  const guides = await getCollection('commonsGuides', ({ data }) => import.meta.env.DEV || !data.draft);
   return guides.map((guide) => ({ params: { id: guide.id }, props: { guide } }));
 }
 
@@ -16,6 +17,7 @@ const { guide } = Astro.props;
 const { Content } = await render(guide);
 ---
 <Commons title={guide.data.title} description={guide.data.tagline} type="article">
+  {guide.data.draft && <p class="quiet"><strong>Draft</strong>: not on the live site yet.</p>}
   <h1>{guide.data.title}</h1>
   <p class="lead">{guide.data.tagline}</p>
   <div class="howto">

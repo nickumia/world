@@ -2,7 +2,12 @@
 // Setsuna Commons overview: Setsuna's public-interest research, kept apart
 // from the personal Notebook and any paid work.
 import Commons from '../layouts/Commons.astro';
+import { getEntry } from 'astro:content';
 import { site, commons } from '../data/site';
+
+// Linked once the guide is no longer a draft (always in `npm run dev`).
+const music = await getEntry('commonsGuides', 'music');
+const showMusic = music && (import.meta.env.DEV || !music.data.draft);
 ---
 <Commons>
   <h1>{commons.name}</h1>
@@ -38,10 +43,12 @@ import { site, commons } from '../data/site';
       <a href="https://www.youtube.com/playlist?list=PLOxF6dnRsrVdTPYzkdycpI54zevecF5EW">Conversations from the road</a>{' '}
       on YouTube.
     </li>
-    <li>
-      <a href={`${commons.link}/guides/music`}>Play your own music anywhere</a>: a step-by-step guide to
-      streaming your own songs from home, with free tools.
-    </li>
+    {showMusic && (
+      <li>
+        <a href={`${commons.link}/guides/music`}>Play your own music anywhere</a>: a step-by-step guide to
+        streaming your own songs from home, with free tools.
+      </li>
+    )}
     <li><a href={`${commons.link}/work-with-me`}>Work with me</a>: ways we can work together on technology for your organization or community.</li>
   </ul>
   <p>
