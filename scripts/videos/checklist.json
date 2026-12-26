@@ -48,7 +48,7 @@
     },
     {
       "frame": "share",
-      "say": "You can share an item with someone you trust. They see when it was last done. Only you tick it off."
+      "say": "You can share an item with someone you trust. They see when it was last done. Only you tick it off, unless you let them."
     },
     {
       "short": true,
