@@ -220,6 +220,34 @@ class ChecklistTest(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(len(doc['items'][0]['done']), 2)        # neither check-off lost
 
+    def during_put(self, n, fn):
+        """Run fn just before the nth put from now (another request landing in between)."""
+        self.s3.race.append(fn if n == 1 else lambda: self.during_put(n - 1, fn))
+
+    def test_a_slower_save_does_not_bring_back_an_unshared_item(self):
+        it = self.add(OWNER, 'Pool filter', share=[{'email': 'mom@example.com'}])
+        # The check-off is saved (put 1); before its copy goes out (put 2),
+        # another device un-shares the item.
+        self.during_put(2, lambda: self.post(OWNER, {'action': 'save_item', 'item': {**it, 'share': []}}))
+        self.assertEqual(self.post(OWNER, {'action': 'done', 'item_id': it['id']})[0], 200)
+        self.assertEqual(self.s3.doc('users/111/checklist.json')['items'][0]['share'], [])
+        self.assertEqual(self.shared_with(MOM), [])
+
+    def test_a_slower_save_does_not_bring_back_a_deleted_list(self):
+        it = self.add(OWNER, 'Pool filter', share=[{'email': 'mom@example.com'}])
+        self.during_put(2, lambda: self.post(OWNER, {'action': 'delete_all_data', 'confirm': 'delete'}))
+        self.post(OWNER, {'action': 'done', 'item_id': it['id']})
+        self.assertNotIn(b'Pool filter', b''.join(self.s3.objects.values()))
+
+    def test_delete_clears_a_copy_put_back_while_it_ran(self):
+        self.add(OWNER, 'Pool filter', share=[{'email': 'mom@example.com'}])
+        key = lf.inbox_key('mom@example.com')
+        old = self.s3.objects[key]
+        # Copies cleared (put 1); a save already under way writes the old copy; list emptied (put 2).
+        self.during_put(2, lambda: self.s3.objects.update({key: old}))
+        self.post(OWNER, {'action': 'delete_all_data', 'confirm': 'delete'})
+        self.assertNotIn(b'Pool filter', b''.join(self.s3.objects.values()))
+
     def test_one_off_due_date_saved_edited_and_shared(self):
         item = self.add(OWNER, 'Deactivate the old key', recurrence={'type': 'once', 'due': '2026-12-18'},
                         share=[{'email': 'mom@example.com'}])

@@ -1810,22 +1810,46 @@ def sync_shares(user, before, doc, people):
     return done
 
 
+def share_saved(user, before, doc, etag):
+    """After a save: bring the shared copies up to date with `doc`, saved as
+    `etag`. If the list was saved again meanwhile (another device, a delete),
+    that save's copies may just have been overwritten with these older ones,
+    bringing back something un-shared or deleted. So look again afterwards,
+    and redo the copies from the newer list."""
+    people = checklist_people(user)
+    for _ in range(SAVE_ATTEMPTS):
+        done = sync_shares(user, before, doc, people)
+        latest, latest_etag = load_checklist(user)
+        if latest_etag == etag:
+            return done
+        before, doc, etag = before | _recipients(doc), latest, latest_etag
+    print('Checklist share: list busy, copies will catch up on the next save')
+    return False
+
+
 def delete_checklist(user):
     """Replace this person's checklist with an empty one (not deleted, so an
     owner's old single-user file is never copied back; earlier versions expire
     with the bucket's rule). What they shared goes first: once the list is
-    empty nothing says who had a copy, so a failure here must leave it as is."""
+    empty nothing says who had a copy, so a failure here must leave it as is.
+    The copies are cleared once more at the end, in case a save that was
+    already under way put one back in between."""
     for _ in range(SAVE_ATTEMPTS):
         doc, etag = load_checklist(user)
         blank = _checklist_doc({'metadata': {'reset_at': _now_iso()}})
         if not sync_shares(user, _recipients(doc), blank, {}):
             break
         try:
-            _write(checklist_key(user), blank, etag)
-            return blank
+            etag = _write(checklist_key(user), blank, etag)
         except ClientError as e:
             if not _is_conflict(e):
                 raise
+            continue
+        try:
+            share_saved(user, _recipients(doc), blank, etag)
+        except Exception as e:      # the list and the copies are already cleared
+            print(f"Checklist share error: {type(e).__name__}")
+        return blank
     raise SaveConflict()
 
 
@@ -2233,7 +2257,7 @@ def handle_checklist(event, headers, user):
             except ValueError as e:
                 return reply(400, {'error': str(e)})
             try:
-                _write(key, doc, etag)
+                etag = _write(key, doc, etag)
                 break
             except ClientError as e:
                 if not _is_conflict(e):
@@ -2242,7 +2266,7 @@ def handle_checklist(event, headers, user):
             raise SaveConflict()
         if before or _recipients(doc):
             try:
-                sync_shares(user, before, doc, checklist_people(user))
+                share_saved(user, before, doc, etag)
             except Exception as e:      # the list is saved; the copies catch up next time
                 print(f"Checklist share error: {type(e).__name__}")
         return reply(200, checklist_response(user, doc))
