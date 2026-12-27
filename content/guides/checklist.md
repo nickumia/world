@@ -30,7 +30,7 @@ One glance tells you what's due. That glance gives you peace of mind that the th
 - **Let things go.** When something no longer needs doing, archive it or mark it OBE ("overcome by events"). It leaves your list without counting as a failure.
 - **Room for bigger efforts.** A move or a project gets its own space: one row on your main list that opens into its own checklist.
 
-When someone else needs to know, share an item with them view-only. They see when it was last done; only you check it off.
+When someone else needs to know, share an item with them, or a whole space. They see when each thing was last done. Only you check it off, unless you let them do it too.
 
 ## Your first five minutes
 
@@ -40,7 +40,7 @@ When someone else needs to know, share an item with them view-only. They see whe
 4. Tick one off and watch it go quiet until it comes around again.
 5. Add a one-off, let it go as OBE, and find it under History.
 6. Make a space for a bigger effort, such as "Moving apartments."
-7. Share an item with someone you trust.
+7. Share an item, or the whole space, with someone you trust.
 
 <img class="shot phone" src="/static/img/guides/checklist/add-item.png" alt="The add-item form: a name and how often it comes around, with everything else folded under More options">
 
@@ -56,7 +56,7 @@ Checklist works best one tap away. [Put it on your home screen](/tools/phone) so
 
 ## Your data
 
-Only you can see your checklist, unless you share an item. **Download my checklist**, at the bottom of the page, gives you everything as one file. The [privacy policy](/privacy#tools) says what's stored and for how long.
+Only you can see your checklist, unless you share an item or a space. **Download my checklist**, at the bottom of the page, gives you everything as one file. The [privacy policy](/privacy#tools) says what's stored and for how long.
 
 ## Get it
 
@@ -80,4 +80,6 @@ Rather run it yourself? Checklist's code is open source under the MIT license, s
 - Notes, if you want them.
 - How it repeats: every so many days after you last did it, every day (no streaks), or by a set day each month, showing up a few days before.
 
-**Both kinds** can also have an area to group by, a short code, links, and a space for a bigger effort, and both can be shared view-only with someone you trust.
+**Both kinds** can also have an area to group by, a short code, links, and a space for a bigger effort, and both can be shared with someone you trust: view-only, or with a tick of their own if you turn on **check it off**. You see who checked it off, and either of you can undo it. Everything else about the item stays yours to change.
+
+**Share a space** and everything in it is shared, including what you add later. Move something out, and it stops being shared.

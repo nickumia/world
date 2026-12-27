@@ -170,6 +170,7 @@
         <div id="space-head" class="hidden mb-5">
             <p id="space-desc" class="text-sm text-stone-600 whitespace-pre-wrap"></p>
             <div id="space-links" class="links"></div>
+            <p id="space-shared" class="text-xs text-stone-500 mt-1"></p>
         </div>
 
         <div class="flex gap-1 mb-5 bg-stone-200/70 rounded-lg p-1 text-sm font-medium" role="tablist">
@@ -232,7 +233,7 @@
 
         <section id="shared-wrap" class="hidden mt-8">
             <h2 class="text-xs font-semibold uppercase tracking-wide text-stone-500 mb-1">Shared with you</h2>
-            <p class="text-xs text-stone-500 mb-2">To keep you in the loop. Only the person who shared them can check them off.</p>
+            <p id="shared-note" class="text-xs text-stone-500 mb-2"></p>
             <div id="shared"></div>
         </section>
 
@@ -314,17 +315,7 @@
                     <div class="field"><label for="f-notes">Notes</label><textarea id="f-notes" rows="2" maxlength="2000" placeholder="optional"></textarea></div>
                     <div class="field"><label>Links</label><div id="f-links"></div>
                         <button type="button" id="f-link-add" class="text-xs text-stone-500 hover:text-stone-800">+ Add a link</button></div>
-                    <div id="f-share-wrap" class="field">
-                        <label for="f-share-email">Share with <span class="font-normal text-stone-500">(they can see it, not change it)</span></label>
-                        <p class="text-xs text-stone-500 mb-1">They see it if that email uses the checklist and they say yes to seeing what you share.</p>
-                        <div id="f-share" class="space-y-2"></div>
-                        <div class="flex gap-2 mt-1">
-                            <input id="f-share-email" type="email" autocomplete="off" placeholder="Their email" class="flex-1 min-w-0">
-                            <button type="button" id="f-share-add" class="!w-auto px-3 rounded-lg border border-stone-300 text-sm text-stone-700 hover:bg-stone-50">Add</button>
-                        </div>
-                        <p class="text-xs text-stone-500 mt-1">It's shared only if that email uses the checklist.</p>
-                        <div id="f-share-picks" class="flex flex-wrap items-center gap-1.5 mt-1 text-xs text-stone-500"></div>
-                    </div>
+                    <div id="f-share-wrap" class="field"></div>
                 </div>
             </details>
             <div id="f-history" class="hidden text-xs text-stone-500"></div>
@@ -349,6 +340,7 @@
             <div class="field"><label for="s-desc">Description</label><textarea id="s-desc" rows="2" maxlength="500" placeholder="optional"></textarea></div>
             <div class="field"><label>Pinned links</label><div id="s-links"></div>
                 <button type="button" id="s-link-add" class="text-xs text-stone-500 hover:text-stone-800">+ Add a link</button></div>
+            <div id="s-share-wrap" class="field"></div>
             <div class="flex flex-wrap items-center gap-2 pt-2">
                 <button type="submit" value="save" class="px-4 py-2 rounded-lg btn-main">Save</button>
                 <button type="button" id="s-cancel" class="px-3 py-2 rounded-lg text-stone-600 hover:bg-stone-100">Cancel</button>
@@ -556,7 +548,7 @@
             shareAsks = data.share_requests || [];
             shareBlocked = data.share_blocked || [];
             if (curSpace && !spaceOf(curSpace)) curSpace = null;
-            // View-only copies; without the history they carry just the last check-off.
+            // Copies of others' items; without the history they carry just the last check-off.
             sharedWithMe = (data.shared_with_me || []).map((f) => ({ ...f, items: f.items.map((it) =>
                 ({ ...it, done: it.done || (it.last_done ? [it.last_done] : []), sharedHistory: Array.isArray(it.done) })) }));
             return data;
@@ -586,9 +578,14 @@
             ? `<span class="status-tag ${it.status}">${STATUS[it.status]}${it.status === 'waiting' && it.waiting_on ? ` on ${esc(it.waiting_on)}` : ''}</span> ` : '';
 
         // Shared items get a small icon by the name; who and what is in the editor.
+        const names = (share) => share.map((sh) => personName(sh.email)).join(', ');
         const sharedIcon = (it) => it.share?.length
-            ? `<span class="shared-icon" title="Shared with ${esc(it.share.map((sh) => personName(sh.email)).join(', '))}" aria-label="Shared">
+            ? `<span class="shared-icon" title="Shared with ${esc(names(it.share))}" aria-label="Shared">
                 <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.8 14.2c2.4.1 4.1 1.7 4.7 4.3"/></svg></span>` : '';
+
+        // Who checked it off, when it was someone it's shared with.
+        const byWhom = (it, ts) => it.done_by?.[ts]?.name || '';
+        const byLast = (it) => { const who = byWhom(it, it.done[it.done.length - 1]); return who ? ` <span class="text-stone-500">· by ${esc(who)}</span>` : ''; };
 
         function row(it) {
             const s = standing(it), doneToday = lastDay(it) === today() && it.done.length;
@@ -596,7 +593,7 @@
                 <button class="check ${doneToday ? 'on' : ''}" data-check="${it.id}" aria-label="Check off ${esc(it.name)}">${checkSvg}</button>
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-1.5 min-w-0">${codeTag(it)}<div class="font-medium text-stone-900 name-scroll">${esc(it.name)}</div>${sharedIcon(it)}${infoBtn(it)}</div>
-                    <div class="text-sm ${s.overdue ? 'text-overdue' : 'text-stone-600'}">${esc(s.text)}${s.sub ? ` <span class="text-stone-500">· ${esc(s.sub)}</span>` : ''}</div>
+                    <div class="text-sm ${s.overdue ? 'text-overdue' : 'text-stone-600'}">${esc(s.text)}${s.sub ? ` <span class="text-stone-500">· ${esc(s.sub)}</span>` : ''}${byLast(it)}</div>
                     ${noteText(it)}${linkChips(it.links)}
                     <div class="bar"><span style="width:${Math.round((s.fill ?? 0) * 100)}%"></span></div>
                 </div>
@@ -621,8 +618,9 @@
             </div>`;
         }
 
-        // Someone else's item, view-only: a status mark instead of a check button.
-        function sharedRow(it) {
+        // Someone else's item: a check button if they let you (it.can_check),
+        // otherwise just a status mark. from: whose it is.
+        function sharedRow(it, from) {
             let mark, text;
             const closedOnce = it.recurrence.type === 'once' && (it.obe_at || it.archived);
             if (closedOnce && it.obe_at) {
@@ -630,15 +628,18 @@
                 text = `<span class="obe-tag">OBE ${esc(shortDate(it.obe_at))}</span>`;
             } else if (closedOnce) {
                 mark = `<span class="check on" aria-hidden="true">${checkSvg}</span>`;
-                text = `done ${esc(shortDate(it.done[it.done.length - 1]))}`;
+                text = `done ${esc(shortDate(it.done[it.done.length - 1]))}`
+                    + (it.yours ? ` by you <button class="underline ml-1" data-shared-undo="${esc(it.id)}" data-from="${esc(from)}">Undo</button>` : '');
             } else {
                 // "last done Dec 9 · every 10 days": when it was done, then how often.
                 const s = standing(it), ready = it.recurrence.type === 'daily' ? lastDay(it) !== today() : s.ready;
                 const last = lastDay(it), rec = it.recurrence;
                 const often = rec.type === 'interval' ? `every ${plural(rec.days, 'day')}` : rec.type === 'daily' ? 'daily'
                     : rec.type === 'monthly' || rec.type === 'window' ? cycleLabel(rec) : 'one-off';
-                mark = `<span class="seen ${ready ? '' : 'fresh'}" aria-hidden="true">${ready ? '' : '✓'}</span>`;
-                text = `${last === null ? 'not done yet' : `last done ${esc(fmtDay(last))}`} <span class="text-stone-500">· ${esc(often)}</span>`
+                mark = it.can_check
+                    ? `<button class="check ${last === today() && it.done.length ? 'on' : ''}" data-shared-check="${esc(it.id)}" data-from="${esc(from)}" aria-label="Check off ${esc(it.name)}">${checkSvg}</button>`
+                    : `<span class="seen ${ready ? '' : 'fresh'}" aria-hidden="true">${ready ? '' : '✓'}</span>`;
+                text = `${last === null ? 'not done yet' : `last done ${esc(fmtDay(last))}${it.yours ? ' by you' : ''}`} <span class="text-stone-500">· ${esc(often)}</span>`
                     + (s.overdue ? ` <span class="text-overdue">· ${esc(s.text)}</span>` : '');
             }
             const hist = it.sharedHistory && it.done.length ? `<details class="mt-1 text-xs text-stone-500">
@@ -652,12 +653,21 @@
                 </div></div>`;
         }
 
+        // What one person shares: single items first, then each space they share.
+        function sharedGroups(f) {
+            const card = (its) => `<div class="card">${sorted(its).map((it) => sharedRow(it, f.id)).join('')}</div>`;
+            const single = f.items.filter((it) => !it.space), byId = new Map();
+            f.items.filter((it) => it.space).forEach((it) => byId.set(it.space.id, [...(byId.get(it.space.id) || []), it]));
+            return (single.length ? card(single) : '') + [...byId.values()].sort((a, b) => a[0].space.name.localeCompare(b[0].space.name))
+                .map((its) => `<h4 class="text-sm text-stone-600 mt-2 mb-1 px-1">${esc(its[0].space.name)}</h4>${card(its)}`).join('');
+        }
+
         function dailyCard(it) {
             const s = standing(it), on = lastDay(it) === today() && it.done.length;
             return `<div class="card daily" data-id="${it.id}">
                 <button class="check ${on ? 'on' : ''}" data-check="${it.id}" aria-label="Touch ${esc(it.name)}">${checkSvg}</button>
                 <div class="flex-1 min-w-0"><div class="flex items-center gap-1.5 min-w-0">${codeTag(it)}<div class="font-medium name-scroll">${esc(it.name)}</div>${infoBtn(it)}</div>
-                    <div class="text-xs text-stone-500">${esc(s.text)}</div>${noteText(it)}${linkChips(it.links)}</div>
+                    <div class="text-xs text-stone-500">${esc(s.text)}${byLast(it)}</div>${noteText(it)}${linkChips(it.links)}</div>
                 <button class="p-1 text-stone-500 hover:text-stone-700" data-edit="${it.id}" aria-label="Edit ${esc(it.name)}">✎</button>
             </div>`;
         }
@@ -684,7 +694,7 @@
                           waiting && `${waiting} waiting`, dues.length && `next due ${fmtDay(dues[0])}`].filter(Boolean);
             return `<button class="row space-row" data-space="${esc(sp.id)}" aria-label="Open ${esc(sp.name)}">
                 <span class="space-icon" aria-hidden="true">${esc(sp.name.trim().charAt(0).toUpperCase())}</span>
-                <span class="flex-1 min-w-0"><span class="block font-medium text-stone-900 name-scroll">${esc(sp.name)}${soon ? '<span class="soon-dot" title="Something is due soon"></span>' : ''}</span>
+                <span class="flex-1 min-w-0"><span class="block font-medium text-stone-900 name-scroll">${esc(sp.name)}${soon ? '<span class="soon-dot" title="Something is due soon"></span>' : ''}${sp.share?.length ? ` <span class="text-xs font-normal text-stone-500">· shared</span>` : ''}</span>
                     <span class="block text-sm text-stone-500">${esc(bits.join(' · '))}</span></span>
                 <span class="text-stone-500" aria-hidden="true">›</span></button>`;
         }
@@ -696,8 +706,9 @@
             document.title = sp ? `${sp.name} · Checklist` : 'Checklist';
             $('space-back').classList.toggle('hidden', !sp);
             $('space-edit').classList.toggle('hidden', !sp);
-            $('space-head').classList.toggle('hidden', !sp || !(sp.description || sp.links?.length));
+            $('space-head').classList.toggle('hidden', !sp || !(sp.description || sp.links?.length || sp.share?.length));
             $('space-desc').innerHTML = sp?.description ? linkify(sp.description) : '';
+            $('space-shared').textContent = sp?.share?.length ? `Shared with ${names(sp.share)}` : '';
             $('space-links').innerHTML = sp ? linkChips(sp.links).replace(/^<div class="links">|<\/div>$/g, '') : '';
             $('spaces-wrap').classList.toggle('hidden', !!sp);
             $('view-code').classList.toggle('hidden', !sp && !items.some((it) => inScope(it) && it.code));
@@ -773,7 +784,10 @@
             $('shared-wrap').classList.toggle('hidden', !sharedWithMe.length || !!curSpace);
             $('shared').innerHTML = sharedWithMe.map((f) => `
                 <h3 class="text-sm font-semibold text-stone-700 mt-3 mb-1 px-1">From ${esc(f.name)}</h3>
-                <div class="card">${sorted(f.items).map(sharedRow).join('')}</div>`).join('');
+                ${sharedGroups(f)}`).join('');
+            $('shared-note').textContent = sharedWithMe.some((f) => f.items.some((it) => it.can_check))
+                ? 'You can check off the ones with a button. It counts for both of you, and they see your name on it.'
+                : 'To keep you in the loop. Only the person who shared them can check them off.';
 
             $('archived-wrap').classList.toggle('hidden', !archived.length && !closedSpaces.length);
             $('archived-count').textContent = archived.length + closedSpaces.length;
@@ -784,7 +798,7 @@
                 `<div class="row"><div class="flex-1 text-stone-600">${esc(it.name)}${it.recurrence.type === 'once' && it.obe_at
                     ? ` <span class="text-xs obe-tag">· OBE ${shortDate(it.obe_at)}</span>`
                     : it.recurrence.type === 'once' && it.done.length
-                    ? ` <span class="text-xs text-stone-500">· one-off, done ${shortDate(it.done[it.done.length - 1])}</span>` : ''}</div>
+                    ? ` <span class="text-xs text-stone-500">· one-off, done ${shortDate(it.done[it.done.length - 1])}</span>${byLast(it)}` : ''}</div>
                  <button class="text-sm px-3 py-1 rounded-md hover:bg-stone-100" data-unarchive="${it.id}">Unarchive</button>
                  <button class="p-2 rounded-md text-stone-500 hover:text-stone-700" data-edit="${it.id}" aria-label="Edit">✎</button></div>`).join('');
 
@@ -803,7 +817,7 @@
                 .map((it) => `<option value="${it.id}">${esc(it.name)}${it.archived ? ' (archived)' : ''}</option>`).join('');
             sel.value = scope.some((it) => it.id === keep) ? keep : '';
             const rows = scope.filter((it) => !sel.value || it.id === sel.value)
-                .flatMap((it) => [...it.done.map((ts) => ({ it, time: new Date(ts) })),
+                .flatMap((it) => [...it.done.map((ts) => ({ it, time: new Date(ts), by: byWhom(it, ts) })),
                                   ...(it.obe_at ? [{ it, time: new Date(it.obe_at), obe: true }] : [])])
                 .sort((a, b) => b.time - a.time);
             const nObe = rows.filter((r) => r.obe).length, nDone = rows.length - nObe;
@@ -817,7 +831,7 @@
                 <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500 mt-5 mb-2">${esc(day)}</h3>
                 <div class="card">${list.map((r) => `
                     <div class="row">${r.obe ? `<span class="obe-mark" aria-hidden="true">${waveSvg}</span>` : `<span class="check on" aria-hidden="true">${checkSvg}</span>`}
-                        <div class="flex-1 min-w-0 font-medium text-stone-800 name-scroll">${esc(r.it.name)}${r.obe ? ' <span class="text-xs font-semibold obe-tag">OBE</span>' : ''}</div>
+                        <div class="flex-1 min-w-0 font-medium text-stone-800 name-scroll">${esc(r.it.name)}${r.obe ? ' <span class="text-xs font-semibold obe-tag">OBE</span>' : ''}${r.by ? ` <span class="text-xs font-normal text-stone-500">by ${esc(r.by)}</span>` : ''}</div>
                         <span class="text-sm text-stone-500">${r.time.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span></div>`).join('')}
                 </div>`).join('')
                 : '<p class="text-center text-stone-500 py-10">Nothing checked off here yet.</p>';
@@ -906,6 +920,26 @@
                 setTimeout(render, 1100);   // time to enjoy the green
             } catch (e) { showStatus(e.message); render(); }
         }
+        // Someone else's item, when they let you: saved on their list.
+        const sharedItem = (from, id) => sharedWithMe.find((f) => f.id === from)?.items.find((x) => x.id === id);
+        async function checkShared(from, id, btn) {
+            const it = sharedItem(from, id), back = () => undoShared(from, id);
+            if (it.recurrence.type !== 'once' && lastDay(it) === today() && it.done.length) {
+                toast(`${it.name}: already checked off today.`, it.yours ? back : null);
+                return;
+            }
+            btn.disabled = true;
+            celebrate(btn);
+            try {
+                await call({ action: 'shared_done', from, item_id: id });
+                toast(`${NICE[Math.floor(Math.random() * NICE.length)]} ${it.name}`, sharedItem(from, id)?.yours ? back : null);
+                setTimeout(render, 1100);
+            } catch (e) { showStatus(e.message); call().then(render, render); }   // show how it stands now
+        }
+        async function undoShared(from, id) {
+            try { await call({ action: 'shared_undo', from, item_id: id }); render(); }
+            catch (e) { showStatus(e.message); call().then(render, render); }
+        }
         // OBE: the row drifts up and fades, then the item rests in Archived.
         async function letGo(id, btn) {
             const it = items.find((x) => x.id === id);
@@ -927,6 +961,8 @@
             const t = e.target.closest('button');
             if (!t) return;
             if (t.dataset.check) checkOff(t.dataset.check, t);
+            else if (t.dataset.sharedCheck) checkShared(t.dataset.from, t.dataset.sharedCheck, t);
+            else if (t.dataset.sharedUndo) undoShared(t.dataset.from, t.dataset.sharedUndo);
             else if (t.dataset.obe) letGo(t.dataset.obe, t);
             else if (t.dataset.info) {
                 const key = t.dataset.info, open = !openNotes.has(key);
@@ -1018,9 +1054,11 @@
             $('f-remind').value = r.remind_days ?? 7;
             showRemind();
             setRec(r.type);
-            renderShare(it?.share || []);
+            itemShare.show(it?.share);
+            showSpaceShare();
             $('f-more').open = !!(it && (it.code || it.area || it.notes || it.since || it.status || it.space || it.links?.length || it.share?.length));
-            const hist = (it?.done || []).slice(-6).reverse().map((ts) => new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }));
+            const hist = (it?.done || []).slice(-6).reverse().map((ts) => new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+                + (byWhom(it, ts) ? ` (${byWhom(it, ts)})` : ''));
             $('f-history').classList.toggle('hidden', !hist.length);
             $('f-history').textContent = hist.length ? `Checked off here: ${hist.join(', ')}${it.done.length > 6 ? ', …' : ''}` : '';
             $('f-archive').classList.toggle('hidden', !it);
@@ -1030,62 +1068,83 @@
             $('editor').showModal();
             $('f-name').focus();
         }
-        // Sharing: add someone by email (it goes through only if that email uses
-        // the checklist; the server says which didn't), or pick someone you've
-        // shared with before. Ticked people see the name and whether it's open;
-        // notes and the check-off history go along only if ticked too.
+        // Sharing, for an item or a whole space: add someone by email (they get
+        // it only if they use the checklist, and the page can't tell you), or
+        // pick someone you've shared with before. Ticked people see the name and
+        // whether it's open; the rest goes along only if ticked too.
         const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
-        const shareRow = (email, sh) => `<div data-person="${esc(email)}">
+        const SHARE_OPTIONS = ['notes', 'history', 'check'];
+        function shareBox(box, id, what) {
+            box.innerHTML = `<label for="${id}-email">Share with</label>
+                <p class="text-xs text-stone-500 mb-1">${what} They see it if that email uses the checklist and they say yes to seeing what you share.</p>
+                <div data-people class="space-y-2"></div>
+                <div class="flex gap-2 mt-1">
+                    <input id="${id}-email" type="email" autocomplete="off" placeholder="Their email" class="flex-1 min-w-0">
+                    <button type="button" data-add class="!w-auto px-3 rounded-lg border border-stone-300 text-sm text-stone-700 hover:bg-stone-50">Add</button>
+                </div>
+                <div data-picks class="flex flex-wrap items-center gap-1.5 mt-1 text-xs text-stone-500"></div>`;
+            const people = box.querySelector('[data-people]'), input = box.querySelector('input'), picksEl = box.querySelector('[data-picks]');
+            const option = (sh, key, text) => `<label><input type="checkbox" data-opt="${key}" class="!w-auto" ${sh?.[key] ? 'checked' : ''}> ${text}</label>`;
+            const rowHtml = (email, sh) => `<div data-person="${esc(email)}">
                 <label class="!flex items-center gap-2 !font-normal !text-sm !text-stone-700 !mb-0">
                     <input type="checkbox" class="share-on !w-auto" ${sh ? 'checked' : ''}> ${esc(personName(email))}${personName(email) !== email ? ` <span class="text-xs text-stone-500">${esc(email)}</span>` : ''}</label>
                 <div class="share-opts ${sh ? '' : 'hidden'}">They'll see the name and whether it's open. Also share:
-                    <br><label><input type="checkbox" class="share-notes !w-auto" ${sh?.notes ? 'checked' : ''}> notes</label>
-                    <label><input type="checkbox" class="share-history !w-auto" ${sh?.history ? 'checked' : ''}> check-off history</label></div>
+                    <br>${option(sh, 'notes', 'notes')} ${option(sh, 'history', 'check-off history')}
+                    <div class="mt-1.5">Let them:<br>${option(sh, 'check', 'check it off, for both of you')}</div></div>
             </div>`;
-        const shareRows = () => [...document.querySelectorAll('#f-share [data-person]')];
-        function renderShare(share) {
-            $('f-share').innerHTML = share.map((sh) => shareRow(sh.email, sh)).join('');
-            $('f-share-email').value = '';
-            renderPicks();
+            const rows = () => [...people.querySelectorAll('[data-person]')];
+            function picks() {
+                const listed = new Set(rows().map((el) => el.dataset.person));
+                const some = contacts.filter((c) => !listed.has(c.email));
+                picksEl.innerHTML = some.length ? '<span>Shared with before:</span>' + some.map((c) =>
+                    `<span class="chip !py-0.5 inline-flex items-center gap-1"><button type="button" data-pick="${esc(c.email)}" title="${esc(c.email)}">${esc(personName(c.email))}</button>`
+                    + `<button type="button" data-forget="${esc(c.email)}" class="text-stone-500 hover:text-stone-700" title="Don't suggest ${esc(c.email)} again" aria-label="Don't suggest ${esc(personName(c.email))} again">×</button></span>`).join('') : '';
+            }
+            // Adds (or re-ticks) a person; false if the email doesn't look like one.
+            function add(raw) {
+                const email = raw.trim().toLowerCase();
+                if (!EMAIL_RE.test(email)) return false;
+                let el = rows().find((r) => r.dataset.person === email);
+                if (!el) { people.insertAdjacentHTML('beforeend', rowHtml(email, {})); el = rows().pop(); }
+                el.querySelector('.share-on').checked = true;
+                el.querySelector('.share-opts').classList.remove('hidden');
+                picks();
+                return true;
+            }
+            function addTyped() {
+                const v = input.value;
+                if (!v.trim()) return true;
+                if (!add(v)) { showStatus(`"${v.trim()}" isn't an email address`); return false; }
+                input.value = '';
+                return true;
+            }
+            box.querySelector('[data-add]').addEventListener('click', addTyped);
+            input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addTyped(); } });
+            picksEl.addEventListener('click', (e) => {
+                const pick = e.target.closest('[data-pick]'), forget = e.target.closest('[data-forget]');
+                if (pick) add(pick.dataset.pick);
+                if (forget) call({ action: 'forget_contact', email: forget.dataset.forget }).then(picks, (err) => showStatus(err.message));
+            });
+            people.addEventListener('change', (e) => {
+                if (e.target.classList.contains('share-on')) e.target.closest('[data-person]').querySelector('.share-opts').classList.toggle('hidden', !e.target.checked);
+            });
+            return {
+                addTyped,
+                show(share) { people.innerHTML = (share || []).map((sh) => rowHtml(sh.email, sh)).join(''); input.value = ''; picks(); },
+                read: () => rows().filter((el) => el.querySelector('.share-on').checked).map((el) => ({ email: el.dataset.person,
+                    ...Object.fromEntries(SHARE_OPTIONS.map((k) => [k, el.querySelector(`[data-opt="${k}"]`).checked])) })),
+            };
         }
-        function renderPicks() {
-            const listed = new Set(shareRows().map((el) => el.dataset.person));
-            const picks = contacts.filter((c) => !listed.has(c.email));
-            $('f-share-picks').innerHTML = picks.length ? '<span>Shared with before:</span>' + picks.map((c) =>
-                `<span class="chip !py-0.5 inline-flex items-center gap-1"><button type="button" data-pick="${esc(c.email)}" title="${esc(c.email)}">${esc(personName(c.email))}</button>`
-                + `<button type="button" data-forget="${esc(c.email)}" class="text-stone-500 hover:text-stone-700" title="Don't suggest ${esc(c.email)} again" aria-label="Don't suggest ${esc(personName(c.email))} again">×</button></span>`).join('') : '';
+        const itemShare = shareBox($('f-share-wrap'), 'f-share', '');
+        const spaceShare = shareBox($('s-share-wrap'), 's-share', 'Everything in this space, including what you add later.');
+        // An item in a shared space is shared too; say so where it's edited.
+        $('f-share-wrap').insertAdjacentHTML('beforeend', '<p id="f-share-space" class="hidden text-xs text-stone-600 mt-1"></p>');
+        function showSpaceShare() {
+            const sp = spaceOf($('f-space').value), who = sp && !sp.archived ? (sp.share || []) : [];
+            $('f-share-space').classList.toggle('hidden', !who.length);
+            $('f-share-space').textContent = who.length ? `Everything in ${sp.name} is already shared with ${names(who)}.` : '';
         }
-        // Adds (or re-ticks) a person; false if the email doesn't look like one.
-        function addShare(raw) {
-            const email = raw.trim().toLowerCase();
-            if (!EMAIL_RE.test(email)) return false;
-            let row = shareRows().find((el) => el.dataset.person === email);
-            if (!row) { $('f-share').insertAdjacentHTML('beforeend', shareRow(email, { notes: false, history: false })); row = shareRows().pop(); }
-            row.querySelector('.share-on').checked = true;
-            row.querySelector('.share-opts').classList.remove('hidden');
-            renderPicks();
-            return true;
-        }
-        function addTyped() {
-            const v = $('f-share-email').value;
-            if (!v.trim()) return true;
-            if (!addShare(v)) { showStatus(`"${v.trim()}" isn't an email address`); return false; }
-            $('f-share-email').value = '';
-            return true;
-        }
-        $('f-share-add').addEventListener('click', addTyped);
-        $('f-share-email').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addTyped(); } });
-        $('f-share-picks').addEventListener('click', (e) => {
-            const pick = e.target.closest('[data-pick]'), forget = e.target.closest('[data-forget]');
-            if (pick) addShare(pick.dataset.pick);
-            if (forget) call({ action: 'forget_contact', email: forget.dataset.forget }).then(renderPicks, (err) => showStatus(err.message));
-        });
-        $('f-share').addEventListener('change', (e) => {
-            if (e.target.classList.contains('share-on')) e.target.closest('[data-person]').querySelector('.share-opts').classList.toggle('hidden', !e.target.checked);
-        });
-        const shareFromForm = () => shareRows()
-            .filter((el) => el.querySelector('.share-on').checked)
-            .map((el) => ({ email: el.dataset.person, notes: el.querySelector('.share-notes').checked, history: el.querySelector('.share-history').checked }));
+        $('f-space').addEventListener('change', showSpaceShare);
 
         $('add').addEventListener('click', () => openEditor(null));
         // One save at a time per form: a second tap while the first is still
@@ -1136,8 +1195,8 @@
             };
             if (!$('f-space-wrap').classList.contains('hidden')) item.space = $('f-space').value || null;
             else if (!editing) item.space = curSpace;
-            if (!addTyped()) return;   // an email typed but not added yet counts too
-            item.share = shareFromForm();
+            if (!itemShare.addTyped()) return;   // an email typed but not added yet counts too
+            item.share = itemShare.read();
             oneAtATime($('edit-form'), async () => {
                 try {
                     await call({ action: 'save_item', item });
@@ -1155,6 +1214,7 @@
             $('s-name').value = sp?.name || '';
             $('s-desc').value = sp?.description || '';
             renderLinks($('s-links'), sp?.links || []);
+            spaceShare.show(sp?.share);
             $('s-archive').classList.toggle('hidden', !sp);
             $('s-archive').textContent = sp?.archived ? 'Unarchive' : 'Archive';
             $('s-delete').classList.toggle('hidden', !sp || items.some((it) => it.space === sp.id));
@@ -1166,7 +1226,8 @@
         $('s-cancel').addEventListener('click', () => $('space-editor').close());
         $('space-form').addEventListener('submit', (e) => {
             e.preventDefault();
-            const space = { id: editingSpace?.id, name: $('s-name').value, description: $('s-desc').value, links: linksFrom($('s-links')) };
+            if (!spaceShare.addTyped()) return;
+            const space = { id: editingSpace?.id, name: $('s-name').value, description: $('s-desc').value, links: linksFrom($('s-links')), share: spaceShare.read() };
             oneAtATime($('space-form'), async () => { try {
                 const before = new Set(spaces.map((sp) => sp.id));
                 await call({ action: 'save_space', space });

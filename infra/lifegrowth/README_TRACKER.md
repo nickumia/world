@@ -338,7 +338,7 @@ gitignored `private/checklist-seed.json` and run
 effect for an owner who hasn't opened the checklist yet. It refuses to
 replace a list that already has items.
 
-**Sharing (view-only).** In the editor, "Share with" takes an email. The
+**Sharing.** View-only unless you let them check it off (below). In the editor, "Share with" takes an email. The
 item keeps every email typed, and the answer is the same whether or not it
 uses the checklist, so sharing can't show who's a member; only emails on the
 invite list (never sent to the page) get a copy. A recipient sees nothing of a
@@ -349,14 +349,34 @@ kept in your own file as `contacts` (newest first, up to 30, emails only) and of
 "Shared with before"; `forget_contact` removes one. Ticking a person sends them the item's name and
 whether it's open (its recurrence and last check-off); its notes and full
 check-off history go along only if ticked as well. They see it under
-"Shared with you", with no way to change it. The copy lives in their inbox,
+"Shared with you", with no way to change it unless `check` is on. The copy lives in their inbox,
 `shared/<hash of email>/checklist.json`, and is rewritten whenever the
 sharer saves anything, so it follows edits, check-offs, OBE and
 un-sharing. Archived items drop out, except a done or OBE one-off, which
 stays visible for 7 days. How to add someone and share with them:
 [PEOPLE.md](PEOPLE.md).
 
-POST actions: `save_item`, `share_from`, `done`, `undo_done`, `obe`, `archive`, `delete_item`,
+**Letting them check it off.** Each share is `{email, notes, history, check}`,
+all off by default. With `check` on, the person can check the item off
+(`shared_done`) and take back their own latest check-off (`shared_undo`);
+both take `from` (the sharer's account id) and `item_id`. These are the only
+requests that write to someone else's file. The sharer's file decides whether
+it's allowed, never the inbox copy, and both people need access and the
+recipient's "Show them". The answer is the caller's own page, nothing of the
+sharer's list. Who did it is kept in the item's `done_by`
+(`{timestamp: {email, name}}`), shown to the sharer only; other recipients
+don't learn who else has the item. It stays if the person deletes their data
+or is purged: it's the sharer's history.
+
+**Sharing a space.** A space takes the same `share` list, and covers whatever
+is in it at the time (added, imported or moved in). An item shared both ways
+gets the more generous of the two. The copies carry the space's name, not its
+description or links. An archived space shares nothing.
+
+After each save the list is read again, and the copies redone if it changed
+meanwhile, so a slower save can't bring back something un-shared.
+
+POST actions: `save_item`, `share_from`, `shared_done`, `shared_undo`, `done`, `undo_done`, `obe`, `archive`, `delete_item`,
 `save_space`, `archive_space`, `delete_space`, `import_items`, `forget_contact`.
 `GET /checklist?export=1` returns your own file as it's stored (the
 "Download my checklist" button), without shared copies or people. *Delete all

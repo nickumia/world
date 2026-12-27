@@ -1,4 +1,4 @@
-"""Per-user checklist and view-only sharing: python3 -m unittest discover -p 'test_*.py' (in infra/lifegrowth)"""
+"""Per-user checklist and sharing: python3 -m unittest discover -p 'test_*.py' (in infra/lifegrowth)"""
 import json
 import unittest
 from unittest import mock
@@ -207,6 +207,196 @@ class ChecklistTest(unittest.TestCase):
         self.assertEqual(status, 400)                            # not in her list
         self.assertEqual(self.s3.doc('users/111/checklist.json')['items'][0]['done'], [])
 
+    # ---- Letting someone check an item off (LI8)
+    def helped(self, name='Pool filter', **extra):
+        return self.add(OWNER, name, share=[{'email': 'mom@example.com', 'check': True}], **extra)
+
+    def check(self, user, item, action='shared_done', sharer=OWNER):
+        return self.post(user, {'action': action, 'from': sharer['sub'], 'item_id': item['id']})
+
+    def owners(self, item):
+        return next(i for i in self.s3.doc('users/111/checklist.json')['items'] if i['id'] == item['id'])
+
+    def test_someone_allowed_can_check_off_and_undo(self):
+        it = self.helped()
+        status, doc = self.check(MOM, it)
+        self.assertEqual(status, 200)
+        copy = doc['shared_with_me'][0]['items'][0]
+        self.assertEqual((copy['can_check'], copy['yours'], bool(copy['last_done'])), (True, True, True))
+        mine = self.owners(it)
+        self.assertEqual(mine['done_by'], {mine['done'][0]: {'email': 'mom@example.com', 'name': 'Mom'}})
+        status, doc = self.check(MOM, it, 'shared_undo')
+        self.assertEqual(status, 200)
+        self.assertNotIn('yours', doc['shared_with_me'][0]['items'][0])
+        self.assertEqual(self.owners(it)['done'], [])
+        self.assertNotIn('done_by', self.owners(it))
+
+    def test_checking_off_is_off_unless_chosen(self):
+        for share in ({'email': 'mom@example.com'}, {'email': 'mom@example.com', 'check': 'yes'}):
+            it = self.add(OWNER, 'Pool filter', share=[share])
+            self.assertFalse(it['share'][0]['check'])
+            self.assertEqual(self.check(MOM, it)[0], 400)
+            self.assertEqual(self.owners(it)['done'], [])
+
+    def test_the_answer_holds_nothing_else_of_the_sharers(self):
+        self.add(OWNER, 'Secret gift')
+        it = self.helped()
+        self.add(MOM, 'Water plants')
+        _, doc = self.check(MOM, it)
+        self.assertEqual([i['name'] for i in doc['items']], ['Water plants'])
+        self.assertEqual(doc['me'], 'mom@example.com')
+        self.assertNotIn('Secret gift', json.dumps(doc))
+        self.assertNotIn('private note', json.dumps(doc['shared_with_me']))
+
+    def test_the_sharers_list_decides_not_the_copy(self):
+        it = self.helped()
+        old = self.s3.objects[lf.inbox_key('mom@example.com')]
+        self.post(OWNER, {'action': 'save_item', 'item': {**it, 'share': []}})
+        self.s3.objects[lf.inbox_key('mom@example.com')] = old       # an out-of-date copy
+        self.assertEqual(self.check(MOM, it)[0], 400)
+        self.assertEqual(self.owners(it)['done'], [])
+
+    def test_only_shared_items_of_someone_accepted(self):
+        it, private = self.helped(), self.add(OWNER, 'Secret gift')
+        self.assertEqual(self.check(MOM, private)[0], 400)
+        self.assertEqual(self.check(MOM, {'id': 'nope'})[0], 400)
+        for sub in ('999', '../111', None, MOM['sub']):
+            self.assertEqual(self.post(MOM, {'action': 'shared_done', 'from': sub, 'item_id': it['id']})[0], 400)
+        for choice in ('blocked', None):
+            self.post(MOM, {'action': 'share_from', 'from': OWNER['sub'], 'choice': choice})
+            self.assertEqual(self.check(MOM, it)[0], 400)
+        self.assertEqual(self.owners(it)['done'], [])
+
+    def test_not_once_the_sharers_access_ends(self):
+        it = self.add(MOM, 'Water plants', share=[{'email': 'owner@example.com', 'check': True}])
+        self.post(OWNER, {'action': 'share_from', 'from': MOM['sub'], 'choice': 'shown'})
+        with mock.patch.dict(lf._users_table.items[0], {'tools': []}):
+            lf._members.clear()
+            self.assertEqual(self.check(OWNER, it, sharer=MOM)[0], 400)
+        lf._members.clear()
+        self.assertEqual(self.check(OWNER, it, sharer=MOM)[0], 200)
+
+    def test_one_offs_close_once_and_undo_reopens(self):
+        it = self.helped('Return jacket', recurrence={'type': 'once'})
+        self.assertEqual(self.check(MOM, it)[0], 200)
+        self.assertTrue(self.owners(it)['archived'])
+        self.assertEqual(self.check(MOM, it)[0], 400)
+        self.assertEqual(len(self.owners(it)['done']), 1)
+        self.assertEqual(self.check(MOM, it, 'shared_undo')[0], 200)
+        self.assertFalse(self.owners(it)['archived'])
+        self.post(OWNER, {'action': 'obe', 'item_id': it['id']})
+        self.assertEqual(self.check(MOM, it)[0], 400)
+
+    def test_only_their_own_check_off_can_be_undone(self):
+        it = self.helped()
+        self.post(OWNER, {'action': 'done', 'item_id': it['id']})
+        self.assertEqual(self.check(MOM, it, 'shared_undo')[0], 400)
+        self.assertEqual(len(self.owners(it)['done']), 1)
+
+    def test_the_owner_can_undo_it_and_edits_keep_who(self):
+        it = self.helped()
+        self.check(MOM, it)
+        self.post(OWNER, {'action': 'save_item', 'item': {**it, 'name': 'Filter', 'done_by': {}}})
+        mine = self.owners(it)
+        self.assertEqual(mine['done_by'][mine['done'][0]]['name'], 'Mom')
+        self.post(OWNER, {'action': 'undo_done', 'item_id': it['id'], 'at': mine['done'][0]})
+        self.assertNotIn('done_by', self.owners(it))
+
+    def test_others_it_is_shared_with_do_not_see_who(self):
+        ann = {'email': 'ann@example.com', 'sub': '555', 'name': 'Ann', 'role': 'member', 'tools': ['checklist']}
+        lf._users_table.items.append({'email': 'ann@example.com', 'name': 'Ann', 'tools': ['checklist']})
+        self.post(ann, {'action': 'share_from', 'from': OWNER['sub'], 'choice': 'shown'})
+        it = self.add(OWNER, 'Pool filter', share=[{'email': e, 'check': True, 'history': True, 'notes': True}
+                                                   for e in ('mom@example.com', 'ann@example.com')])
+        self.check(MOM, it)
+        _, hers = self.get(ann)
+        self.assertTrue(hers['shared_with_me'][0]['items'][0]['last_done'])
+        self.assertNotIn('yours', hers['shared_with_me'][0]['items'][0])
+        self.assertNotIn('mom', json.dumps(hers).lower())
+        self.assertEqual(self.check(ann, it, 'shared_undo')[0], 400)
+
+    def test_deleting_all_my_data_leaves_my_check_offs_on_their_list(self):
+        it = self.helped()
+        self.check(MOM, it)
+        self.post(MOM, {'action': 'delete_all_data', 'confirm': 'delete'})
+        self.assertEqual([b['name'] for b in self.owners(it)['done_by'].values()], ['Mom'])
+
+    def test_a_check_off_racing_an_unshare_or_delete_loses(self):
+        it = self.helped()
+        # Un-shared just before the check-off is written: refused on the retry.
+        self.during_put(1, lambda: self.post(OWNER, {'action': 'save_item', 'item': {**it, 'share': []}}))
+        self.assertEqual(self.check(MOM, it)[0], 400)
+        self.assertEqual(self.owners(it)['done'], [])
+        # Deleted between the check-off and its copy: the copy doesn't come back.
+        it = self.helped('Sheets')
+        self.during_put(2, lambda: self.post(OWNER, {'action': 'delete_all_data', 'confirm': 'delete'}))
+        self.check(MOM, it)
+        self.assertNotIn(b'Sheets', b''.join(self.s3.objects.values()))
+
+    def test_a_check_off_does_not_lose_the_owners_edit(self):
+        it = self.helped()
+        self.during_put(1, lambda: self.post(OWNER, {'action': 'save_item', 'item': {**it, 'name': 'Filter'}}))
+        self.assertEqual(self.check(MOM, it)[0], 200)
+        self.assertEqual((self.owners(it)['name'], len(self.owners(it)['done'])), ('Filter', 1))
+
+    # ---- Sharing a whole space
+    def space(self, name='Move', **extra):
+        _, doc = self.post(OWNER, {'action': 'save_space', 'space': {'name': name, **extra}})
+        return next(s for s in doc['spaces'] if s['name'] == name)
+
+    def test_a_shared_space_covers_whatever_is_in_it(self):
+        sp = self.space(share=[{'email': 'mom@example.com'}], description='private plans')
+        other = self.space('Taxes')
+        self.assertEqual(self.shared_with(MOM), [])
+        self.add(OWNER, 'Pool filter')
+        self.add(OWNER, 'Receipts', space=other['id'])
+        it = self.add(OWNER, 'Book movers', space=sp['id'])          # added later
+        self.post(OWNER, {'action': 'import_items', 'space_id': sp['id'], 'items': [{'code': 'A1', 'name': 'Imported'}]})
+        self.assertEqual(self.shared_with(MOM), ['Book movers', 'Imported'])
+        _, hers = self.get(MOM)
+        copy = hers['shared_with_me'][0]['items'][0]
+        self.assertEqual(copy['space'], {'id': sp['id'], 'name': 'Move'})
+        for hidden in ('private plans', 'private note', 'Taxes', 'can_check'):
+            self.assertNotIn(hidden, json.dumps(hers))
+        self.post(OWNER, {'action': 'save_item', 'item': {**it, 'space': None}})     # moved out
+        self.assertEqual(self.shared_with(MOM), ['Imported'])
+
+    def test_a_space_stops_being_shared(self):
+        sp = self.space(share=[{'email': 'mom@example.com'}])
+        self.add(OWNER, 'Book movers', space=sp['id'])
+        self.post(OWNER, {'action': 'save_space', 'space': {'id': sp['id'], 'name': 'Move!'}})   # an older page
+        self.assertEqual(self.shared_with(MOM), ['Book movers'])
+        self.post(OWNER, {'action': 'archive_space', 'space_id': sp['id'], 'archived': True})
+        self.assertEqual(self.shared_with(MOM), [])
+        self.post(OWNER, {'action': 'archive_space', 'space_id': sp['id'], 'archived': False})
+        self.assertEqual(self.shared_with(MOM), ['Book movers'])
+        self.post(OWNER, {'action': 'save_space', 'space': {'id': sp['id'], 'name': 'Move', 'share': []}})
+        self.assertEqual(self.shared_with(MOM), [])
+
+    def test_checking_off_through_a_space(self):
+        sp = self.space(share=[{'email': 'mom@example.com', 'check': True}])
+        it = self.add(OWNER, 'Book movers', space=sp['id'])
+        self.assertEqual(self.check(MOM, it)[0], 200)
+        self.assertEqual(len(self.owners(it)['done']), 1)
+        self.post(OWNER, {'action': 'save_item', 'item': {**it, 'space': None}})
+        self.assertEqual(self.check(MOM, it)[0], 400)
+
+    def test_an_item_shared_both_ways_shows_once_with_both(self):
+        sp = self.space(share=[{'email': 'mom@example.com', 'notes': True}])
+        self.add(OWNER, 'Book movers', space=sp['id'], share=[{'email': 'mom@example.com', 'check': True}])
+        [copy] = self.get(MOM)[1]['shared_with_me'][0]['items']
+        self.assertEqual((copy['notes'], copy['can_check']), ('private note', True))
+        # Shared on its own only: the space it's in isn't named.
+        quiet = self.space('Surprise party')
+        self.add(OWNER, 'Buy candles', space=quiet['id'], share=[{'email': 'mom@example.com'}])
+        self.assertNotIn('Surprise party', json.dumps(self.get(MOM)[1]))
+
+    def test_delete_all_clears_a_shared_space(self):
+        sp = self.space(share=[{'email': 'mom@example.com'}])
+        self.add(OWNER, 'Book movers', space=sp['id'])
+        self.post(OWNER, {'action': 'delete_all_data', 'confirm': 'delete'})
+        self.assertNotIn(b'Book movers', b''.join(self.s3.objects.values()))
+
     def test_a_clash_is_retried(self):
         it = self.add(OWNER, 'Pool filter')
         key = 'users/111/checklist.json'
@@ -219,6 +409,34 @@ class ChecklistTest(unittest.TestCase):
         status, doc = self.post(OWNER, {'action': 'done', 'item_id': it['id']})
         self.assertEqual(status, 200)
         self.assertEqual(len(doc['items'][0]['done']), 2)        # neither check-off lost
+
+    def during_put(self, n, fn):
+        """Run fn just before the nth put from now (another request landing in between)."""
+        self.s3.race.append(fn if n == 1 else lambda: self.during_put(n - 1, fn))
+
+    def test_a_slower_save_does_not_bring_back_an_unshared_item(self):
+        it = self.add(OWNER, 'Pool filter', share=[{'email': 'mom@example.com'}])
+        # The check-off is saved (put 1); before its copy goes out (put 2),
+        # another device un-shares the item.
+        self.during_put(2, lambda: self.post(OWNER, {'action': 'save_item', 'item': {**it, 'share': []}}))
+        self.assertEqual(self.post(OWNER, {'action': 'done', 'item_id': it['id']})[0], 200)
+        self.assertEqual(self.s3.doc('users/111/checklist.json')['items'][0]['share'], [])
+        self.assertEqual(self.shared_with(MOM), [])
+
+    def test_a_slower_save_does_not_bring_back_a_deleted_list(self):
+        it = self.add(OWNER, 'Pool filter', share=[{'email': 'mom@example.com'}])
+        self.during_put(2, lambda: self.post(OWNER, {'action': 'delete_all_data', 'confirm': 'delete'}))
+        self.post(OWNER, {'action': 'done', 'item_id': it['id']})
+        self.assertNotIn(b'Pool filter', b''.join(self.s3.objects.values()))
+
+    def test_delete_clears_a_copy_put_back_while_it_ran(self):
+        self.add(OWNER, 'Pool filter', share=[{'email': 'mom@example.com'}])
+        key = lf.inbox_key('mom@example.com')
+        old = self.s3.objects[key]
+        # Copies cleared (put 1); a save already under way writes the old copy; list emptied (put 2).
+        self.during_put(2, lambda: self.s3.objects.update({key: old}))
+        self.post(OWNER, {'action': 'delete_all_data', 'confirm': 'delete'})
+        self.assertNotIn(b'Pool filter', b''.join(self.s3.objects.values()))
 
     def test_one_off_due_date_saved_edited_and_shared(self):
         item = self.add(OWNER, 'Deactivate the old key', recurrence={'type': 'once', 'due': '2026-12-18'},
