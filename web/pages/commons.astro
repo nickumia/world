@@ -1,75 +1,102 @@
 ---
 // Setsuna Commons overview: the grant kit's core case made public, in the
-// order a funder reads it. The kit is the source for this wording (see
-// data/commons.ts); the opening line is the Commons blurb in data/site.ts.
-import { fieldwork, milestones, progress, tracker } from '../data/commons';
+// order a funder reads it, laid out so each part can be found at a glance.
+// The kit is the source for this wording (see data/commons.ts); the opening
+// is the Commons blurb in data/site.ts, its first sentence set larger.
+import { counts, fieldwork, hook, milestones, playlist, summary, tracker } from '../data/commons';
 import Commons from '../layouts/Commons.astro';
 import { site, commons } from '../data/site';
 ---
-<Commons>
-  <h1>{commons.name}</h1>
-  <p class="lead">{commons.blurb}</p>
+<Commons wide>
+  <header class="top">
+    <h1>{commons.name}</h1>
+    <p class="hook">{hook}</p>
+    <p class="lead">{summary}</p>
+    <p class="actions">
+      <a class="button" href={playlist}>Watch the conversations</a>
+      <a class="button plain" href={`${commons.link}/letters/the-future-is-where-you-are`}>Read Letter 1</a>
+    </p>
+    <ul class="counts">
+      {counts.map((c) => <li><strong>{c.n}</strong> {c.what}</li>)}
+    </ul>
+  </header>
 
-  <h2>Why it matters</h2>
-  <p>
-    As it’s built today, technology easily pulls people’s attention away from the moments that end up
-    defining them. The deeper problem is that few of us have trained the awareness to notice them, so we
-    follow distractions easily. And the help people can find with technology mostly comes through paid
-    channels; the free option is usually a help page that assumes you already know the basics.
-  </p>
-
-  <h2>What the Commons does</h2>
-  <div class="commons-cards">
-    <div class="commons-card">
-      <h3>Listen</h3>
-      <p>Street conversations about technology and meaning, with free, hands-on help and nothing to sell.</p>
-      <p class="card-change">People leave with technology that works better for them, and a few minutes of being listened to.</p>
+  <section class="split">
+    <h2>Why it matters</h2>
+    <div>
+      <p>
+        As it’s built today, technology easily pulls people’s attention away from the moments that end up
+        defining them. The deeper problem is that few of us have trained the awareness to notice them, so we
+        follow distractions easily.
+      </p>
+      <p>
+        And the help people can find with technology mostly comes through paid channels; the free option is
+        usually a help page that assumes you already know the basics.
+      </p>
     </div>
-    <div class="commons-card">
-      <h3>Share</h3>
-      <p>Recorded conversations, letters and a research brief, free to watch and read.</p>
-      <p class="card-change">People hear how others see technology in their lives, and get a few plain ways to notice where their attention goes.</p>
-    </div>
-    <div class="commons-card">
-      <h3>Build</h3>
-      <p>Simple tools with open code, and a guide to each. Run your own copy for free, or <a href="/tools">subscribe to the hosted one</a>.</p>
-      <p class="card-change">Anyone can run or copy the tools, and other designers can learn why they exist.</p>
-    </div>
-  </div>
+  </section>
 
-  <h2>The question it studies</h2>
-  <p>
-    How do people grow the ability to notice the moments they would otherwise miss, and when does technology
-    help or get in the way? <a href={`${commons.link}/research`}>More about the research →</a>
-  </p>
-
-  <h2>Who it’s for</h2>
-  <p>Everyone: each person on their own as much as people together, with no one group targeted.</p>
-
-  <h2>2027 at a glance</h2>
-  <dl class="plan">
-    {milestones.map((m) => (
-      <div>
-        <dt>{m.when}</dt>
-        <dd><p>{m.what}</p></dd>
+  <section>
+    <h2>What the Commons does</h2>
+    <div class="commons-cards">
+      <div class="commons-card">
+        <h3>Listen</h3>
+        <p>Street conversations about technology and meaning, with free, hands-on help and nothing to sell.</p>
+        <p class="change"><span>What changes</span> People leave with technology that works better for them, and a few minutes of being listened to.</p>
       </div>
-    ))}
-  </dl>
-  <h3 class="so-far">So far</h3>
-  <p>
-    The fieldwork is done and public: {fieldwork.days} days on the road and all {fieldwork.states} states, in {fieldwork.vlogs} long
-    trip vlogs and {fieldwork.shorts} daily shorts <a href="https://www.youtube.com/@nickumia">on YouTube</a>.
-  </p>
-  <ul class="progress">
-    {progress.map((p) => <li><strong>{p.count}</strong> {p.what}</li>)}
-  </ul>
-  <p>
-    Each milestone is a checkpoint, where the next steps are set from what the work has shown so far.{' '}
-    <a href={tracker}>Follow the work on GitHub →</a>
-  </p>
+      <div class="commons-card">
+        <h3>Share</h3>
+        <p>Recorded conversations, letters and a research brief, free to watch and read.</p>
+        <p class="change"><span>What changes</span> People hear how others see technology in their lives, and get a few plain ways to notice where their attention goes.</p>
+      </div>
+      <div class="commons-card">
+        <h3>Build</h3>
+        <p>Simple tools with open code, and a guide to each. Run your own copy for free, or <a href="/tools">subscribe to the hosted one</a>.</p>
+        <p class="change"><span>What changes</span> Anyone can run or copy the tools, and other designers can learn why they exist.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="question">
+    <h2>The question it studies</h2>
+    <p class="ask">
+      How do people grow the ability to notice the moments they would otherwise miss, and when does technology
+      help or get in the way?
+    </p>
+    <p>
+      <strong>Who it’s for:</strong> everyone, each person on their own as much as people together, with no one
+      group targeted. <a href={`${commons.link}/research`}>More about the research →</a>
+    </p>
+  </section>
+
+  <section>
+    <h2>2027 at a glance</h2>
+    <ol class="plan">
+      {milestones.map((m) => (
+        <li>
+          <h3>{m.when}</h3>
+          <p>{m.what}</p>
+          {m.of && (
+            <p class="done">
+              <progress value={m.done} max={m.of} aria-label="Conversations released"></progress>
+              {m.done} of {m.of} out
+            </p>
+          )}
+        </li>
+      ))}
+    </ol>
+    <p>
+      A new letter comes out at each major discovery or milestone, and the next steps are set from what the work
+      has shown so far. <a href={tracker}>Follow the work on GitHub →</a>
+    </p>
+  </section>
 
   <h2>What’s available</h2>
-  <ul>
+  <ul class="available">
+    <li>
+      <a href="https://www.youtube.com/@nickumia">The road trip on YouTube</a>: {fieldwork.vlogs} long vlogs
+      and {fieldwork.shorts} daily shorts.
+    </li>
     <li>
       <a href={`${commons.link}/letters`}>Letters from the Edge</a>: letters on where the SpiritualTech work is going,
       starting with <a href={`${commons.link}/letters/the-future-is-where-you-are`}>Letter 1</a>.
@@ -81,38 +108,82 @@ import { site, commons } from '../data/site';
     <li><a href={`${commons.link}/work-with-me`}>Work with me</a>: ways we can work together on technology for your organization or community.</li>
   </ul>
 
-  <h2>Open by default, and how it’s funded</h2>
-  <p>
-    Everything the Commons publishes is free to use: writing under{' '}
-    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> and code under the{' '}
-    <a href="https://github.com/nickumia/world/blob/main/LICENSE">MIT license</a>. The goal is research grants
-    and public funding, and there are none yet.{' '}
-    <a href={`${commons.link}/about#funding`}>What a grant would pay for, and what keeps going without one →</a>
-  </p>
-
-  <div class="commons-callout">
-    <p>
-      Organizations that see nickumia as a fit to help with a transformation are invited to reach out
-      directly, for community projects, paid or free.{' '}
-      <a href={`${commons.link}/work-with-me`}>Work with me →</a>
-    </p>
-    {site.contactEmail && (
-      <p>Get in touch: <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a></p>
-    )}
+  <div class="pair">
+    <section class="panel">
+      <h2>Open by default, and how it’s funded</h2>
+      <p>
+        Everything the Commons publishes is free to use: writing under{' '}
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> and code under the{' '}
+        <a href="https://github.com/nickumia/world/blob/main/LICENSE">MIT license</a>. The goal is research grants
+        and public funding, and there are none yet.
+      </p>
+      <p><a href={`${commons.link}/about#funding`}>What a grant would pay for →</a></p>
+    </section>
+    <section class="panel">
+      <h2>For organizations</h2>
+      <p>
+        If you see nickumia as a fit to help with a transformation, you’re invited to reach out directly, for
+        community projects, paid or free.
+      </p>
+      <p><a href={`${commons.link}/work-with-me`}>Work with me →</a></p>
+      {site.contactEmail && (
+        <p>Get in touch: <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a></p>
+      )}
+    </section>
   </div>
 </Commons>
 
 <style>
-  .commons-cards .commons-card .card-change { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--divider); color: var(--text); }
-  .plan { margin: 0; }
-  .plan div { padding: 10px 0; border-bottom: 1px solid var(--divider); }
-  .plan dt { font-weight: 700; }
-  .plan dd, .plan p { margin: 0; }
-  .so-far { font-size: 1.1rem; font-weight: 700; margin: 24px 0 12px; }
-  ul.progress { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; padding: 0; margin: 0 0 16px; list-style: none; }
-  ul.progress li { margin: 0; color: var(--text-secondary); font-size: 0.98rem; line-height: 1.4; }
-  .progress strong { display: block; color: var(--primary); font-size: 1.5rem; line-height: 1.3; }
-  @media (min-width: 640px) {
-    .plan div { display: grid; grid-template-columns: 200px 1fr; gap: 16px; }
+  section { margin-top: 56px; }
+  section > h2, .commons h2 { margin-top: 0; }
+
+  .top { max-width: 800px; }
+  .top .hook { font-family: var(--ui-font); font-size: clamp(1.5rem, 1.2rem + 1.6vw, 2.2rem); font-weight: 700; line-height: 1.25; margin-bottom: 16px; }
+  .top .lead { font-size: 1.15rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0 32px; }
+  .actions a.button { padding: 10px 20px; font-family: var(--ui-font); line-height: 1.4; border: 1px solid var(--primary); border-radius: 999px; background: var(--primary); color: var(--on-primary); }
+  .actions a.plain { background: transparent; color: var(--primary); }
+  .actions a.button:hover { text-decoration: none; background: var(--primary-hover); color: var(--on-primary); }
+
+  .counts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; padding: 0; margin: 0; list-style: none; }
+  .counts li { margin: 0; padding-left: 14px; border-left: 3px solid var(--gold); color: var(--text-secondary); font-size: 0.98rem; line-height: 1.35; }
+  .counts strong { display: block; font-family: var(--ui-font); color: var(--text); font-size: 1.8rem; line-height: 1.15; }
+
+  .change { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--divider); }
+  .commons-card .change { margin-top: 14px; color: var(--text); }
+  .change span { display: block; font-family: var(--ui-font); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }
+
+  .question { padding: 28px 24px; border-left: 4px solid var(--gold); border-radius: 0 10px 10px 0; background: var(--shade); }
+  .question h2 { font-size: 0.9rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }
+  .question .ask { font-family: var(--ui-font); font-size: clamp(1.25rem, 1.1rem + 0.9vw, 1.65rem); font-weight: 700; line-height: 1.35; }
+  .question p:last-child { margin-bottom: 0; }
+
+  .plan { display: grid; gap: 0; padding: 0; margin: 20px 0; list-style: none; }
+  .plan li { position: relative; margin: 0; padding: 0 0 24px 26px; border-left: 2px solid var(--gold); }
+  .plan li::before { content: ''; position: absolute; left: -8px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--gold); }
+  .plan h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 6px; }
+  .plan p { margin: 0; }
+  .plan .done { display: flex; align-items: center; gap: 10px; margin-top: 8px; color: var(--text-secondary); font-size: 0.95rem; }
+  .plan progress { appearance: none; width: 110px; height: 8px; border: 0; border-radius: 4px; overflow: hidden; background: var(--divider); }
+  .plan progress::-webkit-progress-bar { background: var(--divider); }
+  .plan progress::-webkit-progress-value { background: var(--gold); }
+  .plan progress::-moz-progress-bar { background: var(--gold); }
+
+  .commons-main > h2 { margin-top: 56px; }
+  ul.available { display: grid; gap: 12px; padding: 0; margin: 16px 0 0; list-style: none; }
+  .available li { margin: 0; padding: 16px 20px; border: 1px solid var(--divider); border-radius: 10px; background: var(--card-bg); }
+
+  .pair { display: grid; gap: 16px; margin-top: 56px; }
+  .panel { margin: 0; padding: 24px; border-radius: 10px; background: var(--shade); }
+  .panel h2 { font-size: 1.2rem; }
+  .panel p:last-child { margin-bottom: 0; }
+
+  @media (min-width: 760px) {
+    .counts { grid-template-columns: repeat(4, 1fr); }
+    .split { display: grid; grid-template-columns: 240px 1fr; gap: 32px; }
+    .plan { grid-template-columns: repeat(3, 1fr); }
+    .plan li { padding: 24px 24px 0 0; border-left: 0; border-top: 2px solid var(--gold); }
+    .plan li::before { left: 0; top: -8px; }
+    ul.available, .pair { grid-template-columns: repeat(2, 1fr); }
   }
 </style>

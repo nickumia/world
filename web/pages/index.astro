@@ -10,7 +10,7 @@ import { site, commons, personal } from '../data/site';
 // The two doors open toward each other, like a pair: the Commons door is
 // hinged on its right, the Notebook door on its left.
 const doors = [
-  { ...commons, cta: 'See the research', hinge: 'right' },
+  { ...commons, blurb: commons.doorLine, cta: 'See the research', hinge: 'right' },
   { ...personal, cta: `Read the ${personal.name.toLowerCase()}`, hinge: 'left' },
 ];
 ---

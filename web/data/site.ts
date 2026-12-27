@@ -18,8 +18,10 @@ export const site = {
 export const commons = {
   name: 'Setsuna Commons',
   link: '/commons',
+  // Under its doorway on the home page: about as long as the Notebook's line.
+  doorLine: 'Research on noticing the moments we’d otherwise miss, open to everyone.',
   // The grant kit's one-line summary, word for word (see data/commons.ts):
-  // the home page's doorway, link previews and the top of /commons.
+  // link previews and the top of /commons.
   blurb:
     'Technology shapes people faster than they learn to shape it. Setsuna Commons studies how people ' +
     'grow the awareness to notice the moments they’d otherwise miss, starting from a year of conversations ' +

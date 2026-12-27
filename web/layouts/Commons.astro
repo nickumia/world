@@ -14,12 +14,14 @@ interface Props {
   /** For search results and link previews. */
   description?: string;
   type?: 'website' | 'article';
+  /** More room, for pages laid out in columns (the Overview). */
+  wide?: boolean;
 }
-const { title, description = commons.blurb, type } = Astro.props;
+const { title, description = commons.blurb, type, wide = false } = Astro.props;
 ---
 <Base title={title ? `${title} · ${commons.name}` : commons.name} comments={false} description={description} type={type}>
   <Sky />
-  <div class="commons ui">
+  <div class:list={['commons', 'ui', { 'commons-wide': wide }]}>
     <main class="commons-main">
       <slot />
     </main>
@@ -28,6 +30,8 @@ const { title, description = commons.blurb, type } = Astro.props;
 
 <style is:global>
   .commons { max-width: 820px; margin: 40px auto 0; padding-inline: 16px; }
+
+  .commons-wide { max-width: 1040px; }
 
   .commons-main { line-height: 1.65; font-size: 1.05rem; }
   .commons-main h1 { margin-bottom: 16px; }
