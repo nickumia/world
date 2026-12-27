@@ -506,7 +506,7 @@ export async function readAndroidUsage(files) {
     let hidden = 0, noOpens = false, read = 0;
     for (const file of files) {
         let table;
-        try { table = sqliteTables(await databaseBytes(file)); } catch (e) { throw new Error(`${file.name}: ${e.message}`); }
+        try { table = sqliteTables(await databaseBytes(file)); } catch (e) { throw new Error(`${file.name}: ${e.message}`, { cause: e }); }
         const apps = table('apps'), stats = table('usageStats');
         if (!apps || !stats || !stats.length && !apps.length) throw new Error(`${file.name} isn't a UsageDirectPlus export.`);
         read++;
