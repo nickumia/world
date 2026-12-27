@@ -50,7 +50,7 @@
         <section id="panel-map" class="panel" role="tabpanel" aria-labelledby="tab-map">
             <div id="ov-empty" class="hidden card p-6 text-center">
                 <h2 class="text-lg font-semibold text-stone-900">See what reaches you, and how loudly</h2>
-                <p class="mt-2 text-stone-600">Reach draws a map with you in the middle. The closer a place is, the louder it reaches you. Add a data download from Instagram, YouTube or WhatsApp to start: it's read on this device, and only daily counts are saved.</p>
+                <p class="mt-2 text-stone-600">Reach draws a map with you in the middle. The closer a place is, the louder it reaches you. Add a data download from Instagram, YouTube or WhatsApp to start, and your Android screen time if you like: it's read on this device, and only daily counts are saved.</p>
                 <button class="btn btn-main mt-4" data-go="add">Add data</button>
             </div>
             <div id="ov-body" class="hidden">
@@ -91,6 +91,13 @@
                     <div class="card p-4"><div class="text-xs uppercase tracking-wide text-stone-500">Speed</div>
                         <div id="m-speed" class="num text-3xl font-semibold text-stone-900 mt-1">–</div>
                         <div class="text-xs text-stone-500 mt-1">between arrivals, if they were spread evenly over 16 waking hours</div></div>
+                </div>
+
+                <div id="ph-card" class="hidden card p-4 mb-4">
+                    <h2 class="text-sm font-semibold text-stone-900">On your phone</h2>
+                    <p id="ph-say" class="text-sm text-stone-600 mt-1"></p>
+                    <ol id="ph-apps" class="mt-3 space-y-2"></ol>
+                    <p class="text-xs text-stone-500 mt-3">Time on a screen doesn't say what reached you, so it isn't part of the map or the four numbers above. It's here so you can set the two side by side.</p>
                 </div>
 
                 <div class="card p-4 mb-4">
@@ -187,6 +194,28 @@
                 <div class="preview hidden mt-3" data-preview="whatsapp"></div>
             </div>
 
+            <div class="card p-4 mb-4" data-source="android">
+                <div class="flex items-baseline justify-between gap-2">
+                    <h2 class="font-semibold text-stone-900">Android screen time</h2>
+                    <span class="text-xs text-stone-500" data-covered="android"></span>
+                </div>
+                <p class="text-sm text-stone-600 mt-1">How long each app was on your screen and how often you opened it, beside the map rather than on it.</p>
+                <details class="mt-2 text-sm text-stone-600">
+                    <summary>How to get the file</summary>
+                    <p class="mt-2">Android's Digital Wellbeing can't export, so this uses UsageDirectPlus, a free, open-source app that keeps the same numbers on your phone. It has no internet access, so nothing leaves your phone until you choose a file here.</p>
+                    <ol class="steps mt-2">
+                        <li>Install <b>UsageDirectPlus</b> from <a class="underline" href="https://f-droid.org/packages/aah.mozart.usagedirectplus/" rel="noopener">F-Droid</a>.</li>
+                        <li>Open it and allow <b>Usage access</b> when it asks.</li>
+                        <li>In its menu, open <b>Auto-export settings</b>. Pick an <b>Export directory</b> (Downloads is fine), turn on <b>Enable periodic export</b>, and set the interval to a day. <b>Use fixed filename (overwrite)</b> keeps it to one file.</li>
+                        <li>Choose the newest <code>usageDirectPlus</code> file here (<code>.sqlite3</code>, or <code>.sqlite3.gz</code> if you turned on compression).</li>
+                    </ol>
+                    <p class="mt-2">It reaches back about ten days before you install it and keeps everything after, so the sooner it's running, the more there is. Each new file replaces the days it covers, so adding one every week or two leaves no gaps.</p>
+                    <p class="mt-2">Reach reads only the minutes and the times each app was opened, per day. The file also lists the sites your browser showed and when your screen was unlocked; Reach never opens those. Apps you hid in UsageDirectPlus and your home screen aren't counted.</p>
+                </details>
+                <input type="file" class="mt-3" accept=".sqlite3,.sqlite,.db,.gz,.zip,application/vnd.sqlite3,application/gzip,application/zip" multiple data-file="android" aria-label="UsageDirectPlus export">
+                <div class="preview hidden mt-3" data-preview="android"></div>
+            </div>
+
         </section>
 
         <!-- Places -------------------------------------------------------------------->
@@ -239,9 +268,9 @@
             <div class="card p-4 mb-4">
                 <h2 class="text-sm font-semibold text-stone-900">What's saved</h2>
                 <ul class="text-sm text-stone-600 mt-2 list-disc pl-5 space-y-1">
-                    <li>In your account: how many things arrived each day from each place, under a scrambled id, and which days your downloads covered. A backup of your names, only if you made one.</li>
+                    <li>In your account: how many things arrived each day from each place, under a scrambled id, and which days your downloads covered. If you add Android screen time, the minutes and opens per app per day, under scrambled ids too. A backup of your names, only if you made one.</li>
                     <li>On this device: the names behind the ids, your groups and choices, places with no screen, which name in your chats is you, and the secret that makes the ids.</li>
-                    <li>Never saved anywhere: what a post, video or message said, who else wrote in a chat, or any picture.</li>
+                    <li>Never saved anywhere: what a post, video or message said, who else wrote in a chat, any picture, or which sites your phone's browser showed.</li>
                 </ul>
                 <button id="d-export" class="btn btn-soft mt-3">Download my Reach data</button>
             </div>
@@ -276,12 +305,14 @@
         // backs it up). infra/lifegrowth/lambda_function.py keeps the counts;
         // reach-core.js reads the files, reach-views.js draws the pictures.
         // ---------------------------------------------------------------------
-        const C = ReachCore, V = ReachViews, { SOURCES, addDays, daysBetween, dayOf, parseDay } = C;
+        const C = ReachCore, V = ReachViews, { SOURCES, PHONE, STORED, addDays, daysBetween, dayOf, parseDay } = C;
         const API = window.API_CONFIG.ENDPOINT.replace(/\/tracker\/?$/, '') + '/reach';
         const $ = (id) => document.getElementById(id), $$ = (q) => [...document.querySelectorAll(q)];
         const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const fmt = (n, d = 0) => Number(n).toLocaleString(undefined, { maximumFractionDigits: d });
-        const LABEL = { instagram: 'Instagram views', instagram_dm: 'Instagram messages', whatsapp: 'WhatsApp', youtube: 'YouTube' };
+        const LABEL = { instagram: 'Instagram views', instagram_dm: 'Instagram messages', whatsapp: 'WhatsApp', youtube: 'YouTube',
+                        android_minutes: 'Android screen time (minutes)', android_opens: 'Android screen time (opens)' };
+        const minutes = (m) => { const r = Math.round(m), h = Math.floor(r / 60); return h ? `${h} hr` + (r % 60 ? ` ${r % 60} min` : '') : `${r} min`; };
         const today = () => dayOf(new Date());
         const nice = (s) => parseDay(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
         const brief = (s) => parseDay(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -345,7 +376,7 @@
         const secretMark = () => idOf('which secret');   // says which secret made the ids, without giving it away
         /** Counts are in the account, but this device's ids wouldn't match them. */
         async function isOtherDevice() {
-            return !!doc?.key && SOURCES.some((s) => Object.keys(data[s].days).length) && (!local.secret || (await secretMark()) !== doc.key);
+            return !!doc?.key && STORED.some((s) => Object.keys(data[s].days).length) && (!local.secret || (await secretMark()) !== doc.key);
         }
 
         // ---- Saving an import ------------------------------------------------------------
@@ -357,7 +388,7 @@
                 const ids = {}, id = (place) => idOf(source + '\n' + place.normalize('NFC'));
                 for (const [place, name] of Object.entries(counts.names)) {
                     ids[place] = await id(place);
-                    local.names[ids[place]] = { s: source, n: name };
+                    local.names[ids[place]] = PHONE.includes(source) ? { s: source, n: name, k: place } : { s: source, n: name };   // k: the app's package, to pair it with its site
                 }
                 for (const part of C.splitSpan(counts)) {
                     const days = Object.fromEntries(Object.entries(part.days).map(([d, row]) => [d, Object.fromEntries(Object.entries(row).map(([p, n]) => [ids[p], n]))]));
@@ -377,7 +408,7 @@
         }
 
         // ---- Add data panel ------------------------------------------------------------------
-        const pending = {};   // instagram, youtube or whatsapp -> what was read, waiting for Save
+        const pending = {};   // instagram, youtube, whatsapp or android -> what was read, waiting for Save
         const usual = C.usualOrder();
         const box = (site) => document.querySelector(`[data-preview="${site}"]`);
         const small = (html) => `<p class="text-xs text-stone-500 mt-2">${html}</p>`;
@@ -412,6 +443,14 @@
                 showPreview(site, '<div class="space-y-1 text-sm">' + (p.views.length ? countLine(LABEL.instagram, p.counts.instagram, 'accounts') : '') +
                     (p.messages.length ? countLine(LABEL.instagram_dm, p.counts.instagram_dm, 'conversations') : '') + '</div>' + unreadNote(p.unread) +
                     (p.messages.length ? whoSelect(site, p.people, p.me) : ''), true);
+            } else if (site === 'android') {
+                p.counts = { android_minutes: p.minutes, android_opens: p.opens };
+                const days = p.minutes.from ? daysBetween(p.minutes.from, p.minutes.to) + 1 : 0;
+                showPreview(site, '<div class="space-y-1 text-sm">' +
+                    `<p><b>Screen time:</b> ${minutes(p.minutes.items / Math.max(1, days))} a day on average across ${fmt(p.minutes.sources)} apps, ${spanText(p.minutes)}</p>` +
+                    (p.opens.from ? `<p><b>Opens:</b> ${fmt(p.opens.items)} in all, ${spanText(p.opens)}</p>` : '') + '</div>' +
+                    (p.noOpens ? small('This file has no record of each visit, so only minutes are counted. A newer UsageDirectPlus adds opens.') : '') +
+                    (p.hidden ? small(`${fmt(p.hidden)} ${p.hidden === 1 ? 'app' : 'apps'} you hid in UsageDirectPlus ${p.hidden === 1 ? "isn't" : "aren't"} counted.`) : ''), !!p.minutes.from || !!p.opens.from);
             } else if (site === 'youtube') {
                 p.counts = { youtube: C.countDays(p.items) };
                 showPreview(site, '<div class="text-sm">' + countLine(LABEL.youtube, p.counts.youtube, 'channels') + '</div>' +
@@ -439,6 +478,9 @@
                     p = await C.readInstagram(files);
                     if (!p.views.length && !p.messages.length) throw new Error(p.unread ? "Instagram has changed how this file is laid out, so Reach can't read it yet. Please tell us with the Feedback link below." : 'Nothing to count in this download. Was a date range with no activity chosen?');
                     if (local.me.instagram && p.people.some((x) => x.name === local.me.instagram)) p.me = local.me.instagram;
+                } else if (site === 'android') {
+                    p = await C.readAndroidUsage(files);
+                    if (!p.minutes.from && !p.opens.from) throw new Error('No screen time in this file yet. Give UsageDirectPlus a day, then export again.');
                 } else if (site === 'youtube') {
                     p = await C.readYouTube(files);
                     if (!p.items.length) throw new Error(p.unread ? "This page couldn't read the dates in this file. Choose JSON for history in Takeout." : 'No watched videos in this file.');
@@ -490,11 +532,11 @@
             else if ('restore' in b.dataset) restore();
         });
 
-        const FRESH = { instagram: 14, youtube: 60, whatsapp: 30 };   // days until a site is worth a new download
+        const FRESH = { instagram: 14, youtube: 60, whatsapp: 30, android: 14 };   // days until a site is worth a new download
         const lastCovered = (...sources) => sources.flatMap((s) => data[s].spans).reduce((a, [, to]) => (to > a ? to : a), '');
         async function renderAdd() {
             for (const site of Object.keys(FRESH)) {
-                const to = site === 'instagram' ? lastCovered('instagram', 'instagram_dm') : lastCovered(site), el = document.querySelector(`[data-covered="${site}"]`);
+                const to = site === 'instagram' ? lastCovered('instagram', 'instagram_dm') : site === 'android' ? lastCovered(...PHONE) : lastCovered(site), el = document.querySelector(`[data-covered="${site}"]`);
                 const age = to ? daysBetween(to, today()) : 0;
                 el.textContent = to ? `Covered through ${nice(to)}` + (age > FRESH[site] ? ' · time for a fresh one' : '') : 'Nothing added yet';
                 el.classList.toggle('text-amber-800', age > FRESH[site]);
@@ -532,14 +574,14 @@
         let shown = [];   // the districts on the page now
 
         function renderOverview() {
-            const any = SOURCES.some((s) => data[s].spans.length), m0 = local.byHand.length;
+            const has = (s) => data[s].spans.length, sites = SOURCES.some(has), any = sites || PHONE.some(has), m0 = local.byHand.length;
             $('ov-empty').classList.toggle('hidden', any || !!m0);
             $('ov-body').classList.toggle('hidden', !any && !m0);
             if (!any && !m0) return;
             split ||= Object.keys(local.tags).length ? 'group' : 'source';
             $$('[data-range]').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.range) === range));
             $$('[data-split]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.split === split));
-            const latest = C.windowOf(data, range), first = C.windowOf(data, 0);
+            const by = sites ? SOURCES : PHONE, latest = C.windowOf(data, range, by), first = C.windowOf(data, 0, by);   // phone time alone still gets its card
             const w = latest && { from: addDays(latest.from, -back * range), to: addDays(latest.to, -back * range), days: latest.days };
             const m = w ? C.measure(data, w) : C.measure(data, { from: today(), to: today() });
             const before = w && range ? C.measure(data, { from: addDays(w.from, -range), to: addDays(w.from, -1) }) : null;
@@ -568,12 +610,33 @@
                 (day.left < day.total - 0.5 ? ` With the roads you've closed, ${fmt(day.left)} would.` : '') + (day.each > 1 ? ` Each dot is ${day.each}.` : '');
             $('ov-legend').innerHTML = shown.filter((d) => d.perDay).map((d) => `<li class="flex items-center gap-1.5"><span class="key" style="background:${V.colorOf(d.slot)}"></span>${esc(d.name)} <span class="num text-stone-500">${V.rate(d.perDay)}</span></li>`).join('');
             renderTime(w);
+            renderPhone(w, m);
 
             const top = shown.flatMap((d) => d.places.filter((p) => !p.near).map((p) => ({ ...p, d }))).sort((a, b) => b.perDay - a.perDay).slice(0, 10);
             $('ov-top').innerHTML = top.map((p) => `<li><button class="w-full flex items-center justify-between gap-3 text-sm text-left min-h-11" data-place="${p.id}"><span class="flex items-center gap-2 min-w-0">` +
                 `<span class="key" style="background:${V.colorOf(p.d.slot)}"></span><span class="truncate">${esc(p.name)}</span>${p.choice ? `<span class="text-xs text-stone-500 shrink-0">${V.CHOICE[p.choice]}</span>` : ''}</span>` +
                 `<span class="num text-stone-600 shrink-0">${p.busier ? '↑ ' : ''}${V.rate(p.perDay)}</span></button></li>`).join('');
             $('ov-top-note').classList.toggle('hidden', top.every((p) => local.names[p.id]));
+        }
+
+        // Time on the phone, beside the map: per app, and paired with its site where Reach has one.
+        function renderPhone(w, m) {
+            const card = $('ph-card'), has = PHONE.some((s) => data[s].spans.length);
+            card.classList.toggle('hidden', !has);
+            if (!has) return;
+            const t = w && C.phoneTime(data, w, (id) => local.names[id]?.k || local.names[id]?.n || 'Unnamed');
+            if (!t || !t.covered.minutes && !t.covered.opens) { $('ph-say').textContent = "Your phone's file doesn't cover these days."; $('ph-apps').innerHTML = ''; return; }
+            const days = Math.max(t.covered.minutes, t.covered.opens);
+            $('ph-say').textContent = (t.covered.minutes ? `About ${minutes(t.minutes)} a day on screen` : 'Minutes not counted') +
+                (t.covered.opens ? `, opening apps ${fmt(t.opens)} times a day` : '') + `, over the ${fmt(days)} ${days === 1 ? 'day' : 'days'} your phone's file covers here.`;
+            const apps = [...t.apps.values()].sort((a, b) => b.minutes - a.minutes || b.opens - a.opens).slice(0, 8);
+            $('ph-apps').innerHTML = apps.map((a) => {
+                const name = C.appName(a.app), sites = (C.APP_SITE[a.app] || []).filter((s) => m.site[s]?.covered);
+                const beside = sites.map((s) => `${LABEL[s]} ${V.rate(m.site[s].perDay)}`).join(', ');
+                return `<li class="text-sm"><div class="flex items-baseline justify-between gap-3"><span class="truncate">${esc(name)}</span>` +
+                    `<span class="num text-stone-600 shrink-0">${[t.covered.minutes && minutes(a.minutes), t.covered.opens && `${fmt(a.opens, a.opens < 10 ? 1 : 0)} opens`].filter(Boolean).join(' · ')} a day</span></div>` +
+                    (beside ? `<div class="text-xs text-stone-500">What reached you there: ${beside}</div>` : '') + '</li>';
+            }).join('');
         }
 
         let bars = [];
@@ -641,7 +704,7 @@
             for (const s of SOURCES) for (const row of Object.values(data[s].days)) for (const [id, n] of Object.entries(row)) t[id] = (t[id] || 0) + n;
             const q = $('g-search').value.trim().toLowerCase(), src = $('g-source').value, tag = f.value;
             const list = Object.entries(local.names)
-                .filter(([id, v]) => (!src || v.s === src) && (!q || v.n.toLowerCase().includes(q)) && (!tag || (tag === '__none' ? !local.tags[id] : local.tags[id] === tag)))
+                .filter(([id, v]) => !PHONE.includes(v.s) && (!src || v.s === src) && (!q || v.n.toLowerCase().includes(q)) && (!tag || (tag === '__none' ? !local.tags[id] : local.tags[id] === tag)))
                 .sort((a, b) => (t[b[0]] || 0) - (t[a[0]] || 0)), some = list.slice(0, 100);
             $('g-list').innerHTML = some.map(([id, v]) =>
                 `<li class="flex items-center justify-between gap-3 py-2"><span class="min-w-0"><span class="block truncate text-sm">${esc(v.n)}</span>` +
@@ -730,7 +793,7 @@
 
         // ---- Your data ------------------------------------------------------------------
         function renderData() {
-            $('d-sources').innerHTML = SOURCES.filter((s) => data[s].spans.length).map((s) =>
+            $('d-sources').innerHTML = STORED.filter((s) => data[s].spans.length).map((s) =>
                 `<div class="flex items-center justify-between gap-3 text-sm"><span>${esc(LABEL[s])}</span><button class="btn btn-soft" data-del-source="${s}" aria-label="Remove ${LABEL[s]}">Remove</button></div>`).join('') ||
                 '<p class="text-sm text-stone-500">Nothing saved yet.</p>';
         }
