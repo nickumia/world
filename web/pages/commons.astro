@@ -3,7 +3,7 @@
 // order a funder reads it, laid out so each part can be found at a glance.
 // The kit is the source for this wording (see data/commons.ts); the opening
 // is the Commons blurb in data/site.ts, its first sentence set larger.
-import { counts, fieldwork, hook, milestones, playlist, summary, tracker } from '../data/commons';
+import { counts, does, fieldwork, hook, milestones, playlist, summary, tracker } from '../data/commons';
 import Commons from '../layouts/Commons.astro';
 import { site, commons } from '../data/site';
 ---
@@ -38,22 +38,15 @@ import { site, commons } from '../data/site';
 
   <section>
     <h2>What the Commons does</h2>
-    <div class="commons-cards">
-      <div class="commons-card">
-        <h3>Listen</h3>
-        <p>Street conversations about technology and meaning, with free, hands-on help and nothing to sell.</p>
-        <p class="change"><span>What changes</span> People leave with technology that works better for them, and a few minutes of being listened to.</p>
-      </div>
-      <div class="commons-card">
-        <h3>Share</h3>
-        <p>Recorded conversations, letters and a research brief, free to watch and read.</p>
-        <p class="change"><span>What changes</span> People hear how others see technology in their lives, and get a few plain ways to notice where their attention goes.</p>
-      </div>
-      <div class="commons-card">
-        <h3>Build</h3>
-        <p>Simple tools with open code, and a guide to each. Run your own copy for free, or <a href="/tools">subscribe to the hosted one</a>.</p>
-        <p class="change"><span>What changes</span> Anyone can run or copy the tools, and other designers can learn why they exist.</p>
-      </div>
+    <div class="does">
+      <p class="does-head" aria-hidden="true"><span>What it does</span><span>What changes for people</span></p>
+      {does.map((d) => (
+        <div class="does-row">
+          <h3>{d.verb}</h3>
+          <p>{d.what}{d.link && <> <a href={d.link.href}>{d.link.text}</a></>}</p>
+          <p class="change"><span class="does-label">What changes: </span>{d.change}</p>
+        </div>
+      ))}
     </div>
   </section>
 
@@ -146,9 +139,14 @@ import { site, commons } from '../data/site';
   .counts li { margin: 0; padding-left: 14px; border-left: 3px solid var(--gold); color: var(--text-secondary); font-size: 0.98rem; line-height: 1.35; }
   .counts strong { display: block; font-family: var(--ui-font); color: var(--text); font-size: 1.8rem; line-height: 1.15; }
 
-  .change { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--divider); }
-  .commons-card .change { margin-top: 14px; color: var(--text); }
-  .change span { display: block; font-family: var(--ui-font); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }
+  /* One row each: the verb, what it does, what changes. */
+  .does { margin-top: 16px; border-top: 2px solid var(--gold); }
+  .does-head { display: none; }
+  .does-row { padding: 20px 0; border-bottom: 1px solid var(--divider); }
+  .does-row h3 { margin: 0 0 6px; color: var(--primary); font-size: 1.4rem; font-weight: 700; }
+  .does-row p { margin: 0; }
+  .does-row .change { margin-top: 10px; }
+  .does-label { font-weight: 700; }
 
   .plan { display: grid; gap: 0; padding: 0; margin: 20px 0; list-style: none; }
   .plan li { position: relative; margin: 0; padding: 0 0 24px 26px; border-left: 2px solid var(--gold); }
@@ -167,6 +165,11 @@ import { site, commons } from '../data/site';
 
   @media (min-width: 760px) {
     .counts { grid-template-columns: repeat(4, 1fr); }
+    .does-head, .does-row { display: grid; grid-template-columns: 140px 1fr 1fr; gap: 32px; }
+    .does-head { margin: 0; padding: 12px 0 0; color: var(--text-secondary); font-family: var(--ui-font); font-size: 0.9rem; font-weight: 700; }
+    .does-head span:first-child { grid-column: 2; }
+    .does-row .change { margin-top: 0; }
+    .does-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .plan { grid-template-columns: repeat(3, 1fr); }
     .plan li { padding: 24px 24px 0 0; border-left: 0; border-top: 2px solid var(--gold); }
     .plan li::before { left: 0; top: -8px; }

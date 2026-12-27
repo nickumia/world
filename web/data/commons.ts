@@ -30,6 +30,26 @@ const firstConversations = 3;
 const streetConversations = 0;
 const peopleHelped = 0;
 
+// What the Commons does, and what that changes for people (piece 3).
+export const does: { verb: string; what: string; change: string; link?: { text: string; href: string } }[] = [
+  {
+    verb: 'Listen',
+    what: 'Street conversations about technology and meaning, with free, hands-on help and nothing to sell.',
+    change: 'People leave with technology that works better for them, and a few minutes of being listened to.',
+  },
+  {
+    verb: 'Share',
+    what: 'Recorded conversations, letters and a research brief, free to watch and read.',
+    change: 'People hear how others see technology in their lives, and get a few plain ways to notice where their attention goes.',
+  },
+  {
+    verb: 'Build',
+    what: 'Simple tools with open code, and a guide to each. Run your own copy for free, or use the hosted one.',
+    link: { text: 'See the tools →', href: '/tools' },
+    change: 'Anyone can run or copy the tools, and other designers can learn why they exist.',
+  },
+];
+
 export const milestones: { when: string; what: string; done?: number; of?: number }[] = [
   { when: 'January to September', what: 'Nine conversations from the road, one a month', done: episodes.length, of: episodesPlanned },
   { when: 'October to December', what: 'A second round of street conversations, with free, hands-on tech help' },
