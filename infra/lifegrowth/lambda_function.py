@@ -2385,7 +2385,7 @@ def handle_energy(event, headers):
 #            word, so it gives nothing away). An import made with another
 #            secret is refused: its ids would never match these, and
 #            everything would count twice.
-#   sources: {instagram|instagram_dm|whatsapp|youtube:
+#   sources: {instagram|instagram_dm|whatsapp|youtube|android_minutes|android_opens:
 #             {ids: [id, ...],
 #              days: {date: [i, count, i, count, ...]}   i = place in ids
 #              imports: [{at, from, to, items, channels, chat}]}}   newest last
@@ -2404,8 +2404,13 @@ def handle_energy(event, headers):
 # WhatsApp cut a long chat short), so on those two days the larger count of
 # each channel wins. Instagram's views and its messages are separate sources
 # because one download can cover years of messages but only weeks of views.
+#
+# Android screen time comes in the same form, kept beside what reaches you
+# rather than added into it: android_minutes (whole minutes an app was on
+# screen) and android_opens (times it was opened), per app per day, read in
+# the browser from a UsageDirectPlus export. An app is an id like any channel.
 # ---------------------------------------------------------------------------
-REACH_SOURCES = ('instagram', 'instagram_dm', 'whatsapp', 'youtube')
+REACH_SOURCES = ('instagram', 'instagram_dm', 'whatsapp', 'youtube', 'android_minutes', 'android_opens')
 REACH_ID_RE = re.compile(r'^[0-9a-f]{16}$')
 REACH_MAX_SPAN_DAYS = 800          # one import covers at most this many days
 REACH_MAX_CHANNELS_PER_DAY = 2000

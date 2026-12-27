@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../../web/tracker/reach-core.js';
 import * as S from './samples.mjs';
+import * as A from './android-sample.mjs';
 
 const file = (content, name) => new File([content], name);
 const between = (list, a, b) => list.filter((x) => S.dayOf(x.t) >= a && S.dayOf(x.t) <= b);
@@ -182,4 +183,84 @@ test('checking back on a choice needs a week on each side', () => {
     assert.deepEqual(C.sinceThen(data, 'youtube', ['a'], '2026-12-01'), { before: 20, after: 5 });
     assert.equal(C.sinceThen(data, 'youtube', ['a'], '2026-12-17'), null);
     assert.equal(C.sinceThen(data, 'youtube', ['a'], '2026-12-20'), null);
+});
+
+// ---- Android screen time (UsageDirectPlus exports) -----------------------------------
+const sumRows = (days) => Object.fromEntries(Object.entries(days).map(([d, row]) => [d, { ...row }]));
+
+test('Android: minutes and opens per app per day, home screen and hidden apps left out', async () => {
+    const s = await A.usageExport();
+    const got = await C.readAndroidUsage([file(s.bytes, s.name)]);
+    assert.deepEqual(sumRows(got.minutes.days), s.want.minutes);
+    assert.deepEqual(sumRows(got.opens.days), s.want.opens);
+    assert.equal(got.hidden, 1);
+    assert.equal(got.noOpens, false);
+    for (const p of Object.keys(got.minutes.names)) assert.ok(!/launcher|hidden/.test(p), p);
+    assert.equal(got.minutes.names['com.instagram.android'], 'Instagram');
+    assert.equal(got.minutes.names['org.example.notes'], 'org.example.notes');
+    assert.ok(!JSON.stringify(got).includes(A.SECRET_SITE));
+});
+
+test('Android: a compressed export, or one inside a zip, reads the same', async () => {
+    const plain = await A.usageExport({ days: 5 }), gz = await A.usageExport({ days: 5, gzip: true });
+    const want = await C.readAndroidUsage([file(plain.bytes, plain.name)]);
+    assert.deepEqual(await C.readAndroidUsage([file(gz.bytes, gz.name)]), want);
+    assert.deepEqual(await C.readAndroidUsage([file(S.zip({ 'export/usageDirectPlus.sqlite3': plain.bytes }), 'export.zip')]), want);
+});
+
+test('Android: two exports picked together keep the fuller copy of each day', async () => {
+    const old = await A.usageExport({ days: 10 }), now = await A.usageExport({ days: 20 });
+    const one = await C.readAndroidUsage([file(now.bytes, 'b.sqlite3')]);
+    const both = await C.readAndroidUsage([file(old.bytes, 'a.sqlite3'), file(now.bytes, 'b.sqlite3')]);
+    assert.deepEqual(both.minutes.days, one.minutes.days);
+    assert.deepEqual(both.opens.days, one.opens.days);
+});
+
+test('Android: an export from before the app logged each visit gives minutes only', async () => {
+    const s = await A.usageExport({ days: 4, intervals: false });
+    const got = await C.readAndroidUsage([file(s.bytes, s.name)]);
+    assert.deepEqual(sumRows(got.minutes.days), s.want.minutes);
+    assert.deepEqual([got.noOpens, got.opens.items, got.opens.from], [true, 0, null]);
+});
+
+test('Android: files that are not an export say what is wrong', async () => {
+    const s = await A.usageExport({ days: 3 });
+    await assert.rejects(C.readAndroidUsage([file('hello', 'notes.txt')]), /isn't a database/);
+    await assert.rejects(C.readAndroidUsage([file(s.bytes.subarray(0, 3000), 'cut.sqlite3')]), /cut short or damaged/);
+    const other = await A.oneTable('CREATE TABLE t (a TEXT)', [{ a: 'x' }]);
+    await assert.rejects(C.readAndroidUsage([file(other, 'other.sqlite3')]), /isn't a UsageDirectPlus export/);
+});
+
+test('SQLite reader: long text over several pages, every kind of value, UTF-16, rowid keys', async () => {
+    const long = 'é'.repeat(9000) + 'end';
+    const rows = [{ id: null, n: -129, big: 2 ** 40 + 3, f: 1.5, b: Buffer.from([1, 2, 3]), s: long }, { id: 7, n: 0, big: -(2 ** 47), f: -0.25, b: null, s: 'short' }];
+    for (const encoding of ['UTF-8', 'UTF-16le', 'UTF-16be']) {
+        const bytes = await A.oneTable('CREATE TABLE "t" (id INTEGER PRIMARY KEY, n INTEGER, big INTEGER, f REAL, b BLOB, s TEXT, CONSTRAINT x UNIQUE (n))', rows, { encoding });
+        const got = C.sqliteTables(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))('t');
+        assert.equal(got.length, 2, encoding);
+        assert.deepEqual({ ...got[0], b: [...got[0].b] }, { id: 1, n: -129, big: 2 ** 40 + 3, f: 1.5, b: [1, 2, 3], s: long });
+        assert.deepEqual(got[1], { id: 7, n: 0, big: -(2 ** 47), f: -0.25, b: null, s: 'short' });
+    }
+});
+
+test('SQLite reader: a deep table of small pages reads every row once', async () => {
+    const rows = Array.from({ length: 20000 }, (_, i) => ({ a: i, b: 'row ' + i }));
+    const bytes = await A.oneTable('CREATE TABLE t (a INTEGER, b TEXT)', rows, { pageSize: 512 });
+    const got = C.sqliteTables(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))('t');
+    assert.equal(got.length, rows.length);
+    assert.equal(new Set(got.map((r) => r.a)).size, rows.length);
+    assert.equal(got.find((r) => r.a === 12345).b, 'row 12345');
+});
+
+test('Android: time on the phone is averaged over the days it covers and kept out of the four measures', () => {
+    const phoneDoc = { sources: { ...doc.sources,
+        android_minutes: { ids: ['m1', 'm2'], days: { '2026-12-29': [0, 60, 1, 30], '2026-12-30': [0, 120] }, imports: [{ from: '2026-12-29', to: '2026-12-30' }] },
+        android_opens: { ids: ['o1'], days: { '2026-12-29': [0, 10], '2026-12-30': [0, 30] }, imports: [{ from: '2026-12-29', to: '2026-12-30' }] } } };
+    const data = C.openDoc(phoneDoc), w = C.windowOf(data, 30);
+    assert.deepEqual(C.measure(data, w), C.measure(C.openDoc(doc), w));
+    const names = { m1: 'Instagram', o1: 'Instagram', m2: 'Notes' };
+    const t = C.phoneTime(data, w, (id) => names[id]);
+    assert.deepEqual([t.minutes, t.opens, t.covered.minutes], [105, 20, 2]);
+    assert.deepEqual(t.apps.get('Instagram'), { app: 'Instagram', ids: ['m1', 'o1'], minutes: 90, opens: 20 });
+    assert.equal(t.apps.get('Notes').minutes, 15);
 });

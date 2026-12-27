@@ -14,6 +14,11 @@
 // out the person's own, and then dropped.
 
 export const SOURCES = ['instagram', 'instagram_dm', 'whatsapp', 'youtube'];
+// Time on the phone is kept beside what reaches you, never added into it:
+// minutes aren't things that arrived (Letter 1 calls screen time alone the
+// wrong measure). Same counts-per-id-per-day form, so the same saving rules.
+export const PHONE = ['android_minutes', 'android_opens'];
+export const STORED = [...SOURCES, ...PHONE];
 export const MAX_SPAN = 800;   // days per import, as REACH_MAX_SPAN_DAYS in the lambda
 
 // ---- Dates --------------------------------------------------------------------
@@ -329,6 +334,247 @@ export function chatItems(chat) {
     return chat.rows.flatMap((r) => { const day = rowDay(r, chat.order); return day ? [{ key, name: chat.name.trim(), stamp: day + r.time, day, from: r.from }] : []; });
 }
 
+// ---- Android screen time ------------------------------------------------------------------
+// Android's own Digital Wellbeing has no export, so Reach reads the database
+// that UsageDirectPlus (open source, on F-Droid, no internet access) saves to
+// a folder on the phone, by hand or on a schedule: a .sqlite3 file, or
+// .sqlite3.gz when compressed. Only three of its tables are opened:
+//   apps            id, applicationId (the app's package name)
+//   usageStats      day (days since 1970, the phone's own date), timeUsed (ms), appId, hidden
+//   usageIntervals  beginTime, endTime (ms), appId: each stretch an app was on screen
+// It also keeps the sites a browser showed and when the screen was unlocked.
+// Reach never reads those tables.
+
+// A small read-only SQLite reader: walks a table's b-tree and decodes its
+// rows (https://www.sqlite.org/fileformat2.html). Tables only, no indexes.
+export function sqliteTables(buffer) {
+    const bytes = new Uint8Array(buffer), view = new DataView(buffer);
+    const magic = 'SQLite format 3\0';
+    if (bytes.length < 100 || String.fromCharCode(...bytes.slice(0, 16)) !== magic) throw new Error("This isn't a database file.");
+    const pageSize = view.getUint16(16) === 1 ? 65536 : view.getUint16(16);
+    const usable = pageSize - bytes[20], pages = Math.floor(bytes.length / pageSize);
+    const text = new TextDecoder(['utf-8', 'utf-8', 'utf-16le', 'utf-16be'][view.getUint32(56)] || 'utf-8');
+    const bad = () => new Error('This database file is cut short or damaged. Export it again.');
+    const pageAt = (n) => { if (n < 1 || n > pages) throw bad(); return (n - 1) * pageSize; };
+    function varint(p) {
+        let v = 0;
+        for (let i = 0; i < 9; i++) {
+            const b = bytes[p + i];
+            if (i === 8) return [v * 256 + b, p + 9];
+            v = v * 128 + (b & 0x7f);
+            if (b < 0x80) return [v, p + i + 1];
+        }
+        throw bad();
+    }
+    // A cell's payload, following overflow pages when it didn't fit.
+    function payload(p, size) {
+        const max = usable - 35;
+        if (size <= max) return bytes.subarray(p, p + size);
+        const min = Math.floor(((usable - 12) * 32) / 255) - 23, k = min + ((size - min) % (usable - 4));
+        const local = k <= max ? k : min, out = new Uint8Array(size);
+        out.set(bytes.subarray(p, p + local));
+        let at = local, next = view.getUint32(p + local), hops = 0;
+        while (at < size) {
+            if (!next || ++hops > pages) throw bad();
+            const o = pageAt(next), n = Math.min(usable - 4, size - at);
+            out.set(bytes.subarray(o + 4, o + 4 + n), at);
+            at += n; next = view.getUint32(o);
+        }
+        return out;
+    }
+    function record(buf) {
+        const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength), get = (p) => {
+            let v = 0;
+            for (let i = 0; i < 9; i++) { const b = buf[p + i]; if (i === 8) return [v * 256 + b, p + 9]; v = v * 128 + (b & 0x7f); if (b < 0x80) return [v, p + i + 1]; }
+            throw bad();
+        };
+        let [headerLen, p] = get(0), at = headerLen;
+        const values = [];
+        while (p < headerLen) {
+            let t; [t, p] = get(p);
+            if (t === 0) values.push(null);
+            else if (t <= 6) {
+                const len = [0, 1, 2, 3, 4, 6, 8][t];
+                let v = buf[at] & 0x80 ? -1n : 0n;
+                for (let i = 0; i < len; i++) v = (v << 8n) | BigInt(buf[at + i]);
+                values.push(Number(BigInt.asIntN(len * 8, v))); at += len;
+            } else if (t === 7) { values.push(dv.getFloat64(at)); at += 8; }
+            else if (t === 8 || t === 9) values.push(t - 8);
+            else if (t >= 12) {
+                const len = (t - 12) >> 1;
+                values.push(t % 2 ? text.decode(buf.subarray(at, at + len)) : buf.slice(at, at + len)); at += len;
+            } else throw bad();
+        }
+        return values;
+    }
+    // Every row of the table whose b-tree starts at `root`, as [rowid, values].
+    function* rows(root) {
+        const stack = [root], seen = new Set();
+        while (stack.length) {
+            const n = stack.pop();
+            if (seen.has(n)) throw bad();
+            seen.add(n);
+            const o = pageAt(n), h = n === 1 ? o + 100 : o, type = bytes[h], cells = view.getUint16(h + 3);
+            if (type === 5) {   // interior: children left to right
+                const kids = [];
+                for (let i = 0; i < cells; i++) kids.push(view.getUint32(o + view.getUint16(h + 12 + i * 2)));
+                kids.push(view.getUint32(h + 8));
+                for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]);
+            } else if (type === 13) {
+                for (let i = 0; i < cells; i++) {
+                    let p = o + view.getUint16(h + 8 + i * 2), size, rowid;
+                    [size, p] = varint(p); [rowid, p] = varint(p);
+                    yield [rowid, record(payload(p, size))];
+                }
+            } else throw bad();
+        }
+    }
+    // Column names from the CREATE TABLE text, in order. ALTER TABLE ... ADD
+    // COLUMN rewrites that text, and older rows just stop short.
+    function columns(sql) {
+        const body = sql.slice(sql.indexOf('(') + 1, sql.lastIndexOf(')')), out = [];
+        let depth = 0, part = '';
+        for (const ch of body + ',') {
+            if (ch === '(') depth++;
+            if (ch === ')') depth--;
+            if (ch === ',' && !depth) { out.push(part.trim()); part = ''; } else part += ch;
+        }
+        return out.filter((c) => !/^(primary|unique|check|foreign|constraint)\b/i.test(c))
+            .map((c) => { const name = /^(?:"([^"]+)"|`([^`]+)`|\[([^\]]+)\]|(\S+))\s*(.*)$/s.exec(c); return { name: name[1] || name[2] || name[3] || name[4], key: /^integer\s+primary\s+key/i.test(name[5]) }; });
+    }
+    const tables = {};
+    for (const [, [type, name, , root, sql]] of rows(1)) if (type === 'table' && root && sql) tables[name] = { root, cols: columns(sql) };
+    /** The table's rows as objects, or null if the file has no such table. */
+    return function read(name) {
+        const t = tables[name];
+        if (!t) return null;
+        const out = [];
+        for (const [rowid, values] of rows(t.root)) {
+            const row = {};
+            t.cols.forEach((c, i) => { row[c.name] = c.key && values[i] == null ? rowid : values[i] ?? null; });
+            out.push(row);
+        }
+        return out;
+    };
+}
+
+// Names for the apps most people have; any other shows as its package name.
+const APP_NAMES = {
+    'com.instagram.android': 'Instagram', 'com.whatsapp': 'WhatsApp', 'com.whatsapp.w4b': 'WhatsApp Business', 'com.google.android.youtube': 'YouTube',
+    'com.google.android.apps.youtube.music': 'YouTube Music', 'com.facebook.katana': 'Facebook', 'com.facebook.orca': 'Messenger', 'com.facebook.lite': 'Facebook Lite',
+    'com.instagram.barcelona': 'Threads', 'com.zhiliaoapp.musically': 'TikTok', 'com.ss.android.ugc.trill': 'TikTok', 'com.twitter.android': 'X',
+    'com.reddit.frontpage': 'Reddit', 'com.snapchat.android': 'Snapchat', 'org.telegram.messenger': 'Telegram', 'org.thoughtcrime.securesms': 'Signal',
+    'com.discord': 'Discord', 'com.linkedin.android': 'LinkedIn', 'com.pinterest': 'Pinterest', 'com.spotify.music': 'Spotify', 'com.netflix.mediaclient': 'Netflix',
+    'com.android.chrome': 'Chrome', 'org.mozilla.firefox': 'Firefox', 'com.google.android.gm': 'Gmail', 'com.google.android.apps.messaging': 'Messages',
+    'com.samsung.android.messaging': 'Messages', 'com.google.android.apps.maps': 'Maps', 'com.google.android.dialer': 'Phone', 'com.bsky.app': 'Bluesky',
+    'com.google.android.apps.photos': 'Photos', 'com.google.android.googlequicksearchbox': 'Google', 'com.amazon.mShop.android.shopping': 'Amazon',
+};
+/** Which Reach site an app's time sits beside. */
+export const APP_SITE = { 'com.instagram.android': ['instagram', 'instagram_dm'], 'com.google.android.youtube': ['youtube'], 'com.whatsapp': ['whatsapp'], 'com.whatsapp.w4b': ['whatsapp'] };
+export const appName = (pkg) => APP_NAMES[pkg] || pkg;
+// The home screen and the system's own screens aren't an app anyone chose.
+const NOT_AN_APP = /(^|\.)(launcher\d*|nexuslauncher|trebuchet|lawnchair)(\.|$)|^com\.android\.systemui$|^android$/i;
+export const OPEN_GAP_MS = 10000;   // back on screen within 10 seconds: still the same visit
+
+const pad4 = (n) => String(n).padStart(4, '0');
+// usageStats keeps the phone's own date as days since 1970: read it without a time zone.
+export const epochDay = (n) => { const d = new Date(n * 86400000); return `${pad4(d.getUTCFullYear())}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`; };
+
+async function databaseBytes(file) {
+    const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+    if (head[0] === 0x1f && head[1] === 0x8b) return new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    if (isZip(file)) {
+        const entry = (await listZip(file)).find((e) => /\.(sqlite3?|db)(\.gz)?$/i.test(e.name));
+        if (!entry) throw new Error(`${file.name} has no database file inside.`);
+        const start = (await bytesAt(file, entry.off, 30)), from = entry.off + 30 + start.getUint16(26, true) + start.getUint16(28, true);
+        let blob = file.slice(from, from + entry.comp);
+        if (entry.method === 8) blob = await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+        else if (entry.method !== 0) throw new Error(`${entry.name} uses a kind of compression this page can't open.`);
+        return databaseBytes(new File([blob], entry.name));
+    }
+    return file.arrayBuffer();
+}
+
+/**
+ * Minutes on screen and times opened, per app per day, from UsageDirectPlus
+ * exports. Several files picked together: for each day, the file with the
+ * most on it wins, since an export holds everything before it and only the
+ * newest has the latest hours.
+ */
+export async function readAndroidUsage(files) {
+    const minutes = new Map(), opens = new Map(), names = {};
+    let hidden = 0, noOpens = false, read = 0;
+    for (const file of files) {
+        let table;
+        try { table = sqliteTables(await databaseBytes(file)); } catch (e) { throw new Error(`${file.name}: ${e.message}`, { cause: e }); }
+        const apps = table('apps'), stats = table('usageStats');
+        if (!apps || !stats || !stats.length && !apps.length) throw new Error(`${file.name} isn't a UsageDirectPlus export.`);
+        read++;
+        const pkg = new Map(apps.map((a) => [a.id, a.applicationId])), skip = new Set();
+        for (const r of stats) if (r.hidden) skip.add(r.appId);
+        hidden = Math.max(hidden, skip.size);
+        const keep = (id) => { const p = pkg.get(id); return p && !skip.has(id) && !NOT_AN_APP.test(p) ? p : null; };
+        // Minutes: one row per app per day.
+        const mins = new Map();
+        for (const r of stats) {
+            const p = keep(r.appId), day = Number.isInteger(r.day) ? epochDay(r.day) : null;
+            if (!day) continue;
+            const row = mins.get(day) || mins.set(day, {}).get(day);
+            if (!p) continue;
+            const n = Math.round((r.timeUsed || 0) / 60000);
+            if (n > 0) { row[p] = (row[p] || 0) + n; names[p] = appName(p); }
+        }
+        for (const [day, row] of mins) if (!minutes.has(day) || Object.values(row).reduce((a, b) => a + b, 0) >= Object.values(minutes.get(day)).reduce((a, b) => a + b, 0)) minutes.set(day, row);
+        // Opens: stretches on screen, joined when one follows another within OPEN_GAP_MS.
+        const spans = table('usageIntervals');
+        if (!spans) { noOpens = true; continue; }
+        const byApp = new Map();
+        for (const r of spans) { const p = keep(r.appId); if (p && r.endTime > r.beginTime) (byApp.get(p) || byApp.set(p, []).get(p)).push(r); }
+        const days = new Map();
+        for (const r of spans) { const d = dayOf(new Date(r.beginTime)); if (!days.has(d)) days.set(d, {}); }
+        for (const [p, list] of byApp) {
+            list.sort((a, b) => a.beginTime - b.beginTime);
+            let lastEnd = -Infinity;
+            for (const r of list) {
+                if (r.beginTime - lastEnd > OPEN_GAP_MS) { const row = days.get(dayOf(new Date(r.beginTime))); row[p] = (row[p] || 0) + 1; names[p] = appName(p); }
+                lastEnd = Math.max(lastEnd, r.endTime);
+            }
+        }
+        for (const [day, row] of days) if (!opens.has(day) || Object.values(row).reduce((a, b) => a + b, 0) >= Object.values(opens.get(day)).reduce((a, b) => a + b, 0)) opens.set(day, row);
+    }
+    if (!read) throw new Error('Nothing to read.');
+    const tally = (map) => {
+        const list = [...map.keys()].sort(), days = {}, used = {};
+        let items = 0;
+        for (const [day, row] of map) if (Object.keys(row).length) { days[day] = row; for (const [p, n] of Object.entries(row)) { items += n; used[p] = names[p]; } }
+        return { from: list[0] || null, to: list[list.length - 1] || null, days, names: used, items, own: 0, sources: Object.keys(used).length };
+    };
+    return { minutes: tally(minutes), opens: tally(opens), hidden, noOpens };
+}
+
+/**
+ * Time on the phone over a stretch of days: per app, and in all, a day on
+ * average over the days covered. Minutes and opens are kept under different
+ * ids, so `appOf` says which app an id is (its name, on this device).
+ */
+export function phoneTime(data, { from, to }, appOf = (id) => id) {
+    const out = { apps: new Map(), covered: {}, minutes: 0, opens: 0 };
+    for (const [s, k] of [['android_minutes', 'minutes'], ['android_opens', 'opens']]) {
+        const cover = covered(data[s].spans, from, to);
+        out.covered[k] = cover;
+        if (!cover) continue;
+        for (const [day, row] of Object.entries(data[s].days)) {
+            if (day < from || day > to) continue;
+            for (const [id, n] of Object.entries(row)) {
+                const app = appOf(id), a = out.apps.get(app) || out.apps.set(app, { app, ids: [], minutes: 0, opens: 0 }).get(app);
+                if (!a.ids.includes(id)) a.ids.push(id);
+                a[k] += n / cover; out[k] += n / cover;
+            }
+        }
+    }
+    return out;
+}
+
 // ---- Counting ------------------------------------------------------------------------------
 // Items to { from, to, days: { day: { key: count } }, names: { key: name } }.
 // The range covers everything in the file, the person's own messages included,
@@ -361,7 +607,7 @@ export function splitSpan({ from, to, days }, max = MAX_SPAN) {
 /** The saved file with its days opened up: { source: { days: { day: { id: n } }, spans } }. */
 export function openDoc(doc) {
     const out = {};
-    for (const s of SOURCES) {
+    for (const s of STORED) {
         const src = doc?.sources?.[s] || {}, ids = src.ids || [], days = {};
         for (const [day, row] of Object.entries(src.days || {})) {
             const r = (days[day] = {});
