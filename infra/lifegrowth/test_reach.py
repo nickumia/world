@@ -47,6 +47,17 @@ class ReachTest(unittest.TestCase):
         doc = self.imp('youtube', '2026-12-01', '2026-12-05', {'2026-12-04': {A: 1}})
         self.assertEqual(self.days(doc, 'youtube'), {'2026-12-04': {A: 1}})
 
+    def test_android_screen_time_is_kept_like_any_source(self):
+        self.imp('android_minutes', '2026-12-01', '2026-12-02', {'2026-12-01': {A: 95, B: 3}, '2026-12-02': {A: 1440}})
+        self.imp('android_opens', '2026-12-01', '2026-12-02', {'2026-12-01': {C: 40}})
+        doc = self.imp('android_minutes', '2026-12-02', '2026-12-03', {'2026-12-02': {A: 20}, '2026-12-03': {B: 7}})
+        self.assertEqual(self.days(doc, 'android_minutes'), {'2026-12-01': {A: 95, B: 3}, '2026-12-02': {A: 1440}, '2026-12-03': {B: 7}})
+        self.assertEqual(self.days(doc, 'android_opens'), {'2026-12-01': {C: 40}})
+        self.assertEqual(self.days(doc, 'instagram'), {})
+        doc = self.call('POST', {'action': 'delete_source', 'source': 'android_minutes'})
+        self.assertEqual(self.days(doc, 'android_minutes'), {})
+        self.assertEqual(self.days(doc, 'android_opens'), {'2026-12-01': {C: 40}})
+
     def test_a_whatsapp_chat_replaces_only_itself(self):
         self.imp('whatsapp', '2026-12-01', '2026-12-02', {'2026-12-01': {A: 10}, '2026-12-02': {A: 3}}, chat=A)
         self.imp('whatsapp', '2026-12-01', '2026-12-01', {'2026-12-01': {B: 4}}, chat=B)

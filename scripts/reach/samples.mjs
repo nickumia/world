@@ -201,5 +201,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     'instagram-old-layout.zip': igZip({ views: p.views.slice(-500), layout: 'old' }),
     'instagram-html-by-mistake.zip': zip({ 'ads_information/ads_and_topics/posts_viewed.html': '<html></html>' }),
   });
-  console.log(`Written to ${out}`);
+  // Android screen time, as UsageDirectPlus saves it. Not awaited here: that
+  // module uses this one, which has to finish loading first.
+  import('./android-sample.mjs').then(async ({ usageExport }) => {
+    const phone = await usageExport({ days: 30 }), zipped = await usageExport({ days: 30, gzip: true });
+    save('android', { [phone.name]: phone.bytes, [zipped.name]: zipped.bytes });
+    console.log(`Written to ${out}`);
+  });
 }
