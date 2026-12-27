@@ -2,7 +2,8 @@
 // Setsuna Commons: who runs it, how it's funded and kept separate, licenses
 // and contact. No active grants yet (Dec 2026), and it doesn't ask
 // individuals for gifts; that waits until a fiscal sponsor is in place. Update
-// Funding here when a grant or a sponsor is confirmed.
+// Funding here when a grant or a sponsor is confirmed. What a grant pays for
+// (by kind, never amounts) and what keeps going come from the grant kit.
 import Commons from '../../layouts/Commons.astro';
 import { site, commons } from '../../data/site';
 ---
@@ -30,15 +31,35 @@ import { site, commons } from '../../data/site';
 
   <h2>Who runs it</h2>
   <p>
-    The Commons is led by nickumia, who drove the SpiritualTech road trip and recorded its
-    conversations. <a href="/kumia">Background and publications →</a>
+    The Commons is led by nickumia, a technology integrator with a master’s in computer science and a career
+    across academia, government and industry. The SpiritualTech road trip and its recorded
+    conversations are nickumia’s work. <a href="/kumia">Background and publications →</a>
   </p>
 
-  <h2>Funding</h2>
+  <h2 id="funding">Funding</h2>
   <p>
     The goal is research grants and public funding. There are none yet, and the Commons is working toward
     a nonprofit fiscal sponsor, so that it can receive grants from foundations and public funders. It isn’t
     crowdfunded, and it isn’t asking individuals for gifts.
+  </p>
+  <p>A grant would let nickumia give this work full attention, instead of fitting it around other work. It would pay for:</p>
+  <ul>
+    <li><strong>Time</strong> to release the conversations, write the letters and the research brief, and hold new street conversations.</li>
+    <li><strong>The street conversations themselves:</strong> a simple kit, small thank-you gifts and travel.</li>
+    <li><strong>The basics:</strong> recording equipment, storage and hosting for the public work.</li>
+  </ul>
+  <p>
+    Any grant or public funding will go only to the Commons’ research and public work. Paid projects for
+    organizations are kept separate.
+  </p>
+
+  <h2 id="after">What keeps going without funding</h2>
+  <p>
+    The work started unfunded, with the trip and the first three conversations, and it carries on after a
+    grant at whatever pace nickumia can support. A grant sets the pace for a year; it doesn’t decide whether the
+    work happens. Everything published stays free, and the conversations stay on YouTube. The tools’ open source
+    code is part of the Commons. The hosted versions, $1 a month for the convenience, are the company side and
+    pay their own way.
   </p>
 
   <h2>What’s free, and what isn’t</h2>
@@ -48,24 +69,12 @@ import { site, commons } from '../../data/site';
     hosts and looks after.
   </p>
 
-  <h2>Kept separate</h2>
-  <p>
-    Any grant or public funding the Commons receives will go only to its research and public work. Paid
-    projects for organizations are kept separate from the Commons.
-  </p>
-
   <h2>Working together</h2>
   <p>
-    There are two sides to working with nickumia. People nickumia met in person on the road trip can
-    get free help with a tech problem for their nonprofit, small business or community group, as part
-    of the Commons. And organizations that see nickumia as a fit to help with a transformation are
-    invited to reach out directly{site.contactEmail && (
-      <> at <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a></>
-    )}, for community projects, paid or free.
-  </p>
-  <p>
-    Every project goes through nickumia, who decides each one in a way that looks out for everyone
-    involved. Paid projects are kept separate from the Commons, as above.{' '}
+    People nickumia met in person on the road trip can get free help with a tech problem for their nonprofit,
+    small business or community group, as part of the Commons. Organizations that see a fit are invited to
+    reach out about community projects, paid or free. Every project goes through nickumia, who decides each
+    one in a way that looks out for everyone involved.{' '}
     <a href={`${commons.link}/work-with-me`}>Work with me →</a>
   </p>
 

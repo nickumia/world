@@ -1,11 +1,11 @@
 ---
 // Setsuna Commons research: the SpiritualTech study and its conversations.
-// Add each monthly release to `episodes` as it comes out (newest last).
+// Add each monthly release to `episodes` in data/commons.ts as it comes out.
 import Commons from '../../layouts/Commons.astro';
+import { episodes, tracker } from '../../data/commons';
 
 const playlist = 'https://www.youtube.com/playlist?list=PLOxF6dnRsrVdTPYzkdycpI54zevecF5EW';
 const earlier = 'https://www.youtube.com/watch?v=YuLU58BjId8';
-const episodes: { title: string; date: string; link: string }[] = [];
 ---
 <Commons title="Research" description="The research behind Setsuna Commons: what it asks, how it works and what has come out so far, shared freely.">
   <h1>Research</h1>
@@ -20,7 +20,14 @@ const episodes: { title: string; date: string; link: string }[] = [];
     they connect with each other, and kept notes every day. Those conversations and notes are the
     starting material for the Commons.
   </p>
-  <p>The study asks:</p>
+  <p>
+    Counting screen time explains almost none of how people feel. It shows that technology is part of the
+    problem, but not how. So the study looks at awareness instead.
+  </p>
+  <p>
+    The question at its center: <strong>how do people grow the ability to notice the moments they would
+    otherwise miss, and when does technology help or get in the way?</strong> Within it, the study asks:
+  </p>
   <ul>
     <li>Which moments do people remember as turning points, and what made them notice?</li>
     <li>When does technology help people notice those moments, alone and with others, and when does it get in the way?</li>
@@ -40,8 +47,8 @@ const episodes: { title: string; date: string; link: string }[] = [];
   <p>
     Three conversations are already out on YouTube: two in the{' '}
     <a href={playlist}>SpiritualTech | Conversations with People</a> playlist, and{' '}
-    <a href={earlier}>one recorded before the road trip</a>. More come out one a month, starting in
-    January 2027, and each is listed here as it’s released.
+    <a href={earlier}>one recorded before the road trip</a>. In 2027, nine more come out one a
+    month, from January to September, and each is listed here as it’s released.
   </p>
   {episodes.length > 0 && (
     <ol>
@@ -51,10 +58,28 @@ const episodes: { title: string; date: string; link: string }[] = [];
     </ol>
   )}
 
+  <h2>New street conversations</h2>
+  <p>
+    From October to December 2027, nickumia holds a second round: sitting with whoever stops, and offering
+    free, hands-on help with whatever technology is getting in their way, with nothing to sell.
+  </p>
+
+  <h2>How progress is counted</h2>
+  <p>Awareness itself is hard to measure, so the Commons counts what it can check every month:</p>
+  <ul>
+    <li>Monthly conversations released, out of nine</li>
+    <li>Letters published</li>
+    <li>Street conversations held, and people helped with a tech problem</li>
+    <li>New conversations people agreed to share</li>
+    <li>Views and reads, the weakest sign that anything changed</li>
+  </ul>
+  <p><a href="/commons">See where the counts stand →</a></p>
+
   <h2>How findings are shared</h2>
   <p>
-    Findings are published as they take shape, then gathered into a research brief.
-    Everything is free to read and reuse under open licenses.
+    Findings are published as they take shape, in a new letter at each major discovery or milestone, then
+    gathered into a research brief by the end of 2027. Everything is free to read and reuse under open
+    licenses. <a href="/commons">See the 2027 plan</a>, or <a href={tracker}>follow the work on GitHub</a>.
   </p>
 
   <h2>From the trip</h2>

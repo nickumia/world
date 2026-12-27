@@ -18,9 +18,12 @@ export const site = {
 export const commons = {
   name: 'Setsuna Commons',
   link: '/commons',
+  // The grant kit's one-line summary, word for word (see data/commons.ts):
+  // the home page's doorway, link previews and the top of /commons.
   blurb:
-    'Research on the overlooked moments that shape people’s lives, shared freely with everyone. ' +
-    'It starts with conversations from the SpiritualTech road trip.',
+    'Technology shapes people faster than they learn to shape it. Setsuna Commons studies how people ' +
+    'grow the awareness to notice the moments they’d otherwise miss, starting from a year of conversations ' +
+    'across all 50 states, and offers free, hands-on tech help. All of it is open.',
   image: '/static/img/doors/commons.jpg',
   // Sub-navigation shown on every Commons page.
   pages: [

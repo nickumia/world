@@ -1,32 +1,72 @@
 ---
-// Setsuna Commons overview: Setsuna's public-interest research, kept apart
-// from the personal Notebook and any paid work.
+// Setsuna Commons overview: the grant kit's core case made public, in the
+// order a funder reads it. The kit is the source for this wording (see
+// data/commons.ts); the opening line is the Commons blurb in data/site.ts.
+import { fieldwork, milestones, progress, tracker } from '../data/commons';
 import Commons from '../layouts/Commons.astro';
 import { site, commons } from '../data/site';
 ---
 <Commons>
   <h1>{commons.name}</h1>
-  <p class="lead">
-    Setsuna Commons is Setsuna’s public-interest research. It studies the overlooked moments
-    that shape people’s lives, and shares what it learns freely with everyone.
+  <p class="lead">{commons.blurb}</p>
+
+  <h2>Why it matters</h2>
+  <p>
+    As it’s built today, technology easily pulls people’s attention away from the moments that end up
+    defining them. The deeper problem is that few of us have trained the awareness to notice them, so we
+    follow distractions easily. And the help people can find with technology mostly comes through paid
+    channels; the free option is usually a help page that assumes you already know the basics.
   </p>
-  <p class="quiet">{site.mission}</p>
 
   <h2>What the Commons does</h2>
   <div class="commons-cards">
     <div class="commons-card">
       <h3>Listen</h3>
-      <p>Records conversations with people about technology, meaning and how they connect with each other.</p>
+      <p>Street conversations about technology and meaning, with free, hands-on help and nothing to sell.</p>
+      <p class="card-change">People leave with technology that works better for them, and a few minutes of being listened to.</p>
     </div>
     <div class="commons-card">
       <h3>Share</h3>
-      <p>Releases the interviews and findings for anyone to watch and read, with the writing free to build on.</p>
+      <p>Recorded conversations, letters and a research brief, free to watch and read.</p>
+      <p class="card-change">People hear how others see technology in their lives, and get a few plain ways to notice where their attention goes.</p>
     </div>
     <div class="commons-card">
       <h3>Build</h3>
-      <p>Makes simple tools with open code. Run your own copy for free, or <a href="/tools">subscribe to the hosted one</a>.</p>
+      <p>Simple tools with open code, and a guide to each. Run your own copy for free, or <a href="/tools">subscribe to the hosted one</a>.</p>
+      <p class="card-change">Anyone can run or copy the tools, and other designers can learn why they exist.</p>
     </div>
   </div>
+
+  <h2>The question it studies</h2>
+  <p>
+    How do people grow the ability to notice the moments they would otherwise miss, and when does technology
+    help or get in the way? <a href={`${commons.link}/research`}>More about the research →</a>
+  </p>
+
+  <h2>Who it’s for</h2>
+  <p>Everyone: each person on their own as much as people together, with no one group targeted.</p>
+
+  <h2>2027 at a glance</h2>
+  <dl class="plan">
+    {milestones.map((m) => (
+      <div>
+        <dt>{m.when}</dt>
+        <dd><p>{m.what}</p></dd>
+      </div>
+    ))}
+  </dl>
+  <h3 class="so-far">So far</h3>
+  <p>
+    The fieldwork is done and public: {fieldwork.days} days on the road and all {fieldwork.states} states, in {fieldwork.vlogs} long
+    trip vlogs and {fieldwork.shorts} daily shorts <a href="https://www.youtube.com/@nickumia">on YouTube</a>.
+  </p>
+  <ul class="progress">
+    {progress.map((p) => <li><strong>{p.count}</strong> {p.what}</li>)}
+  </ul>
+  <p>
+    Each milestone is a checkpoint, where the next steps are set from what the work has shown so far.{' '}
+    <a href={tracker}>Follow the work on GitHub →</a>
+  </p>
 
   <h2>What’s available</h2>
   <ul>
@@ -40,26 +80,20 @@ import { site, commons } from '../data/site';
     </li>
     <li><a href={`${commons.link}/work-with-me`}>Work with me</a>: ways we can work together on technology for your organization or community.</li>
   </ul>
-  <p>
-    Work in progress is tracked in the{' '}
-    <a href="https://github.com/users/nickumia/projects/1">Setsuna project on GitHub</a>.
-  </p>
-  <p><a href={`${commons.link}/research`}>More about the research →</a></p>
 
-  <h2>Open by default</h2>
+  <h2>Open by default, and how it’s funded</h2>
   <p>
-    The research the Commons publishes is free to use. Its writing is shared under{' '}
-    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> and its code under the{' '}
-    <a href="https://github.com/nickumia/world/blob/main/LICENSE">MIT license</a>, with the source{' '}
-    <a href="https://github.com/nickumia/world">on GitHub</a>. The Setsuna name, story and mission
-    belong to nickumia, and the Commons uses them with permission.
+    Everything the Commons publishes is free to use: writing under{' '}
+    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> and code under the{' '}
+    <a href="https://github.com/nickumia/world/blob/main/LICENSE">MIT license</a>. The goal is research grants
+    and public funding, and there are none yet.{' '}
+    <a href={`${commons.link}/about#funding`}>What a grant would pay for, and what keeps going without one →</a>
   </p>
 
   <div class="commons-callout">
     <p>
       Organizations that see nickumia as a fit to help with a transformation are invited to reach out
-      directly, for community projects, paid or free. It’s the other side of the free help nickumia offers
-      the people met on the road trip, and every project goes through nickumia.{' '}
+      directly, for community projects, paid or free.{' '}
       <a href={`${commons.link}/work-with-me`}>Work with me →</a>
     </p>
     {site.contactEmail && (
@@ -67,3 +101,18 @@ import { site, commons } from '../data/site';
     )}
   </div>
 </Commons>
+
+<style>
+  .commons-cards .commons-card .card-change { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--divider); color: var(--text); }
+  .plan { margin: 0; }
+  .plan div { padding: 10px 0; border-bottom: 1px solid var(--divider); }
+  .plan dt { font-weight: 700; }
+  .plan dd, .plan p { margin: 0; }
+  .so-far { font-size: 1.1rem; font-weight: 700; margin: 24px 0 12px; }
+  ul.progress { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; padding: 0; margin: 0 0 16px; list-style: none; }
+  ul.progress li { margin: 0; color: var(--text-secondary); font-size: 0.98rem; line-height: 1.4; }
+  .progress strong { display: block; color: var(--primary); font-size: 1.5rem; line-height: 1.3; }
+  @media (min-width: 640px) {
+    .plan div { display: grid; grid-template-columns: 200px 1fr; gap: 16px; }
+  }
+</style>
