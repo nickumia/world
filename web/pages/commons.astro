@@ -1,35 +1,95 @@
 ---
-// Setsuna Commons overview: Setsuna's public-interest research, kept apart
-// from the personal Notebook and any paid work.
+// Setsuna Commons overview: the grant kit's core case made public, in the
+// order a funder reads it, laid out so each part can be found at a glance.
+// The kit is the source for this wording (see data/commons.ts); the opening
+// is the Commons blurb in data/site.ts, its first sentence set larger.
+import { counts, does, fieldwork, hook, milestones, playlist, summary, tracker } from '../data/commons';
 import Commons from '../layouts/Commons.astro';
 import { site, commons } from '../data/site';
 ---
-<Commons>
-  <h1>{commons.name}</h1>
-  <p class="lead">
-    Setsuna Commons is Setsuna’s public-interest research. It studies the overlooked moments
-    that shape people’s lives, and shares what it learns freely with everyone.
-  </p>
-  <p class="quiet">{site.mission}</p>
+<Commons wide>
+  <header class="top">
+    <h1>{commons.name}</h1>
+    <p class="hook">{hook}</p>
+    <p class="lead">{summary}</p>
+    <p class="actions">
+      <a class="button" href={playlist}>Watch the conversations</a>
+      <a class="button plain" href={`${commons.link}/letters/the-future-is-where-you-are`}>Read Letter 1</a>
+    </p>
+    <ul class="counts">
+      {counts.map((c) => <li><strong>{c.n}</strong> {c.what}</li>)}
+    </ul>
+  </header>
 
-  <h2>What the Commons does</h2>
-  <div class="commons-cards">
-    <div class="commons-card">
-      <h3>Listen</h3>
-      <p>Records conversations with people about technology, meaning and how they connect with each other.</p>
+  <section class="split">
+    <h2>Why it matters</h2>
+    <div>
+      <p>
+        As it’s built today, technology easily pulls people’s attention away from the moments that end up
+        defining them. The deeper problem is that few of us have trained the awareness to notice them, so we
+        follow distractions easily.
+      </p>
+      <p>
+        And the help people can find with technology mostly comes through paid channels; the free option is
+        usually a help page that assumes you already know the basics.
+      </p>
     </div>
-    <div class="commons-card">
-      <h3>Share</h3>
-      <p>Releases the interviews and findings for anyone to watch and read, with the writing free to build on.</p>
+  </section>
+
+  <section>
+    <h2>What the Commons does</h2>
+    <div class="does">
+      <p class="does-head" aria-hidden="true"><span>What it does</span><span>What changes for people</span></p>
+      {does.map((d) => (
+        <div class="does-row">
+          <h3>{d.verb}</h3>
+          <p>{d.what}{d.link && <> <a href={d.link.href}>{d.link.text}</a></>}</p>
+          <p class="change"><span class="does-label">What changes: </span>{d.change}</p>
+        </div>
+      ))}
     </div>
-    <div class="commons-card">
-      <h3>Build</h3>
-      <p>Makes simple tools with open code. Run your own copy for free, or <a href="/tools">subscribe to the hosted one</a>.</p>
-    </div>
-  </div>
+  </section>
+
+  <section class="question">
+    <h2>The question it studies</h2>
+    <p class="ask">
+      How do people grow the ability to notice the moments they would otherwise miss, and when does technology
+      help or get in the way?
+    </p>
+    <p>
+      <strong>Who it’s for:</strong> everyone, each person on their own as much as people together, with no one
+      group targeted. <a href={`${commons.link}/research`}>More about the research →</a>
+    </p>
+  </section>
+
+  <section>
+    <h2>2027 at a glance</h2>
+    <ol class="plan">
+      {milestones.map((m) => (
+        <li>
+          <h3>{m.when}</h3>
+          <p>{m.what}</p>
+          {m.of && (
+            <p class="done">
+              <progress value={m.done} max={m.of} aria-label="Conversations released"></progress>
+              {m.done} of {m.of} out
+            </p>
+          )}
+        </li>
+      ))}
+    </ol>
+    <p>
+      A new letter comes out at each major discovery or milestone, and the next steps are set from what the work
+      has shown so far. <a href={tracker}>Follow the work on GitHub →</a>
+    </p>
+  </section>
 
   <h2>What’s available</h2>
-  <ul>
+  <ul class="available">
+    <li>
+      <a href="https://www.youtube.com/@nickumia">The road trip on YouTube</a>: {fieldwork.vlogs} long vlogs
+      and {fieldwork.shorts} daily shorts.
+    </li>
     <li>
       <a href={`${commons.link}/letters`}>Letters from the Edge</a>: letters on where the SpiritualTech work is going,
       starting with <a href={`${commons.link}/letters/the-future-is-where-you-are`}>Letter 1</a>.
@@ -40,30 +100,79 @@ import { site, commons } from '../data/site';
     </li>
     <li><a href={`${commons.link}/work-with-me`}>Work with me</a>: ways we can work together on technology for your organization or community.</li>
   </ul>
-  <p>
-    Work in progress is tracked in the{' '}
-    <a href="https://github.com/users/nickumia/projects/1">Setsuna project on GitHub</a>.
-  </p>
-  <p><a href={`${commons.link}/research`}>More about the research →</a></p>
 
-  <h2>Open by default</h2>
-  <p>
-    The research the Commons publishes is free to use. Its writing is shared under{' '}
-    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> and its code under the{' '}
-    <a href="https://github.com/nickumia/world/blob/main/LICENSE">MIT license</a>, with the source{' '}
-    <a href="https://github.com/nickumia/world">on GitHub</a>. The Setsuna name, story and mission
-    belong to nickumia, and the Commons uses them with permission.
-  </p>
-
-  <div class="commons-callout">
-    <p>
-      Organizations that see nickumia as a fit to help with a transformation are invited to reach out
-      directly, for community projects, paid or free. It’s the other side of the free help nickumia offers
-      the people met on the road trip, and every project goes through nickumia.{' '}
-      <a href={`${commons.link}/work-with-me`}>Work with me →</a>
-    </p>
-    {site.contactEmail && (
-      <p>Get in touch: <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a></p>
-    )}
+  <div class="pair">
+    <section class="panel">
+      <h2>Open by default, and how it’s funded</h2>
+      <p>
+        Everything the Commons publishes is free to use: writing under{' '}
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> and code under the{' '}
+        <a href="https://github.com/nickumia/world/blob/main/LICENSE">MIT license</a>. The goal is research grants
+        and public funding, and there are none yet.
+      </p>
+      <p><a href={`${commons.link}/about#funding`}>What a grant would pay for →</a></p>
+    </section>
+    <section class="panel">
+      <h2>For organizations</h2>
+      <p>
+        If you see nickumia as a fit to help with a transformation, you’re invited to reach out directly, for
+        community projects, paid or free.
+      </p>
+      <p><a href={`${commons.link}/work-with-me`}>Work with me →</a></p>
+      {site.contactEmail && (
+        <p>Get in touch: <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a></p>
+      )}
+    </section>
   </div>
 </Commons>
+
+<style>
+  .top { max-width: 800px; }
+  .top .hook { font-family: var(--ui-font); font-size: clamp(1.5rem, 1.2rem + 1.6vw, 2.2rem); font-weight: 700; line-height: 1.25; margin-bottom: 16px; }
+  .top .lead { font-size: 1.15rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0 32px; }
+  .actions a.button { padding: 10px 20px; font-family: var(--ui-font); line-height: 1.4; border: 1px solid var(--primary); border-radius: 999px; background: var(--primary); color: var(--on-primary); }
+  .actions a.plain { background: transparent; color: var(--primary); }
+  .actions a.button:hover { text-decoration: none; background: var(--primary-hover); color: var(--on-primary); }
+
+  .counts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; padding: 0; margin: 0; list-style: none; }
+  .counts li { margin: 0; padding-left: 14px; border-left: 3px solid var(--gold); color: var(--text-secondary); font-size: 0.98rem; line-height: 1.35; }
+  .counts strong { display: block; font-family: var(--ui-font); color: var(--text); font-size: 1.8rem; line-height: 1.15; }
+
+  /* One row each: the verb, what it does, what changes. */
+  .does { margin-top: 16px; border-top: 2px solid var(--gold); }
+  .does-head { display: none; }
+  .does-row { padding: 20px 0; border-bottom: 1px solid var(--divider); }
+  .does-row h3 { margin: 0 0 6px; color: var(--primary); font-size: 1.4rem; font-weight: 700; }
+  .does-row p { margin: 0; }
+  .does-row .change { margin-top: 10px; }
+  .does-label { font-weight: 700; }
+
+  .plan { display: grid; gap: 0; padding: 0; margin: 20px 0; list-style: none; }
+  .plan li { position: relative; margin: 0; padding: 0 0 24px 26px; border-left: 2px solid var(--gold); }
+  .plan li::before { content: ''; position: absolute; left: -8px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--gold); }
+  .plan h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 6px; }
+  .plan p { margin: 0; }
+  .plan .done { display: flex; align-items: center; gap: 10px; margin-top: 8px; color: var(--text-secondary); font-size: 0.95rem; }
+  .plan progress { appearance: none; width: 110px; height: 8px; border: 0; border-radius: 4px; overflow: hidden; background: var(--divider); }
+  .plan progress::-webkit-progress-bar { background: var(--divider); }
+  .plan progress::-webkit-progress-value { background: var(--gold); }
+  .plan progress::-moz-progress-bar { background: var(--gold); }
+
+  .commons-main > h2 { margin-top: 56px; }
+  ul.available { display: grid; gap: 12px; padding: 0; margin: 16px 0 0; list-style: none; }
+  .available li { margin: 0; padding: 16px 20px; border: 1px solid var(--divider); border-radius: 10px; background: var(--card-bg); }
+
+  @media (min-width: 760px) {
+    .counts { grid-template-columns: repeat(4, 1fr); }
+    .does-head, .does-row { display: grid; grid-template-columns: 140px 1fr 1fr; gap: 32px; }
+    .does-head { margin: 0; padding: 12px 0 0; color: var(--text-secondary); font-family: var(--ui-font); font-size: 0.9rem; font-weight: 700; }
+    .does-head span:first-child { grid-column: 2; }
+    .does-row .change { margin-top: 0; }
+    .does-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .plan { grid-template-columns: repeat(3, 1fr); }
+    .plan li { padding: 24px 24px 0 0; border-left: 0; border-top: 2px solid var(--gold); }
+    .plan li::before { left: 0; top: -8px; }
+    ul.available { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
