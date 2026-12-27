@@ -52,4 +52,21 @@ const { title, description = commons.blurb, type, wide = false } = Astro.props;
     background: var(--shade); border-radius: 0 10px 10px 0;
   }
   .commons-callout p:last-child { margin-bottom: 0; }
+
+  /* Pieces for the wide pages: a heading beside its text (.split), the
+     study's question (.question), and panels side by side (.pair). */
+  .commons-wide section { margin-top: 56px; }
+  .commons-wide section > h2 { margin-top: 0; }
+  .commons-wide .intro { max-width: 800px; }
+  .commons-wide .question { padding: 28px 24px; border-left: 4px solid var(--gold); border-radius: 0 10px 10px 0; background: var(--shade); }
+  .commons-wide .question h2 { font-size: 0.9rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }
+  .commons-wide .question .ask { font-family: var(--ui-font); font-size: clamp(1.25rem, 1.1rem + 0.9vw, 1.65rem); font-weight: 700; line-height: 1.35; }
+  .commons-wide .pair { display: grid; gap: 16px; margin-top: 56px; }
+  .commons-wide .panel { margin: 0; padding: 24px; border-radius: 10px; background: var(--shade); }
+  .commons-wide .panel h2 { font-size: 1.2rem; }
+  .commons-wide :is(.question, .panel, .split > div) > :last-child { margin-bottom: 0; }
+  @media (min-width: 760px) {
+    .commons-wide .split { display: grid; grid-template-columns: 240px 1fr; gap: 32px; }
+    .commons-wide .pair { grid-template-columns: repeat(2, 1fr); }
+  }
 </style>

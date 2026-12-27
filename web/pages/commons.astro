@@ -134,9 +134,6 @@ import { site, commons } from '../data/site';
 </Commons>
 
 <style>
-  section { margin-top: 56px; }
-  section > h2, .commons h2 { margin-top: 0; }
-
   .top { max-width: 800px; }
   .top .hook { font-family: var(--ui-font); font-size: clamp(1.5rem, 1.2rem + 1.6vw, 2.2rem); font-weight: 700; line-height: 1.25; margin-bottom: 16px; }
   .top .lead { font-size: 1.15rem; }
@@ -153,11 +150,6 @@ import { site, commons } from '../data/site';
   .commons-card .change { margin-top: 14px; color: var(--text); }
   .change span { display: block; font-family: var(--ui-font); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }
 
-  .question { padding: 28px 24px; border-left: 4px solid var(--gold); border-radius: 0 10px 10px 0; background: var(--shade); }
-  .question h2 { font-size: 0.9rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }
-  .question .ask { font-family: var(--ui-font); font-size: clamp(1.25rem, 1.1rem + 0.9vw, 1.65rem); font-weight: 700; line-height: 1.35; }
-  .question p:last-child { margin-bottom: 0; }
-
   .plan { display: grid; gap: 0; padding: 0; margin: 20px 0; list-style: none; }
   .plan li { position: relative; margin: 0; padding: 0 0 24px 26px; border-left: 2px solid var(--gold); }
   .plan li::before { content: ''; position: absolute; left: -8px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--gold); }
@@ -173,17 +165,11 @@ import { site, commons } from '../data/site';
   ul.available { display: grid; gap: 12px; padding: 0; margin: 16px 0 0; list-style: none; }
   .available li { margin: 0; padding: 16px 20px; border: 1px solid var(--divider); border-radius: 10px; background: var(--card-bg); }
 
-  .pair { display: grid; gap: 16px; margin-top: 56px; }
-  .panel { margin: 0; padding: 24px; border-radius: 10px; background: var(--shade); }
-  .panel h2 { font-size: 1.2rem; }
-  .panel p:last-child { margin-bottom: 0; }
-
   @media (min-width: 760px) {
     .counts { grid-template-columns: repeat(4, 1fr); }
-    .split { display: grid; grid-template-columns: 240px 1fr; gap: 32px; }
     .plan { grid-template-columns: repeat(3, 1fr); }
     .plan li { padding: 24px 24px 0 0; border-left: 0; border-top: 2px solid var(--gold); }
     .plan li::before { left: 0; top: -8px; }
-    ul.available, .pair { grid-template-columns: repeat(2, 1fr); }
+    ul.available { grid-template-columns: repeat(2, 1fr); }
   }
 </style>

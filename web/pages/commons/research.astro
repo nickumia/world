@@ -6,86 +6,117 @@ import { episodes, playlist, tracker } from '../../data/commons';
 
 const earlier = 'https://www.youtube.com/watch?v=YuLU58BjId8';
 ---
-<Commons title="Research" description="The research behind Setsuna Commons: what it asks, how it works and what has come out so far, shared freely.">
+<Commons wide title="Research" description="The research behind Setsuna Commons: what it asks, how it works and what has come out so far, shared freely.">
   <h1>Research</h1>
-  <p class="lead">
+  <p class="lead intro">
     The first study comes from SpiritualTech: a 330-day road trip across 49 states, from
     August 2024 to July 2025, and a two-week trip to Hawaii in August 2026 that made it all 50.
   </p>
 
-  <h2>The SpiritualTech study</h2>
-  <p>
-    On the road, nickumia recorded conversations with people about technology, meaning and how
-    they connect with each other, and kept notes every day. Those conversations and notes are the
-    starting material for the Commons.
-  </p>
-  <p>
-    Counting screen time explains almost none of how people feel. It shows that technology is part of the
-    problem, but not how. So the study looks at awareness instead.
-  </p>
-  <p>
-    The question at its center: <strong>how do people grow the ability to notice the moments they would
-    otherwise miss, and when does technology help or get in the way?</strong> Within it, the study asks:
-  </p>
-  <ul>
-    <li>Which moments do people remember as turning points, and what made them notice?</li>
-    <li>When does technology help people notice those moments, alone and with others, and when does it get in the way?</li>
-    <li>What would help people catch those moments as they happen?</li>
-  </ul>
+  <section class="split">
+    <h2>The SpiritualTech study</h2>
+    <div>
+      <p>
+        On the road, nickumia recorded conversations with people about technology, meaning and how
+        they connect with each other, and kept notes every day. Those conversations and notes are the
+        starting material for the Commons.
+      </p>
+      <p>
+        Counting screen time explains almost none of how people feel. It shows that technology is part of the
+        problem, but not how. So the study looks at awareness instead.
+      </p>
+    </div>
+  </section>
 
-  <p>And the questions <a href="/commons/letters/the-future-is-where-you-are">the first letter</a> left open:</p>
-  <ul>
-    <li>Does awareness of how you use technology say more about wellbeing than screen time does, and how would you measure awareness?</li>
-    <li>When outside factors shape what people do more than their own sense of value, are they okay with that? What balance do people actually want?</li>
-    <li>Do people’s layers fall into a few common kinds, or stay unique to each person?</li>
-    <li>How do we keep context from turning into bias?</li>
-    <li>How much individualism, and how much community? There’s probably no solved answer; everyone answers it for themselves.</li>
-  </ul>
+  <section class="question">
+    <h2>The question at its center</h2>
+    <p class="ask">
+      How do people grow the ability to notice the moments they would otherwise miss, and when does technology
+      help or get in the way?
+    </p>
+    <p>Within it, the study asks:</p>
+    <ul>
+      <li>Which moments do people remember as turning points, and what made them notice?</li>
+      <li>When does technology help people notice those moments, alone and with others, and when does it get in the way?</li>
+      <li>What would help people catch those moments as they happen?</li>
+    </ul>
+  </section>
 
-  <h2>Conversations</h2>
-  <p>
-    Three conversations are already out on YouTube: two in the{' '}
-    <a href={playlist}>SpiritualTech | Conversations with People</a> playlist, and{' '}
-    <a href={earlier}>one recorded before the road trip</a>. In 2027, nine more come out one a
-    month, from January to September, and each is listed here as it’s released.
-  </p>
-  {episodes.length > 0 && (
-    <ol>
-      {episodes.map((e) => (
-        <li><a href={e.link}>{e.title}</a> <span class="quiet">· {e.date}</span></li>
-      ))}
-    </ol>
-  )}
+  <section class="split">
+    <h2>Questions still open</h2>
+    <div>
+      <p>From <a href="/commons/letters/the-future-is-where-you-are">the first letter</a>:</p>
+      <ul>
+        <li>Does awareness of how you use technology say more about wellbeing than screen time does, and how would you measure awareness?</li>
+        <li>When outside factors shape what people do more than their own sense of value, are they okay with that? What balance do people actually want?</li>
+        <li>Do people’s layers fall into a few common kinds, or stay unique to each person?</li>
+        <li>How do we keep context from turning into bias?</li>
+        <li>How much individualism, and how much community? There’s probably no solved answer; everyone answers it for themselves.</li>
+      </ul>
+    </div>
+  </section>
 
-  <h2>New street conversations</h2>
-  <p>
-    From October to December 2027, nickumia holds a second round: sitting with whoever stops, and offering
-    free, hands-on help with whatever technology is getting in their way, with nothing to sell.
-  </p>
+  <div class="pair">
+    <section class="panel">
+      <h2>Conversations</h2>
+      <p>
+        Three conversations are already out on YouTube: two in the{' '}
+        <a href={playlist}>SpiritualTech | Conversations with People</a> playlist, and{' '}
+        <a href={earlier}>one recorded before the road trip</a>. In 2027, nine more come out one a
+        month, from January to September, and each is listed here as it’s released.
+      </p>
+      {episodes.length > 0 && (
+        <ol>
+          {episodes.map((e) => (
+            <li><a href={e.link}>{e.title}</a> <span class="quiet">· {e.date}</span></li>
+          ))}
+        </ol>
+      )}
+    </section>
+    <section class="panel">
+      <h2>New street conversations</h2>
+      <p>
+        From October to December 2027, nickumia holds a second round: sitting with whoever stops, and offering
+        free, hands-on help with whatever technology is getting in their way, with nothing to sell.
+      </p>
+    </section>
+  </div>
 
-  <h2>How progress is counted</h2>
-  <p>Awareness itself is hard to measure, so the Commons counts what it can check every month:</p>
-  <ul>
-    <li>Monthly conversations released, out of nine</li>
-    <li>Letters published</li>
-    <li>Street conversations held, and people helped with a tech problem</li>
-    <li>New conversations people agreed to share</li>
-    <li>Views and reads, the weakest sign that anything changed</li>
-  </ul>
-  <p><a href="/commons">See where the counts stand →</a></p>
+  <section class="split">
+    <h2>How progress is counted</h2>
+    <div>
+      <p>Awareness itself is hard to measure, so the Commons counts what it can check every month:</p>
+      <ul>
+        <li>Monthly conversations released, out of nine</li>
+        <li>Letters published</li>
+        <li>Street conversations held, and people helped with a tech problem</li>
+        <li>New conversations people agreed to share</li>
+        <li>Views and reads, the weakest sign that anything changed</li>
+      </ul>
+      <p><a href="/commons">See where the counts stand →</a></p>
+    </div>
+  </section>
 
-  <h2>How findings are shared</h2>
-  <p>
-    Findings are published as they take shape, in a new letter at each major discovery or milestone, then
-    gathered into a research brief by the end of 2027. Everything is free to read and reuse under open
-    licenses. <a href="/commons">See the 2027 plan</a>, or <a href={tracker}>follow the work on GitHub</a>.
-  </p>
+  <section class="split">
+    <h2>How findings are shared</h2>
+    <div>
+      <p>
+        Findings are published as they take shape, in a new letter at each major discovery or milestone, then
+        gathered into a research brief by the end of 2027. Everything is free to read and reuse under open
+        licenses. <a href="/commons">See the 2027 plan</a>, or <a href={tracker}>follow the work on GitHub</a>.
+      </p>
+    </div>
+  </section>
 
-  <h2>From the trip</h2>
-  <ul>
-    <li><a href="/spiritual-tech">SpiritualTech: the road trip</a></li>
-    <li><a href="/spiritualtech/one-year-later">One year later, day by day</a></li>
-    <li><a href="/keep-notes">Notes taken during the trip</a></li>
-    <li><a href="/commons/letters/the-future-is-where-you-are">Letter 1: The future is where you are</a></li>
-  </ul>
+  <section class="split">
+    <h2>From the trip</h2>
+    <div>
+      <ul>
+        <li><a href="/spiritual-tech">SpiritualTech: the road trip</a></li>
+        <li><a href="/spiritualtech/one-year-later">One year later, day by day</a></li>
+        <li><a href="/keep-notes">Notes taken during the trip</a></li>
+        <li><a href="/commons/letters/the-future-is-where-you-are">Letter 1: The future is where you are</a></li>
+      </ul>
+    </div>
+  </section>
 </Commons>
