@@ -345,7 +345,14 @@ def main():
                 'queryStringParameters': {k: v[-1] for k, v in parse_qs(url.query).items()} or None,
                 'body': self.rfile.read(length).decode() if length else None,
             }
-            self._send(lambda_module().lambda_handler(event, None))
+            res = lambda_module().lambda_handler(event, None)
+            # Live, only setsunaya.com's pages may read the tools API (the
+            # lambda's CORS_ORIGINS). Here, also pages on this machine, on
+            # any port, since Astro picks the next free one.
+            origin = self.headers.get('Origin') or ''
+            if urlparse(origin).hostname in ('localhost', '127.0.0.1'):
+                res['headers'] = {**(res.get('headers') or {}), 'Access-Control-Allow-Origin': origin}
+            self._send(res)
 
         def _send(self, res):
             body = (res.get('body') or '').encode()
