@@ -53,8 +53,12 @@
         .key i { width: 20px; height: 10px; border-radius: 3px; box-sizing: border-box; }
         .det { background: #3b3b3b; color: #fff; padding: .65rem .9rem; font-size: .95rem; }
         .det .sub { color: #ddd6c8; font-size: .875rem; }
-        .det .nx { margin-top: .5rem; padding-top: .5rem; border-top: 1px solid #5a5a5a; }
-        .det .nx b { color: #d5df9f; }
+        .det table { width: 100%; margin-top: .35rem; border-collapse: collapse; }
+        .det th { text-align: left; font-weight: 400; color: #ddd6c8; font-size: .875rem; }
+        .det th[scope=row] { width: 7.5rem; }
+        .det td, .det th { padding: .3rem .5rem .3rem 0; vertical-align: baseline; border-top: 1px solid #5a5a5a; }
+        .det thead th { border: 0; padding-bottom: 0; }
+        .det .now { color: #d5df9f; font-weight: 700; }
 
         .offer { background: var(--moss-bg); padding: .85rem 1rem; }
         .offer .btn-main { margin: .6rem .25rem 0 0; }
@@ -108,7 +112,6 @@
                 <div class="seg" id="mode" role="group" aria-label="Show on the body">
                     <button type="button" data-v="strength">Strength</button><button type="button" data-v="endurance">Endurance</button>
                 </div>
-                <span id="mode-note" class="soft"></span>
             </div>
             <div id="figs" class="figs"></div>
             <div id="key" class="key"></div>
@@ -232,7 +235,12 @@
         const meets = (step, r) => r.filter((s) => s.n >= step.count).length >= step.sets;
         // A baseline starts the measuring over: only sets from the latest one on count.
         const since = (a, side, kind) => { const b = setsOf(a, side).findLast((s) => s.baseline === kind); return (s) => !b || s.t >= b.t; };
-        const atLevel = (a, side) => atStep(a, side).map((r) => r.filter(since(a, side, 'strength'))).filter((r) => r.length);
+        // Sets that count toward the current step. A timed session can run through
+        // several steps, so its harder rounds count too (reps move you up instead).
+        const atLevel = (a, side) => {
+            const i = stepNo(a, side), fresh = since(a, side, 'strength');
+            return i < 0 || !a.steps[i] ? [] : runs(a, side, (s) => fresh(s) && (a.unit === 'reps' ? s.step === a.steps[i].id : a.steps.findIndex((x) => x.id === s.step) >= i));
+        };
         const met = (a, side) => { const st = a.steps[stepNo(a, side)]; return !!st && atLevel(a, side).some((r) => meets(st, r)); };
         // Strength: steps climbed, plus how close the best go is to the rule. It
         // counts steps, not a share of the ladder, so adding steps never lowers it.
@@ -291,10 +299,10 @@
         }
         const nextSteps = (a, side) => { const i = stepNo(a, side); return a.steps[i + 1] ? choices(a.steps[i + 1].name) : suggestStep(a, i); };
         // A small bump over the most done in one go.
-        function nextAmount(a, side) {
+        function nextAmount(a, side, from) {
             const top = longest(a, side);
             if (!top) return null;
-            const n = amount(top), inc = a.unit === 'time' ? Math.max(30, top.at(-1).n) : a.unit === 'laps' ? (n < 50 ? 5 : 10) : n < 15 ? 1 : 5;
+            const n = from ?? amount(top), inc = a.unit === 'time' ? Math.max(30, top.at(-1).n) : a.unit === 'laps' ? (n < 50 ? 5 : 10) : n < 15 ? 1 : 5;
             return a.unit === 'time' ? n + inc : (Math.floor(n / inc) + 1) * inc;
         }
         function target(x) {
@@ -307,7 +315,28 @@
             }
             const n = nextAmount(a, side);
             if (!n) return `${a.name}: any amount, to start`;
-            return `${a.name}: ${a.unit === 'time' ? mmss(n) : a.unit === 'laps' ? plural(n, 'lap') : `${n} reps`} in one ${a.unit === 'reps' ? 'set' : 'go'}`;
+            return `${a.name}: ${inOne(a, n)}`;
+        }
+        const count = (a, n) => a.unit === 'time' ? mmss(n) : plural(n, a.unit === 'laps' ? 'lap' : 'rep');
+        const inOne = (a, n) => `${count(a, n)} in one ${a.unit === 'reps' ? 'set' : 'go'}`;
+        // The same facts one by one, for the panel under the body.
+        function facts(x) {
+            const { a, side } = x;
+            if (prefs.mode === 'strength') {
+                const i = stepNo(a, side), st = a.steps[i], then = orList(nextSteps(a, side));
+                return [a.name, x.v === null ? 'Not started yet' : `${st.name} (step ${i + 1} of ${a.steps.length})`,
+                    met(a, side) ? `${rule(a, st)}, done` : `${rule(a, st)}${x.v === null ? ` on ${st.name}` : ''}`, then || 'A harder step, when you add one'];
+            }
+            const n = nextAmount(a, side);
+            if (!n) return [a.name, 'Not started yet', 'Any amount, to start', a.goal ? inOne(a, a.goal) : ''];
+            return [a.name, enduranceLine(a, side), inOne(a, n), n < a.goal ? `${count(a, a.goal)}, your goal` : inOne(a, nextAmount(a, side, n))];
+        }
+        function panel(l, r) {
+            if (!l.a) return `<p class="sub">To work it, try ${TRY[l.area]}.</p>`;
+            const L = facts(l), R = facts(r), split = L.some((v, i) => v !== R[i]);
+            return `<table>${split ? '<thead><tr><td></td><th scope="col">Left</th><th scope="col">Right</th></tr></thead>' : ''}<tbody>${['Activity', 'Level', 'Current target', 'Next target']
+                .map((label, i) => !L[i] && !R[i] ? '' : `<tr><th scope="row">${label}</th>${(split && L[i] !== R[i] ? [L[i], R[i]] : [L[i]])
+                    .map((v, _, all) => `<td${split && all.length === 1 ? ' colspan="2"' : ''}${i === 2 ? ' class="now"' : ''}>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
         }
         const enduranceLine = (a, side) => { const top = longest(a, side); return a.unit === 'reps' ? `${plural(top[0].n, 'rep')}${top[0].step_name ? ` on ${top[0].step_name}` : ''}` : line(a, top); };
         const standing = (x) => {
@@ -341,7 +370,6 @@
             const strong = prefs.mode === 'strength', info = { left: {}, right: {} };
             for (const area of AREAS) for (const side of ['left', 'right']) info[side][area] = areaInfo(area, side);
             for (const b of $('mode').children) b.setAttribute('aria-pressed', b.dataset.v === prefs.mode);
-            $('mode-note').textContent = strong ? 'hardest version' : 'longest go';
             $('figs').innerHTML = figure('Front', FRONT, info, false) + figure('Back', BACK, info, true);
             // A dot marks the area described below (the outline means recency).
             for (const p of $('figs').querySelectorAll(`[data-area="${prefs.area}"]`)) {
@@ -355,8 +383,7 @@
                 <span>Worked in ${ring(3)} 2 days ${ring(2)} a week ${ring(1)} a month</span>`;
             const L = info.left[prefs.area], R = info.right[prefs.area], last = Math.max(L.last, R.last);
             $('det').innerHTML = `<div><b>${prefs.area}</b>${last ? ` · last worked ${ago(last)}` : ''}</div>
-                <div class="sub">${esc(both(standing(L), standing(R))) || (last ? `Worked, with nothing yet to measure its ${prefs.mode} by` : 'Nothing logged for this yet')}</div>
-                <div class="nx"><b>Next</b> ${esc(both(target(L), target(R)))}</div>`;
+                ${panel(L, R)}`;
             return info;
         }
 
@@ -462,7 +489,7 @@
             const { a, side, step, as } = view, last = setsOf(a, side).findLast((s) => !step || (s.step === step && s.step_name === as));
             if (last) return last.n;
             const i = a.steps.findIndex((s) => s.id === step);
-            if (i > stepNo(a, side)) return null;
+            if (a.unit === 'reps' && i > stepNo(a, side)) return null;
             return a.steps[i]?.count ?? (a.unit === 'time' ? 180 : a.unit === 'reps' ? 10 : null);
         }
         // Every version of an activity as chips, easiest first.
@@ -472,7 +499,7 @@
             const { a, side, step } = view, i = a.steps.findIndex((s) => s.id === step), now = stepNo(a, side);
             if (i === now) return `Your level: step ${now + 1} of ${a.steps.length}.`;
             if (i < now) return `Easier than your level (${a.steps[now].name}), which stays where it is.`;
-            return `Harder than your level (${a.steps[now].name}). ${a.unit === 'reps' ? `${PROVEN} clean reps move` : 'Doing it moves'} you up to it.`;
+            return `Harder than your level (${a.steps[now].name}). ${a.unit === 'reps' ? `${PROVEN} clean reps move you up to it.` : 'It counts toward your current step.'}`;
         }
         function drawSet() {
             const { a, id } = view, label = { reps: 'Reps', time: 'Time', laps: 'Laps' }[a.unit];

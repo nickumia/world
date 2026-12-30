@@ -14,6 +14,9 @@ General information, not medical or coaching advice.
 - **Gripper: 3 sets of 12.** [IronMind](https://ironmind.com/product-info/ironmind-grip-tools/hand-grippers-training-faq/)
   says to start on the next gripper at 10 to 12 full reps in a row.
 - **Calf raises: 3 sets of 15.** Our choice: 8 is too few for calves.
+- **Shadowboxing: 4 rounds of 3:00**, with 1:00 of rest, the usual starter
+  session. Rounds at your step or a harder one all count, since one session
+  often runs through several.
 - **3 clean reps to count as your level.** Our choice, so one shaky rep
   doesn't set it.
 
@@ -27,10 +30,24 @@ General information, not medical or coaching advice.
 | Pull-ups, rows, dips, hip hinges | The routine's order. Dips leave out the support hold, which is timed. Weighted steps at the end are ours. |
 | Leg raises | Convict Conditioning's first and last steps (knee tucks, hanging straight leg raises); the one between is ours. |
 | Calf raises | Ours: both legs, one leg, then weight. |
-| Shadowboxing, swimming, plank | No steps. Endurance only. |
+| Shadowboxing | The starter routine and combinations below, easiest first. The order is ours. |
+| Swimming, plank | No steps. Endurance only. |
 
 The routine's own step pages weren't readable, so its order comes from one
 other site that lists it.
+
+## Shadowboxing steps
+
+Punches go by number: 1 is the jab, 2 the cross, 3 the lead hook and 4 the
+rear uppercut.
+
+| Step | What to drill |
+|---|---|
+| Footwork | Hold your guard and step forward, back, left and right without crossing your feet |
+| Straight punches | 1, then 1-2, then 1-1-2, at half speed. Hands come back to your cheeks |
+| 3-punch combos | 1-2-3 and 1-2-4, slowly, feeling each punch load the next |
+| 4-punch combos | 1-2-3-2 and 1-2-4-3 |
+| Flow | Any of the four punches, strung together at a steady rhythm, to a song |
 
 ## Endurance goals
 

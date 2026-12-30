@@ -2459,7 +2459,9 @@ def _handle_doc_tool(event, headers, label, load, save, apply):
 #   settings    group_min: sets this close together count as one activity;
 #               levels_hidden: the "find your level" list was put away
 # The current step is the hardest one done for PROVEN_REPS clean reps: a set
-# logged at a harder step raises it by itself. Nothing lowers it but a
+# logged at a harder step raises it by itself. (Not for time or laps: one
+# session often runs through several steps, so there harder rounds count
+# toward the current step's rule instead.) Nothing lowers it but a
 # baseline (or the editor), and a baseline only once the person confirms.
 # A baseline is an ordinary set marked "strength" or "endurance"; the page
 # measures from the latest one on.
@@ -2475,8 +2477,8 @@ MAX_COUNT = 86400       # reps, laps, or seconds in one set
 FITNESS_ID_RE = re.compile(r'^[a-z0-9_-]{1,40}$')
 
 
-def _starter(key, name, unit, areas, goal, steps=(), sides=False, count=8):
-    steps = [{'id': f'{key}-{i + 1}', 'name': n, 'sets': 3, 'count': count} for i, n in enumerate(steps)]
+def _starter(key, name, unit, areas, goal, steps=(), sides=False, sets=3, count=8):
+    steps = [{'id': f'{key}-{i + 1}', 'name': n, 'sets': sets, 'count': count} for i, n in enumerate(steps)]
     at = {s: steps[0]['id'] for s in (('left', 'right') if sides else ('',))} if steps else {}
     return {'id': key, 'name': name, 'unit': unit, 'areas': list(areas), 'sides': sides, 'goal': goal,
             'steps': steps, 'at': at, 'stay': {}, 'paused': False}
@@ -2494,7 +2496,8 @@ def fitness_starters():
         _starter('gripper', 'Gripper', 'reps', ('Forearms', 'Hands'), 25,
                  ('Guide, 60 lb', 'Sport, 80 lb', 'Trainer, 100 lb', 'No. 0.5, 120 lb', 'No. 1, 140 lb', 'No. 1.5, 167.5 lb',
                   'No. 2, 195 lb', 'No. 2.5, 237.5 lb', 'No. 3, 280 lb'), sides=True, count=12),
-        _starter('shadowboxing', 'Shadowboxing', 'time', ('Shoulders', 'Core', 'Calves'), 1080),
+        _starter('shadowboxing', 'Shadowboxing', 'time', ('Shoulders', 'Core', 'Calves'), 1080,
+                 ('Footwork', 'Straight punches', '3-punch combos', '4-punch combos', 'Flow'), sets=4, count=180),
         _starter('swimming', 'Swimming', 'laps', ('Upper back', 'Shoulders', 'Core', 'Quads', 'Calves'), 120),
     ]
 
@@ -2664,7 +2667,8 @@ def _at_step(doc, a, entry, step_id, choice=None):
             raise ValueError('Unknown step')
         name = choice
     entry.update(step=step_id, step_name=name)
-    if entry['n'] < (PROVEN_REPS if a['unit'] == 'reps' else 1) or i <= ids.index(a['at'][side]):
+    proven = entry['n'] >= PROVEN_REPS if a['unit'] == 'reps' else entry.get('baseline') == 'strength'
+    if not proven or i <= ids.index(a['at'][side]):
         return
     if any(s.get('baseline') == 'strength' and s['activity'] == a['id'] and s.get('side', '') == side and s['at'] > entry['at']
            for s in doc['sets']):

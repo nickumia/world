@@ -44,7 +44,7 @@ class FitnessTest(unittest.TestCase):
         self.assertEqual((push['n'], push['step'], push['step_name']), (12, 'pushup-1', 'Wall'))
         self.assertNotIn('secs', push)
         self.assertEqual(box['n'], 180)
-        self.assertNotIn('step', box)
+        self.assertEqual(box['step_name'], 'Footwork')
         self.assertEqual((swim['n'], swim['secs']), (100, 2280))
 
     def test_bad_sets_are_refused(self):
@@ -141,6 +141,12 @@ class FitnessTest(unittest.TestCase):
         doc = self.post({'action': 'log', 'activity': 'pushup', 'step': 'pushup-1', 'n': 30})
         self.assertEqual((self.activity(doc, 'pushup')['at'], doc['sets'][-1]['step_name']), ({'': 'pushup-4'}, 'Wall'))   # a warm-up lowers nothing
         self.refused({'action': 'log', 'activity': 'pushup', 'step': 'pushup-2', 'as': 'Diamond', 'n': 3})
+
+    def test_a_harder_round_does_not_raise_a_timed_activity(self):
+        doc = self.post({'action': 'log', 'activity': 'shadowboxing', 'step': 'shadowboxing-5', 'n': 180})
+        self.assertEqual((self.activity(doc, 'shadowboxing')['at'], doc['sets'][0]['step_name']), ({'': 'shadowboxing-1'}, 'Flow'))
+        doc = self.post({'action': 'baseline', 'activity': 'shadowboxing', 'strength': {'step': 'shadowboxing-3', 'n': 180}})
+        self.assertEqual(self.activity(doc, 'shadowboxing')['at'], {'': 'shadowboxing-3'})
 
     def test_only_that_side_is_raised_and_an_edit_can_raise_too(self):
         doc = self.post({'action': 'log', 'activity': 'gripper', 'side': 'right', 'step': 'gripper-2', 'n': 3})
