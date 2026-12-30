@@ -69,12 +69,15 @@
 
         .offer { background: var(--moss-bg); padding: .85rem 1rem; }
         .offer .btn-main { margin: .6rem .25rem 0 0; }
-        .grp > summary { list-style: none; cursor: pointer; padding: .75rem 1rem; }
-        .grp > summary::-webkit-details-marker { display: none; }
-        .grp > summary:hover { background: #fcfaf4; }
-        .one { display: flex; align-items: center; gap: .5rem; width: 100%; text-align: left; padding: .5rem 1rem; min-height: 44px;
-               border-top: 1px solid #f1ece4; font-size: .925rem; }
-        .one:hover { background: #fcfaf4; }
+        .grp { padding: .75rem 1rem; }
+        .line { display: flex; flex-wrap: wrap; row-gap: .5rem; list-style: none; margin: .5rem 0 .25rem; padding: 0; }
+        .line li { display: flex; align-items: center; max-width: 100%; }
+        .rest { flex: none; align-self: center; height: 2.4em; text-align: center; font-size: .8125rem; line-height: 1.2em; color: var(--soft);
+                background: linear-gradient(#8b9f39, #8b9f39) center / 100% 2px no-repeat; }
+        .did { min-height: 44px; padding: .3rem .6rem; border: 1px solid #b2c363; border-radius: 10px; background: var(--moss-bg); text-align: center; line-height: 1.25; }
+        .did:hover { border-color: #61721e; }
+        .did b { display: block; font-size: 1.05rem; }
+        .did small { display: block; font-size: .8rem; color: var(--soft); }
         .cols { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr); gap: .1rem .75rem; margin-top: .5rem; }
         .cols small { display: block; font-size: .8rem; color: var(--soft); }
         .rungs { display: flex; gap: 4px; margin-top: 4px; }
@@ -477,20 +480,25 @@
                 <button type="button" class="link" data-do="hide-levels">Not now</button></div></div>` : '';
         }
         let shown = 30;
-        const openGroups = new Set();
-        const groupId = (g) => g.sets[0].id;
+        // One set on an activity's timeline, with the rest before it. Longer rests
+        // and longer rounds are drawn longer, up to a point. The pair stays
+        // together when the line wraps.
+        function timelineSet(a, x, prev, mixed) {
+            const rest = prev ? restBefore(a, x, prev) / 1000 : 0, long = lengthOf(a, x) / 1000;
+            const label = [mixed && x.step_name && x.step_name !== prev?.step_name ? x.step_name : '', x.baseline ? 'baseline' : ''].filter(Boolean).join(', ');
+            const about = [clock(x.t), line(a, [x]) + (a.unit === 'reps' ? ` ${x.n === 1 ? 'rep' : 'reps'}` : ''), x.side, x.step_name, x.baseline ? `${x.baseline} baseline` : '', x.note].filter(Boolean).join(', ');
+            return `<li>${prev ? `<span class="rest" style="width:${Math.round(36 + 40 * Math.min(1, rest / 300))}px"><span class="sr-only">rest </span>${mmss(rest)}</span>` : ''}<button type="button" class="did" data-do="edit" data-id="${esc(x.id)}" aria-label="${esc(`Change ${about}`)}" title="${esc(about)}" style="min-width:${Math.round(44 + Math.min(60, long / 5))}px"><b>${a.unit === 'laps' ? plural(x.n, 'lap') : show(a.unit, x.n)}</b>${a.unit === 'laps' && x.secs ? `<small>${mmss(x.secs)}</small>` : ''}${label ? `<small>${esc(label)}</small>` : ''}</button></li>`;
+        }
         function renderActivity() {
             if (!groups.length) return '<p class="text-center text-stone-500 py-10">Add your first set and it shows up here.</p>';
-            return `<h2 class="h">Tap one to see or change its sets</h2><div class="card">${groups.slice(0, shown).map((g) => {
-                const { a } = g, w = a.unit === 'time' ? 'round' : 'set';
-                const bySide = sidesOf(a).map((s) => [s, g.sets.filter((x) => !s || x.side === s)]).filter(([, r]) => r.length);
-                const rests = bySide.flatMap(([, r]) => r.slice(1).map((s, i) => restBefore(a, s, r[i]) / 1000));
-                const steps = [...new Set(g.sets.map((s) => s.step_name).filter(Boolean))].map(esc).join(' and ');
-                return `<details class="grp" data-g="${groupId(g)}" ${openGroups.has(groupId(g)) ? 'open' : ''}><summary>
-                    <div class="flex justify-between items-baseline gap-3"><b class="text-lg">${esc(a.name)}</b><span class="soft whitespace-nowrap">${ago(g.sets[0].t)}, ${clock(g.sets[0].t)}</span></div>
-                    ${bySide.map(([s, r]) => `<div class="text-lg">${s ? `<span class="soft">${sideName(s)}</span> ` : ''}${line(a, r)}</div>`).join('')}
-                    <div class="soft">${[steps, rests.length ? `about ${mmss(sum(rests) / rests.length)} rest between ${w}s` : ''].filter(Boolean).join(' · ')}</div></summary>
-                    ${bySide.map(([s, r]) => r.map((x, i) => `<button type="button" class="one" data-do="edit" data-id="${esc(x.id)}"><span class="flex-1">${clock(x.t)} · <b>${line(a, [x])}</b>${s ? ` ${s}` : ''}${steps.includes(' and ') && x.step_name ? ` · ${esc(x.step_name)}` : ''}${x.baseline ? ` · ${x.baseline} baseline` : ''}${i ? ` · ${mmss(restBefore(a, x, r[i - 1]) / 1000)} rest` : ''}${x.note ? `<span class="soft block">${esc(x.note)}</span>` : ''}</span><span class="soft">Edit</span></button>`).join('')).join('')}</details>`;
+            return `<h2 class="h">Tap a set to change it. The lines between are rest.</h2><div class="card">${groups.slice(0, shown).map((g) => {
+                const { a } = g, bySide = sidesOf(a).map((s) => [s, g.sets.filter((x) => !s || x.side === s)]).filter(([, r]) => r.length);
+                const steps = new Set(g.sets.map((s) => s.step_name).filter(Boolean)), mixed = steps.size > 1;
+                const notes = g.sets.filter((s) => s.note);
+                return `<div class="grp"><div class="flex justify-between items-baseline gap-3"><b class="text-lg">${esc(a.name)}</b><span class="soft whitespace-nowrap">${ago(g.sets[0].t)}, ${clock(g.sets[0].t)}</span></div>
+                    ${mixed ? '' : `<div class="soft">${[...steps].map(esc).join('')}</div>`}
+                    ${bySide.map(([s, r]) => `${s ? `<div class="soft mt-1">${sideName(s)}</div>` : ''}<ol class="line">${r.map((x, i) => timelineSet(a, x, r[i - 1], mixed)).join('')}</ol>`).join('')}
+                    ${notes.map((x) => `<p class="soft">${clock(x.t)}: ${esc(x.note)}</p>`).join('')}</div>`;
             }).join('')}</div>${groups.length > shown ? '<p class="text-center"><button type="button" class="link" data-do="older">Show older</button></p>' : ''}`;
         }
         function renderProgress(info) {
@@ -828,7 +836,6 @@
         });
         $('mode').addEventListener('click', (ev) => { if (ev.target.dataset.v) setPref('mode', ev.target.dataset.v); });
         $('figs').addEventListener('click', (ev) => { if (ev.target.dataset.area) setPref('area', ev.target.dataset.area); });
-        $('main').addEventListener('toggle', (ev) => { const g = ev.target.dataset?.g; if (g) openGroups[ev.target.open ? 'add' : 'delete'](g); }, true);
         $('add').addEventListener('click', openPick);
         $('form').addEventListener('submit', (ev) => {
             ev.preventDefault();

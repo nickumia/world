@@ -34,7 +34,7 @@ Your progress fills in like a coloring page. A simple figure gains color as you 
 
 1. Tap an activity under **Find your level**. Pick the hardest version you can do with good form, and the most you can do in one set. Or skip it: doing 3 clean reps of a harder version raises your level by itself.
 2. Tap **+ Add**, pick what you did, and enter the amount. Some activities count reps, some count time, and swimming counts laps and time.
-3. Add your next set the same way. Sets close together become one activity, with the rest between them worked out.
+3. Add your next set the same way. Sets close together become one activity, drawn as a timeline: set, rest, set. Tap a set to change it.
 4. Tap an area of the body to see the weight it has moved, your level and its next target. Add your own weight at the bottom of the page, if you like, to see pounds instead of percentages.
 5. Open **Progress** to see each activity's step, your last and your best.
 
