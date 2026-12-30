@@ -53,13 +53,19 @@
         .key i { width: 20px; height: 10px; border-radius: 3px; box-sizing: border-box; }
         .det { background: #3b3b3b; color: #fff; padding: .65rem .9rem; font-size: .95rem; }
         .det .sub { color: #ddd6c8; font-size: .875rem; }
-        .det table { width: 100%; margin-top: .35rem; border-collapse: collapse; }
-        .det th { text-align: left; font-weight: 400; color: #ddd6c8; font-size: .875rem; }
-        .det th[scope=row] { width: 7.5rem; }
-        .det td, .det th { padding: .3rem .5rem .3rem 0; vertical-align: baseline; border-top: 1px solid #5a5a5a; }
-        .det thead th { border: 0; padding-bottom: 0; }
+        .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: .55rem -.9rem 0; background: #5a5a5a; border-top: 1px solid #5a5a5a; }
+        .tiles > div { background: #3b3b3b; padding: .5rem .9rem .6rem; min-width: 0; overflow-wrap: anywhere; }
+        .tiles.three { grid-template-columns: 1fr 1fr 1fr; }
+        .tiles.three > div { padding-inline: .9rem .4rem; }
+        .tiles span { display: block; color: #ddd6c8; font-size: .8125rem; }
+        .tiles b { display: block; font-size: 1.05rem; line-height: 1.3; }
+        .det > :last-child { margin-bottom: -.65rem; }
+        .det > .sub:last-child { margin-bottom: 0; }
+        @media (min-width: 640px) {
+            .tiles:not(.three) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        }
         .det .lnk { text-decoration: underline; min-height: 24px; color: #d5df9f; }
-        .det .now { color: #d5df9f; font-weight: 700; }
+        .tiles .now b { color: #d5df9f; font-weight: 700; }
 
         .offer { background: var(--moss-bg); padding: .85rem 1rem; }
         .offer .btn-main { margin: .6rem .25rem 0 0; }
@@ -312,13 +318,15 @@
             }
             return top;
         }
-        function weight(area, side, speaker) {
+        // [the number, what it's about], or null.
+        function weightParts(area, side, speaker) {
             const top = heaviest(area, side);
-            if (!top) return '';
+            if (!top) return null;
             const { l, a } = top, body = doc.settings.body_lb;
-            return (!l.pct ? `${l.lb} lb` : body ? `About ${Math.round(inPounds(l, body))} lb` : `About ${l.pct}% of your weight${l.lb ? ` + ${l.lb} lb` : ''}`)
-                + (l.one ? ', on one leg' : '') + (a !== speaker ? ` (${a.name})` : '');
+            const about = [!l.pct || body ? '' : `of your weight${l.lb ? `, + ${l.lb} lb` : ''}`, l.one ? 'on one leg' : '', a !== speaker ? a.name : ''];
+            return [!l.pct ? `${l.lb} lb` : body ? `About ${Math.round(inPounds(l, body))} lb` : `About ${l.pct}%`, about.filter(Boolean).join(', ')];
         }
+        const weight = (area, side, speaker) => (weightParts(area, side, speaker) || []).filter(Boolean).join(' ');
 
         // ---- Next targets
         const choices = (name) => name.split(' / ').map((s) => s.trim()).filter(Boolean);
@@ -355,25 +363,29 @@
         }
         const count = (a, n) => a.unit === 'time' ? mmss(n) : plural(n, a.unit === 'laps' ? 'lap' : 'rep');
         const inOne = (a, n) => `${count(a, n)} in one ${a.unit === 'reps' ? 'set' : 'go'}`;
-        // The same facts one by one, for the panel under the body.
-        function facts(x) {
-            const { a, side } = x;
+        // The same facts as tiles, for the panel under the body: [label, the
+        // short answer, a detail, class].
+        function facts(x, side) {
+            const { a } = x, sd = x.side, none = x.v === null, one = a.unit === 'reps' ? 'in one set' : 'in one go';
             if (prefs.mode === 'strength') {
-                const i = stepNo(a, side), st = a.steps[i], then = orList(nextSteps(a, side));
-                return [a.name, x.v === null ? 'Not started yet' : `${st.name} (step ${i + 1} of ${a.steps.length})`,
-                    met(a, side) ? `${rule(a, st)}, done` : `${rule(a, st)}${x.v === null ? ` on ${st.name}` : ''}`, then || 'A harder step, when you add one'];
+                const i = stepNo(a, sd), st = a.steps[i], done = met(a, sd), w = weightParts(x.area, side, a);
+                return [['Level', none ? 'Not started' : st.name, none ? `begins at ${st.name}` : `step ${i + 1} of ${a.steps.length}`],
+                    ...(w ? [['Weight moved', ...w, 'w']] : []),
+                    ['Target', rule(a, st), done ? 'done' : '', 'now'], ['Next', orList(nextSteps(a, sd)) || 'Your pick', '']];
             }
-            const n = nextAmount(a, side);
-            if (!n) return [a.name, 'Not started yet', 'Any amount, to start', a.goal ? inOne(a, a.goal) : ''];
-            return [a.name, enduranceLine(a, side), inOne(a, n), n < a.goal ? `${count(a, a.goal)}, your goal` : inOne(a, nextAmount(a, side, n))];
+            const n = nextAmount(a, sd), top = longest(a, sd);
+            if (!n) return [['Best', 'Not started', ''], ['Target', 'Any amount', '', 'now'], ...(a.goal ? [['Next', count(a, a.goal), 'your goal']] : [])];
+            return [['Best', count(a, amount(top)), a.unit === 'reps' ? top[0].step_name || '' : a.unit === 'laps' && top[0].secs ? `in ${mmss(sum(top.map((s) => s.secs || 0)))}` : ''],
+                ['Target', count(a, n), one, 'now'], n < a.goal ? ['Next', count(a, a.goal), 'your goal'] : ['Next', count(a, nextAmount(a, sd, n)), one]];
         }
-        function panel(l, r) {
-            if (!l.a) return `<p class="sub">To work it, try ${TRY[l.area]}.</p>`;
-            const withWeight = (x, side) => { const f = facts(x); f.splice(2, 0, prefs.mode === 'strength' ? weight(x.area, side, x.a) : ''); return f; };
-            const L = withWeight(l, 'left'), R = withWeight(r, 'right'), split = L.some((v, i) => v !== R[i]);
-            return `<table>${split ? '<thead><tr><td></td><th scope="col">Left</th><th scope="col">Right</th></tr></thead>' : ''}<tbody>${['Activity', 'Level', 'Weight moved', 'Current target', 'Next target']
-                .map((label, i) => !L[i] && !R[i] ? '' : `<tr><th scope="row">${label}</th>${(split && L[i] !== R[i] ? [L[i] || 'Nothing yet', R[i] || 'Nothing yet'] : [L[i]])
-                    .map((v, _, all) => `<td${split && all.length === 1 ? ' colspan="2"' : ''}${i === 3 ? ' class="now"' : ''}>${esc(v)}${i === 2 && v.includes('%') ? ' <button type="button" class="lnk" data-do="pounds">Show pounds</button>' : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+        function panel(l, r, last) {
+            const head = (names) => `<div><b>${l.area}</b>${names ? ` · ${esc(names)}` : ''}${last ? ` · ${ago(last)}` : ''}</div>`;
+            if (!l.a) return `${head('')}<p class="sub">To work it, try ${TRY[l.area]}.</p>`;
+            const L = facts(l, 'left'), R = facts(r, 'right');
+            const tiles = (list) => `<div class="tiles ${list.length === 3 ? 'three' : ''}">${list.map(([label, big, small, cls]) => `<div class="${cls || ''}"><span>${label}</span><b>${esc(big)}</b>${small ? `<span>${esc(small)}</span>` : ''}${cls === 'w' && big.includes('%') ? '<button type="button" class="lnk" data-do="pounds">Show pounds</button>' : ''}</div>`).join('')}</div>`;
+            if (l.a === r.a && JSON.stringify(L) === JSON.stringify(R)) return head(l.a.name) + tiles(L);
+            const own = (x) => l.a === r.a ? '' : `, ${x.a.name}`;
+            return `${head(l.a === r.a ? l.a.name : '')}<p class="sub mt-2">${esc(`Left${own(l)}`)}</p>${tiles(L)}<p class="sub mt-3">${esc(`Right${own(r)}`)}</p>${tiles(R)}`;
         }
         const enduranceLine = (a, side) => { const top = longest(a, side); return a.unit === 'reps' ? `${plural(top[0].n, 'rep')}${top[0].step_name ? ` on ${top[0].step_name}` : ''}` : line(a, top); };
         const standing = (x) => {
@@ -419,8 +431,7 @@
             $('key').innerHTML = `<span>${strong ? 'First step' : 'Starting'} ${[0, 1, 2, 3, 4].map((n) => chip(`background:var(--l${n})`)).join('')} ${strong ? '5th and up' : 'Goal'}</span>
                 <span>Worked in ${ring(3)} 2 days ${ring(2)} a week ${ring(1)} a month</span>`;
             const L = info.left[prefs.area], R = info.right[prefs.area], last = Math.max(L.last, R.last);
-            $('det').innerHTML = `<div><b>${prefs.area}</b>${last ? ` · last worked ${ago(last)}` : ''}</div>
-                ${panel(L, R)}`;
+            $('det').innerHTML = panel(L, R, last);
             return info;
         }
 
