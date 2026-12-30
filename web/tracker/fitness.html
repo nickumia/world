@@ -70,10 +70,15 @@
         .offer { background: var(--moss-bg); padding: .85rem 1rem; }
         .offer .btn-main { margin: .6rem .25rem 0 0; }
         .grp { padding: .75rem 1rem; }
-        .line { display: flex; flex-wrap: wrap; row-gap: .5rem; list-style: none; margin: .5rem 0 .25rem; padding: 0; }
-        .line li { display: flex; align-items: center; max-width: 100%; }
+        .line { position: relative; display: flex; align-items: center; overflow-x: auto; list-style: none; margin: .25rem -1rem 0; padding: .25rem 1rem .5rem; scrollbar-width: thin; }
+        /* Fades out on a side with more to scroll to. */
+        .line { --a: 0px; --b: 0px; mask-image: linear-gradient(to right, transparent, #000 var(--a), #000 calc(100% - var(--b)), transparent); }
+        .line.more-l { --a: 2.5rem; }
+        .line.more-r { --b: 2.5rem; }
+        .line li { display: flex; flex: none; align-items: center; }
         .rest { flex: none; align-self: center; height: 2.4em; text-align: center; font-size: .8125rem; line-height: 1.2em; color: var(--soft);
                 background: linear-gradient(#8b9f39, #8b9f39) center / 100% 2px no-repeat; }
+        .tot { color: #1c1917; font-weight: 600; }
         .did { min-height: 44px; padding: .3rem .6rem; border: 1px solid #b2c363; border-radius: 10px; background: var(--moss-bg); text-align: center; line-height: 1.25; }
         .did:hover { border-color: #61721e; }
         .did b { display: block; font-size: 1.05rem; }
@@ -480,14 +485,30 @@
                 <button type="button" class="link" data-do="hide-levels">Not now</button></div></div>` : '';
         }
         let shown = 30;
+        // What several sets add up to; a single set already says it.
+        function total(a, r) {
+            if (r.length < 2) return '';
+            const secs = a.unit === 'laps' ? sum(r.map((s) => s.secs || 0)) : 0;
+            return `<b class="tot">${count(a, amount(r))}${secs ? ` in ${mmss(secs)}` : ''} total</b>`;
+        }
         // One set on an activity's timeline, with the rest before it. Longer rests
-        // and longer rounds are drawn longer, up to a point. The pair stays
-        // together when the line wraps.
+        // and longer rounds are drawn longer, up to a point. A long
+        // session scrolls sideways.
         function timelineSet(a, x, prev, mixed) {
             const rest = prev ? restBefore(a, x, prev) / 1000 : 0, long = lengthOf(a, x) / 1000;
             const label = [mixed && x.step_name && x.step_name !== prev?.step_name ? x.step_name : '', x.baseline ? 'baseline' : ''].filter(Boolean).join(', ');
             const about = [clock(x.t), line(a, [x]) + (a.unit === 'reps' ? ` ${x.n === 1 ? 'rep' : 'reps'}` : ''), x.side, x.step_name, x.baseline ? `${x.baseline} baseline` : '', x.note].filter(Boolean).join(', ');
             return `<li>${prev ? `<span class="rest" style="width:${Math.round(36 + 40 * Math.min(1, rest / 300))}px"><span class="sr-only">rest </span>${mmss(rest)}</span>` : ''}<button type="button" class="did" data-do="edit" data-id="${esc(x.id)}" aria-label="${esc(`Change ${about}`)}" title="${esc(about)}" style="min-width:${Math.round(44 + Math.min(60, long / 5))}px"><b>${a.unit === 'laps' ? plural(x.n, 'lap') : show(a.unit, x.n)}</b>${a.unit === 'laps' && x.secs ? `<small>${mmss(x.secs)}</small>` : ''}${label ? `<small>${esc(label)}</small>` : ''}</button></li>`;
+        }
+        // Marks which sides of each timeline have more, and keeps its place when
+        // the page is drawn again.
+        const scrolled = new Map();
+        function markLine(el) {
+            el.classList.toggle('more-l', el.scrollLeft > 4);
+            el.classList.toggle('more-r', el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+        }
+        function placeLines() {
+            for (const el of document.querySelectorAll('.line')) { el.scrollLeft = scrolled.get(el.dataset.line) || 0; markLine(el); }
         }
         function renderActivity() {
             if (!groups.length) return '<p class="text-center text-stone-500 py-10">Add your first set and it shows up here.</p>';
@@ -496,8 +517,8 @@
                 const steps = new Set(g.sets.map((s) => s.step_name).filter(Boolean)), mixed = steps.size > 1;
                 const notes = g.sets.filter((s) => s.note);
                 return `<div class="grp"><div class="flex justify-between items-baseline gap-3"><b class="text-lg">${esc(a.name)}</b><span class="soft whitespace-nowrap">${ago(g.sets[0].t)}, ${clock(g.sets[0].t)}</span></div>
-                    ${mixed ? '' : `<div class="soft">${[...steps].map(esc).join('')}</div>`}
-                    ${bySide.map(([s, r]) => `${s ? `<div class="soft mt-1">${sideName(s)}</div>` : ''}<ol class="line">${r.map((x, i) => timelineSet(a, x, r[i - 1], mixed)).join('')}</ol>`).join('')}
+                    <div class="soft">${[mixed ? '' : [...steps].map(esc).join(''), a.sides ? '' : total(a, g.sets)].filter(Boolean).join(' · ')}</div>
+                    ${bySide.map(([s, r]) => `${s ? `<div class="soft mt-1">${[sideName(s), total(a, r)].filter(Boolean).join(' · ')}</div>` : ''}<ol class="line" data-line="${esc(r[0].id)}">${r.map((x, i) => timelineSet(a, x, r[i - 1], mixed)).join('')}</ol>`).join('')}
                     ${notes.map((x) => `<p class="soft">${clock(x.t)}: ${esc(x.note)}</p>`).join('')}</div>`;
             }).join('')}</div>${groups.length > shown ? '<p class="text-center"><button type="button" class="link" data-do="older">Show older</button></p>' : ''}`;
         }
@@ -525,6 +546,7 @@
             renderOffers();
             for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === prefs.tab);
             $('main').innerHTML = prefs.tab === 'progress' ? renderProgress(info) : renderActivity();
+            placeLines();
             if (document.activeElement !== $('window')) $('window').value = doc.settings.group_min;
             if (document.activeElement !== $('body-lb')) $('body-lb').value = doc.settings.body_lb ?? '';
         }
@@ -834,6 +856,12 @@
                 $(id).value = show(time ? 'time' : 'reps', view[id]);
             }
         });
+        $('main').addEventListener('scroll', (ev) => {
+            if (!ev.target.dataset?.line) return;
+            scrolled.set(ev.target.dataset.line, ev.target.scrollLeft);
+            markLine(ev.target);
+        }, true);
+        addEventListener('resize', () => document.querySelectorAll('.line').forEach(markLine));
         $('mode').addEventListener('click', (ev) => { if (ev.target.dataset.v) setPref('mode', ev.target.dataset.v); });
         $('figs').addEventListener('click', (ev) => { if (ev.target.dataset.area) setPref('area', ev.target.dataset.area); });
         $('add').addEventListener('click', openPick);
