@@ -16,9 +16,9 @@ Report files (in --out, default ~/music-report):
     files.csv     one row per song, with a "pick" column:
                     keep   = best copy in its group (or the only copy)
                     extra  = another copy of a song that has a better one
-                    broken = cut short or unreadable, and no better copy exists
-                  Small decoding errors are often too short to hear, so they
-                  only count against a copy when there is a better one.
+                    broken = cut short, unreadable or badly damaged, and no better copy exists
+                  A song with a few decode errors that still plays to its full length is
+                  marked "glitches" and still counts as fine.
     cache.jsonl   results kept for the next run
 
 Copyright (c) 2026 nickumia. MIT license:
@@ -40,6 +40,16 @@ AUDIO_EXT = {".mp3", ".m4a", ".aac", ".flac", ".ogg", ".opus", ".wav", ".wma", "
 PLAYLIST_EXT = {".m3u", ".m3u8", ".xspf", ".pls"}
 CODEC_RANK = {"flac": 5, "alac": 5, "pcm_s16le": 4, "pcm_s24le": 4, "aac": 3, "opus": 3, "vorbis": 3, "mp3": 2, "wmav2": 1}
 GENERIC_NAMES = {"", "track", "audio", "unknown", "untitled", "song", "new recording", "recording"}
+UNKNOWN_ARTISTS = {"", "unknown", "unknown artist", "various", "various artists", "artist"}
+
+
+def is_generic(key):
+    """True for names that say nothing about the song, like "Track 1", "01", "Audio Track 3" or "Untitled"."""
+    k = re.sub(r"\d+", " ", key)
+    k = re.sub(r"\b(audio|cd|disc|track|trk|side|part|no)\b", " track ", k)
+    k = re.sub(r"\s+", " ", k).strip()
+    k = re.sub(r"\btrack(?: track)+\b", "track", k)
+    return k in GENERIC_NAMES or len(re.sub(r"[^a-z]", "", key)) <= 2
 
 
 def probe(path):
@@ -120,11 +130,14 @@ def flags_for(r):
     f = []
     if r.get("probe_error") and not r.get("codec"):
         f.append("unreadable")
-    if r["decode_errors"]:
-        f.append("decode_errors")
     hdr, dec = r["header_s"], r["decoded_s"]
-    if hdr > 0 and dec < hdr - max(2.0, 0.02 * hdr):
+    cut = hdr > 0 and dec < hdr - max(2.0, 0.02 * hdr)
+    if cut:
         f.append("cut_short")
+    if r["decode_errors"]:
+        # a few errors in a song that still plays to its full length are glitches you rarely hear;
+        # only many errors, or errors in a song that stops early, count as damage
+        f.append("decode_errors" if cut or r["decode_errors"] > 50 else "glitches")
     if 0 < dec < 30:
         f.append("under_30s")
     if dec == 0:
@@ -134,7 +147,7 @@ def flags_for(r):
 
 def score(r):
     """Higher is better: works first, then longest, then quality."""
-    healthy = not ({"unreadable", "cut_short", "no_audio"} & set(r["flags"]))
+    healthy = not ({"unreadable", "decode_errors", "cut_short", "no_audio"} & set(r["flags"]))  # "glitches" still counts as healthy
     # real average bitrate from file size, so VBR files aren't misjudged by their header
     eff_kbps = round(r["size"] * 8 / r["decoded_s"] / 1000) if r["decoded_s"] else 0
     copy_name = bool(re.search(r"\(\d+\)|\bcopy\b", os.path.basename(r["path"]), re.I))
@@ -170,22 +183,25 @@ def group(records):
         dsu.find(i)
         if r["audio_md5"] and r["decoded_s"] > 0:
             by_md5[r["audio_md5"]].append(i)
-        if r["artist"] and r["title"]:
+        # matching by tags or by file name is only safe when they actually name the song:
+        # "Track 1" on one CD and "Track 1" on another are different songs
+        if r["artist"] and r["title"] and norm(r["artist"]) not in UNKNOWN_ARTISTS and not is_generic(norm(r["title"])):
             by_tag[(norm(r["artist"]), norm(r["title"]))].append(i)
         k = name_key(r["path"])
-        # "Track 1" on two CDs is two different songs, so numbers don't make a name
-        if re.sub(r"[\d ]+", " ", k).strip() not in GENERIC_NAMES and len(k) > 2:
+        if not is_generic(k):
             by_name[k].append(i)
     for ids in by_md5.values():
         for j in ids[1:]:
             dsu.union(ids[0], j)
     for ids in list(by_tag.values()) + list(by_name.values()):
         # same name: only treat as the same song if lengths are close, or one copy is cut short
+        # and the other is at least as long as the part that plays
         for a in range(len(ids)):
             for b in range(a + 1, len(ids)):
                 ra, rb = records[ids[a]], records[ids[b]]
-                damaged = "cut_short" in ra["flags"] or "cut_short" in rb["flags"]
-                if damaged or close_len(ra["decoded_s"], rb["decoded_s"]):
+                cut_a, cut_b = "cut_short" in ra["flags"], "cut_short" in rb["flags"]
+                cut_fits = (cut_a and rb["decoded_s"] >= ra["decoded_s"] - 2) or (cut_b and ra["decoded_s"] >= rb["decoded_s"] - 2)
+                if cut_fits or close_len(ra["decoded_s"], rb["decoded_s"]):
                     dsu.union(ids[a], ids[b])
     groups = defaultdict(list)
     for i in range(len(records)):
@@ -293,12 +309,12 @@ def main():
         f"Distinct songs: {len(groups)}",
         f"Songs with more than one copy: {dup_groups}",
         f"Extra copies: {picks['extra']}  ({extra_bytes / 1e9:.1f} GB could be freed)",
-        f"No good copy: {picks['broken']}",
+        f"Best copy is still damaged: {picks['broken']}",
         "Problems found (any copy): " + (", ".join(f"{k} {v}" for k, v in flagc.most_common()) or "none"),
         f"Playlist files: {len(playlists)}",
         f"Other files skipped: " + (", ".join(f"{k} {v}" for k, v in other.most_common(10)) or "none"),
         "",
-        "Songs with no good copy:",
+        "Damaged songs with no good copy:",
     ]
     lines += [f"  {os.path.relpath(r['path'], root)}  [{' '.join(r['flags'])}]" for r in records if r["pick"] == "broken"][:200]
     with open(os.path.join(out, "summary.txt"), "w", encoding="utf-8") as fh:
