@@ -2,6 +2,7 @@
   "title": "Fitness",
   "url": "setsunaya.com/tools/fitness",
   "voice": "af_heart",
+  "opening": 0.92,
   "music": "climb",
   "poster": "body",
   "scenes": [
@@ -50,7 +51,7 @@
     },
     {
       "frame": "level",
-      "say": "New here? Find your level, so you start where you are, not at the bottom. You can measure again any time."
+      "say": "If you're new, begin by finding your level, so you start where you are, not at the bottom. You can measure again any time."
     },
     {
       "short": true,
