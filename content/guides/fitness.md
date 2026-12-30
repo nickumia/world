@@ -17,7 +17,7 @@ It's built around progressions: working up through harder versions of an exercis
 
 ## What it feels like
 
-You open it and see a body. Some areas are darker, some have a bright outline, and tapping one tells you where you are and what to try next.
+Your progress fills in like a coloring page. A simple figure gains color as you get stronger, with a gold outline around whatever you've worked lately. Tap your shoulders, legs or hands to see how far you've come, and what to try next.
 
 <img class="shot phone" src="/static/img/guides/fitness/body-phone.png" alt="The front and back of a body, with areas shaded by level and outlined by how recently they were worked">
 
