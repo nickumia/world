@@ -157,7 +157,7 @@ export const scenes = [
   },
   {
     tool: 'fitness', name: 'body-phone', size: 'phone', path: '/fitness',
-    note: 'The body: shade for your level, outline for how recently you worked it.',
+    note: 'The body: shade for the weight moved, outline for how recently you worked it.',
     setup: fitnessReady,
   },
   {

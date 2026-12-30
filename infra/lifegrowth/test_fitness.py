@@ -77,13 +77,13 @@ class FitnessTest(unittest.TestCase):
         self.assertEqual((doc['sets'][0]['step'], doc['sets'][0]['step_name']), ('pushup-1', 'Wall'))
 
     def test_moving_past_the_last_step_adds_one(self):
-        for i in range(1, 6):
+        for i in range(1, 7):
             self.post({'action': 'move_up', 'activity': 'squat', 'from': f'squat-{i}'})
-        self.assertIn('Name', self.refused({'action': 'move_up', 'activity': 'squat', 'from': 'squat-6'}))
-        doc = self.post({'action': 'move_up', 'activity': 'squat', 'from': 'squat-6', 'to': 'Weighted 30 lb'})
+        self.assertIn('Name', self.refused({'action': 'move_up', 'activity': 'squat', 'from': 'squat-7'}))
+        doc = self.post({'action': 'move_up', 'activity': 'squat', 'from': 'squat-7', 'to': 'Weighted pistol squat 20 lb'})
         a = self.activity(doc, 'squat')
-        self.assertEqual((len(a['steps']), a['steps'][6]['name'], a['steps'][6]['sets'], a['at']['']),
-                         (7, 'Weighted 30 lb', 3, a['steps'][6]['id']))
+        self.assertEqual((len(a['steps']), a['steps'][7]['name'], a['steps'][7]['sets'], a['at']['']),
+                         (8, 'Weighted pistol squat 20 lb', 3, a['steps'][7]['id']))
 
     def test_a_repeated_tap_cannot_skip_a_step(self):
         body = {'action': 'move_up', 'activity': 'pushup', 'from': 'pushup-1'}
@@ -107,7 +107,7 @@ class FitnessTest(unittest.TestCase):
         a = self.activity(self.post({'action': 'move_up', 'activity': 'pushup', 'from': 'pushup-1'}), 'pushup')
         a = {**a, 'paused': True, 'steps': [{'name': 'Wall', 'sets': 3, 'count': 15}] + a['steps']}
         got = self.activity(self.post({'action': 'save_activity', 'activity': a}), 'pushup')
-        self.assertEqual((got['at'], got['paused'], len(got['steps'])), ({'': 'pushup-2'}, True, 6))
+        self.assertEqual((got['at'], got['paused'], len(got['steps'])), ({'': 'pushup-2'}, True, 7))
         # Removing the current step falls back to the first one.
         got = self.activity(self.post({'action': 'save_activity', 'activity': {**got, 'steps': got['steps'][:1]}}), 'pushup')
         self.assertEqual(got['at'], {'': got['steps'][0]['id']})
@@ -135,6 +135,9 @@ class FitnessTest(unittest.TestCase):
     def test_a_set_at_a_harder_step_raises_the_level(self):
         doc = self.post({'action': 'log', 'activity': 'pushup', 'step': 'pushup-3', 'n': 2})
         self.assertEqual(self.activity(doc, 'pushup')['at'], {'': 'pushup-1'})      # not enough clean reps
+        a = self.activity(self.call()[1], 'pushup')
+        a['steps'][3]['name'] = 'Diamond / Decline'     # a choice
+        self.post({'action': 'save_activity', 'activity': a})
         doc = self.post({'action': 'log', 'activity': 'pushup', 'step': 'pushup-4', 'as': 'Decline', 'n': 3})
         a = self.activity(doc, 'pushup')
         self.assertEqual((a['at'], a['steps'][3]['name']), ({'': 'pushup-4'}, 'Decline'))
@@ -210,6 +213,11 @@ class FitnessTest(unittest.TestCase):
         names = {c for a in doc['activities'] + doc['library'] for s in a['steps'] for c in s['name'].split(' / ')}
         for family in doc['loads']:
             self.assertLessEqual(set(family) - {'weighted'}, names)
+        # No step moves less than the one before it.
+        for a in doc['activities'] + doc['library']:
+            fam = next((f for f in doc['loads'] if any(c in f for s in a['steps'] for c in s['name'].split(' / '))), {})
+            known = [v[0] if isinstance(v, list) else v for s in a['steps'] for v in [fam.get(s['name'].split(' / ')[0])] if v]
+            self.assertEqual(known, sorted(known), a['name'])
         body = {'action': 'set_next', 'activity': 'pushup', 'from': 'pushup-1', 'name': 'Rings', 'sets': 3, 'count': 8}
         a = self.activity(self.post({**body, 'body': 60}), 'pushup')
         self.assertEqual((a['steps'][1]['body'], 'body' in a['steps'][0]), (60, False))

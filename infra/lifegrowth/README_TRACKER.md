@@ -443,8 +443,9 @@ can't until an invite lists `fitness`.
 
 - **Grouping:** sets of one activity within `group_min` minutes (10 to
   start) show as one, with rest worked out from when they were saved.
-- **The body chart:** the shade is the current level and never fades.
-  *Strength* is the hardest version done; *endurance* is the most reps in one
+- **The body chart:** the shade never fades with time.
+  *Strength* is the most weight moved, against body weight (150 lb if they
+  haven't given theirs), not the step; no weight, no color. *Endurance* is the most reps in one
   set (or time or laps in one go) against the activity's goal. The outline is recency: 2 days, a week, a month.
 - **Next targets** are worked out in the page: the current step's rule, then
   the next step, or a heavier one past the end of the ladder.
@@ -456,7 +457,7 @@ can't until an invite lists `fitness`.
   sets that can lower a level, after the person confirms. A step named
   "A / B / C" is a choice. Each set keeps the step it was done at.
 - **Weight moved** is the most an area has moved for 3 clean reps: a share of
-  body weight (`FITNESS_LOADS`, or the step's own `body`) plus any pounds in
+  body weight (`FITNESS_LOADS`, or the step's own `body`; on each leg for legs) plus any pounds in
   the version's name. In pounds if they gave `body_lb`, which is optional.
 - **Built-in steps, rules and goals**, and a library of common exercises to
   add: sources in [docs/fitness-progressions.md](../../docs/fitness-progressions.md).

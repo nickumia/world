@@ -135,7 +135,7 @@
         <p class="mt-10 text-center text-sm text-stone-600">Sets within
             <input id="window" class="in" style="width:4rem;text-align:center" inputmode="numeric" aria-label="Minutes between sets that count as one activity"> minutes count as one activity.</p>
         <p class="mt-3 text-center text-sm text-stone-600">Your weight
-            <input id="body-lb" class="in" style="width:5rem;text-align:center" inputmode="numeric" autocomplete="off" placeholder="optional" aria-label="Your weight in pounds, optional"> lb, to show weight moved in pounds. Clear it to go back to percentages.</p>
+            <input id="body-lb" class="in" style="width:5rem;text-align:center" inputmode="numeric" autocomplete="off" placeholder="optional" aria-label="Your weight in pounds, optional"> lb, to show weight moved in pounds, and to shade your gripper by your own size instead of 150 lb. Clear it to go back to percentages.</p>
         <p class="mt-4 text-center text-xs text-stone-500"><button type="button" id="export" class="underline hover:text-stone-700">Download my data</button> · <button type="button" id="delete-data" class="underline hover:text-stone-700">Delete all my data…</button></p>
     </div>
 
@@ -251,14 +251,6 @@
             return i < 0 || !a.steps[i] ? [] : runs(a, side, (s) => fresh(s) && (a.unit === 'reps' ? s.step === a.steps[i].id : a.steps.findIndex((x) => x.id === s.step) >= i));
         };
         const met = (a, side) => { const st = a.steps[stepNo(a, side)]; return !!st && atLevel(a, side).some((r) => meets(st, r)); };
-        // Strength: steps climbed, plus how close the best go is to the rule. It
-        // counts steps, not a share of the ladder, so adding steps never lowers it.
-        function strength(a, side) {
-            const i = stepNo(a, side), st = a.steps[i];
-            if (!st || !setsOf(a, side).length) return null;
-            const best = Math.max(0, ...atLevel(a, side).map((r) => sum(r.map((s) => Math.min(s.n, st.count)).sort((x, y) => y - x).slice(0, st.sets))));
-            return i + best / (st.sets * st.count);
-        }
         // Endurance: the most reps in one set, or the most time or laps in one
         // go, against the activity's goal (5 = there).
         const longest = (a, side) => {
@@ -269,13 +261,23 @@
             const top = longest(a, side);
             return top && a.goal ? Math.min(1, amount(top) / a.goal) * 5 : null;
         }
-        // Where an area stands: the activity furthest along speaks for it.
+        // Where an area stands. Strength is the most weight it has moved, so that
+        // activity speaks for it; endurance, the activity furthest along. v is the
+        // place on the five shades (0 to 4 for strength), null for no color.
         function areaInfo(area, side) {
             const out = { v: null, a: null, side: '', last: 0, area };
+            const strong = prefs.mode === 'strength', top = strong && heaviest(area, side);
+            if (top) Object.assign(out, { v: shade(inPounds(top.l, bodyLb()) / bodyLb()), a: top.a, side: top.a.sides ? side : '' });
+            let seen = 0;
             for (const a of doc.activities.filter((x) => x.areas.includes(area))) {
                 const sd = a.sides ? side : '', sets = setsOf(a, sd);
                 if (sets.length) out.last = Math.max(out.last, sets.at(-1).t);
-                const v = prefs.mode === 'strength' ? strength(a, sd) : endurance(a, sd);
+                // No weight to go by: the latest activity with steps.
+                if (strong) {
+                    if (!top && a.steps.length && sets.length && sets.at(-1).t > seen) { seen = sets.at(-1).t; Object.assign(out, { a, side: sd }); }
+                    continue;
+                }
+                const v = endurance(a, sd);
                 if (v !== null && (out.v === null || v > out.v)) Object.assign(out, { v, a, side: sd });
             }
             // Nothing measured yet: point at an activity that would.
@@ -285,7 +287,9 @@
             }
             return out;
         }
-        // The five shades are steps 1 to 5; between two, the color is part way.
+        // Strength's shades: a quarter of your weight each, 25% to 125% and up.
+        const shade = (share) => Math.max(0, Math.min(4, share * 4 - 1));
+        // Between two shades, the color is part way.
         const fill = (v) => {
             if (v === null) return 'var(--none)';
             const x = Math.min(4, prefs.mode === 'strength' ? v : v * 0.8), i = Math.min(3, Math.floor(x));
@@ -294,19 +298,37 @@
         const recency = (t) => { if (!t) return ''; const n = daysAgo(t); return n <= 2 ? 'r3' : n <= 7 ? 'r2' : n <= 30 ? 'r1' : ''; };
 
         // ---- Weight moved: the most an area has moved for PROVEN clean reps
-        // What one version moves: {pct: of body weight, lb: added, one: on one leg}, or null.
+        // A version's name without its added pounds: "Weighted decline 10 lb" is "decline".
+        const plain = (name) => name.toLowerCase().replace(/\d+(\.\d+)?\s*lb/, '').replace(/, no weight/, '').replace(/^\s*weighted\b/, '').replace(/,?\s*weighted\s*$/, '').replace(/[,\s]+$/, '').trim();
+        const bodyLb = () => doc.settings.body_lb || 150;   // without theirs, only to compare pounds with percentages
+        function family(a, name) {
+            const fams = (doc.loads || []).map((f) => Object.fromEntries(Object.entries(f).map(([k, v]) => [plain(k), v])));   // 'weighted' becomes ''
+            const known = (f, n) => plain(n) !== '' && plain(n) in f;
+            return fams.find((f) => known(f, name)) || fams.find((f) => a.steps.some((s) => choices(s.name).some((c) => known(f, c))));
+        }
+        const perLeg = (a) => Object.values(family(a, '') || {}).some(Array.isArray);
+        // What one version moves: {pct: of body weight, lb: added, leg: on each leg}, or null.
         function load(a, name, step) {
             const lb = pounds(name) || 0, own = step?.body;
-            if (own) return { pct: own, lb };
-            const fam = (doc.loads || []).find((f) => name in f || a.steps.some((s) => choices(s.name).some((c) => c in f)));
+            if (own) return { pct: own, lb, leg: perLeg(a) };
+            const fam = family(a, name), key = plain(name);
             if (!fam) return lb ? { pct: 0, lb } : null;
-            const v = lb ? fam.weighted : fam[name];
-            return v ? { pct: [v].flat()[0], lb, one: Array.isArray(v) } : null;
+            const v = key in fam && (key || lb) ? fam[key] : lb ? fam[''] : null;
+            if (!v) return null;
+            return Array.isArray(v) ? { pct: v[0], lb: lb * v[1], leg: true } : { pct: v, lb };
         }
         const inPounds = (l, body) => l.pct / 100 * body + l.lb;
-        const shareOf = (a, s) => { const l = load(a, choices(s.name)[0] || '', { ...s, body: null }); return l?.pct || null; };
+        const shareOf = (a, s) => load(a, choices(s.name)[0] || '', { ...s, body: null })?.pct || null;
+        // [the number, the rest of it]
+        function weightText(l) {
+            const body = doc.settings.body_lb;
+            return [!l.pct ? `${l.lb} lb` : body ? `About ${Math.round(inPounds(l, body))} lb` : `About ${l.pct}%`,
+                [!l.pct || body ? '' : `of your weight${l.lb ? `, + ${l.lb} lb` : ''}`, l.leg ? 'on each leg' : ''].filter(Boolean).join(', ')];
+        }
+        // The same in one phrase; '' for a gripper, whose name already says it.
+        const weighs = (a, name, step) => { const l = load(a, name, step); return l?.pct ? weightText(l).filter(Boolean).join(' ').replace(/^A/, 'a') : ''; };
         function heaviest(area, side) {
-            const body = doc.settings.body_lb || 150;   // without theirs, only to compare pounds with percentages
+            const body = bodyLb();
             let top = null;
             for (const a of doc.activities.filter((x) => x.unit === 'reps' && x.areas.includes(area))) {
                 const sd = a.sides ? side : '';
@@ -318,15 +340,7 @@
             }
             return top;
         }
-        // [the number, what it's about], or null.
-        function weightParts(area, side, speaker) {
-            const top = heaviest(area, side);
-            if (!top) return null;
-            const { l, a } = top, body = doc.settings.body_lb;
-            const about = [!l.pct || body ? '' : `of your weight${l.lb ? `, + ${l.lb} lb` : ''}`, l.one ? 'on one leg' : '', a !== speaker ? a.name : ''];
-            return [!l.pct ? `${l.lb} lb` : body ? `About ${Math.round(inPounds(l, body))} lb` : `About ${l.pct}%`, about.filter(Boolean).join(', ')];
-        }
-        const weight = (area, side, speaker) => (weightParts(area, side, speaker) || []).filter(Boolean).join(' ');
+        const weight = (area, side) => { const top = heaviest(area, side); return top ? weightText(top.l).filter(Boolean).join(' ') : ''; };
 
         // ---- Next targets
         const choices = (name) => name.split(' / ').map((s) => s.trim()).filter(Boolean);
@@ -337,7 +351,7 @@
         function suggestStep(a, i) {
             if (a.unit !== 'reps') return [];
             const lb = pounds(a.steps[i].name), before = i ? pounds(a.steps[i - 1].name) : null;
-            if (lb === null) return ['Weighted 10 lb'];
+            if (lb === null) return choices(a.steps[i].name).map((c) => `Weighted ${c[0].toLowerCase()}${c.slice(1)} 10 lb`);
             const next = lb + (before !== null && lb > before ? lb - before : a.sides ? 20 : 10);
             return [!a.sides ? a.steps[i].name.replace(/\d+(?:\.\d+)?\s*lb/, `${next} lb`) : `${next} lb`];
         }
@@ -366,12 +380,13 @@
         // The same facts as tiles, for the panel under the body: [label, the
         // short answer, a detail, class].
         function facts(x, side) {
-            const { a } = x, sd = x.side, none = x.v === null, one = a.unit === 'reps' ? 'in one set' : 'in one go';
+            const { a } = x, sd = x.side, one = a.unit === 'reps' ? 'in one set' : 'in one go';
             if (prefs.mode === 'strength') {
-                const i = stepNo(a, sd), st = a.steps[i], done = met(a, sd), w = weightParts(x.area, side, a);
-                return [['Level', none ? 'Not started' : st.name, none ? `begins at ${st.name}` : `step ${i + 1} of ${a.steps.length}`],
-                    ...(w ? [['Weight moved', ...w, 'w']] : []),
-                    ['Target', rule(a, st), done ? 'done' : '', 'now'], ['Next', orList(nextSteps(a, sd)) || 'Your pick', '']];
+                const i = stepNo(a, sd), st = a.steps[i], done = met(a, sd), top = heaviest(x.area, side), then = nextSteps(a, sd);
+                const fresh = !setsOf(a, sd).length, to = then[0] ? weighs(a, then[0], a.steps[i + 1]) : '', up = to && to === weighs(a, choices(st.name)[0], st) ? 'same weight, harder form' : to;
+                return [...(top ? [['Weight moved', ...weightText(top.l), 'w']] : fresh ? [] : [['Weight moved', 'None yet', a.unit === 'reps' ? 'this level isn\'t weighed' : `${a.name} isn't weighed`]]),
+                    ['Level', fresh ? 'Not started' : st.name, fresh ? `begins at ${st.name}` : `step ${i + 1} of ${a.steps.length}`],
+                    ['Target', rule(a, st), done ? 'done' : '', 'now'], ['Next', orList(then) || 'Your pick', up]];
             }
             const n = nextAmount(a, sd), top = longest(a, sd);
             if (!n) return [['Best', 'Not started', ''], ['Target', 'Any amount', '', 'now'], ...(a.goal ? [['Next', count(a, a.goal), 'your goal']] : [])];
@@ -389,8 +404,8 @@
         }
         const enduranceLine = (a, side) => { const top = longest(a, side); return a.unit === 'reps' ? `${plural(top[0].n, 'rep')}${top[0].step_name ? ` on ${top[0].step_name}` : ''}` : line(a, top); };
         const standing = (x) => {
-            if (x.v === null) return '';
             const { a, side } = x;
+            if (!a || (prefs.mode === 'strength' ? !setsOf(a, side).length : x.v === null)) return '';
             return prefs.mode === 'strength' ? `${a.name}, ${a.steps[stepNo(a, side)].name} (step ${stepNo(a, side) + 1} of ${a.steps.length})`
                 : `${a.name}, ${enduranceLine(a, side)} (goal ${show(a.unit, a.goal)})`;
         };
@@ -428,7 +443,7 @@
                 p.parentNode.appendChild(c);
             }
             const chip = (style) => `<i style="${style}"></i>`, ring = (w) => chip(`background:#fff;border:${w}px solid var(--rec)`);
-            $('key').innerHTML = `<span>${strong ? 'First step' : 'Starting'} ${[0, 1, 2, 3, 4].map((n) => chip(`background:var(--l${n})`)).join('')} ${strong ? '5th and up' : 'Goal'}</span>
+            $('key').innerHTML = `<span>${strong ? `Weight: ${doc.settings.body_lb ? `${Math.round(bodyLb() / 4)} lb` : '25%'}` : 'Starting'} ${[0, 1, 2, 3, 4].map((n) => chip(`background:var(--l${n})`)).join('')} ${strong ? doc.settings.body_lb ? `${Math.round(bodyLb() * 1.25)} lb+` : '125%+ of you' : 'Goal'}</span>
                 <span>Worked in ${ring(3)} 2 days ${ring(2)} a week ${ring(1)} a month</span>`;
             const L = info.left[prefs.area], R = info.right[prefs.area], last = Math.max(L.last, R.last);
             $('det').innerHTML = panel(L, R, last);
@@ -489,7 +504,7 @@
                 ${paused.length ? `<h2 class="h">Paused</h2><div class="card">${paused.map(row).join('')}</div>` : ''}
                 <h2 class="h">Every area, ${prefs.mode}</h2><div class="card">${AREAS.map((area) => {
                     const l = info.left[area], r = info.right[area], last = Math.max(l.last, r.last);
-                    return `<button type="button" class="area" data-do="area" data-area="${area}"><b>${area}</b><span>${esc(both(standing(l), standing(r))) || '<span class="soft">Nothing to measure yet</span>'}${(() => { const w = prefs.mode === 'strength' ? both(weight(area, 'left', l.a), weight(area, 'right', r.a)) : ''; return w ? `<span class="soft block">Weight moved: ${esc(w)}</span>` : ''; })()}${last ? `<span class="soft block">Last worked ${ago(last)}</span>` : ''}</span><span class="nx soft">Next: ${esc(both(target(l), target(r)))}</span></button>`;
+                    return `<button type="button" class="area" data-do="area" data-area="${area}"><b>${area}</b><span>${esc(both(standing(l), standing(r))) || '<span class="soft">Nothing to measure yet</span>'}${(() => { const w = prefs.mode === 'strength' ? both(weight(area, 'left'), weight(area, 'right')) : ''; return w ? `<span class="soft block">Weight moved: ${esc(w)}</span>` : ''; })()}${last ? `<span class="soft block">Last worked ${ago(last)}</span>` : ''}</span><span class="nx soft">Next: ${esc(both(target(l), target(r)))}</span></button>`;
                 }).join('')}</div>`;
         }
         function render() {
@@ -554,7 +569,7 @@
             const { a, id } = view, label = { reps: 'Reps', time: 'Time', laps: 'Laps' }[a.unit];
             $('form').innerHTML = `<h2 id="dlg-title" class="text-xl font-semibold">${esc(a.name)}</h2>
                 ${a.sides ? id ? `<p class="soft">${sideName(view.side)}</p>` : `<div class="seg mt-3" role="group" aria-label="Side">${sidesOf(a).map((s) => `<button type="button" data-do="side" data-side="${s}" aria-pressed="${s === view.side}">${sideName(s)}</button>`).join('')}</div>` : ''}
-                ${a.steps.length ? `<p class="soft mt-3 mb-1">Level</p><div class="flex flex-wrap gap-1.5">${versions(a, view.step, view.as, 'version')}</div>${a.steps.some((s) => s.id === view.step) ? `<p class="soft mt-1.5">${esc(levelNote())}</p>` : ''}` : ''}
+                ${a.steps.length ? `<p class="soft mt-3 mb-1">Level</p><div class="flex flex-wrap gap-1.5">${versions(a, view.step, view.as, 'version')}</div>${a.steps.some((s) => s.id === view.step) ? `<p class="soft mt-1.5">${esc(levelNote())}${(() => { const w = a.unit === 'reps' ? weighs(a, view.as || '', a.steps.find((s) => s.id === view.step)) : ''; return w ? ` Moves ${esc(w)}.` : ''; })()}</p>` : ''}` : ''}
                 <div class="amt"><span>${label}</span>${num('n', show(a.unit, view.n), label.toLowerCase(), a.unit === 'time')}</div>
                 ${a.unit === 'laps' ? `<div class="amt"><span>Time</span>${num('secs', show('time', view.secs), 'total time', true)}</div>` : ''}
                 ${view.when ? `<label class="block mt-4 soft">When<input id="when" type="datetime-local" class="in block mt-1" value="${view.when}"></label>
@@ -580,7 +595,7 @@
                 <p class="soft mt-2">After ${esc(st.name)}. The suggested steps stay, after yours.</p>
                 <label class="soft block mt-3">What is it?<input id="nx-name" class="in block w-full mt-1" maxlength="120" autocomplete="off"></label>
                 <p class="soft mt-4 mb-1">You've got it at</p><div class="flex items-center gap-2"><input id="nx-sets" class="in" style="width:4rem" inputmode="numeric" value="${st.sets}" aria-label="Sets"> × <input id="nx-count" class="in" style="width:5rem" value="${show(a.unit, st.count)}" aria-label="${unit} in each set"> ${unit}</div>
-                ${a.unit === 'reps' ? '<p class="soft mt-4 mb-1">How much of your weight it moves (optional)</p><div class="flex items-center gap-2"><input id="nx-body" class="in" style="width:4rem" inputmode="numeric" aria-label="Percent of your weight"> % <span class="soft">Added weight? Put it in the name, like "20 lb".</span></div>' : ''}
+                ${a.unit === 'reps' ? `<p class="soft mt-4 mb-1">How much of your weight it ${perLeg(a) ? 'puts on each leg' : 'moves'} (optional)</p><div class="flex items-center gap-2"><input id="nx-body" class="in" style="width:4rem" inputmode="numeric" aria-label="Percent of your weight"> % <span class="soft">Added weight? Put it in the name, like "20 lb".</span></div>` : ''}
                 ${buttons(up ? 'Move up to it' : 'Set as next')}`;
             openDialog();
             $('nx-name').focus();

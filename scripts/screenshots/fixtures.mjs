@@ -208,11 +208,11 @@ print('\\n' + json.dumps({'starters': f.fitness_starters(), 'library': f.fitness
   log(9, 20.2, 'gripper', 2, [8, 7], { side: 'left' });
   log(6, 18, 'squat', 3, [8, 7, 6]);
   [1, 2, 2, 3].forEach((step, i) => log(4, 19 + i * 4 / 60, 'shadowboxing', step, [180]));
-  log(3, 18, 'pullup', 3, [6, 5, 5]);
+  log(3, 18, 'pullup', 4, [5, 4, 4]);
   log(2, 20, 'gripper', 3, [5, 4], { side: 'right' });
   log(2, 20.2, 'gripper', 2, [10, 9], { side: 'left' });
   log(1, 18, 'pushup', 3, [8, 8, 8]);
-  const at = { pushup: { '': 3 }, squat: { '': 3 }, gripper: { left: 2, right: 3 }, pullup: { '': 3 }, shadowboxing: { '': 2 } };
+  const at = { pushup: { '': 3 }, squat: { '': 3 }, gripper: { left: 2, right: 3 }, pullup: { '': 4 }, shadowboxing: { '': 2 } };
   for (const a of activities) for (const [side, step] of Object.entries(at[a.id] || {})) a.at[side] = a.steps[step - 1].id;
   return { version: 1, activities, sets: sets.sort((a, b) => a.at.localeCompare(b.at)), settings: { group_min: 10, body_lb: 140 }, metadata: { created_at: daysAgo(35) } };
 }
