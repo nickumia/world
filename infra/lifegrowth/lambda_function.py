@@ -2490,10 +2490,10 @@ def fitness_starters():
     the steps, rules and goals come from: docs/fitness-progressions.md."""
     return [
         _starter('pushup', 'Push-ups', 'reps', ('Chest', 'Triceps', 'Shoulders', 'Core'), 40,
-                 ('Wall', 'Incline', 'Standard', 'Diamond / Decline', 'Pseudo planche / Weighted 10 lb')),
+                 ('Wall', 'Incline', 'Standard', 'Diamond', 'Decline', 'Weighted decline 10 lb')),
         _starter('squat', 'Squats', 'reps', ('Quads', 'Glutes', 'Hamstrings'), 50,
                  ('Assisted squat', 'Full squat', 'Split squat', 'Bulgarian split squat', 'Pistol to a chair',
-                  'Pistol squat / Shrimp squat')),
+                  'Pistol squat / Shrimp squat', 'Weighted pistol squat 10 lb')),
         _starter('gripper', 'Gripper', 'reps', ('Forearms', 'Hands'), 25,
                  ('Guide, 60 lb', 'Sport, 80 lb', 'Trainer, 100 lb', 'No. 0.5, 120 lb', 'No. 1, 140 lb', 'No. 1.5, 167.5 lb',
                   'No. 2, 195 lb', 'No. 2.5, 237.5 lb', 'No. 3, 280 lb'), sides=True, count=12),
@@ -2514,7 +2514,8 @@ def fitness_library():
         _starter('dip', 'Dips', 'reps', ('Triceps', 'Chest', 'Shoulders'), 20,
                  ('Negative dip', 'Full dip', 'Weighted 10 lb')),
         _starter('hinge', 'Hip hinges', 'reps', ('Hamstrings', 'Glutes', 'Lower back'), 20,
-                 ('Two-leg deadlift, no weight', 'Single-leg deadlift, no weight', 'Assisted Nordic curl', 'Nordic curl')),
+                 ('Two-leg deadlift, no weight', 'Single-leg deadlift, no weight', 'Weighted single-leg deadlift 10 lb')),
+        _starter('nordic', 'Nordic curls', 'reps', ('Hamstrings',), 15, ('Assisted Nordic curl', 'Nordic curl')),
         _starter('legraise', 'Leg raises', 'reps', ('Core',), 20,
                  ('Lying knee tuck', 'Hanging knee raise', 'Hanging leg raise')),
         _starter('calfraise', 'Calf raises', 'reps', ('Calves',), 25,
@@ -2523,21 +2524,25 @@ def fitness_library():
     ]
 
 
-# About how much of your body weight each version moves, in percent; 'one' for
-# those done on one leg. 'weighted' is what added pounds go on top of. A
-# version that varies too much to say (a wall push-up, a row) is None. Which
-# are measured and which estimated: docs/fitness-progressions.md. Sent to the
-# page, never stored; a step's own `body` percent comes first.
+# About how much of your body weight each version moves, in percent. A pair is
+# for legs: [percent on each working leg, how much of any added pounds that leg
+# takes]. 'weighted' is what added pounds go on top of when the version isn't
+# named. None: no fair number, so no weight is shown (assisted versions, and
+# parts of a lift). Along an activity's steps the weight never goes down
+# (tested). Which are measured and which estimated:
+# docs/fitness-progressions.md. Sent to the page, never stored; a step's own
+# `body` percent comes first.
 FITNESS_LOADS = [
-    {'Wall': None, 'Incline': 41, 'Standard': 64, 'Diamond': 64, 'Decline': 74, 'Pseudo planche': None, 'weighted': 64},
-    {'Assisted squat': None, 'Full squat': 90, 'Split squat': 90, 'Bulgarian split squat': 90, 'Pistol to a chair': [95, 'one'],
-     'Pistol squat': [95, 'one'], 'Shrimp squat': [95, 'one'], 'weighted': 90},
-    {'Scapular pull-up': 95, 'Arch hang': 95, 'Negative pull-up': 95, 'Pull-up': 95, 'weighted': 95},
-    {'Vertical row': None, 'Incline row': None, 'Horizontal row': None, 'Wide row': None},
-    {'Negative dip': 95, 'Full dip': 95, 'weighted': 95},
-    {'Two-leg deadlift, no weight': 70, 'Single-leg deadlift, no weight': [85, 'one'], 'Assisted Nordic curl': None, 'Nordic curl': 90},
+    {'Wall': 20, 'Incline': 41, 'Standard': 64, 'Diamond': 64, 'Decline': 74, 'weighted': 64},
+    {'Assisted squat': None, 'Full squat': [45, 0.5], 'Split squat': [65, 0.7], 'Bulgarian split squat': [80, 0.85],
+     'Pistol to a chair': [95, 1], 'Pistol squat': [95, 1], 'Shrimp squat': [95, 1], 'weighted': [45, 0.5]},
+    {'Scapular pull-up': None, 'Arch hang': None, 'Negative pull-up': None, 'Pull-up': 95, 'weighted': 95},
+    {'Vertical row': 20, 'Incline row': 40, 'Horizontal row': 60, 'Wide row': 60, 'weighted': 60},
+    {'Negative dip': None, 'Full dip': 95, 'weighted': 95},
+    {'Two-leg deadlift, no weight': [35, 0.5], 'Single-leg deadlift, no weight': [85, 1], 'weighted': [35, 0.5]},
+    {'Assisted Nordic curl': None, 'Nordic curl': [45, 0.5], 'weighted': [45, 0.5]},
     {'Lying knee tuck': 30, 'Hanging knee raise': 30, 'Hanging leg raise': 30},
-    {'Both legs': 95, 'One leg': [95, 'one'], 'weighted': [95, 'one']},
+    {'Both legs': [50, 0.5], 'One leg': [95, 1], 'weighted': [95, 1]},
 ]
 
 

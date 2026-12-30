@@ -21,7 +21,7 @@
     {
       "short": true,
       "frame": "body",
-      "say": "The body at the top shows your level. The darker an area, the harder the version of an exercise you've reached."
+      "say": "The body at the top shows your strength. The darker an area, the more weight you've moved with it."
     },
     {
       "frame": "endurance",
@@ -29,11 +29,11 @@
     },
     {
       "frame": "body",
-      "say": "The gold outline is how recently you worked each area. The outline fades with time. Your level doesn't."
+      "say": "The gold outline is how recently you worked each area. The outline fades with time. The color doesn't."
     },
     {
       "frame": "area",
-      "say": "Tap an area for its level, the weight you've moved with it, and your next target."
+      "say": "Tap an area for the weight you've moved, your level, and your next target."
     },
     {
       "short": true,

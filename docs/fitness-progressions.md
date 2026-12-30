@@ -22,12 +22,16 @@ General information, not medical or coaching advice.
 
 ## Steps
 
+Steps go up by weight: none moves less than the one before it. Diamond
+push-ups, wide rows and the leg raises move the same as the step before, in a
+harder position. Assisted versions and parts of a lift have no number.
+
 | Activity | Based on |
 |---|---|
 | Push-ups | The routine's order ([as listed here](https://www.liftosaur.com/programs/recommended-routine)). Measured load agrees: hands raised 30 cm carries 55% of body weight, standard 64%, feet raised 70 to 74% ([Wurm et al.](https://ojs.ub.uni-konstanz.de/cpa/article/view/4457/4146)). Knee push-ups (49%) are left out because incline covers that range. |
 | Squats | The routine's order, up to the Bulgarian split squat and the shrimp squat. "Pistol to a chair" fills the big gap between them, as [pistol guides](https://barbend.com/pistol-squat-progression-for-beginners/) suggest. |
 | Gripper | [Captains of Crush ratings](https://www.roguefitness.com/captains-of-crush-grippers). The pounds are approximate. |
-| Pull-ups, rows, dips, hip hinges | The routine's order. Dips leave out the support hold, which is timed. Weighted steps at the end are ours. |
+| Pull-ups, rows, dips, hip hinges | The routine's order, except that Nordic curls are their own activity, since their weight doesn't compare with a deadlift's. Dips leave out the support hold, which is timed. Weighted steps at the end are ours. |
 | Leg raises | Convict Conditioning's first and last steps (knee tucks, hanging straight leg raises); the one between is ours. |
 | Calf raises | Ours: both legs, one leg, then weight. |
 | Shadowboxing | The starter routine and combinations below, easiest first. The order is ours. |
@@ -66,7 +70,11 @@ lot by age and sex.
 
 ## Weight moved
 
-The most an area has moved for 3 or more clean reps, in the person's own
+This is what shades the body in Strength: 25% of body weight is the lightest
+shade and 125% the darkest. Without a body weight, grippers are shaded as if
+the person weighs 150 lb.
+
+It's the most an area has moved for 3 or more clean reps, in the person's own
 sets since their last strength baseline. It uses their weight as it is now,
 if they gave one; otherwise it stays a percentage. The numbers are in
 `FITNESS_LOADS`, next to the steps.
@@ -75,13 +83,25 @@ if they gave one; otherwise it stays a percentage. The numbers are in
 |---|---|---|
 | Push-ups: incline, standard, decline | 41, 64, 74% | Measured, with hands or feet on a 61 cm box ([Wurm et al.](https://ojs.ub.uni-konstanz.de/cpa/article/view/4457/4146)) |
 | Diamond and weighted push-ups | 64%, plus any added pounds | Taken as the same as standard |
-| Squats on two legs, Nordic curl | 90% | Estimate: everything above the knees |
-| Pistol and shrimp squats, calf raises | 95% | Estimate: everything but the standing foot or lower leg |
+| Decline with added pounds | 74%, plus the pounds | As decline |
+| Wall push-ups | 20% | Estimate: a standard push-up at a steep lean |
+| Rows: vertical, incline, horizontal, wide | 20, 40, 60, 60% | Estimate. Suspension rows with the straps vertical are reported at 50% with straight arms and 75% bent; the easier ones are scaled down for the lean |
 | Pull-ups and dips | 95% | Estimate: everything but the forearms |
-| Hip hinges: two legs, one leg | 70, 85% | Estimate: the upper body, plus the free leg |
 | Leg raises | 30% | Estimate: both legs |
 | Gripper | Its rating | IronMind |
-| Wall and pseudo planche push-ups, assisted versions, rows | None shown | They vary too much with the angle or the help |
+| Assisted versions, hangs, scapular pull-ups, negatives | None shown | The help varies, or it's only part of the lift |
+
+Leg exercises count the weight on each working leg, so two legs and one leg
+compare fairly. Added pounds are shared the same way.
+
+| Version | On each leg | From |
+|---|---|---|
+| Full squat, Nordic curl | 45% | Estimate: half of everything above the knees |
+| Split squat | 65% | Estimate: the back leg takes 25 to 45% in a front lunge ([Arakawa et al.](https://pmc.ncbi.nlm.nih.gov/articles/PMC12408075)) |
+| Bulgarian split squat | 80% | The front leg takes 84% of the total force, measured with weights ([Helme et al.](https://pubmed.ncbi.nlm.nih.gov/32796420/)), less the shin and foot |
+| Pistol and shrimp squats | 95% | Estimate: everything but the standing lower leg |
+| Deadlift: two legs, one leg | 35, 85% | Estimate: the upper body, plus the free leg |
+| Calf raises: both legs, one leg | 50, 95% | Estimate |
 
 The estimates come from the usual textbook weights of body parts, rounded to
 the nearest 5%. We couldn't open a published table to check them against.
