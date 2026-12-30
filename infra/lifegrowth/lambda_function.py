@@ -2450,7 +2450,7 @@ def _handle_doc_tool(event, headers, label, load, save, apply):
 #   activities  what can be logged: name, unit (reps | time | laps), body
 #               areas, sides (left and right progress apart), an optional
 #               endurance goal, and an optional ladder of steps, easiest
-#               first. Each step has its "move up when" rule: sets x count.
+#               first, and an optional note, shown while logging. Each step has its "move up when" rule: sets x count.
 #               `at` holds the current step: {"": id}, or {left, right}.
 #               A step named "A / B / C" is a choice, settled on moving up.
 #   sets        what was done, one entry per set: when, how many (time in
@@ -2460,9 +2460,8 @@ def _handle_doc_tool(event, headers, label, load, save, apply):
 #               levels_hidden: the "find your level" list was put away;
 #               body_lb: their weight, only if they gave it
 # The current step is the hardest one done for PROVEN_REPS clean reps: a set
-# logged at a harder step raises it by itself. (Not for time or laps: one
-# session often runs through several steps, so there harder rounds count
-# toward the current step's rule instead.) Nothing lowers it but a
+# logged at a harder step raises it by itself. (Not for time or laps: there,
+# only sets at the current step count toward its rule, and the person moves up.) Nothing lowers it but a
 # baseline (or the editor), and a baseline only once the person confirms.
 # A baseline is an ordinary set marked "strength" or "endurance"; the page
 # measures from the latest one on.
@@ -2478,8 +2477,18 @@ MAX_COUNT = 86400       # reps, laps, or seconds in one set
 FITNESS_ID_RE = re.compile(r'^[a-z0-9_-]{1,40}$')
 
 
+# Shadowboxing goes up by rounds, then by shorter rest. The drills are rounds
+# within every session, so they're a note, not steps.
+BOX_STEPS = [('4 × 3:00, 60 sec rest', 4), ('5 × 3:00, 60 sec rest', 5), ('6 × 3:00, 60 sec rest', 6),
+             ('6 × 3:00, 45 sec rest', 6), ('6 × 3:00, 30 sec rest', 6), ('6 × 3:00, 30 sec rest, faster and harder', 6)]
+BOX_NOTE = 'Round 1: footwork. Round 2: straight punches. Round 3: combos. Round 4 and every extra round: flow.'
+OLD_BOX_STEPS = ['Footwork', 'Straight punches', '3-punch combos', '4-punch combos', 'Flow']
+
+
 def _starter(key, name, unit, areas, goal, steps=(), sides=False, sets=3, count=8):
-    steps = [{'id': f'{key}-{i + 1}', 'name': n, 'sets': sets, 'count': count} for i, n in enumerate(steps)]
+    # A step is its name, or (name, sets) where the number of sets differs.
+    steps = [(s, sets) if isinstance(s, str) else s for s in steps]
+    steps = [{'id': f'{key}-{i + 1}', 'name': n, 'sets': k, 'count': count} for i, (n, k) in enumerate(steps)]
     at = {s: steps[0]['id'] for s in (('left', 'right') if sides else ('',))} if steps else {}
     return {'id': key, 'name': name, 'unit': unit, 'areas': list(areas), 'sides': sides, 'goal': goal,
             'steps': steps, 'at': at, 'stay': {}, 'paused': False}
@@ -2497,8 +2506,8 @@ def fitness_starters():
         _starter('gripper', 'Gripper', 'reps', ('Forearms', 'Hands'), 25,
                  ('Guide, 60 lb', 'Sport, 80 lb', 'Trainer, 100 lb', 'No. 0.5, 120 lb', 'No. 1, 140 lb', 'No. 1.5, 167.5 lb',
                   'No. 2, 195 lb', 'No. 2.5, 237.5 lb', 'No. 3, 280 lb'), sides=True, count=12),
-        _starter('shadowboxing', 'Shadowboxing', 'time', ('Shoulders', 'Core', 'Calves'), 1080,
-                 ('Footwork', 'Straight punches', '3-punch combos', '4-punch combos', 'Flow'), sets=4, count=180),
+        {**_starter('shadowboxing', 'Shadowboxing', 'time', ('Shoulders', 'Core', 'Calves'), 1080, BOX_STEPS, count=180),
+         'note': BOX_NOTE},
         _starter('swimming', 'Swimming', 'laps', ('Upper back', 'Shoulders', 'Core', 'Quads', 'Calves'), 120),
     ]
 
@@ -2555,8 +2564,23 @@ def fitness_key(user):
     return user_doc_key(user).rsplit('/', 1)[0] + '/fitness.json'
 
 
+def _update_boxing(raw):
+    """Files saved before December 30, 2026 have the drills as shadowboxing's
+    steps. Swap in the rounds-and-rest steps, unless the person changed them,
+    and put what was logged at step 1. Each set keeps its drill as `drill`."""
+    box = next((a for a in raw.get('activities', []) if a['id'] == 'shadowboxing'), None)
+    if not box or [s['name'] for s in box['steps']] != OLD_BOX_STEPS:
+        return
+    new = next(a for a in fitness_starters() if a['id'] == 'shadowboxing')
+    box.update(steps=new['steps'], at=new['at'], stay={}, note=box.get('note') or BOX_NOTE)
+    for s in raw.get('sets', []):
+        if s['activity'] == 'shadowboxing' and s.get('step'):
+            s.update(drill=s.get('step_name', ''), step=new['steps'][0]['id'], step_name=new['steps'][0]['name'])
+
+
 def _fitness_doc(raw):
     raw = raw if isinstance(raw, dict) else {}
+    _update_boxing(raw)
     settings = raw.get('settings') if isinstance(raw.get('settings'), dict) else {}
     return {'version': 1, 'activities': raw['activities'] if 'activities' in raw else fitness_starters(),
             'sets': raw.get('sets', []), 'settings': {'group_min': 10, **settings}, 'metadata': raw.get('metadata', {})}
@@ -2644,6 +2668,9 @@ def clean_activity(raw, old=None):
     out = {'name': name, 'unit': unit, 'areas': [a for a in FITNESS_AREAS if a in areas],
            'sides': _flag(raw.get('sides', False), 'sides'), 'paused': _flag(raw.get('paused', False), 'paused'),
            'goal': None if raw.get('goal') is None else _int(raw['goal'], 'Endurance goal', 1, MAX_COUNT)}
+    note = _text(raw.get('note'), 'Note', 500)
+    if note:
+        out['note'] = note
     steps, seen = raw.get('steps') or [], set()
     if not isinstance(steps, list) or len(steps) > MAX_STEPS:
         raise ValueError(f'At most {MAX_STEPS} steps')
@@ -2823,6 +2850,7 @@ def apply_fitness_action(doc, body):
             used = [s for s in doc['sets'] if s['activity'] == aid]
             if used and (new['unit'] != old['unit'] or new['sides'] != old['sides']):
                 raise ValueError("What it counts, and left and right, can't change once sets are logged")
+            old.pop('note', None)       # sent empty: removed
             old.update(new)
         else:
             if len(doc['activities']) >= MAX_ACTIVITIES:

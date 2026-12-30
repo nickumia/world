@@ -54,17 +54,27 @@ You can measure yourself again at any time with **Find my level**. If a result i
 
 ## Shadowboxing, step by step
 
-Shadowboxing counts rounds of time, and its steps are what you practice. Punches go by number: 1 is the jab, 2 the cross, 3 the lead hook and 4 the rear uppercut.
+Shadowboxing counts rounds of time. What gets harder is how many rounds you do, then how little you rest.
 
-| Step | What to practice |
+| Step | Rounds | Rest |
+|---|---|---|
+| 1 | 4 × 3:00 | 60 seconds |
+| 2 | 5 × 3:00 | 60 seconds |
+| 3 | 6 × 3:00 | 60 seconds |
+| 4 | 6 × 3:00 | 45 seconds |
+| 5 | 6 × 3:00 | 30 seconds |
+| 6 | 6 × 3:00, faster and harder | 30 seconds |
+
+Every session runs through the same drills, one round each. Punches go by number: 1 is the jab, 2 the cross, 3 the lead hook and 4 the rear uppercut.
+
+| Round | What to practice |
 |---|---|
-| Footwork | Hold your guard and step in every direction without crossing your feet |
-| Straight punches | 1-2 and 1-1-2, at half speed |
-| 3-punch combos | 1-2-3 and 1-2-4, slowly |
-| 4-punch combos | 1-2-3-2 and 1-2-4-3 |
-| Flow | Any of the four, at a steady rhythm, to a song |
+| 1: Footwork | Hold your guard and step in every direction without crossing your feet |
+| 2: Straight punches | 1-2 and 1-1-2, at half speed |
+| 3: Combos | 1-2-3 and 1-2-4, slowly, then 1-2-3-2 and 1-2-4-3 |
+| 4 and every extra round: Flow | Any of the four, at a steady rhythm, to a song |
 
-A session is 4 rounds of 3 minutes, with a minute of rest between. You can mix steps in one session: when all 4 rounds are at your step or harder, it offers the next one.
+Finish all the rounds at your step and it offers the next one. It counts your rounds, but only you can judge your form: move up if your hands still came back to your cheeks at the end, and stay if they didn't.
 
 ## Where the steps come from
 

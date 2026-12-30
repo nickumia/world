@@ -14,9 +14,9 @@ General information, not medical or coaching advice.
 - **Gripper: 3 sets of 12.** [IronMind](https://ironmind.com/product-info/ironmind-grip-tools/hand-grippers-training-faq/)
   says to start on the next gripper at 10 to 12 full reps in a row.
 - **Calf raises: 3 sets of 15.** Our choice: 8 is too few for calves.
-- **Shadowboxing: 4 rounds of 3:00**, with 1:00 of rest, the usual starter
-  session. Rounds at your step or a harder one all count, since one session
-  often runs through several.
+- **Shadowboxing: every round of the step**, in one session logged at that
+  step. The page checks the rounds, not the rest: that's shown on the
+  timeline, and form is for the person to judge.
 - **3 clean reps to count as your level.** Our choice, so one shaky rep
   doesn't set it.
 
@@ -34,7 +34,7 @@ harder position. Assisted versions and parts of a lift have no number.
 | Pull-ups, rows, dips, hip hinges | The routine's order, except that Nordic curls are their own activity, since their weight doesn't compare with a deadlift's. Dips leave out the support hold, which is timed. Weighted steps at the end are ours. |
 | Leg raises | Convict Conditioning's first and last steps (knee tucks, hanging straight leg raises); the one between is ours. |
 | Calf raises | Ours: both legs, one leg, then weight. |
-| Shadowboxing | The starter routine and combinations below, easiest first. The order is ours. |
+| Shadowboxing | More rounds, then less rest, as below. Starts from the usual 4 rounds with 1:00 of rest; the order after that is ours. |
 | Swimming, plank | No steps. Endurance only. |
 
 The routine's own step pages weren't readable, so its order comes from one
@@ -42,16 +42,28 @@ other site that lists it.
 
 ## Shadowboxing steps
 
-Punches go by number: 1 is the jab, 2 the cross, 3 the lead hook and 4 the
-rear uppercut.
+| Step | Rounds | Rest |
+|---|---|---|
+| 1 to 3 | 4, 5, then 6 × 3:00 | 60 seconds |
+| 4 | 6 × 3:00 | 45 seconds |
+| 5 | 6 × 3:00 | 30 seconds |
+| 6 | 6 × 3:00, faster and harder | 30 seconds |
 
-| Step | What to drill |
+The drills are rounds within every session, not steps, so they're the
+activity's note: footwork, straight punches, combos, then flow for every extra
+round. Punches go by number: 1 is the jab, 2 the cross, 3 the lead hook and 4
+the rear uppercut.
+
+| Round | What to drill |
 |---|---|
 | Footwork | Hold your guard and step forward, back, left and right without crossing your feet |
 | Straight punches | 1, then 1-2, then 1-1-2, at half speed. Hands come back to your cheeks |
-| 3-punch combos | 1-2-3 and 1-2-4, slowly, feeling each punch load the next |
-| 4-punch combos | 1-2-3-2 and 1-2-4-3 |
+| Combos | 1-2-3 and 1-2-4, slowly, feeling each punch load the next, then 1-2-3-2 and 1-2-4-3 |
 | Flow | Any of the four punches, strung together at a steady rhythm, to a song |
+
+Files saved with the old steps (the drills, before December 30, 2026) are
+updated when they're read: what was logged moves to step 1. Steps someone
+changed are left alone.
 
 ## Endurance goals
 

@@ -253,15 +253,16 @@
 
         // ---- Strength, endurance, recency
         const rule = (a, step) => `${step.sets} × ${show(a.unit, step.count)}`;
+        // The rule and the step together, once if the step's name already says it.
+        const goalAt = (a, step) => step.name.startsWith(rule(a, step)) ? step.name : `${rule(a, step)} on ${step.name}`;
         const atStep = (a, side) => { const st = a.steps[stepNo(a, side)]; return st ? runs(a, side, (s) => s.step === st.id) : []; };
         const meets = (step, r) => r.filter((s) => s.n >= step.count).length >= step.sets;
         // A baseline starts the measuring over: only sets from the latest one on count.
         const since = (a, side, kind) => { const b = setsOf(a, side).findLast((s) => s.baseline === kind); return (s) => !b || s.t >= b.t; };
-        // Sets that count toward the current step. A timed session can run through
-        // several steps, so its harder rounds count too (reps move you up instead).
+        // Sets that count toward the current step: only those logged at it.
         const atLevel = (a, side) => {
             const i = stepNo(a, side), fresh = since(a, side, 'strength');
-            return i < 0 || !a.steps[i] ? [] : runs(a, side, (s) => fresh(s) && (a.unit === 'reps' ? s.step === a.steps[i].id : a.steps.findIndex((x) => x.id === s.step) >= i));
+            return i < 0 || !a.steps[i] ? [] : runs(a, side, (s) => fresh(s) && s.step === a.steps[i].id);
         };
         const met = (a, side) => { const st = a.steps[stepNo(a, side)]; return !!st && atLevel(a, side).some((r) => meets(st, r)); };
         // Endurance: the most reps in one set, or the most time or laps in one
@@ -385,7 +386,7 @@
             if (prefs.mode === 'strength') {
                 const st = a.steps[stepNo(a, side)], then = orList(nextSteps(a, side));
                 if (met(a, side)) return `${a.name}: ${then || 'a harder step, when you add one'}`;
-                return `${a.name}: ${rule(a, st)} on ${st.name}${then ? `, then ${then}` : ''}`;
+                return `${a.name}: ${goalAt(a, st)}${then ? `, then ${then}` : ''}`;
             }
             const n = nextAmount(a, side);
             if (!n) return `${a.name}: any amount, to start`;
@@ -474,7 +475,7 @@
                 const at = `data-a="${esc(a.id)}" data-side="${s}"`;
                 if (a.stay[s] === st.id) return `<div class="px-4"><button type="button" class="link" data-do="unstay" ${at}>${who}: the next step is there when you want it</button></div>`;
                 const pick = next.length !== 1 || last;
-                return `<div class="offer"><p><b>${who}: ${rule(a, st)} on ${esc(st.name)}.</b> ${pick ? 'Pick what comes next.' : `The next step is ${esc(next[0])}.`}</p>
+                return `<div class="offer"><p><b>${who}: you did ${esc(goalAt(a, st))}.</b> ${pick ? 'Pick what comes next.' : `The next step is ${esc(next[0])}.`}</p>
                     ${next.map((n) => `<button type="button" class="btn-main" data-do="up" ${at} data-to="${pick ? esc(n) : ''}">${pick ? esc(n) : 'Move up'}</button>`).join('')}
                     <button type="button" class="btn-quiet" data-do="next" data-up="1" ${at}>My own…</button>
                     <button type="button" class="btn-quiet" data-do="stay" ${at}>Stay here for now</button></div>`;
@@ -602,13 +603,14 @@
             const { a, side, step } = view, i = a.steps.findIndex((s) => s.id === step), now = stepNo(a, side);
             if (i === now) return `Your level: step ${now + 1} of ${a.steps.length}.`;
             if (i < now) return `Easier than your level (${a.steps[now].name}), which stays where it is.`;
-            return `Harder than your level (${a.steps[now].name}). ${a.unit === 'reps' ? `${PROVEN} clean reps move you up to it.` : 'It counts toward your current step.'}`;
+            return `Harder than your level (${a.steps[now].name}). ${a.unit === 'reps' ? `${PROVEN} clean reps move you up to it.` : 'It won\'t count toward moving up.'}`;
         }
         function drawSet() {
             const { a, id } = view, label = { reps: 'Reps', time: 'Time', laps: 'Laps' }[a.unit];
             $('form').innerHTML = `<h2 id="dlg-title" class="text-xl font-semibold">${esc(a.name)}</h2>
                 ${a.sides ? id ? `<p class="soft">${sideName(view.side)}</p>` : `<div class="seg mt-3" role="group" aria-label="Side">${sidesOf(a).map((s) => `<button type="button" data-do="side" data-side="${s}" aria-pressed="${s === view.side}">${sideName(s)}</button>`).join('')}</div>` : ''}
                 ${a.steps.length ? `<p class="soft mt-3 mb-1">Level</p><div class="flex flex-wrap gap-1.5">${versions(a, view.step, view.as, 'version')}</div>${a.steps.some((s) => s.id === view.step) ? `<p class="soft mt-1.5">${esc(levelNote())}${(() => { const w = a.unit === 'reps' ? weighs(a, view.as || '', a.steps.find((s) => s.id === view.step)) : ''; return w ? ` ${w.endsWith('close it') ? 'Takes' : 'Moves'} ${esc(w)}.` : ''; })()}</p>` : ''}` : ''}
+                ${a.note ? `<p class="soft mt-3">${esc(a.note)}</p>` : ''}
                 <div class="amt"><span>${label}</span>${num('n', show(a.unit, view.n), label.toLowerCase(), a.unit === 'time')}</div>
                 ${a.unit === 'laps' ? `<div class="amt"><span>Time</span>${num('secs', show('time', view.secs), 'total time', true)}</div>` : ''}
                 ${view.when ? `<label class="block mt-4 soft">When<input id="when" type="datetime-local" class="in block mt-1" value="${view.when}"></label>
@@ -718,6 +720,7 @@
                     <span class="rule">Move up at <input class="in" data-i="${i}" data-k="sets" inputmode="numeric" value="${esc(s.sets)}" aria-label="Step ${i + 1} sets"> × <input class="in" data-i="${i}" data-k="count" value="${esc(show(d.unit, s.count))}" aria-label="Step ${i + 1} count"></span>${d.unit === 'reps' ? `<span class="rule">Moves <input class="in" data-i="${i}" data-k="body" inputmode="numeric" value="${s.body ?? ''}" placeholder="${shareOf(d, s) ?? ''}" aria-label="Step ${i + 1}, percent of your weight it moves, optional"> % of your weight</span>` : ''}</div>`).join('')}
                 <button type="button" class="link" data-do="step-add">+ Add a step</button>
                 ${d.steps.length ? (d.sides ? ['left', 'right'] : ['']).map(now).join('') : ''}
+                <label class="soft block mt-4">Note, shown when you add a set (optional)<textarea id="a-note" class="in block w-full mt-1" rows="3" maxlength="500">${esc(d.note || '')}</textarea></label>
                 ${was ? `<label class="flex items-center gap-2 mt-5"><input id="a-paused" type="checkbox" class="w-5 h-5" ${d.paused ? 'checked' : ''}> Paused (its history stays)</label>` : ''}
                 ${buttons('Save', was && !used ? '<button type="button" class="btn-quiet" data-do="delete-activity">Delete</button>' : '')}`;
             openDialog();
@@ -726,6 +729,7 @@
         function readActivity() {
             const { d } = view; let bad = '';
             d.name = $('a-name').value.trim();
+            d.note = $('a-note').value.trim();
             const goal = $('a-goal').value.trim();
             d.goal = goal ? toCount(d.unit, goal) : null;
             if (goal && !d.goal) bad = d.unit === 'time' ? 'Write the goal like 20:00.' : 'The goal needs to be a whole number.';

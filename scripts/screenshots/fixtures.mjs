@@ -207,7 +207,7 @@ print('\\n' + json.dumps({'starters': f.fitness_starters(), 'library': f.fitness
   log(9, 20, 'gripper', 2, [12, 11], { side: 'right' });
   log(9, 20.2, 'gripper', 2, [8, 7], { side: 'left' });
   log(6, 18, 'squat', 3, [8, 7, 6]);
-  [1, 2, 2, 3].forEach((step, i) => log(4, 19 + i * 4 / 60, 'shadowboxing', step, [180]));
+  log(4, 19, 'shadowboxing', 2, [180, 180, 180, 180], {}, 4);
   log(3, 18, 'pullup', 4, [5, 4, 4]);
   log(2, 20, 'gripper', 3, [5, 4], { side: 'right' });
   log(2, 20.2, 'gripper', 2, [10, 9], { side: 'left' });
