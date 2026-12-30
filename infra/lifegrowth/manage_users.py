@@ -31,7 +31,7 @@ with no email):
   AWS_PROFILE=... python3 infra/lifegrowth/manage_users.py files
   AWS_PROFILE=... python3 infra/lifegrowth/manage_users.py versions WHO
   AWS_PROFILE=... python3 infra/lifegrowth/manage_users.py restore WHO VERSION_ID
-Both take --file checklist for the checklist instead of nutrition.
+Both take --file checklist (or fitness) for that tool's file instead of nutrition's.
 `restore` copies that version back as the current file; the version it
 replaces stays in the history, so a restore can be undone the same way.
 
@@ -53,10 +53,11 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 TABLE = 'life-tracker-users'
 BUCKET = 'kamutiv-life-tracker-data'
-FILES = {'nutrition': 'users/{}/nutrition.json', 'checklist': 'users/{}/checklist.json'}
+FILES = {'nutrition': 'users/{}/nutrition.json', 'checklist': 'users/{}/checklist.json',
+         'fitness': 'users/{}/fitness.json'}
 INBOX = 'shared/{}/checklist.json'   # what others share with an email (the lambda's inbox_key)
 LAMBDA_MEMBER_CACHE_S = 60          # a warm lambda may act on an old invite this long
-TOOLS = ('nutrition', 'checklist', 'energy', 'tracker', 'talks')   # talks: hosting talks (infra/email-query, #229)
+TOOLS = ('nutrition', 'checklist', 'fitness', 'energy', 'tracker', 'talks')   # talks: hosting talks (infra/email-query, #229)
 TALKS_TABLE, SIGNUPS_TABLE, LOGOS_TABLE = 'email-query-talks', 'email-query-signups', 'setsuna-talk-logos'
 TOOL_NAMES = {'talks': 'Looseleaf', 'tracker': 'Life tracker'}   # where the name isn't just the id
 SITE_URL = 'https://setsunaya.com'

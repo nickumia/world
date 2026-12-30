@@ -6,7 +6,7 @@ import secrets
 import time
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from botocore.exceptions import ClientError
 
 try:
@@ -48,8 +48,8 @@ TRACKER_ACCEPTS_ENTRIES = os.environ.get('TRACKER_ACCEPTS_ENTRIES', 'false').low
 GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '').strip()
 OWNER_EMAILS = {e.strip().lower() for e in (os.environ.get('OWNER_EMAILS') or os.environ.get('ALLOWED_EMAILS', '')).split(',') if e.strip()}
 USERS_TABLE = os.environ.get('USERS_TABLE', '').strip()
-TOOLS = ('nutrition', 'checklist', 'energy', 'tracker')
-MULTI_USER_TOOLS = frozenset({'nutrition', 'checklist'})   # each person's data in its own file (#186)
+TOOLS = ('nutrition', 'checklist', 'fitness', 'energy', 'tracker')
+MULTI_USER_TOOLS = frozenset({'nutrition', 'checklist', 'fitness'})   # each person's data in its own file (#186)
 GOOGLE_CERTS_URL = 'https://www.googleapis.com/oauth2/v3/certs'   # Google's signing keys (JWKS)
 GOOGLE_ISSUERS = ['accounts.google.com', 'https://accounts.google.com']
 CLOCK_SKEW_S = 60   # leeway for Google's clock vs ours (exp and iat)
@@ -399,7 +399,7 @@ def authenticate(event):
 def tool_for_path(path):
     """Which tool a request path belongs to (/tracker is everything else)."""
     path = (path or '').rstrip('/')
-    for tool in ('nutrition', 'checklist', 'energy'):
+    for tool in ('nutrition', 'checklist', 'fitness', 'energy'):
         if path.endswith('/' + tool):
             return tool
     return 'tracker'
@@ -410,17 +410,18 @@ def tool_for_path(path):
 # their own file from these tools or delete it for good. Nothing else is open
 # to them: no reads of the page, no saves. /talks does the same for its
 # lists (infra/email-query).
-EXPORT_AFTER_ACCESS = ('nutrition', 'checklist')
+EXPORT_AFTER_ACCESS = ('nutrition', 'checklist', 'fitness')
 
 
 def export_after_access(tool, user, headers):
-    key = user_doc_key(user) if tool == 'nutrition' else checklist_key(user)
-    raw, _ = _read(key)
+    key, clean = {'nutrition': (user_doc_key, lambda raw: _normalize(raw, user)),
+                  'checklist': (checklist_key, _checklist_doc),
+                  'fitness': (fitness_key, _fitness_doc)}[tool]
+    raw, _ = _read(key(user))
     if raw is None:
         return {'statusCode': 404, 'headers': headers,
                 'body': json.dumps({'error': 'Nothing is saved here for this account', 'no_access': True})}
-    doc = _normalize(raw, user) if tool == 'nutrition' else _checklist_doc(raw)
-    return {'statusCode': 200, 'headers': headers, 'body': json.dumps(doc)}
+    return {'statusCode': 200, 'headers': headers, 'body': json.dumps(clean(raw))}
 
 
 def wants_delete_all(event):
@@ -435,7 +436,8 @@ def wants_delete_all(event):
 
 def delete_after_access(tool, event, user, headers):
     """The tool's own "delete all my data", without the page data in the answer."""
-    res = (handle_nutrition if tool == 'nutrition' else handle_checklist)(event, headers, user)
+    handle = {'nutrition': handle_nutrition, 'checklist': handle_checklist, 'fitness': handle_fitness}[tool]
+    res = handle(event, headers, user)
     return {**res, 'body': json.dumps({'ok': True})} if res['statusCode'] == 200 else res
 
 
@@ -528,7 +530,7 @@ def handle_request(event, context):
             return {'statusCode': 429, 'headers': {**headers, 'Retry-After': str(retry)},
                     'body': json.dumps({'error': 'Too many requests. Wait a moment and try again.', 'retry_after': retry})}
 
-        # /nutrition, /checklist and /energy are separate tools sharing this lambda
+        # /nutrition, /checklist, /fitness and /energy are separate tools sharing this lambda
         # and its sign-in; /tracker is everything else. Each is checked against
         # what this user may use before anything is read.
         tool = tool_for_path(event.get('resource') or event.get('path'))
@@ -548,6 +550,8 @@ def handle_request(event, context):
             return handle_nutrition(event, headers, user)
         if tool == 'checklist':
             return handle_checklist(event, headers, user)
+        if tool == 'fitness':
+            return handle_fitness(event, headers, user)
         if tool == 'energy':
             return handle_energy(event, headers)
 
@@ -2436,6 +2440,297 @@ def _handle_doc_tool(event, headers, label, load, save, apply):
         return reply(200, doc)
     except Exception as e:
         print(f"{label} error: {type(e).__name__}")
+        return reply(500, {'error': 'Internal server error'})
+
+
+# ---------------------------------------------------------------------------
+# Fitness (/fitness)
+#
+# users/<sub>/fitness.json, one file per person:
+#   activities  what can be logged: name, unit (reps | time | laps), body
+#               areas, sides (left and right progress apart), an optional
+#               endurance goal, and an optional ladder of steps, easiest
+#               first. Each step has its "move up when" rule: sets x count.
+#               `at` holds the current step: {"": id}, or {left, right}.
+#               A step named "A / B / C" is a choice, settled on moving up.
+#   sets        what was done, one entry per set: when, how many (time in
+#               seconds), and the step it was done at. The step's name is
+#               copied in, so moving up or renaming never rewrites history.
+#   settings    group_min: sets this close together count as one activity
+# There are no workout sessions: the page groups sets by their times, and
+# works out rest, strength, endurance and next targets from the same list.
+# ---------------------------------------------------------------------------
+FITNESS_UNITS = ('reps', 'time', 'laps')
+FITNESS_AREAS = ('Shoulders', 'Chest', 'Biceps', 'Triceps', 'Forearms', 'Hands', 'Upper back', 'Lower back',
+                 'Core', 'Glutes', 'Quads', 'Hamstrings', 'Calves')
+MAX_ACTIVITIES, MAX_STEPS, MAX_SETS = 60, 30, 20000   # 20,000 sets stays under the lambda's 6 MB answer
+MAX_COUNT = 86400       # reps, laps, or seconds in one set
+FITNESS_ID_RE = re.compile(r'^[a-z0-9_-]{1,40}$')
+
+
+def _starter(key, name, unit, areas, goal, steps=(), sides=False):
+    steps = [{'id': f'{key}-{i + 1}', 'name': n, 'sets': 3, 'count': 12} for i, n in enumerate(steps)]
+    at = {s: steps[0]['id'] for s in (('left', 'right') if sides else ('',))} if steps else {}
+    return {'id': key, 'name': name, 'unit': unit, 'areas': list(areas), 'sides': sides, 'goal': goal,
+            'steps': steps, 'at': at, 'stay': {}, 'paused': False}
+
+
+def fitness_starters():
+    """What a new file begins with. All of it can be edited or removed."""
+    return [
+        _starter('pushup', 'Push-ups', 'reps', ('Chest', 'Triceps', 'Shoulders', 'Core'), 60,
+                 ('Incline', 'Standard', 'Diamond / Weighted 10 lb / Decline')),
+        _starter('squat', 'Squats', 'reps', ('Quads', 'Glutes', 'Hamstrings'), 70,
+                 ('Full squat', 'Split squat', 'Pistol squat / Weighted 20 lb / Jump squat')),
+        _starter('gripper', 'Gripper', 'reps', ('Forearms', 'Hands'), 60,
+                 ('Sport, 80 lb', 'Trainer, 100 lb', 'No. 0.5, 120 lb', 'No. 1, 140 lb'), sides=True),
+        _starter('shadowboxing', 'Shadowboxing', 'time', ('Shoulders', 'Core', 'Calves'), 1200),
+        _starter('swimming', 'Swimming', 'laps', ('Upper back', 'Shoulders', 'Core', 'Quads', 'Calves'), 120),
+    ]
+
+
+def fitness_key(user):
+    return user_doc_key(user).rsplit('/', 1)[0] + '/fitness.json'
+
+
+def _fitness_doc(raw):
+    raw = raw if isinstance(raw, dict) else {}
+    settings = raw.get('settings') if isinstance(raw.get('settings'), dict) else {}
+    return {'version': 1, 'activities': raw['activities'] if 'activities' in raw else fitness_starters(),
+            'sets': raw.get('sets', []), 'settings': {'group_min': 10, **settings}, 'metadata': raw.get('metadata', {})}
+
+
+def load_fitness(user):
+    """(doc, etag) for this user; etag None = not saved yet."""
+    raw, etag = _read(fitness_key(user))
+    return _fitness_doc(raw), etag
+
+
+def _flag(value, name):
+    if not isinstance(value, bool):
+        raise ValueError(f'{name} must be true or false')
+    return value
+
+
+def _set_time(value):
+    """When a set was finished, as UTC. Empty means now (this clock's)."""
+    if value in (None, ''):
+        return utcnow().replace(microsecond=0)
+    if not isinstance(value, str) or len(value) > 40:
+        raise ValueError('at must be an ISO time')
+    try:
+        t = datetime.fromisoformat(value.replace('Z', '+00:00'))
+        if t.tzinfo:
+            t = t.astimezone(timezone.utc).replace(tzinfo=None)
+    except (ValueError, OverflowError):
+        raise ValueError('at must be an ISO time') from None
+    if t > utcnow() + timedelta(minutes=5):
+        raise ValueError("That time hasn't happened yet")
+    if t.year < 1970:
+        raise ValueError('That time is too long ago')
+    return t.replace(microsecond=0)
+
+
+def _find(rows, row_id, what):
+    found = next((r for r in rows if r['id'] == row_id), None) if isinstance(row_id, str) else None
+    if not found:
+        raise ValueError(f'{what} not found')
+    return found
+
+
+def _sides(activity):
+    return ('left', 'right') if activity['sides'] else ('',)
+
+
+def _side(activity, value):
+    value = value or ''
+    if value not in _sides(activity):
+        raise ValueError('Choose left or right' if activity['sides'] else 'This activity has no sides')
+    return value
+
+
+def _set_fields(activity, raw):
+    """The amounts and note of one set."""
+    out = {'n': _int(raw.get('n'), {'reps': 'Reps', 'time': 'Time', 'laps': 'Laps'}[activity['unit']], 0, MAX_COUNT)}
+    if activity['unit'] == 'laps' and raw.get('secs') is not None:
+        out['secs'] = _int(raw['secs'], 'Time', 1, MAX_COUNT)
+    note = _text(raw.get('note'), 'Note', 500)
+    if note:
+        out['note'] = note
+    return out
+
+
+def clean_activity(raw, old=None):
+    """One checked activity from the editor. Steps keep their ids, so sets
+    logged at them and the current step still match after an edit."""
+    if not isinstance(raw, dict):
+        raise ValueError('activity must be an object')
+    name = _text(raw.get('name'), 'Name', 60)
+    if not name:
+        raise ValueError('Give it a name')
+    unit = raw.get('unit')
+    if unit not in FITNESS_UNITS:
+        raise ValueError('Choose reps, time or laps')
+    areas = raw.get('areas') or []
+    if not isinstance(areas, list) or any(a not in FITNESS_AREAS for a in areas):
+        raise ValueError('Unknown body area')
+    out = {'name': name, 'unit': unit, 'areas': [a for a in FITNESS_AREAS if a in areas],
+           'sides': _flag(raw.get('sides', False), 'sides'), 'paused': _flag(raw.get('paused', False), 'paused'),
+           'goal': None if raw.get('goal') is None else _int(raw['goal'], 'Endurance goal', 1, MAX_COUNT)}
+    steps, seen = raw.get('steps') or [], set()
+    if not isinstance(steps, list) or len(steps) > MAX_STEPS:
+        raise ValueError(f'At most {MAX_STEPS} steps')
+    out['steps'] = []
+    for s in steps:
+        if not isinstance(s, dict):
+            raise ValueError('Each step must be an object')
+        step_name = _text(s.get('name'), 'Step name', 120)
+        if not step_name:
+            raise ValueError('Give each step a name')
+        sid = s.get('id') or 'st_' + uuid.uuid4().hex[:8]
+        if not isinstance(sid, str) or not FITNESS_ID_RE.match(sid) or sid in seen:
+            raise ValueError('Bad step id')
+        seen.add(sid)
+        out['steps'].append({'id': sid, 'name': step_name, 'sets': _int(s.get('sets'), 'Sets', 1, 100),
+                             'count': _int(s.get('count'), 'Count', 1, MAX_COUNT)})
+    # The current step, per side: as sent, else as it was, else the first.
+    at, was = raw.get('at') if isinstance(raw.get('at'), dict) else {}, (old or {}).get('at', {})
+    ids = [s['id'] for s in out['steps']]
+    out['at'] = {side: next((v for v in (at.get(side), was.get(side)) if v in ids), ids[0])
+                 for side in _sides(out)} if ids else {}
+    out['stay'] = {k: v for k, v in (old or {}).get('stay', {}).items() if out['at'].get(k) == v}
+    return out
+
+
+def _log_set(doc, body):
+    a = _find(doc['activities'], body.get('activity'), 'Activity')
+    if len(doc['sets']) >= MAX_SETS:
+        raise ValueError(f'This file is full ({MAX_SETS} sets). Download it, then remove some.')
+    side = _side(a, body.get('side'))
+    entry = {'id': 'set_' + uuid.uuid4().hex[:12], 'activity': a['id'], 'at': _set_time(body.get('at')).isoformat() + 'Z',
+             **_set_fields(a, body)}
+    if side:
+        entry['side'] = side
+    step = next((s for s in a['steps'] if s['id'] == (body.get('step') or a['at'].get(side))), None)
+    if step:
+        entry.update(step=step['id'], step_name=step['name'])
+    doc['sets'].append(entry)
+    doc['sets'].sort(key=lambda s: s['at'])   # stable: same-second sets stay in the order logged
+
+
+def _move_up(doc, body):
+    """To the next step, keeping the count rule when a new one is added at the
+    end. `from` is the step the page showed, so a repeated tap can't skip one."""
+    a = _find(doc['activities'], body.get('activity'), 'Activity')
+    side = _side(a, body.get('side'))
+    i = next((i for i, s in enumerate(a['steps']) if s['id'] == a['at'].get(side)), None)
+    if i is None or a['steps'][i]['id'] != body.get('from'):
+        raise ValueError('That step has already changed. Reload to see it.')
+    to = _text(body.get('to'), 'Step name', 120)
+    if i + 1 < len(a['steps']):
+        if to:
+            a['steps'][i + 1]['name'] = to
+    else:
+        if not to:
+            raise ValueError('Name the next step')
+        if len(a['steps']) >= MAX_STEPS:
+            raise ValueError(f'At most {MAX_STEPS} steps')
+        a['steps'].append({**a['steps'][i], 'id': 'st_' + uuid.uuid4().hex[:8], 'name': to})
+    a['at'][side] = a['steps'][i + 1]['id']
+    a['stay'].pop(side, None)
+
+
+def apply_fitness_action(doc, body):
+    action = body.get('action')
+    if action == 'log':
+        _log_set(doc, body)
+    elif action == 'edit_set':
+        s = _find(doc['sets'], body.get('id'), 'Set')
+        a = _find(doc['activities'], s['activity'], 'Activity')
+        for k in ('n', 'secs', 'note'):
+            s.pop(k, None)
+        s.update(_set_fields(a, body))
+        if body.get('at'):
+            s['at'] = _set_time(body['at']).isoformat() + 'Z'
+            doc['sets'].sort(key=lambda x: x['at'])
+    elif action == 'delete_set':
+        doc['sets'].remove(_find(doc['sets'], body.get('id'), 'Set'))
+    elif action == 'move_up':
+        _move_up(doc, body)
+    elif action == 'stay':
+        a = _find(doc['activities'], body.get('activity'), 'Activity')
+        side = _side(a, body.get('side'))
+        if side not in a['at']:
+            raise ValueError('This activity has no steps')
+        if _flag(body.get('on', True), 'on'):
+            a['stay'][side] = a['at'][side]
+        else:
+            a['stay'].pop(side, None)
+    elif action == 'save_activity':
+        raw = body.get('activity')
+        aid = raw.get('id') if isinstance(raw, dict) else None
+        if aid:
+            old = _find(doc['activities'], aid, 'Activity')
+            new = clean_activity(raw, old)
+            used = [s for s in doc['sets'] if s['activity'] == aid]
+            if used and (new['unit'] != old['unit'] or new['sides'] != old['sides']):
+                raise ValueError("What it counts, and left and right, can't change once sets are logged")
+            old.update(new)
+        else:
+            if len(doc['activities']) >= MAX_ACTIVITIES:
+                raise ValueError(f'At most {MAX_ACTIVITIES} activities')
+            doc['activities'].append({'id': 'act_' + uuid.uuid4().hex[:8], **clean_activity(raw)})
+    elif action == 'delete_activity':
+        a = _find(doc['activities'], body.get('id'), 'Activity')
+        if any(s['activity'] == a['id'] for s in doc['sets']):
+            raise ValueError('It has sets logged. Pause it instead, and its history stays.')
+        doc['activities'].remove(a)
+    elif action == 'settings':
+        doc['settings']['group_min'] = _int(body.get('group_min'), 'Minutes', 1, 120)
+    else:
+        raise ValueError('Unknown action')
+
+
+def handle_fitness(event, headers, user):
+    """GET returns this person's file; POST applies one action and returns it."""
+    def reply(status, body):
+        return {'statusCode': status, 'headers': headers, 'body': json.dumps(body)}
+    try:
+        method = event['httpMethod']
+        if method == 'GET':
+            doc = load_fitness(user)[0]
+            if (event.get('queryStringParameters') or {}).get('export'):
+                return reply(200, doc)
+            return reply(200, {**doc, 'me': user['email']})
+        if method != 'POST':
+            return reply(405, {'error': 'Method not allowed'})
+        try:
+            body = json.loads(event.get('body') or '{}')
+        except json.JSONDecodeError:
+            body = None
+        if not isinstance(body, dict):
+            return reply(400, {'error': 'Body must be a JSON object'})
+        wipe = body.get('action') == 'delete_all_data'
+        if wipe and body.get('confirm') != DELETE_CONFIRM:
+            return reply(400, {'error': f'Type "{DELETE_CONFIRM}" to confirm'})
+        for _ in range(SAVE_ATTEMPTS):
+            doc, etag = load_fitness(user)
+            if wipe:
+                doc = _fitness_doc({'metadata': {'reset_at': _now_iso()}})
+            else:
+                try:
+                    apply_fitness_action(doc, body)
+                except ValueError as e:
+                    return reply(400, {'error': str(e)})
+            try:
+                _write(fitness_key(user), doc, etag)
+                return reply(200, {**doc, 'me': user['email']})
+            except ClientError as e:
+                if not _is_conflict(e):
+                    raise
+        return reply(409, {'error': 'Busy saving, try again'})
+    except Exception as e:
+        print(f"Fitness error: {type(e).__name__}")
         return reply(500, {'error': 'Internal server error'})
 
 

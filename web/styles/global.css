@@ -37,6 +37,7 @@
   --tool-talks: #3a3f78;
   --tool-nutrition: #7a3b69;
   --tool-energy: #5b4b9a;
+  --tool-fitness: #56651c;
   --tool-reach: #2a6886;
   /* Surfaces: the page, cards on it, and the warm shading the header and
      footer share. */
@@ -324,6 +325,7 @@ hr { margin: 1rem 0; color: inherit; border: 0; opacity: 0.25; }
     --tool-talks: #9fa6e6;
     --tool-nutrition: #e3a3d0;
     --tool-energy: #b9a8f0;
+    --tool-fitness: #c3d27a;
     --tool-reach: #7fc3e0;
     --page-bg: #13110e;
     --card-bg: #1c1915;

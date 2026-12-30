@@ -791,7 +791,8 @@ def public_request(r):
     return out
 
 
-COUNTED_TOOLS = {'talks': 'Looseleaf', 'nutrition': 'Nutrition', 'checklist': 'Checklist', 'energy': 'Energy',
+COUNTED_TOOLS = {'talks': 'Looseleaf', 'nutrition': 'Nutrition', 'checklist': 'Checklist', 'fitness': 'Fitness',
+                 'energy': 'Energy',
                  'tracker': 'Life tracker (archived)'}
 
 

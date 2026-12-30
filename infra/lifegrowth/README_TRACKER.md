@@ -84,7 +84,7 @@ what restrict access.
   On first sign-in the lambda stores the Google account ID (`sub`); after
   that, a different Google account using the same email is refused.
 - **Per tool:** every request is mapped to its tool (`/nutrition`,
-  `/checklist`, `/energy`, else `/tracker`) and checked before any data is
+  `/checklist`, `/fitness`, `/energy`, else `/tracker`) and checked before any data is
   read. A member only gets a tool that is in their `tools` **and** in
   `MULTI_USER_TOOLS` in `lambda_function.py`, the tools that keep each
   person's data separate. Today that's only `/nutrition` (per-user files,
@@ -432,6 +432,28 @@ Item shape and recurrence rules are documented above `CHECKLIST_FILE` in
 - **Checklist ↔ energy.** Show the current energy running total while
   choosing what to do (from the original plan). Timestamps on both are
   UTC so they can be lined up.
+
+## Fitness (`/fitness`)
+
+Logs one set at a time and works everything else out from the list: there
+are no workout sessions. Each person's file is `users/<id>/fitness.json`
+(shape described above `FITNESS_UNITS` in `lambda_function.py`), and it
+starts with a few editable activities. The owner uses it now; members
+can't until an invite lists `fitness`.
+
+- **Grouping:** sets of one activity within `group_min` minutes (10 to
+  start) show as one, with rest worked out from when they were saved.
+- **The body chart:** the shade is the current level and never fades.
+  *Strength* is steps climbed; *endurance* is the most done in one go against
+  the activity's goal. The outline is recency: 2 days, a week, a month.
+- **Next targets** are worked out in the page: the current step's rule, then
+  the next step, or a heavier one past the end of the ladder.
+- **Moving up** is always offered, never automatic. A step named
+  "A / B / C" is a choice. Each set keeps the step it was done at.
+
+POST actions: `log`, `edit_set`, `delete_set`, `move_up`, `stay`,
+`save_activity`, `delete_activity`, `settings`, `delete_all_data`.
+`GET /fitness?export=1` is the download.
 
 ## Energy check-in (`/energy`)
 
