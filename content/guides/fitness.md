@@ -13,7 +13,7 @@ closed: true
 
 Most fitness trackers answer "what did I do?" Fitness also answers "where am I on this, and what's next?"
 
-It's built around progressions: working up through harder versions of an exercise, mostly with your own body weight. And it keeps logging small. My earlier life tracker was retired partly because its form was too complex, so here you add one set at a time and the rest is worked out for you.
+It's built around progressions: working up through harder versions of an exercise, mostly with your own body weight. You add one set at a time, and the rest is worked out for you.
 
 ## What it feels like
 
