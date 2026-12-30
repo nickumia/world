@@ -1,0 +1,73 @@
+{
+  "title": "Fitness",
+  "url": "setsunaya.com/tools/fitness",
+  "voice": "af_heart",
+  "music": "climb",
+  "poster": "body",
+  "scenes": [
+    {
+      "short": true,
+      "card": {
+        "type": "questions",
+        "items": [
+          "What did I do?",
+          "Where am I on this?",
+          "What's next?"
+        ]
+      },
+      "say": "Most fitness trackers answer one question: what did I do? This one answers two more. Where am I on this? And what's next?"
+    },
+    {
+      "short": true,
+      "frame": "body",
+      "say": "The body at the top shows your level. The darker an area, the harder the version of an exercise you've reached."
+    },
+    {
+      "frame": "endurance",
+      "say": "Switch to endurance, and it shows how much you can do in one go."
+    },
+    {
+      "frame": "body",
+      "say": "The gold outline is how recently you worked each area. The outline fades with time. Your level doesn't."
+    },
+    {
+      "short": true,
+      "frame": "pick",
+      "say": "To log something, tap Add, and pick what you did. Push-ups count reps. Shadowboxing counts time. Swimming counts laps, and time."
+    },
+    {
+      "short": true,
+      "frame": "add",
+      "say": "Log one set at a time. It shows the level you're on, and you can pick an easier or harder one."
+    },
+    {
+      "frame": "sets",
+      "say": "Sets close together become one activity, with the rest between them worked out for you."
+    },
+    {
+      "frame": "level",
+      "say": "New here? Find your level, so you start where you are, not at the bottom. You can measure again any time."
+    },
+    {
+      "short": true,
+      "frame": "offer",
+      "say": "When you've got a step, it offers the next one. You decide when to move up."
+    },
+    {
+      "frame": "own",
+      "say": "And if the suggested step isn't for you, set your own."
+    },
+    {
+      "short": true,
+      "frame": "body",
+      "say": "No streaks, and nothing overdue. Just where you are, and what's next. That's Fitness."
+    },
+    {
+      "card": {
+        "type": "end"
+      },
+      "hold": 3,
+      "short": true
+    }
+  ]
+}

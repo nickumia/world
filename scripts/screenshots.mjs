@@ -32,7 +32,7 @@ import { NOW, writeFixtures } from './screenshots/fixtures.mjs';
 import { scenes, videoFrames } from './screenshots/scenes.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const API_PORT = 5055, SITE_PORT = 4399;
+const API_PORT = 5055, SITE_PORT = Number(process.env.SHOTS_PORT) || 4399;   // SHOTS_PORT: when 4399 is taken
 const LOCAL_SITE = `http://localhost:${SITE_PORT}`, LOCAL_API = `http://localhost:${API_PORT}`;
 const SITE = 'https://setsunaya.com', API = SITE + '/__api';
 const args = process.argv.slice(2);

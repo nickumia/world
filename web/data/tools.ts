@@ -63,7 +63,7 @@ export const tools: Tool[] = [
   { id: 'fitness', name: 'Fitness', link: '/fitness', description: 'Every set you do, how far along each part of your body is, and what comes next.',
     story: "Most fitness trackers answer \"what did I do?\" This one also answers \"where am I on this, and what's next?\" You log one set at a time, and the rest is worked out for you.",
     moment: "“I could do a harder one now.”",
-    status: 'closed' },
+    guide: true, status: 'closed' },
   { id: 'energy', name: 'Energy', link: '/energy', description: 'Quick check-ins of how connected you feel, and the running total over time.',
     story: "It grew out of my life tracker, which became too complex. I kept the question about energy and let the rest go: compared to the last time I checked in, do I feel more connected or less?",
     moment: "“Can I make the life I want real?”",

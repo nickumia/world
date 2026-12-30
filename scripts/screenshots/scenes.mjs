@@ -40,6 +40,31 @@ async function nutritionPlan(page) {
   await page.waitForSelector('#targets-list [data-edit]');
 }
 
+// The fitness page, once the body is drawn; and its dialog, on one activity.
+// It remembers its last view, so each picture starts from the same one; and
+// the Add button stays in its place instead of floating over the picture.
+async function fitnessReady(page) {
+  await page.waitForSelector('#figs svg');
+  await page.addStyleTag({ content: '#add{position:static!important}' });
+  await page.click('#mode [data-v="strength"]');
+  await page.$eval('[data-tab="activity"]', (e) => e.click());
+}
+async function fitnessAdd(page, activity) {
+  await fitnessReady(page);
+  await page.click('#add');
+  if (activity) await page.click(`[data-do="choose"][data-a="${activity}"]`);
+  await page.waitForSelector('#dlg[open]');
+}
+async function fitnessLevel(page) {   // Find my level, filled in
+  await fitnessReady(page);
+  await page.$eval('[data-tab="progress"]', (e) => e.click());
+  await page.$eval('[data-do="baseline"][data-a="squat"]', (e) => e.click());
+  await page.$eval('[data-do="base-step"][data-as="Split squat"]', (e) => e.click());
+  await page.$eval('[data-do="base-long"][data-as="Full squat"]', (e) => e.click());
+  await page.$eval('#n', (e) => { e.value = '8'; });
+  await page.$eval('#e', (e) => { e.value = '30'; });
+}
+
 export const scenes = [
   {
     tool: 'checklist', name: 'list', size: 'desktop', path: '/checklist', fullPage: true,
@@ -130,6 +155,26 @@ export const scenes = [
     note: 'Setup, step 3: which nutrients to follow.',
     setup: (page) => nutritionSetup(page, 3),
   },
+  {
+    tool: 'fitness', name: 'body-phone', size: 'phone', path: '/fitness',
+    note: 'The body: shade for your level, outline for how recently you worked it.',
+    setup: fitnessReady,
+  },
+  {
+    tool: 'fitness', name: 'add-set', size: 'phone', path: '/fitness', clip: '#dlg',
+    note: 'Adding a set, with every level listed and yours picked.',
+    setup: (page) => fitnessAdd(page, 'pushup'),
+  },
+  {
+    tool: 'fitness', name: 'level', size: 'phone', path: '/fitness',
+    note: 'Find my level: the hardest version, and the most in one set.',
+    setup: fitnessLevel,
+  },
+  {
+    tool: 'fitness', name: 'progress', size: 'desktop', path: '/fitness', clip: '#main .card',
+    note: 'Each activity: the step you are on, your last and best, and what comes next.',
+    setup: async (page) => { await fitnessReady(page); await page.$eval('[data-tab="progress"]', (e) => e.click()); },
+  },
 ];
 
 // Stills for the guide videos (scripts/videos.mjs, scripts/videos/<tool>.json
@@ -150,6 +195,12 @@ async function openTour(page) {   // the sample talk's own page
     .find((r) => r.textContent.includes('A tour of the Setsuna tools')).click());
   await page.waitForFunction(() => !document.getElementById('detail-view').hidden
     && document.getElementById('d-qr').childElementCount > 0);
+}
+
+async function fitnessBody(page) {   // the body fills the frame
+  await page.waitForSelector('#figs svg');
+  if (await page.evaluate(() => innerWidth > innerHeight)) await page.addStyleTag({ content: '.bodybox{zoom:.82}' });
+  await page.$eval('.bodybox', (e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 12));
 }
 
 export const videoFrames = [
@@ -331,6 +382,40 @@ export const videoFrames = [
       await page.click('[data-tab="history"]');
       await page.waitForSelector('#chart path');
       await page.$eval('#history-chart-card', (e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 16));
+    },
+  },
+  { tool: 'fitness', name: 'body', size: 'video', path: '/fitness', setup: async (page) => { await fitnessReady(page); await fitnessBody(page); } },
+  {
+    tool: 'fitness', name: 'endurance', size: 'video', path: '/fitness',
+    setup: async (page) => {
+      await fitnessReady(page);
+      await page.click('#mode [data-v="endurance"]');
+      await fitnessBody(page);
+      await ring(page, '#mode');
+    },
+  },
+  { tool: 'fitness', name: 'pick', size: 'video', path: '/fitness', setup: (page) => fitnessAdd(page) },
+  { tool: 'fitness', name: 'add', size: 'video', path: '/fitness', setup: (page) => fitnessAdd(page, 'pushup') },
+  {
+    // Sets close together, joined into one activity.
+    tool: 'fitness', name: 'sets', size: 'video', path: '/fitness',
+    setup: async (page) => {
+      await fitnessReady(page);
+      await page.$eval('#main', (e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 24));
+    },
+  },
+  { tool: 'fitness', name: 'level', size: 'video', path: '/fitness', setup: fitnessLevel },
+  {
+    tool: 'fitness', name: 'offer', size: 'video', path: '/fitness',
+    setup: async (page) => { await fitnessReady(page); await center(page, '#offers .offer'); await ring(page, '#offers .card'); },
+  },
+  {
+    tool: 'fitness', name: 'own', size: 'video', path: '/fitness',
+    setup: async (page) => {
+      await fitnessReady(page);
+      await page.$eval('#offers [data-do="next"]', (e) => e.click());
+      await page.type('#nx-name', 'Slow push-ups, 3 seconds down');
+      await page.$eval('#nx-name', (e) => e.blur());
     },
   },
 ];

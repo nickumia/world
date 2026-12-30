@@ -19,6 +19,7 @@ Themes, one per tool, matched to its story:
   share  Looseleaf: palace plucks, crisp hits that fade cleanly, friendly with strangers
   tide   Energy: calm and meditative, to settle into your own natural rhythm
   refill Nutrition: warm wooden mallets, with a quick run up at the end of each phrase, like a health bar filling
+  climb  Fitness: brisk and steady, with three firm notes stepping up at the end of each phrase, like moving up a level
 """
 import sys
 import wave
@@ -67,6 +68,19 @@ THEMES = {
         'refill': True,
         'drums': 'bounce', 'bass': 'root-fifth', 'seed': 39, 'echo': 0.12, 'bright': 3600,
         'levels': [0.55, 0.20, 0.30, 0.20],
+    },
+    'climb': {
+        'bpm': 112, 'key': 64, 'scale': MAJOR,
+        # I, V, IV, V, then I, vi, IV, V: always leaning forward.
+        'chords': [0, 4, 3, 4, 0, 5, 3, 4],
+        # Warm mallets over light plucks: energetic, never harsh.
+        'lead': 'mallet', 'arp': 'pluck-soft', 'arp_step': 0.5, 'arp_shape': 'up', 'swing': 0.0,
+        # Phrases (every 4th bar) land early, leaving room for the steps up.
+        'rhythm': [[2, 2, 1, 1, 2], [3, 1, 2, 2], [2, 1, 1, 2, 2], [2, 2, 4]],
+        # The twist: three firm notes, each higher and louder than the last.
+        'climb': True,
+        'drums': 'steady', 'bass': 'walk', 'seed': 52, 'echo': 0.1, 'bright': 3400,
+        'levels': [0.55, 0.20, 0.30, 0.24],
     },
     'tide': {
         # G, half an octave above where it started: lighter, still grounded.
@@ -233,6 +247,12 @@ def render(name, seconds):
             for k, note in enumerate(run):
                 n = int(eighth * RATE * (0.5 if k < len(run) - 1 else 0.7))
                 add(lead, at(bar, 4.75 + k * 0.5), tone(theme['lead'], midi_hz(note), n) * (0.35 + 0.09 * k))
+
+    # The climb: at the end of each phrase, three steady steps up the chord.
+    if theme.get('climb'):
+        for bar in range(3, loop_bars, 4):
+            for k, note in enumerate(chord_notes(theme, theme['chords'][bar])):
+                add(lead, at(bar, 5 + k), tone(theme['lead'], midi_hz(note + 12), int(eighth * RATE * 0.9)) * (0.5 + 0.2 * k))
 
     # Arpeggio over the chord, quiet and short.
     for bar, deg in enumerate(theme['chords']):
