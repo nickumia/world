@@ -102,7 +102,7 @@ wget -P ~ https://setsunaya.com/guides/music/make_stream_playlists.py
 python3 ~/make_stream_playlists.py /srv/music --host 192.168.1.20
 ```
 
-Run the last line again whenever you change a playlist.
+Run the last line again whenever you change a playlist. The copies also show each song's name and cover picture in VLC.
 
 ## 5. Listen
 
@@ -117,6 +117,8 @@ Run the last line again whenever you change a playlist.
 1. In the phone's browser, open `http://192.168.1.20:8080/_stream/playlists.zip` to download all your playlists.
 2. In the Files app, extract the zip into your **Music** folder.
 3. In VLC, go to **Browse > Music** and tap a playlist.
+
+When you change your playlists later, delete the old playlist files from **Music** first, then download and extract the zip again. Otherwise playlists you renamed or removed stay on the phone.
 
 **On an iPhone**
 
@@ -228,6 +230,26 @@ Turn WireGuard on and repeat step 5, using `http://10.8.0.1:8080/_stream_vpn/` i
 
 **Check it:** turn off Wi-Fi on your phone, turn on WireGuard and play a playlist.
 
+### Use one set of playlists everywhere (optional)
+
+With two sets you have to pick the right one for where you are. If your router can add a static route, the away-from-home playlists can work at home too, with WireGuard off, and you can drop the home set.
+
+1. In your router's settings, find **Routing** or **Static routing**, often under **Advanced**.
+2. Add a route to `10.8.0.1`, with subnet mask `255.255.255.255` and your server's address, `192.168.1.20`, as the gateway.
+3. **Check it:** on home Wi-Fi with WireGuard off, open `http://10.8.0.1:8080` in a browser. You should see your folders.
+
+If it works, use only the `_stream_vpn` playlists on every device, and delete the home ones. Turn WireGuard on only when you're away.
+
+### In the car
+
+Android Auto won't connect while a VPN carries all of the phone's traffic. Limit WireGuard to VLC:
+
+1. In the WireGuard app, edit your tunnel.
+2. Tap **All applications**, choose **Include only** and tick **VLC**.
+3. In the phone's VPN settings, turn off **Block connections without VPN** for WireGuard.
+
+VLC still plays over WireGuard, and Android Auto connects as usual.
+
 ## 7. Keep a backup
 
 Your music now lives in one place, so copy it to another drive. Change `/mnt/backup` to where your drive is:
@@ -244,5 +266,5 @@ Run it again after you add music. It never deletes from the backup, so a song yo
 - **It says "403 Forbidden", or new songs don't play.** Run `sudo chmod -R o+rX /srv/music` again.
 - **A playlist opens but nothing plays.** Use the copies in `_stream`, not the originals.
 - **It works on Wi-Fi but not away from home.** Run `sudo wg show` on the server. If your phone has no "latest handshake", check the forwarded port and your home's internet name.
-- **The away-from-home playlists don't play at home.** Some routers can't do this. Use the `_stream` ones at home.
+- **The away-from-home playlists don't play at home.** Add the route in "Use one set of playlists everywhere". If your router can't, use the `_stream` ones at home.
 - **The server has a firewall on.** Run `sudo ufw allow 8080/tcp` and `sudo ufw allow 51820/udp`.
