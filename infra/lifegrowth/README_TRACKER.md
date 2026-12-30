@@ -444,14 +444,20 @@ can't until an invite lists `fitness`.
 - **Grouping:** sets of one activity within `group_min` minutes (10 to
   start) show as one, with rest worked out from when they were saved.
 - **The body chart:** the shade is the current level and never fades.
-  *Strength* is steps climbed; *endurance* is the most done in one go against
-  the activity's goal. The outline is recency: 2 days, a week, a month.
+  *Strength* is the hardest version done; *endurance* is the most reps in one
+  set (or time or laps in one go) against the activity's goal. The outline is recency: 2 days, a week, a month.
 - **Next targets** are worked out in the page: the current step's rule, then
   the next step, or a heavier one past the end of the ladder.
-- **Moving up** is always offered, never automatic. A step named
+- **Your level** is the hardest step done for 3 clean reps. A set logged at a
+  harder step raises it by itself; meeting a step's rule only offers the next.
+- **Baselines** ("Find my level", any time) are sets marked `strength` or
+  `endurance`, and measuring starts over from the latest one. They're the only
+  sets that can lower a level, after the person confirms. A step named
   "A / B / C" is a choice. Each set keeps the step it was done at.
+- **Built-in steps, rules and goals**, and a library of common exercises to
+  add: sources in [docs/fitness-progressions.md](../../docs/fitness-progressions.md).
 
-POST actions: `log`, `edit_set`, `delete_set`, `move_up`, `stay`,
+POST actions: `log`, `baseline`, `set_next`, `edit_set`, `delete_set`, `move_up`, `stay`,
 `save_activity`, `delete_activity`, `settings`, `delete_all_data`.
 `GET /fitness?export=1` is the download.
 

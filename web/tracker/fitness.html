@@ -115,6 +115,7 @@
             <div id="det" class="det" role="status"></div>
         </section>
         <button id="add" type="button" class="btn-main w-full text-lg my-4" style="min-height:54px;position:sticky;bottom:1rem;z-index:5">+ Add</button>
+        <div id="levels"></div>
         <div id="offers"></div>
         <div class="flex gap-1 bg-stone-200/70 rounded-lg p-1 text-sm font-medium" role="tablist">
             <button type="button" class="tab flex-1 py-2 rounded-md" role="tab" data-tab="activity">Activity</button>
@@ -144,8 +145,9 @@
         const MIN = 60e3, DAY = 864e5;
         const AREAS = ['Shoulders', 'Chest', 'Biceps', 'Triceps', 'Forearms', 'Hands', 'Upper back', 'Lower back', 'Core', 'Glutes', 'Quads', 'Hamstrings', 'Calves'];
         // Suggested for an area that nothing with steps covers yet.
-        const TRY = { Biceps: 'chin-ups', 'Upper back': 'pull-ups or rows', 'Lower back': 'bridges or back extensions', Calves: 'calf raises',
-            Shoulders: 'pike push-ups', Chest: 'push-ups', Triceps: 'push-ups', Forearms: 'a gripper', Hands: 'a gripper', Core: 'planks',
+        const PROVEN = 3;   // clean reps for a harder version to count as your level (PROVEN_REPS in the lambda)
+        const TRY = { Biceps: 'pull-ups', 'Upper back': 'pull-ups or rows', 'Lower back': 'hip hinges', Calves: 'calf raises',
+            Shoulders: 'dips', Chest: 'push-ups', Triceps: 'push-ups', Forearms: 'a gripper', Hands: 'a gripper', Core: 'leg raises',
             Glutes: 'squats', Quads: 'squats', Hamstrings: 'squats' };
 
         let doc = null, groups = [];
@@ -228,18 +230,26 @@
         const rule = (a, step) => `${step.sets} × ${show(a.unit, step.count)}`;
         const atStep = (a, side) => { const st = a.steps[stepNo(a, side)]; return st ? runs(a, side, (s) => s.step === st.id) : []; };
         const meets = (step, r) => r.filter((s) => s.n >= step.count).length >= step.sets;
-        const met = (a, side) => { const st = a.steps[stepNo(a, side)]; return !!st && atStep(a, side).some((r) => meets(st, r)); };
+        // A baseline starts the measuring over: only sets from the latest one on count.
+        const since = (a, side, kind) => { const b = setsOf(a, side).findLast((s) => s.baseline === kind); return (s) => !b || s.t >= b.t; };
+        const atLevel = (a, side) => atStep(a, side).map((r) => r.filter(since(a, side, 'strength'))).filter((r) => r.length);
+        const met = (a, side) => { const st = a.steps[stepNo(a, side)]; return !!st && atLevel(a, side).some((r) => meets(st, r)); };
         // Strength: steps climbed, plus how close the best go is to the rule. It
         // counts steps, not a share of the ladder, so adding steps never lowers it.
         function strength(a, side) {
             const i = stepNo(a, side), st = a.steps[i];
             if (!st || !setsOf(a, side).length) return null;
-            const best = Math.max(0, ...atStep(a, side).map((r) => sum(r.map((s) => Math.min(s.n, st.count)).sort((x, y) => y - x).slice(0, st.sets))));
+            const best = Math.max(0, ...atLevel(a, side).map((r) => sum(r.map((s) => Math.min(s.n, st.count)).sort((x, y) => y - x).slice(0, st.sets))));
             return i + best / (st.sets * st.count);
         }
-        // Endurance: the most done in one go, against the activity's goal (5 = there).
+        // Endurance: the most reps in one set, or the most time or laps in one
+        // go, against the activity's goal (5 = there).
+        const longest = (a, side) => {
+            const rs = runs(a, side, since(a, side, 'endurance'));
+            return most(a.unit === 'reps' ? rs.flat().map((s) => [s]) : rs);
+        };
         function endurance(a, side) {
-            const top = most(runs(a, side));
+            const top = longest(a, side);
             return top && a.goal ? Math.min(1, amount(top) / a.goal) * 5 : null;
         }
         // Where an area stands: the activity furthest along speaks for it.
@@ -258,7 +268,12 @@
             }
             return out;
         }
-        const fill = (v) => v === null ? 'var(--none)' : `var(--l${Math.min(4, Math.floor(v + 1e-9))})`;
+        // The five shades are steps 1 to 5; between two, the color is part way.
+        const fill = (v) => {
+            if (v === null) return 'var(--none)';
+            const x = Math.min(4, prefs.mode === 'strength' ? v : v * 0.8), i = Math.min(3, Math.floor(x));
+            return `color-mix(in srgb, var(--l${i + 1}) ${Math.round((x - i) * 100)}%, var(--l${i}))`;
+        };
         const recency = (t) => { if (!t) return ''; const n = daysAgo(t); return n <= 2 ? 'r3' : n <= 7 ? 'r2' : n <= 30 ? 'r1' : ''; };
 
         // ---- Next targets
@@ -272,12 +287,12 @@
             const lb = pounds(a.steps[i].name), before = i ? pounds(a.steps[i - 1].name) : null;
             if (lb === null) return ['Weighted 10 lb'];
             const next = lb + (before !== null && lb > before ? lb - before : a.sides ? 20 : 10);
-            return [/^weighted/i.test(a.steps[i].name) ? `Weighted ${next} lb` : `${next} lb`];
+            return [/weighted/i.test(a.steps[i].name) ? a.steps[i].name.replace(/\d+(?:\.\d+)?\s*lb/, `${next} lb`) : `${next} lb`];
         }
         const nextSteps = (a, side) => { const i = stepNo(a, side); return a.steps[i + 1] ? choices(a.steps[i + 1].name) : suggestStep(a, i); };
         // A small bump over the most done in one go.
         function nextAmount(a, side) {
-            const top = most(runs(a, side));
+            const top = longest(a, side);
             if (!top) return null;
             const n = amount(top), inc = a.unit === 'time' ? Math.max(30, top.at(-1).n) : a.unit === 'laps' ? (n < 50 ? 5 : 10) : n < 15 ? 1 : 5;
             return a.unit === 'time' ? n + inc : (Math.floor(n / inc) + 1) * inc;
@@ -292,13 +307,14 @@
             }
             const n = nextAmount(a, side);
             if (!n) return `${a.name}: any amount, to start`;
-            return `${a.name}: ${a.unit === 'time' ? mmss(n) : a.unit === 'laps' ? plural(n, 'lap') : `${n} reps`} in one go`;
+            return `${a.name}: ${a.unit === 'time' ? mmss(n) : a.unit === 'laps' ? plural(n, 'lap') : `${n} reps`} in one ${a.unit === 'reps' ? 'set' : 'go'}`;
         }
+        const enduranceLine = (a, side) => { const top = longest(a, side); return a.unit === 'reps' ? `${plural(top[0].n, 'rep')}${top[0].step_name ? ` on ${top[0].step_name}` : ''}` : line(a, top); };
         const standing = (x) => {
             if (x.v === null) return '';
             const { a, side } = x;
             return prefs.mode === 'strength' ? `${a.name}, ${a.steps[stepNo(a, side)].name} (step ${stepNo(a, side) + 1} of ${a.steps.length})`
-                : `${a.name}, ${line(a, most(runs(a, side)))} (goal ${show(a.unit, a.goal)})`;
+                : `${a.name}, ${enduranceLine(a, side)} (goal ${show(a.unit, a.goal)})`;
         };
         // Left and right in one phrase when they match, side by side when not.
         const both = (l, r) => l === r ? l : `left, ${l || 'nothing yet'}; right, ${r || 'nothing yet'}`;
@@ -325,7 +341,7 @@
             const strong = prefs.mode === 'strength', info = { left: {}, right: {} };
             for (const area of AREAS) for (const side of ['left', 'right']) info[side][area] = areaInfo(area, side);
             for (const b of $('mode').children) b.setAttribute('aria-pressed', b.dataset.v === prefs.mode);
-            $('mode-note').textContent = strong ? 'your hardest step' : 'the most in one go';
+            $('mode-note').textContent = strong ? 'hardest version' : 'longest go';
             $('figs').innerHTML = figure('Front', FRONT, info, false) + figure('Back', BACK, info, true);
             // A dot marks the area described below (the outline means recency).
             for (const p of $('figs').querySelectorAll(`[data-area="${prefs.area}"]`)) {
@@ -354,10 +370,18 @@
                 const pick = next.length !== 1 || last;
                 return `<div class="offer"><p><b>${who}: ${rule(a, st)} on ${esc(st.name)}.</b> ${pick ? 'Pick what comes next.' : `The next step is ${esc(next[0])}.`}</p>
                     ${next.map((n) => `<button type="button" class="btn-main" data-do="up" ${at} data-to="${pick ? esc(n) : ''}">${pick ? esc(n) : 'Move up'}</button>`).join('')}
-                    ${pick ? `<button type="button" class="btn-quiet" data-do="other" ${at}>Something else…</button>` : ''}
+                    <button type="button" class="btn-quiet" data-do="next" data-up="1" ${at}>My own…</button>
                     <button type="button" class="btn-quiet" data-do="stay" ${at}>Stay here for now</button></div>`;
             })).join('');
             $('offers').innerHTML = html ? `<div class="card mb-4">${html}</div>` : '';
+        }
+        // Anything never logged has no level yet: offer to find it, until put away.
+        function renderLevels() {
+            const todo = doc.settings.levels_hidden ? [] : doc.activities.filter((a) => !a.paused && (a.steps.length || a.goal) && !setsOf(a).length);
+            $('levels').innerHTML = todo.length ? `<div class="card mb-4"><div class="px-4 py-3"><p><b>Find your level</b></p>
+                <p class="soft">Start where you are, not at the bottom. Or skip this and add sets: harder versions raise your level by themselves.</p>
+                <div class="flex flex-wrap gap-1.5 mt-3">${todo.map((a) => `<button type="button" class="chip" data-do="baseline" data-a="${esc(a.id)}">${esc(a.name)}</button>`).join('')}</div>
+                <button type="button" class="link" data-do="hide-levels">Not now</button></div></div>` : '';
         }
         let shown = 30;
         const openGroups = new Set();
@@ -373,16 +397,16 @@
                     <div class="flex justify-between items-baseline gap-3"><b class="text-lg">${esc(a.name)}</b><span class="soft whitespace-nowrap">${ago(g.sets[0].t)}, ${clock(g.sets[0].t)}</span></div>
                     ${bySide.map(([s, r]) => `<div class="text-lg">${s ? `<span class="soft">${sideName(s)}</span> ` : ''}${line(a, r)}</div>`).join('')}
                     <div class="soft">${[steps, rests.length ? `about ${mmss(sum(rests) / rests.length)} rest between ${w}s` : ''].filter(Boolean).join(' · ')}</div></summary>
-                    ${bySide.map(([s, r]) => r.map((x, i) => `<button type="button" class="one" data-do="edit" data-id="${esc(x.id)}"><span class="flex-1">${clock(x.t)} · <b>${line(a, [x])}</b>${s ? ` ${s}` : ''}${i ? ` · ${mmss(restBefore(a, x, r[i - 1]) / 1000)} rest` : ''}${x.note ? `<span class="soft block">${esc(x.note)}</span>` : ''}</span><span class="soft">Edit</span></button>`).join('')).join('')}</details>`;
+                    ${bySide.map(([s, r]) => r.map((x, i) => `<button type="button" class="one" data-do="edit" data-id="${esc(x.id)}"><span class="flex-1">${clock(x.t)} · <b>${line(a, [x])}</b>${s ? ` ${s}` : ''}${steps.includes(' and ') && x.step_name ? ` · ${esc(x.step_name)}` : ''}${x.baseline ? ` · ${x.baseline} baseline` : ''}${i ? ` · ${mmss(restBefore(a, x, r[i - 1]) / 1000)} rest` : ''}${x.note ? `<span class="soft block">${esc(x.note)}</span>` : ''}</span><span class="soft">Edit</span></button>`).join('')).join('')}</details>`;
             }).join('')}</div>${groups.length > shown ? '<p class="text-center"><button type="button" class="link" data-do="older">Show older</button></p>' : ''}`;
         }
         function renderProgress(info) {
-            const row = (a) => `<div class="px-4 py-3"><div class="flex justify-between items-baseline gap-3"><b class="text-lg">${esc(a.name)}</b><button type="button" class="link" data-do="activity" data-a="${esc(a.id)}" aria-label="Edit ${esc(a.name)}">Edit</button></div>
+            const row = (a) => `<div class="px-4 py-3"><div class="flex justify-between items-baseline gap-3"><b class="text-lg">${esc(a.name)}</b><span class="flex gap-4 whitespace-nowrap">${a.steps.length || a.goal ? `<button type="button" class="link" data-do="baseline" data-a="${esc(a.id)}" aria-label="Find my level: ${esc(a.name)}">Find my level</button>` : ''}<button type="button" class="link" data-do="activity" data-a="${esc(a.id)}" aria-label="Edit ${esc(a.name)}">Edit</button></span></div>
                 ${sidesOf(a).map((s) => {
                     const i = stepNo(a, s), st = a.steps[i], rs = st ? atStep(a, s) : runs(a, s), top = most(rs);
                     return `<div class="cols"><span><small>${s ? `${sideName(s)}${st ? '' : ' side'}` : st ? 'Step' : 'No steps'}</small>${st ? `${esc(st.name)}<span class="rungs">${a.steps.map((_, j) => `<i class="${j <= i ? 'on' : ''}"></i>`).join('')}</span>` : 'Just a log'}</span>
                         <span><small>Last</small>${rs[0] ? line(a, rs[0]) : 'None yet'}</span><span><small>${st ? 'Best here' : 'Best'}</small>${top ? line(a, top) : 'None yet'}</span></div>
-                        ${st ? `<p class="soft mt-1">Move up at ${rule(a, st)}</p>` : ''}`;
+                        ${st ? `<p class="soft mt-1">Move up at ${rule(a, st)}. Next: ${esc(orList(nextSteps(a, s)))}. <button type="button" class="link" data-do="next" data-a="${esc(a.id)}" data-side="${s}" aria-label="Set my own next step: ${esc(a.name)}${s ? `, ${s}` : ''}">Set my own</button></p>` : ''}`;
                 }).join('')}</div>`;
             const live = doc.activities.filter((a) => !a.paused), paused = doc.activities.filter((a) => a.paused);
             return `<h2 class="h">Where you are, and what's next</h2>${live.length ? `<div class="card">${live.map(row).join('')}</div>` : ''}
@@ -396,6 +420,7 @@
         function render() {
             if (!doc) return;
             const info = renderBody();
+            renderLevels();
             renderOffers();
             for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === prefs.tab);
             $('main').innerHTML = prefs.tab === 'progress' ? renderProgress(info) : renderActivity();
@@ -422,17 +447,38 @@
             const latest = setsOf(a).at(-1);
             // Hands usually alternate, so offer the other one next.
             const s = a.sides ? side || (latest?.side === 'left' ? 'right' : 'left') : '';
-            const last = setsOf(a, s).at(-1);
-            view = { kind: 'set', a, side: s, n: last?.n ?? (a.unit === 'time' ? 180 : a.unit === 'reps' ? a.steps[stepNo(a, s)]?.count ?? 10 : null),
+            const last = setsOf(a, s).at(-1), i = stepNo(a, s);
+            view = { kind: 'set', a, side: s, step: a.steps[i]?.id, as: a.steps[i] && choices(a.steps[i].name)[0],
                 secs: last?.secs ?? null, when: view?.when || '', note: view?.note || '' };
+            // Mid-activity, carry on at the version of the last set.
+            if (last && Date.now() - last.t <= doc.settings.group_min * MIN && a.steps.some((x) => x.id === last.step && choices(x.name).includes(last.step_name)))
+                Object.assign(view, { step: last.step, as: last.step_name });
+            view.n = view.auto = usual();
             drawSet();
+        }
+        // The amount to start from: last time's at this version, else its rule at
+        // your own level. A harder one starts empty, so nothing moves you up by accident.
+        function usual() {
+            const { a, side, step, as } = view, last = setsOf(a, side).findLast((s) => !step || (s.step === step && s.step_name === as));
+            if (last) return last.n;
+            const i = a.steps.findIndex((s) => s.id === step);
+            if (i > stepNo(a, side)) return null;
+            return a.steps[i]?.count ?? (a.unit === 'time' ? 180 : a.unit === 'reps' ? 10 : null);
+        }
+        // Every version of an activity as chips, easiest first.
+        const versions = (a, picked, as, what) => a.steps.flatMap((s) => choices(s.name).map((c) =>
+            `<button type="button" class="chip" data-do="${what}" data-id="${esc(s.id)}" data-as="${esc(c)}" aria-pressed="${s.id === picked && c === as}">${esc(c)}</button>`)).join('');
+        function levelNote() {
+            const { a, side, step } = view, i = a.steps.findIndex((s) => s.id === step), now = stepNo(a, side);
+            if (i === now) return `Your level: step ${now + 1} of ${a.steps.length}.`;
+            if (i < now) return `Easier than your level (${a.steps[now].name}), which stays where it is.`;
+            return `Harder than your level (${a.steps[now].name}). ${a.unit === 'reps' ? `${PROVEN} clean reps move` : 'Doing it moves'} you up to it.`;
         }
         function drawSet() {
             const { a, id } = view, label = { reps: 'Reps', time: 'Time', laps: 'Laps' }[a.unit];
-            const step = id ? view.step_name : a.steps[stepNo(a, view.side)]?.name;
             $('form').innerHTML = `<h2 id="dlg-title" class="text-xl font-semibold">${esc(a.name)}</h2>
                 ${a.sides ? id ? `<p class="soft">${sideName(view.side)}</p>` : `<div class="seg mt-3" role="group" aria-label="Side">${sidesOf(a).map((s) => `<button type="button" data-do="side" data-side="${s}" aria-pressed="${s === view.side}">${sideName(s)}</button>`).join('')}</div>` : ''}
-                ${step ? `<p class="soft mt-2">${esc(step)}</p>` : ''}
+                ${a.steps.length ? `<p class="soft mt-3 mb-1">Level</p><div class="flex flex-wrap gap-1.5">${versions(a, view.step, view.as, 'version')}</div>${a.steps.some((s) => s.id === view.step) ? `<p class="soft mt-1.5">${esc(levelNote())}</p>` : ''}` : ''}
                 <div class="amt"><span>${label}</span>${num('n', show(a.unit, view.n), label.toLowerCase(), a.unit === 'time')}</div>
                 ${a.unit === 'laps' ? `<div class="amt"><span>Time</span>${num('secs', show('time', view.secs), 'total time', true)}</div>` : ''}
                 ${view.when ? `<label class="block mt-4 soft">When<input id="when" type="datetime-local" class="in block mt-1" value="${view.when}"></label>
@@ -450,11 +496,78 @@
             view[id] = v; el.value = show(time ? 'time' : 'reps', v);
             return true;
         }
+        // Your own next step, instead of the suggested one.
+        function openNext(a, side, up) {
+            const st = a.steps[stepNo(a, side)], unit = { reps: 'reps', time: 'time', laps: 'laps' }[a.unit];
+            view = { kind: 'next', a, side, up };
+            $('form').innerHTML = `<h2 id="dlg-title" class="text-xl font-semibold">${esc(a.name)}${side ? `, ${side}` : ''}: my next step</h2>
+                <p class="soft mt-2">After ${esc(st.name)}. The suggested steps stay, after yours.</p>
+                <label class="soft block mt-3">What is it?<input id="nx-name" class="in block w-full mt-1" maxlength="120" autocomplete="off"></label>
+                <p class="soft mt-4 mb-1">You've got it at</p><div class="flex items-center gap-2"><input id="nx-sets" class="in" style="width:4rem" inputmode="numeric" value="${st.sets}" aria-label="Sets"> × <input id="nx-count" class="in" style="width:5rem" value="${show(a.unit, st.count)}" aria-label="${unit} in each set"> ${unit}</div>
+                ${buttons(up ? 'Move up to it' : 'Set as next')}`;
+            openDialog();
+            $('nx-name').focus();
+        }
+        function submitNext() {
+            const { a, side, up } = view, name = $('nx-name').value.trim(), sets = toCount('reps', $('nx-sets').value.trim()), count = toCount(a.unit, $('nx-count').value.trim());
+            if (!name) return formError('Give it a name.');
+            if (!sets || !count) return formError('Fill in the sets and the amount.');
+            save({ action: 'set_next', activity: a.id, side: side || undefined, from: a.at[side], name, sets, count, up }, () => toast(up ? `${a.name}: now on ${name}` : `${a.name}: ${name} is next`));
+        }
+        // Find my level: strength is the hardest version, endurance the longest set.
+        function openBaseline(a, side) {
+            const s = a.sides ? side || 'left' : '', top = longest(a, s);
+            view = { kind: 'baseline', a, side: s, step: null, as: null, n: PROVEN, e: null, secs: null, eStep: a.steps[stepNo(a, s)]?.id, eAs: a.steps.length ? choices(a.steps[stepNo(a, s)].name)[0] : null,
+                was: setsOf(a, s).length && a.steps.length ? a.steps[stepNo(a, s)].name : '', wasLong: top ? amount(top) : 0, lower: false };
+            drawBaseline();
+        }
+        function drawBaseline(ask = '') {
+            const { a } = view, reps = a.unit === 'reps', what = { reps: 'Reps', time: 'Time', laps: 'Laps' }[a.unit];
+            $('form').innerHTML = `<h2 id="dlg-title" class="text-xl font-semibold">${esc(a.name)}: find my level</h2>
+                ${a.sides ? `<div class="seg mt-3" role="group" aria-label="Side">${sidesOf(a).map((s) => `<button type="button" data-do="base-side" data-side="${s}" aria-pressed="${s === view.side}">${sideName(s)}</button>`).join('')}</div>` : ''}
+                ${a.steps.length ? `<h3 class="font-semibold mt-4">Strength</h3><p class="soft mb-2">The hardest version you can do ${reps ? `at least ${PROVEN} times ` : ''}with good form.${view.was ? ` Now: ${esc(view.was)}.` : ''}</p>
+                    <div class="flex flex-wrap gap-1.5">${versions(a, view.step, view.as, 'base-step')}</div>
+                    ${view.step ? `<div class="amt"><span>${what}</span>${num('n', show(a.unit, view.n), what.toLowerCase(), a.unit === 'time')}</div>` : ''}` : ''}
+                <h3 class="font-semibold mt-5">Endurance</h3><p class="soft mb-2">${reps ? 'The most you can do in one set, at any version.' : 'The most you can do in one go.'}${view.wasLong ? ` Now: ${esc(enduranceLine(a, view.side))}.` : ''}</p>
+                ${a.steps.length ? `<div class="flex flex-wrap gap-1.5">${versions(a, view.eStep, view.eAs, 'base-long')}</div>` : ''}
+                <div class="amt"><span>${what}</span>${num('e', show(a.unit, view.e), `most ${what.toLowerCase()}`, a.unit === 'time')}</div>
+                ${a.unit === 'laps' ? `<div class="amt"><span>Time</span>${num('secs', show('time', view.secs), 'total time', true)}</div>` : ''}
+                <p class="soft mt-3">Leave out either one if you haven't tested it.</p>
+                ${ask ? `<div class="err" role="alert"><p>${esc(ask)}</p><button type="button" class="link mr-4" data-do="base-lower">Yes, lower it</button><button type="button" class="link" data-do="base-keep">Keep my level</button></div>` : ''}
+                ${buttons(ask ? '' : 'Save')}`;
+            openDialog();
+            if (ask) { $('form').querySelector('[data-do=base-lower]').scrollIntoView({ block: 'end' }); $('form').querySelector('[data-do=base-keep]').focus(); }
+        }
+        const readBaseline = () => ['n', 'e', 'secs'].every((id) => !$(id) || readAmount(id));
+        function submitBaseline() {
+            const { a, side, step } = view;
+            if (!readBaseline()) return formError(a.unit === 'reps' ? 'That needs to be a whole number.' : 'Write times like 3:00, and laps as a whole number.');
+            if (!step && !view.e) return formError('Fill in strength, endurance or both.');
+            if (step && (view.n || 0) < (a.unit === 'reps' ? PROVEN : 1)) return formError(a.unit === 'reps' ? `A version counts from ${PROVEN} clean reps. Pick the easier one.` : `How much ${a.unit} was it?`);
+            const drops = [];
+            view.less = { strength: !!step && a.steps.findIndex((s) => s.id === step) < stepNo(a, side), endurance: !!view.e && view.e < view.wasLong };
+            if (view.less.strength) drops.push(`strength from ${a.steps[stepNo(a, side)].name} to ${view.as}`);
+            if (view.less.endurance) drops.push(`endurance from ${show(a.unit, view.wasLong)} to ${show(a.unit, view.e)}`);
+            if (drops.length && !view.lower) return drawBaseline(`This would lower your ${drops.join(', and ')}. Your history stays either way.`);
+            logging(a, { action: 'baseline', activity: a.id, side: side || undefined, lower: view.lower,
+                strength: step ? { step, as: view.as, n: view.n } : undefined,
+                endurance: view.e ? { step: view.eStep, as: view.eAs || undefined, n: view.e, secs: view.secs || undefined } : undefined }, () => `${a.name}: level saved`);
+        }
         const newId = () => 'st_' + Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(16).padStart(2, '0')).join('');
         function openActivity(a) {
             view = { kind: 'activity', used: !!a && setsOf(a).length > 0, was: a,
                 d: a ? structuredClone(a) : { name: '', unit: 'reps', areas: [], sides: false, goal: null, steps: [], at: {}, paused: false } };
             drawActivity();
+        }
+        // New activity: a common one in one tap, or your own from scratch.
+        function openLibrary() {
+            const have = new Set(doc.activities.map((a) => a.name.toLowerCase())), rest = (doc.library || []).filter((a) => !have.has(a.name.toLowerCase()));
+            if (!rest.length) return openActivity(null);
+            view = { kind: 'library' };
+            $('form').innerHTML = `<h2 id="dlg-title" class="text-xl font-semibold mb-2">Add an activity</h2>
+                ${rest.map((a) => `<button type="button" class="pick" data-do="add-library" data-id="${esc(a.id)}"><span><b class="text-lg">${esc(a.name)}</b><span class="soft block">${esc(a.steps.length ? a.steps.map((s) => s.name).join(' → ') : `Endurance only, goal ${show(a.unit, a.goal)}`)}</span></span></button>`).join('')}
+                <button type="button" class="link" data-do="own-activity">Make my own</button>${buttons('')}`;
+            openDialog();
         }
         function drawActivity() {
             const { d, used, was } = view, seg = (key, opts) => `<div class="seg">${opts.map(([v, t]) => `<button type="button" data-do="set-${key}" data-v="${v}" aria-pressed="${String(d[key]) === v}" ${used ? 'disabled' : ''}>${t}</button>`).join('')}</div>`;
@@ -465,7 +578,7 @@
                 <p class="soft mt-4 mb-1">Left and right</p>${seg('sides', [['false', 'Together'], ['true', 'Separately']])}
                 ${used ? '<p class="soft mt-1">These two are fixed once sets are logged.</p>' : ''}
                 <p class="soft mt-4 mb-1">Areas it works</p><div class="flex flex-wrap gap-1.5">${AREAS.map((x) => `<button type="button" class="chip" data-do="toggle-area" data-area="${x}" aria-pressed="${d.areas.includes(x)}">${x}</button>`).join('')}</div>
-                <label class="soft block mt-4">Endurance goal, in one go (optional)<input id="a-goal" class="in block mt-1" style="width:8rem" value="${show(d.unit, d.goal)}" placeholder="${d.unit === 'time' ? '20:00' : d.unit === 'laps' ? '120' : '60'}" autocomplete="off"></label>
+                <label class="soft block mt-4">Endurance goal, in one ${d.unit === 'reps' ? 'set' : 'go'} (optional)<input id="a-goal" class="in block mt-1" style="width:8rem" value="${show(d.unit, d.goal)}" placeholder="${d.unit === 'time' ? '20:00' : d.unit === 'laps' ? '120' : '40'}" autocomplete="off"></label>
                 <p class="soft mt-4">Steps, easiest first (optional). For a choice, put a slash with spaces between names: Diamond / Decline.</p>
                 ${d.steps.map((s, i) => `<div class="steprow"><input class="in" data-i="${i}" data-k="name" maxlength="120" value="${esc(s.name)}" placeholder="Step name" aria-label="Step ${i + 1} name" autocomplete="off">
                     <button type="button" class="ico" data-do="step-up" data-i="${i}" aria-label="Move step ${i + 1} earlier" ${i ? '' : 'disabled'}>↑</button><button type="button" class="ico" data-do="step-down" data-i="${i}" aria-label="Move step ${i + 1} later" ${i < d.steps.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="ico" data-do="step-cut" data-i="${i}" aria-label="Remove step ${i + 1}">✕</button>
@@ -513,14 +626,24 @@
             if (a.unit === 'time' && !view.n) return formError('How long was it?');
             if ($('when')) { view.when = $('when').value; view.note = $('note').value; }
             const body = { activity: a.id, side: view.side || undefined, n: view.n, secs: view.secs || undefined, note: view.note || undefined,
+                ...(view.step && !(id && view.step === view.was?.step && view.as === view.was?.as) ? { step: view.step, as: view.as } : {}),
                 at: view.when && view.when !== view.whenWas ? new Date(view.when).toISOString() : undefined };
             if (id) return save({ action: 'edit_set', id, ...body }, () => toast('Changed'));
-            const had = new Set(doc.sets.map((s) => s.id));
-            save({ action: 'log', ...body }, () => {
-                const s = doc.sets.find((x) => !had.has(x.id));
-                if (a.areas.length && !a.areas.includes(prefs.area)) setPref('area', a.areas[0]);
+            logging(a, { action: 'log', ...body }, ([s]) => {
                 const g = groups.find((x) => x.sets.includes(s)), nth = g.sets.filter((x) => x.side === s.side).indexOf(s) + 1;
-                toast(`${a.name} saved${a.unit === 'laps' ? '' : `, ${a.unit === 'time' ? 'round' : 'set'} ${nth}`}`, () => save({ action: 'delete_set', id: s.id }));
+                return `${a.name} saved${a.unit === 'laps' ? '' : `, ${a.unit === 'time' ? 'round' : 'set'} ${nth}`}`;
+            });
+        }
+        // Saves new sets, says so (and any new level), and can take it all back.
+        function logging(a, body, message) {
+            const had = new Set(doc.sets.map((s) => s.id)), before = structuredClone(a), side = body.side || '';
+            save(body, () => {
+                const added = doc.sets.filter((x) => !had.has(x.id)), now = act(a.id), moved = now.at[side] !== before.at[side];
+                if (a.areas.length && !a.areas.includes(prefs.area)) setPref('area', a.areas[0]);
+                toast(message(added) + (moved ? `. Your level is now ${now.steps[stepNo(now, side)].name}` : ''), async () => {
+                    for (const s of added) await save({ action: 'delete_set', id: s.id });
+                    if (moved) await save({ action: 'save_activity', activity: before });
+                });
             });
         }
         function moveUp(a, side, to) {
@@ -543,26 +666,51 @@
             older: () => { shown += 60; render(); },
             area: (d) => { setPref('area', d.area); $('app').scrollIntoView(); },
             up: (d) => moveUp(act(d.a), d.side, d.to),
-            other: (d) => { const to = prompt('What is the next step?'); if (to?.trim()) moveUp(act(d.a), d.side, to.trim()); },
+            next: (d) => openNext(act(d.a), d.side, !!d.up),
             stay: (d) => save({ action: 'stay', activity: d.a, side: d.side || undefined }),
             unstay: (d) => save({ action: 'stay', activity: d.a, side: d.side || undefined, on: false }),
-            activity: (d) => openActivity(d.a ? act(d.a) : null),
-            edit: (d) => { const s = doc.sets.find((x) => x.id === d.id), when = localInput(s.t); view = { kind: 'set', id: s.id, a: act(s.activity), side: s.side || '', n: s.n, secs: s.secs ?? null, note: s.note || '', step_name: s.step_name, when, whenWas: when }; drawSet(); },
+            activity: (d) => d.a ? openActivity(act(d.a)) : openLibrary(),
+            'own-activity': () => openActivity(null),
+            'add-library': (d) => {
+                const had = new Set(doc.activities.map((a) => a.id));
+                save({ action: 'save_activity', activity: { ...doc.library.find((a) => a.id === d.id), id: null } }, () => openBaseline(doc.activities.find((a) => !had.has(a.id))));
+            },
+            edit: (d) => { const s = doc.sets.find((x) => x.id === d.id), when = localInput(s.t); view = { kind: 'set', id: s.id, a: act(s.activity), side: s.side || '', n: s.n, secs: s.secs ?? null, note: s.note || '', step: s.step, as: s.step_name, was: { step: s.step, as: s.step_name }, when, whenWas: when }; drawSet(); },
             // In the dialog
             close: () => $('dlg').close(),
             back: () => openPick(),
             choose: (d) => { view = null; startSet(act(d.a)); },
             side: (d) => { if ($('when')) { view.when = $('when').value; view.note = $('note').value; } startSet(view.a, d.side); },
+            baseline: (d) => openBaseline(act(d.a)),
+            'hide-levels': () => save({ action: 'settings', levels_hidden: true }),
+            version: (d) => {
+                readAmount('n'); if (view.a.unit === 'laps') readAmount('secs');
+                if ($('when')) { view.when = $('when').value; view.note = $('note').value; }
+                Object.assign(view, { step: d.id, as: d.as });
+                if (!view.id && view.n === view.auto) view.n = view.auto = usual();   // unless they typed their own
+                drawSet();
+                if (view.n == null) $('n').focus();
+            },
+            'base-side': (d) => openBaseline(view.a, d.side),
+            'base-step': (d) => { readBaseline(); const same = view.step === d.id && view.as === d.as; Object.assign(view, { step: same ? null : d.id, as: same ? null : d.as }); drawBaseline(); },
+            'base-long': (d) => { readBaseline(); Object.assign(view, { eStep: d.id, eAs: d.as }); drawBaseline(); },
+            'base-lower': () => { view.lower = true; submitBaseline(); },
+            'base-keep': () => {   // drop only what would go down; save the rest
+                if (view.less.strength) view.step = null;
+                if (view.less.endurance) view.e = null;
+                if (!view.step && !view.e) return $('dlg').close();
+                drawBaseline(); submitBaseline();
+            },
             more: () => { readAmount('n'); if (view.a.unit === 'laps') readAmount('secs'); view.when = view.whenWas = localInput(Date.now()); drawSet(); $('when').focus(); },
             'delete-set': () => {
                 const s = doc.sets.find((x) => x.id === view.id);
-                save({ action: 'delete_set', id: s.id }, () => toast('Deleted', () => save({ action: 'log', activity: s.activity, side: s.side, n: s.n, secs: s.secs, note: s.note, step: s.step, at: s.at })));
+                save({ action: 'delete_set', id: s.id }, () => toast('Deleted', () => save({ action: 'log', activity: s.activity, side: s.side, n: s.n, secs: s.secs, note: s.note, step: s.step, baseline: s.baseline, at: s.at })));
             },
             'delete-activity': () => save({ action: 'delete_activity', id: view.was.id }, () => toast('Deleted')),
-            'set-unit': (d) => { readActivity(); view.d.unit = d.v; view.d.goal = null; for (const s of view.d.steps) s.count = d.v === 'time' ? 60 : 12; drawActivity(); },
+            'set-unit': (d) => { readActivity(); view.d.unit = d.v; view.d.goal = null; for (const s of view.d.steps) s.count = d.v === 'time' ? 30 : 8; drawActivity(); },
             'set-sides': (d) => { readActivity(); const { d: a } = view, first = a.steps[0]?.id; a.sides = d.v === 'true'; a.at = first ? a.sides ? { left: first, right: first } : { '': first } : {}; drawActivity(); },
             'toggle-area': (d, b) => { const { areas } = view.d, i = areas.indexOf(d.area); if (i < 0) areas.push(d.area); else areas.splice(i, 1); b.setAttribute('aria-pressed', i < 0); },
-            'step-add': () => { readActivity(); const { d } = view, last = d.steps.at(-1); d.steps.push({ id: newId(), name: '', sets: last?.sets || 3, count: last?.count || (d.unit === 'time' ? 60 : 12) }); drawActivity(); $('form').querySelector(`[data-i="${d.steps.length - 1}"]`).focus(); },
+            'step-add': () => { readActivity(); const { d } = view, last = d.steps.at(-1); d.steps.push({ id: newId(), name: '', sets: last?.sets || 3, count: last?.count || (d.unit === 'time' ? 30 : 8) }); drawActivity(); $('form').querySelector(`[data-i="${d.steps.length - 1}"]`).focus(); },
             'step-cut': (d) => { readActivity(); view.d.steps.splice(d.i, 1); drawActivity(); },
             'step-up': (d) => { readActivity(); const s = view.d.steps, i = Number(d.i); [s[i - 1], s[i]] = [s[i], s[i - 1]]; drawActivity(); },
             'step-down': (d) => { readActivity(); const s = view.d.steps, i = Number(d.i); [s[i + 1], s[i]] = [s[i], s[i + 1]]; drawActivity(); },
@@ -586,6 +734,8 @@
         $('form').addEventListener('submit', (ev) => {
             ev.preventDefault();
             if (view.kind === 'set') submitSet();
+            else if (view.kind === 'baseline') submitBaseline();
+            else if (view.kind === 'next') submitNext();
             else if (view.kind === 'activity') { const bad = readActivity(); if (bad) formError(bad); else save({ action: 'save_activity', activity: view.d }, () => toast('Saved')); }
         });
         $('window').addEventListener('change', () => {

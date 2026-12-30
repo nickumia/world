@@ -41,7 +41,7 @@ class FitnessTest(unittest.TestCase):
         self.post({'action': 'log', 'activity': 'shadowboxing', 'n': 180})
         doc = self.post({'action': 'log', 'activity': 'swimming', 'n': 100, 'secs': 2280})
         push, box, swim = doc['sets']
-        self.assertEqual((push['n'], push['step'], push['step_name']), (12, 'pushup-1', 'Incline'))
+        self.assertEqual((push['n'], push['step'], push['step_name']), (12, 'pushup-1', 'Wall'))
         self.assertNotIn('secs', push)
         self.assertEqual(box['n'], 180)
         self.assertNotIn('step', box)
@@ -65,24 +65,25 @@ class FitnessTest(unittest.TestCase):
         self.assertEqual(self.activity(doc, 'gripper')['at'], {'left': 'gripper-1', 'right': 'gripper-2'})
         self.post({'action': 'log', 'activity': 'gripper', 'side': 'left', 'n': 12})
         doc = self.post({'action': 'log', 'activity': 'gripper', 'side': 'right', 'n': 3})
-        self.assertEqual([s['step_name'] for s in doc['sets']], ['Sport, 80 lb', 'Trainer, 100 lb'])
+        self.assertEqual([s['step_name'] for s in doc['sets']], ['Guide, 60 lb', 'Sport, 80 lb'])
 
     def test_moving_up_keeps_history_and_settles_a_choice(self):
         self.post({'action': 'log', 'activity': 'pushup', 'n': 12})
         self.post({'action': 'move_up', 'activity': 'pushup', 'from': 'pushup-1'})
-        doc = self.post({'action': 'move_up', 'activity': 'pushup', 'from': 'pushup-2', 'to': 'Weighted 10 lb'})
+        self.post({'action': 'move_up', 'activity': 'pushup', 'from': 'pushup-2'})
+        doc = self.post({'action': 'move_up', 'activity': 'pushup', 'from': 'pushup-3', 'to': 'Decline'})
         a = self.activity(doc, 'pushup')
-        self.assertEqual((a['at'], a['steps'][2]['name']), ({'': 'pushup-3'}, 'Weighted 10 lb'))
-        self.assertEqual((doc['sets'][0]['step'], doc['sets'][0]['step_name']), ('pushup-1', 'Incline'))
+        self.assertEqual((a['at'], a['steps'][3]['name']), ({'': 'pushup-4'}, 'Decline'))
+        self.assertEqual((doc['sets'][0]['step'], doc['sets'][0]['step_name']), ('pushup-1', 'Wall'))
 
     def test_moving_past_the_last_step_adds_one(self):
-        for i in (1, 2):
+        for i in range(1, 6):
             self.post({'action': 'move_up', 'activity': 'squat', 'from': f'squat-{i}'})
-        self.assertIn('Name', self.refused({'action': 'move_up', 'activity': 'squat', 'from': 'squat-3'}))
-        doc = self.post({'action': 'move_up', 'activity': 'squat', 'from': 'squat-3', 'to': 'Weighted 30 lb'})
+        self.assertIn('Name', self.refused({'action': 'move_up', 'activity': 'squat', 'from': 'squat-6'}))
+        doc = self.post({'action': 'move_up', 'activity': 'squat', 'from': 'squat-6', 'to': 'Weighted 30 lb'})
         a = self.activity(doc, 'squat')
-        self.assertEqual((len(a['steps']), a['steps'][3]['name'], a['steps'][3]['sets'], a['at']['']),
-                         (4, 'Weighted 30 lb', 3, a['steps'][3]['id']))
+        self.assertEqual((len(a['steps']), a['steps'][6]['name'], a['steps'][6]['sets'], a['at']['']),
+                         (7, 'Weighted 30 lb', 3, a['steps'][6]['id']))
 
     def test_a_repeated_tap_cannot_skip_a_step(self):
         body = {'action': 'move_up', 'activity': 'pushup', 'from': 'pushup-1'}
@@ -106,7 +107,7 @@ class FitnessTest(unittest.TestCase):
         a = self.activity(self.post({'action': 'move_up', 'activity': 'pushup', 'from': 'pushup-1'}), 'pushup')
         a = {**a, 'paused': True, 'steps': [{'name': 'Wall', 'sets': 3, 'count': 15}] + a['steps']}
         got = self.activity(self.post({'action': 'save_activity', 'activity': a}), 'pushup')
-        self.assertEqual((got['at'], got['paused'], len(got['steps'])), ({'': 'pushup-2'}, True, 4))
+        self.assertEqual((got['at'], got['paused'], len(got['steps'])), ({'': 'pushup-2'}, True, 6))
         # Removing the current step falls back to the first one.
         got = self.activity(self.post({'action': 'save_activity', 'activity': {**got, 'steps': got['steps'][:1]}}), 'pushup')
         self.assertEqual(got['at'], {'': got['steps'][0]['id']})
@@ -131,9 +132,71 @@ class FitnessTest(unittest.TestCase):
         self.assertEqual(self.post({'action': 'delete_all_data', 'confirm': 'delete'})['sets'], [])
         self.assertEqual(len(self.call(user=SAM)[1]['sets']), 1)
 
+    def test_a_set_at_a_harder_step_raises_the_level(self):
+        doc = self.post({'action': 'log', 'activity': 'pushup', 'step': 'pushup-3', 'n': 2})
+        self.assertEqual(self.activity(doc, 'pushup')['at'], {'': 'pushup-1'})      # not enough clean reps
+        doc = self.post({'action': 'log', 'activity': 'pushup', 'step': 'pushup-4', 'as': 'Decline', 'n': 3})
+        a = self.activity(doc, 'pushup')
+        self.assertEqual((a['at'], a['steps'][3]['name']), ({'': 'pushup-4'}, 'Decline'))
+        doc = self.post({'action': 'log', 'activity': 'pushup', 'step': 'pushup-1', 'n': 30})
+        self.assertEqual((self.activity(doc, 'pushup')['at'], doc['sets'][-1]['step_name']), ({'': 'pushup-4'}, 'Wall'))   # a warm-up lowers nothing
+        self.refused({'action': 'log', 'activity': 'pushup', 'step': 'pushup-2', 'as': 'Diamond', 'n': 3})
+
+    def test_only_that_side_is_raised_and_an_edit_can_raise_too(self):
+        doc = self.post({'action': 'log', 'activity': 'gripper', 'side': 'right', 'step': 'gripper-2', 'n': 3})
+        self.assertEqual(self.activity(doc, 'gripper')['at'], {'left': 'gripper-1', 'right': 'gripper-2'})
+        s = self.post({'action': 'log', 'activity': 'gripper', 'side': 'left', 'n': 5})['sets'][-1]
+        doc = self.post({'action': 'edit_set', 'id': s['id'], 'n': 5, 'step': 'gripper-3'})
+        self.assertEqual(self.activity(doc, 'gripper')['at'], {'left': 'gripper-3', 'right': 'gripper-2'})
+
+    def test_baseline_sets_the_level_and_only_lowers_it_when_confirmed(self):
+        body = {'action': 'baseline', 'activity': 'squat', 'strength': {'step': 'squat-4', 'n': 4}, 'endurance': {'step': 'squat-2', 'n': 40}}
+        doc = self.post(body)
+        self.assertEqual(self.activity(doc, 'squat')['at'], {'': 'squat-4'})
+        self.assertEqual([(s['baseline'], s['step'], s['n']) for s in doc['sets']], [('strength', 'squat-4', 4), ('endurance', 'squat-2', 40)])
+        lower = {'action': 'baseline', 'activity': 'squat', 'strength': {'step': 'squat-3', 'n': 8}}
+        self.assertIn('lower', self.refused(lower))
+        self.assertEqual(len(self.call()[1]['sets']), 2)
+        doc = self.post({**lower, 'lower': True})
+        self.assertEqual(self.activity(doc, 'squat')['at'], {'': 'squat-3'})
+        # A set from before that baseline can't undo it.
+        doc = self.post({'action': 'log', 'activity': 'squat', 'step': 'squat-6', 'n': 5, 'at': '2026-12-01T10:00:00Z'})
+        self.assertEqual(self.activity(doc, 'squat')['at'], {'': 'squat-3'})
+
+    def test_bad_baselines_are_refused(self):
+        for body in ({'activity': 'squat'}, {'activity': 'squat', 'strength': {'step': 'nope', 'n': 5}}, {'activity': 'squat', 'strength': []},
+                     {'activity': 'squat', 'strength': {'step': 'squat-2', 'n': 2}}, {'activity': 'swimming', 'strength': {'step': 'squat-1', 'n': 5}},
+                     {'activity': 'gripper', 'strength': {'step': 'gripper-1', 'n': 5}},
+                     {'activity': 'squat', 'strength': {'step': 'squat-2', 'n': 5}, 'endurance': {'n': -1}}):
+            self.refused({'action': 'baseline', **body})
+        self.assertEqual(self.s3.puts, [])
+        self.post({'action': 'baseline', 'activity': 'swimming', 'endurance': {'n': 40, 'secs': 900}})
+
+    def test_own_next_step_goes_in_after_the_current_one(self):
+        body = {'action': 'set_next', 'activity': 'pushup', 'from': 'pushup-1', 'name': 'Kitchen counter', 'sets': 2, 'count': 10}
+        a = self.activity(self.post(body), 'pushup')
+        self.assertEqual(([s['name'] for s in a['steps'][:3]], a['at']), (['Wall', 'Kitchen counter', 'Incline'], {'': 'pushup-1'}))
+        self.assertEqual((a['steps'][1]['sets'], a['steps'][1]['count']), (2, 10))
+        a = self.activity(self.post({**body, 'name': 'Stairs', 'up': True}), 'pushup')
+        self.assertEqual(a['at'], {'': a['steps'][1]['id']})
+        for bad in ({}, {'from': a['at'][''], 'name': ' '}, {'from': a['at'][''], 'sets': 0}):
+            self.refused({**body, **bad})        # already moved on; no name; no sets
+
+    def test_library_adds_with_one_save_and_is_never_stored(self):
+        doc = self.call()[1]
+        self.assertEqual(len({a['id'] for a in doc['library'] + doc['activities']}), len(doc['library']) + len(doc['activities']))
+        for a in doc['library']:
+            doc = self.post({'action': 'save_activity', 'activity': {**a, 'id': None}})
+            got = doc['activities'][-1]
+            self.assertEqual({**got, 'id': a['id'], 'areas': set(got['areas'])}, {**a, 'areas': set(a['areas'])})      # built-ins pass the editor's own checks unchanged
+        self.assertNotIn('library', self.s3.doc('users/111/fitness.json'))
+        self.assertNotIn('library', self.call(query={'export': '1'})[1])
+
     def test_group_window(self):
         self.assertEqual(self.post({'action': 'settings', 'group_min': 15})['settings']['group_min'], 15)
         self.refused({'action': 'settings', 'group_min': 0})
+        doc = self.post({'action': 'settings', 'levels_hidden': True})
+        self.assertEqual(doc['settings'], {'group_min': 15, 'levels_hidden': True})
 
 
 if __name__ == '__main__':

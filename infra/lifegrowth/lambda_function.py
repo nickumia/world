@@ -2456,7 +2456,13 @@ def _handle_doc_tool(event, headers, label, load, save, apply):
 #   sets        what was done, one entry per set: when, how many (time in
 #               seconds), and the step it was done at. The step's name is
 #               copied in, so moving up or renaming never rewrites history.
-#   settings    group_min: sets this close together count as one activity
+#   settings    group_min: sets this close together count as one activity;
+#               levels_hidden: the "find your level" list was put away
+# The current step is the hardest one done for PROVEN_REPS clean reps: a set
+# logged at a harder step raises it by itself. Nothing lowers it but a
+# baseline (or the editor), and a baseline only once the person confirms.
+# A baseline is an ordinary set marked "strength" or "endurance"; the page
+# measures from the latest one on.
 # There are no workout sessions: the page groups sets by their times, and
 # works out rest, strength, endurance and next targets from the same list.
 # ---------------------------------------------------------------------------
@@ -2464,28 +2470,52 @@ FITNESS_UNITS = ('reps', 'time', 'laps')
 FITNESS_AREAS = ('Shoulders', 'Chest', 'Biceps', 'Triceps', 'Forearms', 'Hands', 'Upper back', 'Lower back',
                  'Core', 'Glutes', 'Quads', 'Hamstrings', 'Calves')
 MAX_ACTIVITIES, MAX_STEPS, MAX_SETS = 60, 30, 20000   # 20,000 sets stays under the lambda's 6 MB answer
+PROVEN_REPS = 3         # clean reps for a harder step to count as someone's level (the page has the same)
 MAX_COUNT = 86400       # reps, laps, or seconds in one set
 FITNESS_ID_RE = re.compile(r'^[a-z0-9_-]{1,40}$')
 
 
-def _starter(key, name, unit, areas, goal, steps=(), sides=False):
-    steps = [{'id': f'{key}-{i + 1}', 'name': n, 'sets': 3, 'count': 12} for i, n in enumerate(steps)]
+def _starter(key, name, unit, areas, goal, steps=(), sides=False, count=8):
+    steps = [{'id': f'{key}-{i + 1}', 'name': n, 'sets': 3, 'count': count} for i, n in enumerate(steps)]
     at = {s: steps[0]['id'] for s in (('left', 'right') if sides else ('',))} if steps else {}
     return {'id': key, 'name': name, 'unit': unit, 'areas': list(areas), 'sides': sides, 'goal': goal,
             'steps': steps, 'at': at, 'stay': {}, 'paused': False}
 
 
 def fitness_starters():
-    """What a new file begins with. All of it can be edited or removed."""
+    """What a new file begins with. All of it can be edited or removed. Where
+    the steps, rules and goals come from: docs/fitness-progressions.md."""
     return [
-        _starter('pushup', 'Push-ups', 'reps', ('Chest', 'Triceps', 'Shoulders', 'Core'), 60,
-                 ('Incline', 'Standard', 'Diamond / Weighted 10 lb / Decline')),
-        _starter('squat', 'Squats', 'reps', ('Quads', 'Glutes', 'Hamstrings'), 70,
-                 ('Full squat', 'Split squat', 'Pistol squat / Weighted 20 lb / Jump squat')),
-        _starter('gripper', 'Gripper', 'reps', ('Forearms', 'Hands'), 60,
-                 ('Sport, 80 lb', 'Trainer, 100 lb', 'No. 0.5, 120 lb', 'No. 1, 140 lb'), sides=True),
-        _starter('shadowboxing', 'Shadowboxing', 'time', ('Shoulders', 'Core', 'Calves'), 1200),
+        _starter('pushup', 'Push-ups', 'reps', ('Chest', 'Triceps', 'Shoulders', 'Core'), 40,
+                 ('Wall', 'Incline', 'Standard', 'Diamond / Decline', 'Pseudo planche / Weighted 10 lb')),
+        _starter('squat', 'Squats', 'reps', ('Quads', 'Glutes', 'Hamstrings'), 50,
+                 ('Assisted squat', 'Full squat', 'Split squat', 'Bulgarian split squat', 'Pistol to a chair',
+                  'Pistol squat / Shrimp squat')),
+        _starter('gripper', 'Gripper', 'reps', ('Forearms', 'Hands'), 25,
+                 ('Guide, 60 lb', 'Sport, 80 lb', 'Trainer, 100 lb', 'No. 0.5, 120 lb', 'No. 1, 140 lb', 'No. 1.5, 167.5 lb',
+                  'No. 2, 195 lb', 'No. 2.5, 237.5 lb', 'No. 3, 280 lb'), sides=True, count=12),
+        _starter('shadowboxing', 'Shadowboxing', 'time', ('Shoulders', 'Core', 'Calves'), 1080),
         _starter('swimming', 'Swimming', 'laps', ('Upper back', 'Shoulders', 'Core', 'Quads', 'Calves'), 120),
+    ]
+
+
+def fitness_library():
+    """Common exercises to add with one tap. Sent to the page, never stored
+    until someone adds one."""
+    return [
+        _starter('pullup', 'Pull-ups', 'reps', ('Upper back', 'Biceps', 'Forearms'), 15,
+                 ('Scapular pull-up', 'Arch hang', 'Negative pull-up', 'Pull-up', 'Weighted 10 lb')),
+        _starter('row', 'Rows', 'reps', ('Upper back', 'Biceps', 'Shoulders'), 20,
+                 ('Vertical row', 'Incline row', 'Horizontal row', 'Wide row', 'Weighted 10 lb')),
+        _starter('dip', 'Dips', 'reps', ('Triceps', 'Chest', 'Shoulders'), 20,
+                 ('Negative dip', 'Full dip', 'Weighted 10 lb')),
+        _starter('hinge', 'Hip hinges', 'reps', ('Hamstrings', 'Glutes', 'Lower back'), 20,
+                 ('Two-leg deadlift, no weight', 'Single-leg deadlift, no weight', 'Assisted Nordic curl', 'Nordic curl')),
+        _starter('legraise', 'Leg raises', 'reps', ('Core',), 20,
+                 ('Lying knee tuck', 'Hanging knee raise', 'Hanging leg raise')),
+        _starter('calfraise', 'Calf raises', 'reps', ('Calves',), 25,
+                 ('Both legs', 'One leg', 'One leg, weighted 10 lb'), count=15),
+        _starter('plank', 'Plank', 'time', ('Core',), 120),
     ]
 
 
@@ -2611,11 +2641,63 @@ def _log_set(doc, body):
              **_set_fields(a, body)}
     if side:
         entry['side'] = side
-    step = next((s for s in a['steps'] if s['id'] == (body.get('step') or a['at'].get(side))), None)
-    if step:
-        entry.update(step=step['id'], step_name=step['name'])
+    if body.get('baseline') is not None:
+        if body['baseline'] not in ('strength', 'endurance'):
+            raise ValueError('Unknown kind of baseline')
+        entry['baseline'] = body['baseline']
+    _at_step(doc, a, entry, body.get('step') or a['at'].get(side), body.get('as'))
     doc['sets'].append(entry)
     doc['sets'].sort(key=lambda s: s['at'])   # stable: same-second sets stay in the order logged
+
+
+def _at_step(doc, a, entry, step_id, choice=None):
+    """Put a set at a step (`choice`: which one, for an "A / B / C" step), and
+    raise the person's level if that's harder and there were enough clean
+    reps. A set from before their latest strength baseline doesn't."""
+    ids = [s['id'] for s in a['steps']]
+    if step_id not in ids:
+        return
+    i, side = ids.index(step_id), entry.get('side', '')
+    name = a['steps'][i]['name']
+    if choice is not None:
+        if choice not in [c.strip() for c in name.split(' / ')]:
+            raise ValueError('Unknown step')
+        name = choice
+    entry.update(step=step_id, step_name=name)
+    if entry['n'] < (PROVEN_REPS if a['unit'] == 'reps' else 1) or i <= ids.index(a['at'][side]):
+        return
+    if any(s.get('baseline') == 'strength' and s['activity'] == a['id'] and s.get('side', '') == side and s['at'] > entry['at']
+           for s in doc['sets']):
+        return
+    a['steps'][i]['name'] = name
+    a['at'][side] = step_id
+    a['stay'].pop(side, None)
+
+
+def _baseline(doc, body):
+    """Measure again: strength ({step, as, n}), endurance ({step, as, n, secs}),
+    or both. `lower` says the person agreed to a lower level."""
+    a = _find(doc['activities'], body.get('activity'), 'Activity')
+    side = _side(a, body.get('side'))
+    parts = [(k, body[k]) for k in ('strength', 'endurance') if body.get(k) is not None]
+    if not parts or any(not isinstance(p, dict) for _, p in parts):
+        raise ValueError('Fill in strength, endurance or both')
+    if body.get('strength') is not None:
+        ids = [s['id'] for s in a['steps']]
+        step = body['strength'].get('step')
+        if step not in ids:
+            raise ValueError('Pick the hardest version you can do')
+        n = _set_fields(a, body['strength'])['n']
+        if a['unit'] == 'reps' and n < PROVEN_REPS:
+            raise ValueError(f'A version counts from {PROVEN_REPS} clean reps. Pick the easier one.')
+        if ids.index(step) < ids.index(a['at'][side]):
+            if body.get('lower') is not True:
+                raise ValueError('That would lower your level. Confirm it first.')
+            a['at'][side] = step
+            a['stay'].pop(side, None)
+    for kind, p in parts:
+        _log_set(doc, {**{k: p.get(k) for k in ('step', 'as', 'n', 'secs')},
+                       'activity': a['id'], 'side': side, 'baseline': kind})
 
 
 def _move_up(doc, body):
@@ -2640,6 +2722,27 @@ def _move_up(doc, body):
     a['stay'].pop(side, None)
 
 
+def _set_next(doc, body):
+    """The person's own next step, put right after their current one. The
+    steps that were there stay, after it. `up` also moves them to it."""
+    a = _find(doc['activities'], body.get('activity'), 'Activity')
+    side = _side(a, body.get('side'))
+    i = next((i for i, s in enumerate(a['steps']) if s['id'] == a['at'].get(side)), None)
+    if i is None or a['steps'][i]['id'] != body.get('from'):
+        raise ValueError('That step has already changed. Reload to see it.')
+    name = _text(body.get('name'), 'Step name', 120)
+    if not name:
+        raise ValueError('Name the next step')
+    if len(a['steps']) >= MAX_STEPS:
+        raise ValueError(f'At most {MAX_STEPS} steps')
+    step = {'id': 'st_' + uuid.uuid4().hex[:8], 'name': name, 'sets': _int(body.get('sets'), 'Sets', 1, 20),
+            'count': _int(body.get('count'), 'Count', 1, MAX_COUNT)}
+    a['steps'].insert(i + 1, step)
+    if _flag(body.get('up', False), 'up'):
+        a['at'][side] = step['id']
+        a['stay'].pop(side, None)
+
+
 def apply_fitness_action(doc, body):
     action = body.get('action')
     if action == 'log':
@@ -2652,11 +2755,18 @@ def apply_fitness_action(doc, body):
         s.update(_set_fields(a, body))
         if body.get('at'):
             s['at'] = _set_time(body['at']).isoformat() + 'Z'
+        if body.get('step'):
+            _at_step(doc, a, s, body['step'], body.get('as'))
+        if body.get('at'):
             doc['sets'].sort(key=lambda x: x['at'])
     elif action == 'delete_set':
         doc['sets'].remove(_find(doc['sets'], body.get('id'), 'Set'))
+    elif action == 'baseline':
+        _baseline(doc, body)
     elif action == 'move_up':
         _move_up(doc, body)
+    elif action == 'set_next':
+        _set_next(doc, body)
     elif action == 'stay':
         a = _find(doc['activities'], body.get('activity'), 'Activity')
         side = _side(a, body.get('side'))
@@ -2686,7 +2796,10 @@ def apply_fitness_action(doc, body):
             raise ValueError('It has sets logged. Pause it instead, and its history stays.')
         doc['activities'].remove(a)
     elif action == 'settings':
-        doc['settings']['group_min'] = _int(body.get('group_min'), 'Minutes', 1, 120)
+        if body.get('levels_hidden') is not None:
+            doc['settings']['levels_hidden'] = _flag(body['levels_hidden'], 'levels_hidden')
+        else:
+            doc['settings']['group_min'] = _int(body.get('group_min'), 'Minutes', 1, 120)
     else:
         raise ValueError('Unknown action')
 
@@ -2701,7 +2814,7 @@ def handle_fitness(event, headers, user):
             doc = load_fitness(user)[0]
             if (event.get('queryStringParameters') or {}).get('export'):
                 return reply(200, doc)
-            return reply(200, {**doc, 'me': user['email']})
+            return reply(200, {**doc, 'me': user['email'], 'library': fitness_library()})
         if method != 'POST':
             return reply(405, {'error': 'Method not allowed'})
         try:
@@ -2724,7 +2837,7 @@ def handle_fitness(event, headers, user):
                     return reply(400, {'error': str(e)})
             try:
                 _write(fitness_key(user), doc, etag)
-                return reply(200, {**doc, 'me': user['email']})
+                return reply(200, {**doc, 'me': user['email'], 'library': fitness_library()})
             except ClientError as e:
                 if not _is_conflict(e):
                     raise

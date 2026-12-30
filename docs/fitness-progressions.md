@@ -1,0 +1,61 @@
+# Where Fitness's steps come from
+
+The starting activities and the library (`fitness_starters` and
+`fitness_library` in `infra/lifegrowth/lambda_function.py`), checked in
+December 2026. They're starting points: everyone can edit their own.
+General information, not medical or coaching advice.
+
+## Moving up
+
+- **Bodyweight exercises: 3 sets of 8.** The r/bodyweightfitness
+  [Recommended Routine](https://redditbwf.github.io/wiki/recommended_routine.html)
+  says to do the hardest version you can for 3 sets of 5 to 8, and move on at
+  3 sets of 8 with good form. Holds move on at 30 seconds for all 3 sets.
+- **Gripper: 3 sets of 12.** [IronMind](https://ironmind.com/product-info/ironmind-grip-tools/hand-grippers-training-faq/)
+  says to start on the next gripper at 10 to 12 full reps in a row.
+- **Calf raises: 3 sets of 15.** Our choice: 8 is too few for calves.
+- **3 clean reps to count as your level.** Our choice, so one shaky rep
+  doesn't set it.
+
+## Steps
+
+| Activity | Based on |
+|---|---|
+| Push-ups | The routine's order ([as listed here](https://www.liftosaur.com/programs/recommended-routine)). Measured load agrees: hands raised 30 cm carries 55% of body weight, standard 64%, feet raised 70 to 74% ([Wurm et al.](https://ojs.ub.uni-konstanz.de/cpa/article/view/4457/4146)). Knee push-ups (49%) are left out because incline covers that range. |
+| Squats | The routine's order, up to the Bulgarian split squat and the shrimp squat. "Pistol to a chair" fills the big gap between them, as [pistol guides](https://barbend.com/pistol-squat-progression-for-beginners/) suggest. |
+| Gripper | [Captains of Crush ratings](https://www.roguefitness.com/captains-of-crush-grippers). The pounds are approximate. |
+| Pull-ups, rows, dips, hip hinges | The routine's order. Dips leave out the support hold, which is timed. Weighted steps at the end are ours. |
+| Leg raises | Convict Conditioning's first and last steps (knee tucks, hanging straight leg raises); the one between is ours. |
+| Calf raises | Ours: both legs, one leg, then weight. |
+| Shadowboxing, swimming, plank | No steps. Endurance only. |
+
+The routine's own step pages weren't readable, so its order comes from one
+other site that lists it.
+
+## Endurance goals
+
+What fills the shade, not a standard anyone has to meet. Real norms vary a
+lot by age and sex.
+
+| Activity | Goal | Why |
+|---|---|---|
+| Push-ups | 40 | "Excellent" is above 47 for men and 32 for women in their 20s ([Topend Sports](https://www.topendsports.com/testing/tests/push-up.htm)) |
+| Squats | 50 | Top band for men 18 to 25 starts above 49 ([ACE](https://www.Acefitness.Org/images/webcontent/assets/certification/ace-answers/forms/pt/37_Bodyweight_Squat_Assessment_Protocol.pdf)) |
+| Gripper | 25 | IronMind: most people need 20 to 25 reps before they can close the next one |
+| Calf raises | 25 | Median for adults is about 24 on one leg ([study](https://pubmed.ncbi.nlm.nih.gov/28886865/)) |
+| Plank | 2:00 | Median for ages 18 to 25 is 1:35 (women) to 1:50 (men) ([study](https://digitalcommons.wku.edu/ijesab/vol8/iss2/14)) |
+| Shadowboxing | 18:00 | Six 3-minute rounds; [four is a common start](https://www.artofmanliness.com/strength/fitness/how-to-shadow-box-like-a-champ/) |
+| Swimming, pull-ups, rows, dips, hinges, leg raises | | Ours, not researched |
+
+## Is there an official source?
+
+For how to train, yes. For which push-up comes after which, we didn't find
+one, so these steps stay easy to change.
+
+| Source | Good for | Not for |
+|---|---|---|
+| [World Health Organization](https://who.int/initiatives/behealthy/physical-activity) | How much activity: strength work for the major muscle groups 2 or more days a week | Exercises or levels |
+| [American College of Sports Medicine](https://acsm.org/resistance-training-guidelines-update/) | How strength training works. Its 2026 position stand draws on 137 reviews | A list of bodyweight steps |
+| [Compendium of Physical Activities](https://pacompendium.com/) | Energy cost of activities, if Fitness ever estimates calories | Strength |
+| r/bodyweightfitness, Convict Conditioning | Ordered bodyweight steps | They're community and book knowledge, not research |
+| IronMind | Its own grippers | Anything else |
