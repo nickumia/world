@@ -84,7 +84,7 @@ what restrict access.
   On first sign-in the lambda stores the Google account ID (`sub`); after
   that, a different Google account using the same email is refused.
 - **Per tool:** every request is mapped to its tool (`/nutrition`,
-  `/checklist`, `/energy`, else `/tracker`) and checked before any data is
+  `/checklist`, `/fitness`, `/energy`, else `/tracker`) and checked before any data is
   read. A member only gets a tool that is in their `tools` **and** in
   `MULTI_USER_TOOLS` in `lambda_function.py`, the tools that keep each
   person's data separate. Today that's only `/nutrition` (per-user files,
@@ -432,6 +432,38 @@ Item shape and recurrence rules are documented above `CHECKLIST_FILE` in
 - **Checklist ↔ energy.** Show the current energy running total while
   choosing what to do (from the original plan). Timestamps on both are
   UTC so they can be lined up.
+
+## Fitness (`/fitness`)
+
+Logs one set at a time and works everything else out from the list: there
+are no workout sessions. Each person's file is `users/<id>/fitness.json`
+(shape described above `FITNESS_UNITS` in `lambda_function.py`), and it
+starts with a few editable activities. The owner uses it now; members
+can't until an invite lists `fitness`.
+
+- **Grouping:** sets of one activity within `group_min` minutes (10 to
+  start) show as one, with rest worked out from when they were saved.
+- **The body chart:** the shade is the current level and never fades.
+  *Strength* is the hardest version done; *endurance* is the most reps in one
+  set (or time or laps in one go) against the activity's goal. The outline is recency: 2 days, a week, a month.
+- **Next targets** are worked out in the page: the current step's rule, then
+  the next step, or a heavier one past the end of the ladder.
+- **Your level** is the hardest step done for 3 clean reps. A set logged at a
+  harder step raises it by itself (not for time or laps, where harder rounds
+  count toward the current step instead); meeting a step's rule only offers the next.
+- **Baselines** ("Find my level", any time) are sets marked `strength` or
+  `endurance`, and measuring starts over from the latest one. They're the only
+  sets that can lower a level, after the person confirms. A step named
+  "A / B / C" is a choice. Each set keeps the step it was done at.
+- **Weight moved** is the most an area has moved for 3 clean reps: a share of
+  body weight (`FITNESS_LOADS`, or the step's own `body`) plus any pounds in
+  the version's name. In pounds if they gave `body_lb`, which is optional.
+- **Built-in steps, rules and goals**, and a library of common exercises to
+  add: sources in [docs/fitness-progressions.md](../../docs/fitness-progressions.md).
+
+POST actions: `log`, `baseline`, `set_next`, `edit_set`, `delete_set`, `move_up`, `stay`,
+`save_activity`, `delete_activity`, `settings`, `delete_all_data`.
+`GET /fitness?export=1` is the download.
 
 ## Energy check-in (`/energy`)
 

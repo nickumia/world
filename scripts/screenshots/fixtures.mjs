@@ -1,8 +1,9 @@
-// Sample data for the guide screenshots: the checklist, talks, energy and nutrition of Mia,
+// Sample data for the guide screenshots: the checklist, talks, energy, nutrition and fitness of Mia,
 // Setsuna's guide (named after Mia Townsend, who shows you around the city
 // in Need for Speed: Most Wanted), written into a throwaway data folder
 // for scripts/dev-api.py. Every date counts from NOW, the clock the
 // screenshots run at, so the pictures come out the same on every run. Nothing here is anyone's real data.
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
@@ -167,11 +168,61 @@ function nutrition() {
   };
 }
 
+// Five weeks of sets. The activities and their steps are the lambda's own
+// starters, plus pull-ups from its library, so the pictures always show what
+// a new person gets.
+function fitness() {
+  const lambda = new URL('../../infra/lifegrowth', import.meta.url).pathname;
+  const { starters, library } = JSON.parse(execFileSync('python3', ['-c', `
+import json, sys, types
+try:
+    import boto3
+    import botocore.exceptions
+except ImportError:
+    sys.modules['boto3'] = types.SimpleNamespace(client=lambda *a, **k: None, resource=lambda *a, **k: None, __version__='local')
+    sys.modules['botocore'] = types.ModuleType('botocore')
+    sys.modules['botocore.exceptions'] = types.SimpleNamespace(ClientError=Exception)
+sys.dont_write_bytecode = True
+sys.path.insert(0, sys.argv[1])
+import lambda_function as f
+sys.stdout = sys.__stdout__
+print('\\n' + json.dumps({'starters': f.fitness_starters(), 'library': f.fitness_library()}))
+`, lambda], { encoding: 'utf8' }).trim().split('\n').pop());
+  const activities = [...starters, library.find((a) => a.id === 'pullup')];
+  const sets = [];
+  let k = 0;
+  // Sets a few minutes apart, `d` days ago at `hour` (NOW is 10 AM).
+  const log = (d, hour, activity, step, counts, extra = {}, gap = 2.5) => counts.forEach((c, i) => {
+    const a = activities.find((x) => x.id === activity), st = a.steps[step - 1];
+    sets.push({ id: `set_${(++k).toString(16).padStart(12, '0')}`, activity, at: iso(now - d * DAY + (hour - 10) * 3600e3 + i * gap * 60e3), n: c,
+      ...(st ? { step: st.id, step_name: st.name.split(' / ')[0] } : {}), ...extra });
+  });
+  log(34, 18, 'pushup', 2, [6], { baseline: 'strength' });
+  log(33, 18, 'squat', 2, [20], { baseline: 'endurance' });
+  log(26, 11, 'swimming', 0, [60], { secs: 1800 });
+  log(20, 18, 'pushup', 2, [8, 8, 8]);
+  log(19, 18, 'squat', 2, [8, 8, 8]);
+  log(13, 18, 'pushup', 3, [6, 5, 5]);
+  log(12, 18, 'pullup', 3, [4, 3]);
+  log(9, 20, 'gripper', 2, [12, 11], { side: 'right' });
+  log(9, 20.2, 'gripper', 2, [8, 7], { side: 'left' });
+  log(6, 18, 'squat', 3, [8, 7, 6]);
+  [1, 2, 2, 3].forEach((step, i) => log(4, 19 + i * 4 / 60, 'shadowboxing', step, [180]));
+  log(3, 18, 'pullup', 3, [6, 5, 5]);
+  log(2, 20, 'gripper', 3, [5, 4], { side: 'right' });
+  log(2, 20.2, 'gripper', 2, [10, 9], { side: 'left' });
+  log(1, 18, 'pushup', 3, [8, 8, 8]);
+  const at = { pushup: { '': 3 }, squat: { '': 3 }, gripper: { left: 2, right: 3 }, pullup: { '': 3 }, shadowboxing: { '': 2 } };
+  for (const a of activities) for (const [side, step] of Object.entries(at[a.id] || {})) a.at[side] = a.steps[step - 1].id;
+  return { version: 1, activities, sets: sets.sort((a, b) => a.at.localeCompare(b.at)), settings: { group_min: 10, body_lb: 140 }, metadata: { created_at: daysAgo(35) } };
+}
+
 // Writes the sample data into dir, laid out the way dev-api.py reads it.
 export function writeFixtures(dir) {
   mkdirSync(join(dir, 'users', 'dev'), { recursive: true });
   writeFileSync(join(dir, 'users', 'dev', 'checklist.json'), JSON.stringify(checklist(), null, 1));
   writeFileSync(join(dir, 'users', 'dev', 'nutrition.json'), JSON.stringify(nutrition(), null, 1));
+  writeFileSync(join(dir, 'users', 'dev', 'fitness.json'), JSON.stringify(fitness(), null, 1));
   writeFileSync(join(dir, 'email-query.json'), JSON.stringify(talks(), null, 1));
   writeFileSync(join(dir, 'energy_data.json'), JSON.stringify(energy(), null, 1));
 }

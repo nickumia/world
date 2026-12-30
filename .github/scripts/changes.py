@@ -12,7 +12,7 @@ import re
 import subprocess
 from pathlib import Path
 
-TOOL_PAGES = ["web/tracker/**", "web/pages/talk.astro", "web/pages/checklist.html.ts",
+TOOL_PAGES = ["web/tracker/**", "web/pages/talk.astro", "web/pages/checklist.html.ts", "web/pages/fitness.html.ts",
               "web/pages/talks.html.ts", "web/data/tools.ts", "tailwind.tools.config.cjs"]
 GUIDES = ["scripts/screenshots.mjs", "scripts/screenshots/**",
           "scripts/upload-guide-files.sh", ".github/workflows/guides.yml"]

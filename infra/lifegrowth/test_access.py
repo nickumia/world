@@ -105,7 +105,7 @@ class AccessTest(SignedInCase):
             self.assertTrue(lf.can_use(user, tool), tool)
 
     def test_member_cannot_reach_single_user_tools(self):
-        for path in ('/checklist', '/energy', '/tracker'):
+        for path in ('/checklist', '/fitness', '/energy', '/tracker'):
             self.assertEqual(self.status('sam', path), 403, path)
             self.assertEqual(self.status('sam', path, 'POST'), 403, path)
 
