@@ -89,28 +89,38 @@ if they gave one; otherwise it stays a percentage. The numbers are in
 | Rows: vertical, incline, horizontal, wide | 20, 40, 60, 60% | Estimate. Suspension rows with the straps vertical are reported at 50% with straight arms and 75% bent; the easier ones are scaled down for the lean |
 | Pull-ups and dips | 95% | Estimate: everything but the forearms |
 | Leg raises | 30% | Estimate: both legs |
-| Gripper | See below | Measured |
+| Gripper | See below | Measured, then adjusted for a normal hold |
 | Assisted versions, hangs, scapular pull-ups, negatives | None shown | The help varies, or it's only part of the lift |
 
-A gripper's rating isn't what your hand moves. It takes about half that at the
-handles, and only at the end of the squeeze. We use the measured pounds (RGC,
-Cannon PowerWorks' method, near the end of the handle) from their
-[ratings data](https://cannonpowerworks.com/pages/grip-strength-ratings-data), as
-[listed on Wikipedia](https://en.wikipedia.org/wiki/Captains_of_Crush_Grippers)
-in January 2026. Grippers vary, so these are typical. One that isn't listed counts
-as 53% of its rating.
+A gripper's rating isn't what your hand moves. We show about what a normal
+hold takes to close it, worked out in two parts:
 
-| Gripper | Rated | To close it |
-|---|---|---|
-| Guide | 60 lb | 27 lb |
-| Sport | 80 lb | 37 lb |
-| Trainer | 100 lb | 54 lb |
-| No. 0.5 | 120 lb | 66 lb |
-| No. 1 | 140 lb | 75 lb |
-| No. 1.5 | 167.5 lb | 85 lb |
-| No. 2 | 195 lb | 103 lb |
-| No. 2.5 | 237.5 lb | 125 lb |
-| No. 3 | 280 lb | 148 lb |
+- **Measured, near the end of the handle** (RGC, Cannon PowerWorks' method):
+  from their [ratings data](https://cannonpowerworks.com/pages/grip-strength-ratings-data),
+  as [listed on Wikipedia](https://en.wikipedia.org/wiki/Captains_of_Crush_Grippers)
+  in January 2026.
+- **Times 1.5 for where a hand sits:** our estimate. In the maker's kind of hold
+  ([Rogue's photo](https://www.roguefitness.com/captains-of-crush-grippers), all four
+  fingers on the handle), the fingers are 38, 57, 74 and 89% of the way from the
+  spring to the end. They share a grip at about 25, 35, 25 and 14%, index to
+  little ([study](https://pmc.ncbi.nlm.nih.gov/articles/PMC2851460)), so the push is
+  centered about 61% of the way down, and closer to the spring takes more force.
+  Other studies' shares give 1.3 to 1.7.
+
+Rounded to the nearest 5 lb. Hands and grippers vary. One that isn't listed counts as
+80% of its rating.
+
+| Gripper | Rated | Measured near the end | Normal hold |
+|---|---|---|---|
+| Guide | 60 lb | 27 lb | 40 lb |
+| Sport | 80 lb | 37 lb | 55 lb |
+| Trainer | 100 lb | 54 lb | 80 lb |
+| No. 0.5 | 120 lb | 66 lb | 100 lb |
+| No. 1 | 140 lb | 75 lb | 115 lb |
+| No. 1.5 | 167.5 lb | 85 lb | 130 lb |
+| No. 2 | 195 lb | 103 lb | 155 lb |
+| No. 2.5 | 237.5 lb | 125 lb | 190 lb |
+| No. 3 | 280 lb | 148 lb | 220 lb |
 
 Leg exercises count the weight on each working leg, so two legs and one leg
 compare fairly. Added pounds are shared the same way.
