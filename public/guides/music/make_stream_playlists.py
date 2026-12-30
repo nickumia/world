@@ -117,7 +117,7 @@ def playlist_dir(root):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("root")
-    ap.add_argument("--host", help="the desktop's address, like 192.168.1.20 or 10.8.0.1")
+    ap.add_argument("--host", help="the server's address, like 192.168.1.20 or 10.8.0.1")
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--out", default="_stream", help="folder inside the music folder for the copies")
     ap.add_argument("--set", action="append", default=[], metavar="HOST=FOLDER",
