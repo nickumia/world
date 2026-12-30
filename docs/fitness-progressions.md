@@ -70,8 +70,10 @@ lot by age and sex.
 
 ## Weight moved
 
-This is what shades the body in Strength: 25% of body weight is the lightest
-shade and 125% the darkest. Without a body weight, grippers are shaded as if
+This is what shades the body in Strength: 40% of body weight or less is the
+lightest shade and 200% the darkest. That's our choice, to leave room for added
+weight and the hardest grippers (No. 3 is 187% at 150 lb). The weight itself
+has no limit. Without a body weight, grippers are shaded as if
 the person weighs 150 lb.
 
 It's the most an area has moved for 3 or more clean reps, in the person's own

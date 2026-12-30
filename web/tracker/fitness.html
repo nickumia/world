@@ -287,8 +287,9 @@
             }
             return out;
         }
-        // Strength's shades: a quarter of your weight each, 25% to 125% and up.
-        const shade = (share) => Math.max(0, Math.min(4, share * 4 - 1));
+        // Strength's shades: 40% of your weight each, 40% to 200%. Only the color
+        // stops there; the weight shown has no limit.
+        const shade = (share) => Math.max(0, Math.min(4, share * 2.5 - 1));
         // Between two shades, the color is part way.
         const fill = (v) => {
             if (v === null) return 'var(--none)';
@@ -443,7 +444,7 @@
                 p.parentNode.appendChild(c);
             }
             const chip = (style) => `<i style="${style}"></i>`, ring = (w) => chip(`background:#fff;border:${w}px solid var(--rec)`);
-            $('key').innerHTML = `<span>${strong ? `Weight: ${doc.settings.body_lb ? `${Math.round(bodyLb() / 4)} lb` : '25%'}` : 'Starting'} ${[0, 1, 2, 3, 4].map((n) => chip(`background:var(--l${n})`)).join('')} ${strong ? doc.settings.body_lb ? `${Math.round(bodyLb() * 1.25)} lb+` : '125%+ of you' : 'Goal'}</span>
+            $('key').innerHTML = `<span>${strong ? `Weight: ${doc.settings.body_lb ? `${Math.round(bodyLb() * 0.4)} lb` : '40%'}` : 'Starting'} ${[0, 1, 2, 3, 4].map((n) => chip(`background:var(--l${n})`)).join('')} ${strong ? doc.settings.body_lb ? `${bodyLb() * 2} lb+` : '200%+ of you' : 'Goal'}</span>
                 <span>Worked in ${ring(3)} 2 days ${ring(2)} a week ${ring(1)} a month</span>`;
             const L = info.left[prefs.area], R = info.right[prefs.area], last = Math.max(L.last, R.last);
             $('det').innerHTML = panel(L, R, last);
