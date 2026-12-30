@@ -69,12 +69,15 @@
 
         .offer { background: var(--moss-bg); padding: .85rem 1rem; }
         .offer .btn-main { margin: .6rem .25rem 0 0; }
-        .grp > summary { list-style: none; cursor: pointer; padding: .75rem 1rem; }
-        .grp > summary::-webkit-details-marker { display: none; }
-        .grp > summary:hover { background: #fcfaf4; }
-        .one { display: flex; align-items: center; gap: .5rem; width: 100%; text-align: left; padding: .5rem 1rem; min-height: 44px;
-               border-top: 1px solid #f1ece4; font-size: .925rem; }
-        .one:hover { background: #fcfaf4; }
+        .grp { padding: .75rem 1rem; }
+        .line { display: flex; flex-wrap: wrap; row-gap: .5rem; list-style: none; margin: .5rem 0 .25rem; padding: 0; }
+        .line li { display: flex; align-items: center; max-width: 100%; }
+        .rest { flex: none; align-self: center; height: 2.4em; text-align: center; font-size: .8125rem; line-height: 1.2em; color: var(--soft);
+                background: linear-gradient(#8b9f39, #8b9f39) center / 100% 2px no-repeat; }
+        .did { min-height: 44px; padding: .3rem .6rem; border: 1px solid #b2c363; border-radius: 10px; background: var(--moss-bg); text-align: center; line-height: 1.25; }
+        .did:hover { border-color: #61721e; }
+        .did b { display: block; font-size: 1.05rem; }
+        .did small { display: block; font-size: .8rem; color: var(--soft); }
         .cols { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr); gap: .1rem .75rem; margin-top: .5rem; }
         .cols small { display: block; font-size: .8rem; color: var(--soft); }
         .rungs { display: flex; gap: 4px; margin-top: 4px; }
@@ -287,8 +290,9 @@
             }
             return out;
         }
-        // Strength's shades: a quarter of your weight each, 25% to 125% and up.
-        const shade = (share) => Math.max(0, Math.min(4, share * 4 - 1));
+        // Strength's shades: from nothing to 200% of your weight. Only the color
+        // stops there; the weight shown has no limit.
+        const shade = (share) => Math.min(4, share * 2);
         // Between two shades, the color is part way.
         const fill = (v) => {
             if (v === null) return 'var(--none)';
@@ -307,7 +311,8 @@
             return fams.find((f) => known(f, name)) || fams.find((f) => a.steps.some((s) => choices(s.name).some((c) => known(f, c))));
         }
         const perLeg = (a) => Object.values(family(a, '') || {}).some(Array.isArray);
-        // What one version moves: {pct: of body weight, lb: added, leg: on each leg}, or null.
+        // What one version moves: {pct: of body weight, lb: added, leg: on each leg,
+        // grip: pounds to close a gripper, not its rating}, or null.
         function load(a, name, step) {
             const lb = pounds(name) || 0, own = step?.body;
             if (own) return { pct: own, lb, leg: perLeg(a) };
@@ -315,6 +320,7 @@
             if (!fam) return lb ? { pct: 0, lb } : null;
             const v = key in fam && (key || lb) ? fam[key] : lb ? fam[''] : null;
             if (!v) return null;
+            if (v.lb || v.rated) return { pct: 0, lb: v.lb || Math.round(lb * v.rated), grip: true };
             return Array.isArray(v) ? { pct: v[0], lb: lb * v[1], leg: true } : { pct: v, lb };
         }
         const inPounds = (l, body) => l.pct / 100 * body + l.lb;
@@ -322,11 +328,11 @@
         // [the number, the rest of it]
         function weightText(l) {
             const body = doc.settings.body_lb;
-            return [!l.pct ? `${l.lb} lb` : body ? `About ${Math.round(inPounds(l, body))} lb` : `About ${l.pct}%`,
-                [!l.pct || body ? '' : `of your weight${l.lb ? `, + ${l.lb} lb` : ''}`, l.leg ? 'on each leg' : ''].filter(Boolean).join(', ')];
+            return [!l.pct ? `${l.grip ? 'About ' : ''}${l.lb} lb` : body ? `About ${Math.round(inPounds(l, body))} lb` : `About ${l.pct}%`,
+                [!l.pct || body ? '' : `of your weight${l.lb ? `, + ${l.lb} lb` : ''}`, l.leg ? 'on each leg' : '', l.grip ? 'to close it' : ''].filter(Boolean).join(', ')];
         }
-        // The same in one phrase; '' for a gripper, whose name already says it.
-        const weighs = (a, name, step) => { const l = load(a, name, step); return l?.pct ? weightText(l).filter(Boolean).join(' ').replace(/^A/, 'a') : ''; };
+        // The same in one phrase; '' for plain pounds, which the name already says.
+        const weighs = (a, name, step) => { const l = load(a, name, step); return l?.pct || l?.grip ? weightText(l).filter(Boolean).join(' ').replace(/^A/, 'a') : ''; };
         function heaviest(area, side) {
             const body = bodyLb();
             let top = null;
@@ -443,7 +449,7 @@
                 p.parentNode.appendChild(c);
             }
             const chip = (style) => `<i style="${style}"></i>`, ring = (w) => chip(`background:#fff;border:${w}px solid var(--rec)`);
-            $('key').innerHTML = `<span>${strong ? `Weight: ${doc.settings.body_lb ? `${Math.round(bodyLb() / 4)} lb` : '25%'}` : 'Starting'} ${[0, 1, 2, 3, 4].map((n) => chip(`background:var(--l${n})`)).join('')} ${strong ? doc.settings.body_lb ? `${Math.round(bodyLb() * 1.25)} lb+` : '125%+ of you' : 'Goal'}</span>
+            $('key').innerHTML = `<span>${strong ? `Weight: ${doc.settings.body_lb ? '0 lb' : '0%'}` : 'Starting'} ${[0, 1, 2, 3, 4].map((n) => chip(`background:var(--l${n})`)).join('')} ${strong ? doc.settings.body_lb ? `${bodyLb() * 2} lb+` : '200%+ of you' : 'Goal'}</span>
                 <span>Worked in ${ring(3)} 2 days ${ring(2)} a week ${ring(1)} a month</span>`;
             const L = info.left[prefs.area], R = info.right[prefs.area], last = Math.max(L.last, R.last);
             $('det').innerHTML = panel(L, R, last);
@@ -474,20 +480,25 @@
                 <button type="button" class="link" data-do="hide-levels">Not now</button></div></div>` : '';
         }
         let shown = 30;
-        const openGroups = new Set();
-        const groupId = (g) => g.sets[0].id;
+        // One set on an activity's timeline, with the rest before it. Longer rests
+        // and longer rounds are drawn longer, up to a point. The pair stays
+        // together when the line wraps.
+        function timelineSet(a, x, prev, mixed) {
+            const rest = prev ? restBefore(a, x, prev) / 1000 : 0, long = lengthOf(a, x) / 1000;
+            const label = [mixed && x.step_name && x.step_name !== prev?.step_name ? x.step_name : '', x.baseline ? 'baseline' : ''].filter(Boolean).join(', ');
+            const about = [clock(x.t), line(a, [x]) + (a.unit === 'reps' ? ` ${x.n === 1 ? 'rep' : 'reps'}` : ''), x.side, x.step_name, x.baseline ? `${x.baseline} baseline` : '', x.note].filter(Boolean).join(', ');
+            return `<li>${prev ? `<span class="rest" style="width:${Math.round(36 + 40 * Math.min(1, rest / 300))}px"><span class="sr-only">rest </span>${mmss(rest)}</span>` : ''}<button type="button" class="did" data-do="edit" data-id="${esc(x.id)}" aria-label="${esc(`Change ${about}`)}" title="${esc(about)}" style="min-width:${Math.round(44 + Math.min(60, long / 5))}px"><b>${a.unit === 'laps' ? plural(x.n, 'lap') : show(a.unit, x.n)}</b>${a.unit === 'laps' && x.secs ? `<small>${mmss(x.secs)}</small>` : ''}${label ? `<small>${esc(label)}</small>` : ''}</button></li>`;
+        }
         function renderActivity() {
             if (!groups.length) return '<p class="text-center text-stone-500 py-10">Add your first set and it shows up here.</p>';
-            return `<h2 class="h">Tap one to see or change its sets</h2><div class="card">${groups.slice(0, shown).map((g) => {
-                const { a } = g, w = a.unit === 'time' ? 'round' : 'set';
-                const bySide = sidesOf(a).map((s) => [s, g.sets.filter((x) => !s || x.side === s)]).filter(([, r]) => r.length);
-                const rests = bySide.flatMap(([, r]) => r.slice(1).map((s, i) => restBefore(a, s, r[i]) / 1000));
-                const steps = [...new Set(g.sets.map((s) => s.step_name).filter(Boolean))].map(esc).join(' and ');
-                return `<details class="grp" data-g="${groupId(g)}" ${openGroups.has(groupId(g)) ? 'open' : ''}><summary>
-                    <div class="flex justify-between items-baseline gap-3"><b class="text-lg">${esc(a.name)}</b><span class="soft whitespace-nowrap">${ago(g.sets[0].t)}, ${clock(g.sets[0].t)}</span></div>
-                    ${bySide.map(([s, r]) => `<div class="text-lg">${s ? `<span class="soft">${sideName(s)}</span> ` : ''}${line(a, r)}</div>`).join('')}
-                    <div class="soft">${[steps, rests.length ? `about ${mmss(sum(rests) / rests.length)} rest between ${w}s` : ''].filter(Boolean).join(' · ')}</div></summary>
-                    ${bySide.map(([s, r]) => r.map((x, i) => `<button type="button" class="one" data-do="edit" data-id="${esc(x.id)}"><span class="flex-1">${clock(x.t)} · <b>${line(a, [x])}</b>${s ? ` ${s}` : ''}${steps.includes(' and ') && x.step_name ? ` · ${esc(x.step_name)}` : ''}${x.baseline ? ` · ${x.baseline} baseline` : ''}${i ? ` · ${mmss(restBefore(a, x, r[i - 1]) / 1000)} rest` : ''}${x.note ? `<span class="soft block">${esc(x.note)}</span>` : ''}</span><span class="soft">Edit</span></button>`).join('')).join('')}</details>`;
+            return `<h2 class="h">Tap a set to change it. The lines between are rest.</h2><div class="card">${groups.slice(0, shown).map((g) => {
+                const { a } = g, bySide = sidesOf(a).map((s) => [s, g.sets.filter((x) => !s || x.side === s)]).filter(([, r]) => r.length);
+                const steps = new Set(g.sets.map((s) => s.step_name).filter(Boolean)), mixed = steps.size > 1;
+                const notes = g.sets.filter((s) => s.note);
+                return `<div class="grp"><div class="flex justify-between items-baseline gap-3"><b class="text-lg">${esc(a.name)}</b><span class="soft whitespace-nowrap">${ago(g.sets[0].t)}, ${clock(g.sets[0].t)}</span></div>
+                    ${mixed ? '' : `<div class="soft">${[...steps].map(esc).join('')}</div>`}
+                    ${bySide.map(([s, r]) => `${s ? `<div class="soft mt-1">${sideName(s)}</div>` : ''}<ol class="line">${r.map((x, i) => timelineSet(a, x, r[i - 1], mixed)).join('')}</ol>`).join('')}
+                    ${notes.map((x) => `<p class="soft">${clock(x.t)}: ${esc(x.note)}</p>`).join('')}</div>`;
             }).join('')}</div>${groups.length > shown ? '<p class="text-center"><button type="button" class="link" data-do="older">Show older</button></p>' : ''}`;
         }
         function renderProgress(info) {
@@ -569,7 +580,7 @@
             const { a, id } = view, label = { reps: 'Reps', time: 'Time', laps: 'Laps' }[a.unit];
             $('form').innerHTML = `<h2 id="dlg-title" class="text-xl font-semibold">${esc(a.name)}</h2>
                 ${a.sides ? id ? `<p class="soft">${sideName(view.side)}</p>` : `<div class="seg mt-3" role="group" aria-label="Side">${sidesOf(a).map((s) => `<button type="button" data-do="side" data-side="${s}" aria-pressed="${s === view.side}">${sideName(s)}</button>`).join('')}</div>` : ''}
-                ${a.steps.length ? `<p class="soft mt-3 mb-1">Level</p><div class="flex flex-wrap gap-1.5">${versions(a, view.step, view.as, 'version')}</div>${a.steps.some((s) => s.id === view.step) ? `<p class="soft mt-1.5">${esc(levelNote())}${(() => { const w = a.unit === 'reps' ? weighs(a, view.as || '', a.steps.find((s) => s.id === view.step)) : ''; return w ? ` Moves ${esc(w)}.` : ''; })()}</p>` : ''}` : ''}
+                ${a.steps.length ? `<p class="soft mt-3 mb-1">Level</p><div class="flex flex-wrap gap-1.5">${versions(a, view.step, view.as, 'version')}</div>${a.steps.some((s) => s.id === view.step) ? `<p class="soft mt-1.5">${esc(levelNote())}${(() => { const w = a.unit === 'reps' ? weighs(a, view.as || '', a.steps.find((s) => s.id === view.step)) : ''; return w ? ` ${w.endsWith('close it') ? 'Takes' : 'Moves'} ${esc(w)}.` : ''; })()}</p>` : ''}` : ''}
                 <div class="amt"><span>${label}</span>${num('n', show(a.unit, view.n), label.toLowerCase(), a.unit === 'time')}</div>
                 ${a.unit === 'laps' ? `<div class="amt"><span>Time</span>${num('secs', show('time', view.secs), 'total time', true)}</div>` : ''}
                 ${view.when ? `<label class="block mt-4 soft">When<input id="when" type="datetime-local" class="in block mt-1" value="${view.when}"></label>
@@ -825,7 +836,6 @@
         });
         $('mode').addEventListener('click', (ev) => { if (ev.target.dataset.v) setPref('mode', ev.target.dataset.v); });
         $('figs').addEventListener('click', (ev) => { if (ev.target.dataset.area) setPref('area', ev.target.dataset.area); });
-        $('main').addEventListener('toggle', (ev) => { const g = ev.target.dataset?.g; if (g) openGroups[ev.target.open ? 'add' : 'delete'](g); }, true);
         $('add').addEventListener('click', openPick);
         $('form').addEventListener('submit', (ev) => {
             ev.preventDefault();

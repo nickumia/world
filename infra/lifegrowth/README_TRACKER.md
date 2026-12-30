@@ -457,7 +457,7 @@ can't until an invite lists `fitness`.
   sets that can lower a level, after the person confirms. A step named
   "A / B / C" is a choice. Each set keeps the step it was done at.
 - **Weight moved** is the most an area has moved for 3 clean reps: a share of
-  body weight (`FITNESS_LOADS`, or the step's own `body`; on each leg for legs) plus any pounds in
+  body weight (`FITNESS_LOADS`, or the step's own `body`; on each leg for legs; closing force in a normal hold for grippers) plus any pounds in
   the version's name. In pounds if they gave `body_lb`, which is optional.
 - **Built-in steps, rules and goals**, and a library of common exercises to
   add: sources in [docs/fitness-progressions.md](../../docs/fitness-progressions.md).
