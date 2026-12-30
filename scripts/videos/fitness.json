@@ -31,6 +31,10 @@
       "say": "The gold outline is how recently you worked each area. The outline fades with time. Your level doesn't."
     },
     {
+      "frame": "area",
+      "say": "Tap an area for its level, the weight you've moved with it, and your next target."
+    },
+    {
       "short": true,
       "frame": "pick",
       "say": "To log something, tap Add, and pick what you did. Push-ups count reps. Shadowboxing counts time. Swimming counts laps, and time."

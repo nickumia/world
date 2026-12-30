@@ -23,10 +23,11 @@ You open it and see a body. Some areas are darker, some have a bright outline, a
 
 *The pictures and the video use made-up sample sets.*
 
-## Three ideas that make it different
+## Four ideas that make it different
 
 - **Level and recency are separate.** The shade is your level. The gold outline is how recently you worked that area, and only the outline fades. Time off never lowers your level.
 - **Strength and endurance are separate.** Strength is the hardest version you can do for at least 3 clean reps. Endurance is the most you can do in one go. A switch changes which one the body shows.
+- **The weight you've moved.** Each area shows the most weight it has moved for at least 3 clean reps. For bodyweight exercises, that's a share of your own weight.
 - **Nothing is overdue.** There are no streaks, schedules or warnings, just plain facts, like "last worked 6 days ago."
 
 ## Your first five minutes
@@ -34,7 +35,7 @@ You open it and see a body. Some areas are darker, some have a bright outline, a
 1. Tap an activity under **Find your level**. Pick the hardest version you can do with good form, and the most you can do in one set. Or skip it: doing 3 clean reps of a harder version raises your level by itself.
 2. Tap **+ Add**, pick what you did, and enter the amount. Some activities count reps, some count time, and swimming counts laps and time.
 3. Add your next set the same way. Sets close together become one activity, with the rest between them worked out.
-4. Tap an area of the body to see its next target.
+4. Tap an area of the body to see its level, the weight it has moved and its next target. Add your own weight at the bottom of the page, if you like, to see pounds instead of percentages.
 5. Open **Progress** to see each activity's step, your last and your best.
 
 <img class="shot phone" src="/static/img/guides/fitness/add-set.png" alt="Adding a set of push-ups: every version is listed, the current level is picked, and there's one box for reps">
@@ -67,7 +68,7 @@ A session is 4 rounds of 3 minutes, with a minute of rest between. You can mix s
 
 ## Where the steps come from
 
-We didn't find an official list of which bodyweight exercise comes after which. The suggested steps draw on the r/bodyweightfitness community's routine, the gripper maker's own advice, and research where there is some. A few are my own choices. [The full list says which is which](https://github.com/nickumia/world/blob/main/docs/fitness-progressions.md).
+We didn't find an official list of which bodyweight exercise comes after which. The suggested steps draw on the r/bodyweightfitness community's routine, the gripper maker's own advice, and research where there is some. A few are my own choices. The weights are approximate: some push-up numbers were measured, and the rest are estimates. [The full list says which is which](https://github.com/nickumia/world/blob/main/docs/fitness-progressions.md).
 
 It's general information, not medical or coaching advice. Stop if something hurts.
 

@@ -58,6 +58,7 @@
         .det th[scope=row] { width: 7.5rem; }
         .det td, .det th { padding: .3rem .5rem .3rem 0; vertical-align: baseline; border-top: 1px solid #5a5a5a; }
         .det thead th { border: 0; padding-bottom: 0; }
+        .det .lnk { text-decoration: underline; min-height: 24px; color: #d5df9f; }
         .det .now { color: #d5df9f; font-weight: 700; }
 
         .offer { background: var(--moss-bg); padding: .85rem 1rem; }
@@ -127,6 +128,8 @@
         <main id="main"></main>
         <p class="mt-10 text-center text-sm text-stone-600">Sets within
             <input id="window" class="in" style="width:4rem;text-align:center" inputmode="numeric" aria-label="Minutes between sets that count as one activity"> minutes count as one activity.</p>
+        <p class="mt-3 text-center text-sm text-stone-600">Your weight
+            <input id="body-lb" class="in" style="width:5rem;text-align:center" inputmode="numeric" autocomplete="off" placeholder="optional" aria-label="Your weight in pounds, optional"> lb, to show weight moved in pounds. Clear it to go back to percentages.</p>
         <p class="mt-4 text-center text-xs text-stone-500"><button type="button" id="export" class="underline hover:text-stone-700">Download my data</button> · <button type="button" id="delete-data" class="underline hover:text-stone-700">Delete all my data…</button></p>
     </div>
 
@@ -284,6 +287,39 @@
         };
         const recency = (t) => { if (!t) return ''; const n = daysAgo(t); return n <= 2 ? 'r3' : n <= 7 ? 'r2' : n <= 30 ? 'r1' : ''; };
 
+        // ---- Weight moved: the most an area has moved for PROVEN clean reps
+        // What one version moves: {pct: of body weight, lb: added, one: on one leg}, or null.
+        function load(a, name, step) {
+            const lb = pounds(name) || 0, own = step?.body;
+            if (own) return { pct: own, lb };
+            const fam = (doc.loads || []).find((f) => name in f || a.steps.some((s) => choices(s.name).some((c) => c in f)));
+            if (!fam) return lb ? { pct: 0, lb } : null;
+            const v = lb ? fam.weighted : fam[name];
+            return v ? { pct: [v].flat()[0], lb, one: Array.isArray(v) } : null;
+        }
+        const inPounds = (l, body) => l.pct / 100 * body + l.lb;
+        const shareOf = (a, s) => { const l = load(a, choices(s.name)[0] || '', { ...s, body: null }); return l?.pct || null; };
+        function heaviest(area, side) {
+            const body = doc.settings.body_lb || 150;   // without theirs, only to compare pounds with percentages
+            let top = null;
+            for (const a of doc.activities.filter((x) => x.unit === 'reps' && x.areas.includes(area))) {
+                const sd = a.sides ? side : '';
+                for (const s of setsOf(a, sd).filter(since(a, sd, 'strength'))) {
+                    if (s.n < PROVEN || !s.step_name) continue;
+                    const l = load(a, s.step_name, a.steps.find((x) => x.id === s.step));
+                    if (l && (!top || inPounds(l, body) >= inPounds(top.l, body))) top = { l, a };
+                }
+            }
+            return top;
+        }
+        function weight(area, side, speaker) {
+            const top = heaviest(area, side);
+            if (!top) return '';
+            const { l, a } = top, body = doc.settings.body_lb;
+            return (!l.pct ? `${l.lb} lb` : body ? `About ${Math.round(inPounds(l, body))} lb` : `About ${l.pct}% of your weight${l.lb ? ` + ${l.lb} lb` : ''}`)
+                + (l.one ? ', on one leg' : '') + (a !== speaker ? ` (${a.name})` : '');
+        }
+
         // ---- Next targets
         const choices = (name) => name.split(' / ').map((s) => s.trim()).filter(Boolean);
         const orList = (names) => names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0] || '';
@@ -295,7 +331,7 @@
             const lb = pounds(a.steps[i].name), before = i ? pounds(a.steps[i - 1].name) : null;
             if (lb === null) return ['Weighted 10 lb'];
             const next = lb + (before !== null && lb > before ? lb - before : a.sides ? 20 : 10);
-            return [/weighted/i.test(a.steps[i].name) ? a.steps[i].name.replace(/\d+(?:\.\d+)?\s*lb/, `${next} lb`) : `${next} lb`];
+            return [!a.sides ? a.steps[i].name.replace(/\d+(?:\.\d+)?\s*lb/, `${next} lb`) : `${next} lb`];
         }
         const nextSteps = (a, side) => { const i = stepNo(a, side); return a.steps[i + 1] ? choices(a.steps[i + 1].name) : suggestStep(a, i); };
         // A small bump over the most done in one go.
@@ -333,10 +369,11 @@
         }
         function panel(l, r) {
             if (!l.a) return `<p class="sub">To work it, try ${TRY[l.area]}.</p>`;
-            const L = facts(l), R = facts(r), split = L.some((v, i) => v !== R[i]);
-            return `<table>${split ? '<thead><tr><td></td><th scope="col">Left</th><th scope="col">Right</th></tr></thead>' : ''}<tbody>${['Activity', 'Level', 'Current target', 'Next target']
-                .map((label, i) => !L[i] && !R[i] ? '' : `<tr><th scope="row">${label}</th>${(split && L[i] !== R[i] ? [L[i], R[i]] : [L[i]])
-                    .map((v, _, all) => `<td${split && all.length === 1 ? ' colspan="2"' : ''}${i === 2 ? ' class="now"' : ''}>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+            const withWeight = (x, side) => { const f = facts(x); f.splice(2, 0, prefs.mode === 'strength' ? weight(x.area, side, x.a) : ''); return f; };
+            const L = withWeight(l, 'left'), R = withWeight(r, 'right'), split = L.some((v, i) => v !== R[i]);
+            return `<table>${split ? '<thead><tr><td></td><th scope="col">Left</th><th scope="col">Right</th></tr></thead>' : ''}<tbody>${['Activity', 'Level', 'Weight moved', 'Current target', 'Next target']
+                .map((label, i) => !L[i] && !R[i] ? '' : `<tr><th scope="row">${label}</th>${(split && L[i] !== R[i] ? [L[i] || 'Nothing yet', R[i] || 'Nothing yet'] : [L[i]])
+                    .map((v, _, all) => `<td${split && all.length === 1 ? ' colspan="2"' : ''}${i === 3 ? ' class="now"' : ''}>${esc(v)}${i === 2 && v.includes('%') ? ' <button type="button" class="lnk" data-do="pounds">Show pounds</button>' : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
         }
         const enduranceLine = (a, side) => { const top = longest(a, side); return a.unit === 'reps' ? `${plural(top[0].n, 'rep')}${top[0].step_name ? ` on ${top[0].step_name}` : ''}` : line(a, top); };
         const standing = (x) => {
@@ -441,7 +478,7 @@
                 ${paused.length ? `<h2 class="h">Paused</h2><div class="card">${paused.map(row).join('')}</div>` : ''}
                 <h2 class="h">Every area, ${prefs.mode}</h2><div class="card">${AREAS.map((area) => {
                     const l = info.left[area], r = info.right[area], last = Math.max(l.last, r.last);
-                    return `<button type="button" class="area" data-do="area" data-area="${area}"><b>${area}</b><span>${esc(both(standing(l), standing(r))) || '<span class="soft">Nothing to measure yet</span>'}${last ? `<span class="soft block">Last worked ${ago(last)}</span>` : ''}</span><span class="nx soft">Next: ${esc(both(target(l), target(r)))}</span></button>`;
+                    return `<button type="button" class="area" data-do="area" data-area="${area}"><b>${area}</b><span>${esc(both(standing(l), standing(r))) || '<span class="soft">Nothing to measure yet</span>'}${(() => { const w = prefs.mode === 'strength' ? both(weight(area, 'left', l.a), weight(area, 'right', r.a)) : ''; return w ? `<span class="soft block">Weight moved: ${esc(w)}</span>` : ''; })()}${last ? `<span class="soft block">Last worked ${ago(last)}</span>` : ''}</span><span class="nx soft">Next: ${esc(both(target(l), target(r)))}</span></button>`;
                 }).join('')}</div>`;
         }
         function render() {
@@ -452,6 +489,7 @@
             for (const b of document.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === prefs.tab);
             $('main').innerHTML = prefs.tab === 'progress' ? renderProgress(info) : renderActivity();
             if (document.activeElement !== $('window')) $('window').value = doc.settings.group_min;
+            if (document.activeElement !== $('body-lb')) $('body-lb').value = doc.settings.body_lb ?? '';
         }
 
         // ---- The dialog: pick an activity, then its amount; or edit an activity
@@ -531,6 +569,7 @@
                 <p class="soft mt-2">After ${esc(st.name)}. The suggested steps stay, after yours.</p>
                 <label class="soft block mt-3">What is it?<input id="nx-name" class="in block w-full mt-1" maxlength="120" autocomplete="off"></label>
                 <p class="soft mt-4 mb-1">You've got it at</p><div class="flex items-center gap-2"><input id="nx-sets" class="in" style="width:4rem" inputmode="numeric" value="${st.sets}" aria-label="Sets"> × <input id="nx-count" class="in" style="width:5rem" value="${show(a.unit, st.count)}" aria-label="${unit} in each set"> ${unit}</div>
+                ${a.unit === 'reps' ? '<p class="soft mt-4 mb-1">How much of your weight it moves (optional)</p><div class="flex items-center gap-2"><input id="nx-body" class="in" style="width:4rem" inputmode="numeric" aria-label="Percent of your weight"> % <span class="soft">Added weight? Put it in the name, like "20 lb".</span></div>' : ''}
                 ${buttons(up ? 'Move up to it' : 'Set as next')}`;
             openDialog();
             $('nx-name').focus();
@@ -539,7 +578,9 @@
             const { a, side, up } = view, name = $('nx-name').value.trim(), sets = toCount('reps', $('nx-sets').value.trim()), count = toCount(a.unit, $('nx-count').value.trim());
             if (!name) return formError('Give it a name.');
             if (!sets || !count) return formError('Fill in the sets and the amount.');
-            save({ action: 'set_next', activity: a.id, side: side || undefined, from: a.at[side], name, sets, count, up }, () => toast(up ? `${a.name}: now on ${name}` : `${a.name}: ${name} is next`));
+            const share = $('nx-body')?.value.trim(), body = share ? Number(share) : undefined;
+            if (share && !(Number.isInteger(body) && body > 0 && body <= 200)) return formError('The share of your weight needs to be 1 to 200.');
+            save({ action: 'set_next', activity: a.id, side: side || undefined, from: a.at[side], name, sets, count, body, up }, () => toast(up ? `${a.name}: now on ${name}` : `${a.name}: ${name} is next`));
         }
         // Find my level: strength is the hardest version, endurance the longest set.
         function openBaseline(a, side) {
@@ -606,10 +647,10 @@
                 ${used ? '<p class="soft mt-1">These two are fixed once sets are logged.</p>' : ''}
                 <p class="soft mt-4 mb-1">Areas it works</p><div class="flex flex-wrap gap-1.5">${AREAS.map((x) => `<button type="button" class="chip" data-do="toggle-area" data-area="${x}" aria-pressed="${d.areas.includes(x)}">${x}</button>`).join('')}</div>
                 <label class="soft block mt-4">Endurance goal, in one ${d.unit === 'reps' ? 'set' : 'go'} (optional)<input id="a-goal" class="in block mt-1" style="width:8rem" value="${show(d.unit, d.goal)}" placeholder="${d.unit === 'time' ? '20:00' : d.unit === 'laps' ? '120' : '40'}" autocomplete="off"></label>
-                <p class="soft mt-4">Steps, easiest first (optional). For a choice, put a slash with spaces between names: Diamond / Decline.</p>
+                <p class="soft mt-4">Steps, easiest first (optional). For a choice, put a slash with spaces between names: Diamond / Decline.${d.unit === 'reps' ? ' The share of your weight is optional.' : ''}</p>
                 ${d.steps.map((s, i) => `<div class="steprow"><input class="in" data-i="${i}" data-k="name" maxlength="120" value="${esc(s.name)}" placeholder="Step name" aria-label="Step ${i + 1} name" autocomplete="off">
                     <button type="button" class="ico" data-do="step-up" data-i="${i}" aria-label="Move step ${i + 1} earlier" ${i ? '' : 'disabled'}>↑</button><button type="button" class="ico" data-do="step-down" data-i="${i}" aria-label="Move step ${i + 1} later" ${i < d.steps.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="ico" data-do="step-cut" data-i="${i}" aria-label="Remove step ${i + 1}">✕</button>
-                    <span class="rule">Move up at <input class="in" data-i="${i}" data-k="sets" inputmode="numeric" value="${esc(s.sets)}" aria-label="Step ${i + 1} sets"> × <input class="in" data-i="${i}" data-k="count" value="${esc(show(d.unit, s.count))}" aria-label="Step ${i + 1} count"></span></div>`).join('')}
+                    <span class="rule">Move up at <input class="in" data-i="${i}" data-k="sets" inputmode="numeric" value="${esc(s.sets)}" aria-label="Step ${i + 1} sets"> × <input class="in" data-i="${i}" data-k="count" value="${esc(show(d.unit, s.count))}" aria-label="Step ${i + 1} count"></span>${d.unit === 'reps' ? `<span class="rule">Moves <input class="in" data-i="${i}" data-k="body" inputmode="numeric" value="${s.body ?? ''}" placeholder="${shareOf(d, s) ?? ''}" aria-label="Step ${i + 1}, percent of your weight it moves, optional"> % of your weight</span>` : ''}</div>`).join('')}
                 <button type="button" class="link" data-do="step-add">+ Add a step</button>
                 ${d.steps.length ? (d.sides ? ['left', 'right'] : ['']).map(now).join('') : ''}
                 ${was ? `<label class="flex items-center gap-2 mt-5"><input id="a-paused" type="checkbox" class="w-5 h-5" ${d.paused ? 'checked' : ''}> Paused (its history stays)</label>` : ''}
@@ -626,6 +667,7 @@
             for (const el of $('form').querySelectorAll('[data-k]')) {
                 const s = d.steps[el.dataset.i], k = el.dataset.k;
                 if (k === 'name') s.name = el.value.trim();
+                else if (k === 'body') { const v = el.value.trim(), n = Number(v); if (!v) delete s.body; else if (Number.isInteger(n) && n > 0 && n <= 200) s.body = n; else bad = 'The share of your weight needs to be 1 to 200.'; }
                 else { s[k] = toCount(k === 'count' ? d.unit : 'reps', el.value); if (!s[k]) bad = k === 'count' && d.unit === 'time' ? 'Write times like 3:00.' : 'Sets and counts need to be whole numbers.'; }
             }
             for (const el of $('form').querySelectorAll('[data-at]')) d.at[el.dataset.at] = el.value;
@@ -709,6 +751,7 @@
             choose: (d) => { view = null; startSet(act(d.a)); },
             side: (d) => { if ($('when')) { view.when = $('when').value; view.note = $('note').value; } startSet(view.a, d.side); },
             baseline: (d) => openBaseline(act(d.a)),
+            pounds: () => { $('body-lb').scrollIntoView({ block: 'center' }); $('body-lb').focus(); },
             'hide-levels': () => save({ action: 'settings', levels_hidden: true }),
             version: (d) => {
                 readAmount('n'); if (view.a.unit === 'laps') readAmount('secs');
@@ -764,6 +807,12 @@
             else if (view.kind === 'baseline') submitBaseline();
             else if (view.kind === 'next') submitNext();
             else if (view.kind === 'activity') { const bad = readActivity(); if (bad) formError(bad); else save({ action: 'save_activity', activity: view.d }, () => toast('Saved')); }
+        });
+        $('body-lb').addEventListener('change', () => {
+            const raw = $('body-lb').value.trim(), n = Number(raw);
+            if (!doc) return;
+            if (raw && !(Number.isInteger(n) && n >= 50 && n <= 1000)) { $('body-lb').value = doc.settings.body_lb ?? ''; return toast('Your weight needs to be a whole number, 50 to 1000 lb'); }
+            save({ action: 'settings', body_lb: raw ? n : null }, () => toast(raw ? 'Showing pounds' : 'Weight removed'));
         });
         $('window').addEventListener('change', () => {
             const n = Number($('window').value);

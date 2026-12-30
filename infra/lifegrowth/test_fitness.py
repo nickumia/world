@@ -198,6 +198,26 @@ class FitnessTest(unittest.TestCase):
         self.assertNotIn('library', self.s3.doc('users/111/fitness.json'))
         self.assertNotIn('library', self.call(query={'export': '1'})[1])
 
+    def test_body_weight_is_optional_and_can_be_forgotten(self):
+        self.assertNotIn('body_lb', self.call()[1]['settings'])
+        self.assertEqual(self.post({'action': 'settings', 'body_lb': 150})['settings'], {'group_min': 10, 'body_lb': 150})
+        for bad in (0, 49, 1001, 'heavy', True):
+            self.refused({'action': 'settings', 'body_lb': bad})
+        self.assertEqual(self.post({'action': 'settings', 'body_lb': None})['settings'], {'group_min': 10})
+
+    def test_loads_name_real_steps_and_a_step_can_have_its_own(self):
+        doc = self.call()[1]
+        names = {c for a in doc['activities'] + doc['library'] for s in a['steps'] for c in s['name'].split(' / ')}
+        for family in doc['loads']:
+            self.assertLessEqual(set(family) - {'weighted'}, names)
+        body = {'action': 'set_next', 'activity': 'pushup', 'from': 'pushup-1', 'name': 'Rings', 'sets': 3, 'count': 8}
+        a = self.activity(self.post({**body, 'body': 60}), 'pushup')
+        self.assertEqual((a['steps'][1]['body'], 'body' in a['steps'][0]), (60, False))
+        a = self.activity(self.post({'action': 'save_activity', 'activity': a}), 'pushup')
+        self.assertEqual(a['steps'][1]['body'], 60)      # an edit keeps it
+        self.refused({**body, 'body': 0})
+        self.assertNotIn('loads', self.s3.doc('users/111/fitness.json'))
+
     def test_group_window(self):
         self.assertEqual(self.post({'action': 'settings', 'group_min': 15})['settings']['group_min'], 15)
         self.refused({'action': 'settings', 'group_min': 0})

@@ -214,7 +214,7 @@ print('\\n' + json.dumps({'starters': f.fitness_starters(), 'library': f.fitness
   log(1, 18, 'pushup', 3, [8, 8, 8]);
   const at = { pushup: { '': 3 }, squat: { '': 3 }, gripper: { left: 2, right: 3 }, pullup: { '': 3 }, shadowboxing: { '': 2 } };
   for (const a of activities) for (const [side, step] of Object.entries(at[a.id] || {})) a.at[side] = a.steps[step - 1].id;
-  return { version: 1, activities, sets: sets.sort((a, b) => a.at.localeCompare(b.at)), settings: { group_min: 10 }, metadata: { created_at: daysAgo(35) } };
+  return { version: 1, activities, sets: sets.sort((a, b) => a.at.localeCompare(b.at)), settings: { group_min: 10, body_lb: 140 }, metadata: { created_at: daysAgo(35) } };
 }
 
 // Writes the sample data into dir, laid out the way dev-api.py reads it.

@@ -64,6 +64,28 @@ lot by age and sex.
 | Shadowboxing | 18:00 | Six 3-minute rounds; [four is a common start](https://www.artofmanliness.com/strength/fitness/how-to-shadow-box-like-a-champ/) |
 | Swimming, pull-ups, rows, dips, hinges, leg raises | | Ours, not researched |
 
+## Weight moved
+
+The most an area has moved for 3 or more clean reps, in the person's own
+sets since their last strength baseline. It uses their weight as it is now,
+if they gave one; otherwise it stays a percentage. The numbers are in
+`FITNESS_LOADS`, next to the steps.
+
+| Version | Share of body weight | From |
+|---|---|---|
+| Push-ups: incline, standard, decline | 41, 64, 74% | Measured, with hands or feet on a 61 cm box ([Wurm et al.](https://ojs.ub.uni-konstanz.de/cpa/article/view/4457/4146)) |
+| Diamond and weighted push-ups | 64%, plus any added pounds | Taken as the same as standard |
+| Squats on two legs, Nordic curl | 90% | Estimate: everything above the knees |
+| Pistol and shrimp squats, calf raises | 95% | Estimate: everything but the standing foot or lower leg |
+| Pull-ups and dips | 95% | Estimate: everything but the forearms |
+| Hip hinges: two legs, one leg | 70, 85% | Estimate: the upper body, plus the free leg |
+| Leg raises | 30% | Estimate: both legs |
+| Gripper | Its rating | IronMind |
+| Wall and pseudo planche push-ups, assisted versions, rows | None shown | They vary too much with the angle or the help |
+
+The estimates come from the usual textbook weights of body parts, rounded to
+the nearest 5%. We couldn't open a published table to check them against.
+
 ## Is there an official source?
 
 For how to train, yes. For which push-up comes after which, we didn't find

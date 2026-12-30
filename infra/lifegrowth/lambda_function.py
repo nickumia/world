@@ -2457,7 +2457,8 @@ def _handle_doc_tool(event, headers, label, load, save, apply):
 #               seconds), and the step it was done at. The step's name is
 #               copied in, so moving up or renaming never rewrites history.
 #   settings    group_min: sets this close together count as one activity;
-#               levels_hidden: the "find your level" list was put away
+#               levels_hidden: the "find your level" list was put away;
+#               body_lb: their weight, only if they gave it
 # The current step is the hardest one done for PROVEN_REPS clean reps: a set
 # logged at a harder step raises it by itself. (Not for time or laps: one
 # session often runs through several steps, so there harder rounds count
@@ -2520,6 +2521,24 @@ def fitness_library():
                  ('Both legs', 'One leg', 'One leg, weighted 10 lb'), count=15),
         _starter('plank', 'Plank', 'time', ('Core',), 120),
     ]
+
+
+# About how much of your body weight each version moves, in percent; 'one' for
+# those done on one leg. 'weighted' is what added pounds go on top of. A
+# version that varies too much to say (a wall push-up, a row) is None. Which
+# are measured and which estimated: docs/fitness-progressions.md. Sent to the
+# page, never stored; a step's own `body` percent comes first.
+FITNESS_LOADS = [
+    {'Wall': None, 'Incline': 41, 'Standard': 64, 'Diamond': 64, 'Decline': 74, 'Pseudo planche': None, 'weighted': 64},
+    {'Assisted squat': None, 'Full squat': 90, 'Split squat': 90, 'Bulgarian split squat': 90, 'Pistol to a chair': [95, 'one'],
+     'Pistol squat': [95, 'one'], 'Shrimp squat': [95, 'one'], 'weighted': 90},
+    {'Scapular pull-up': 95, 'Arch hang': 95, 'Negative pull-up': 95, 'Pull-up': 95, 'weighted': 95},
+    {'Vertical row': None, 'Incline row': None, 'Horizontal row': None, 'Wide row': None},
+    {'Negative dip': 95, 'Full dip': 95, 'weighted': 95},
+    {'Two-leg deadlift, no weight': 70, 'Single-leg deadlift, no weight': [85, 'one'], 'Assisted Nordic curl': None, 'Nordic curl': 90},
+    {'Lying knee tuck': 30, 'Hanging knee raise': 30, 'Hanging leg raise': 30},
+    {'Both legs': 95, 'One leg': [95, 'one'], 'weighted': [95, 'one']},
+]
 
 
 def fitness_key(user):
@@ -2593,6 +2612,11 @@ def _set_fields(activity, raw):
     return out
 
 
+def _body_share(raw):
+    """A step's own share of body weight, if the person gave one."""
+    return {} if raw.get('body') is None else {'body': _int(raw['body'], 'Share of your weight', 1, 200)}
+
+
 def clean_activity(raw, old=None):
     """One checked activity from the editor. Steps keep their ids, so sets
     logged at them and the current step still match after an edit."""
@@ -2625,7 +2649,7 @@ def clean_activity(raw, old=None):
             raise ValueError('Bad step id')
         seen.add(sid)
         out['steps'].append({'id': sid, 'name': step_name, 'sets': _int(s.get('sets'), 'Sets', 1, 100),
-                             'count': _int(s.get('count'), 'Count', 1, MAX_COUNT)})
+                             'count': _int(s.get('count'), 'Count', 1, MAX_COUNT), **_body_share(s)})
     # The current step, per side: as sent, else as it was, else the first.
     at, was = raw.get('at') if isinstance(raw.get('at'), dict) else {}, (old or {}).get('at', {})
     ids = [s['id'] for s in out['steps']]
@@ -2740,7 +2764,7 @@ def _set_next(doc, body):
     if len(a['steps']) >= MAX_STEPS:
         raise ValueError(f'At most {MAX_STEPS} steps')
     step = {'id': 'st_' + uuid.uuid4().hex[:8], 'name': name, 'sets': _int(body.get('sets'), 'Sets', 1, 20),
-            'count': _int(body.get('count'), 'Count', 1, MAX_COUNT)}
+            'count': _int(body.get('count'), 'Count', 1, MAX_COUNT), **_body_share(body)}
     a['steps'].insert(i + 1, step)
     if _flag(body.get('up', False), 'up'):
         a['at'][side] = step['id']
@@ -2802,6 +2826,10 @@ def apply_fitness_action(doc, body):
     elif action == 'settings':
         if body.get('levels_hidden') is not None:
             doc['settings']['levels_hidden'] = _flag(body['levels_hidden'], 'levels_hidden')
+        elif 'body_lb' in body:      # optional: null forgets it
+            doc['settings'].pop('body_lb', None)
+            if body['body_lb'] is not None:
+                doc['settings']['body_lb'] = _int(body['body_lb'], 'Your weight', 50, 1000)
         else:
             doc['settings']['group_min'] = _int(body.get('group_min'), 'Minutes', 1, 120)
     else:
@@ -2818,7 +2846,7 @@ def handle_fitness(event, headers, user):
             doc = load_fitness(user)[0]
             if (event.get('queryStringParameters') or {}).get('export'):
                 return reply(200, doc)
-            return reply(200, {**doc, 'me': user['email'], 'library': fitness_library()})
+            return reply(200, {**doc, 'me': user['email'], 'library': fitness_library(), 'loads': FITNESS_LOADS})
         if method != 'POST':
             return reply(405, {'error': 'Method not allowed'})
         try:
@@ -2841,7 +2869,7 @@ def handle_fitness(event, headers, user):
                     return reply(400, {'error': str(e)})
             try:
                 _write(fitness_key(user), doc, etag)
-                return reply(200, {**doc, 'me': user['email'], 'library': fitness_library()})
+                return reply(200, {**doc, 'me': user['email'], 'library': fitness_library(), 'loads': FITNESS_LOADS})
             except ClientError as e:
                 if not _is_conflict(e):
                     raise

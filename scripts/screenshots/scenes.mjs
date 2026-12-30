@@ -394,6 +394,11 @@ export const videoFrames = [
       await ring(page, '#mode');
     },
   },
+  {
+    // One area's level, weight and targets.
+    tool: 'fitness', name: 'area', size: 'video', path: '/fitness',
+    setup: async (page) => { await fitnessReady(page); await center(page, '#det'); await ring(page, '#det'); },
+  },
   { tool: 'fitness', name: 'pick', size: 'video', path: '/fitness', setup: (page) => fitnessAdd(page) },
   { tool: 'fitness', name: 'add', size: 'video', path: '/fitness', setup: (page) => fitnessAdd(page, 'pushup') },
   {
