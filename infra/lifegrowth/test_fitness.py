@@ -216,8 +216,10 @@ class FitnessTest(unittest.TestCase):
         # No step moves less than the one before it.
         for a in doc['activities'] + doc['library']:
             fam = next((f for f in doc['loads'] if any(c in f for s in a['steps'] for c in s['name'].split(' / '))), {})
-            known = [v[0] if isinstance(v, list) else v for s in a['steps'] for v in [fam.get(s['name'].split(' / ')[0])] if v]
+            known = [v[0] if isinstance(v, list) else v['lb'] if isinstance(v, dict) else v for s in a['steps'] for v in [fam.get(s['name'].split(' / ')[0])] if v]
             self.assertEqual(known, sorted(known), a['name'])
+        grip = next(a for a in doc['activities'] if a['id'] == 'gripper')     # measured, never the rating in the name
+        self.assertTrue(all(any(s['name'] in f for f in doc['loads']) for s in grip['steps']))
         body = {'action': 'set_next', 'activity': 'pushup', 'from': 'pushup-1', 'name': 'Rings', 'sets': 3, 'count': 8}
         a = self.activity(self.post({**body, 'body': 60}), 'pushup')
         self.assertEqual((a['steps'][1]['body'], 'body' in a['steps'][0]), (60, False))

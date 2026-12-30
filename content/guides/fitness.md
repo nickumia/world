@@ -27,7 +27,7 @@ Your progress fills in like a coloring page. A simple figure gains color as you 
 
 - **Weight and recency are separate.** The shade is the most weight an area has moved. The gold outline is how recently you worked it, and only the outline fades. Time off never lightens the shade.
 - **Strength and endurance are separate.** Strength is the most weight you've moved for at least 3 clean reps. Endurance is the most you can do in one go. A switch changes which one the body shows.
-- **Your body is the weight.** A standard push-up moves about 64% of you, and a pistol squat puts about 95% on one leg. The suggested steps follow that, so a harder one never moves less. Shadowboxing and swimming have no weight, so they only color the endurance view.
+- **Your body is the weight.** A standard push-up moves about 64% of you, and a pistol squat puts about 95% on one leg. The suggested steps follow that, so a harder one never moves less. A gripper counts the force it takes to close, about half the rating in its name. Shadowboxing and swimming have no weight, so they only color the endurance view.
 - **Nothing is overdue.** There are no streaks, schedules or warnings, just plain facts, like "last worked 6 days ago."
 
 ## Your first five minutes

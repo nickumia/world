@@ -2527,7 +2527,9 @@ def fitness_library():
 # About how much of your body weight each version moves, in percent. A pair is
 # for legs: [percent on each working leg, how much of any added pounds that leg
 # takes]. 'weighted' is what added pounds go on top of when the version isn't
-# named. None: no fair number, so no weight is shown (assisted versions, and
+# named. For grippers, {'lb': pounds measured to close it}, which is about half
+# the rating in its name; 'weighted' is that share, for a gripper that isn't
+# listed. None: no fair number, so no weight is shown (assisted versions, and
 # parts of a lift). Along an activity's steps the weight never goes down
 # (tested). Which are measured and which estimated:
 # docs/fitness-progressions.md. Sent to the page, never stored; a step's own
@@ -2543,6 +2545,9 @@ FITNESS_LOADS = [
     {'Assisted Nordic curl': None, 'Nordic curl': [45, 0.5], 'weighted': [45, 0.5]},
     {'Lying knee tuck': 30, 'Hanging knee raise': 30, 'Hanging leg raise': 30},
     {'Both legs': [50, 0.5], 'One leg': [95, 1], 'weighted': [95, 1]},
+    {'Guide, 60 lb': {'lb': 27}, 'Sport, 80 lb': {'lb': 37}, 'Trainer, 100 lb': {'lb': 54}, 'No. 0.5, 120 lb': {'lb': 66},
+     'No. 1, 140 lb': {'lb': 75}, 'No. 1.5, 167.5 lb': {'lb': 85}, 'No. 2, 195 lb': {'lb': 103}, 'No. 2.5, 237.5 lb': {'lb': 125},
+     'No. 3, 280 lb': {'lb': 148}, 'weighted': {'rated': 0.53}},
 ]
 
 
