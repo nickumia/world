@@ -1,21 +1,21 @@
 ---
 title: Play your own music anywhere
-tagline: Keep your songs on a computer at home and play them on your phone or laptop, with no subscription and no account.
+tagline: Your whole collection, kept at home and playable anywhere, with no subscription and no account.
 draft: true
 ---
 
-You'll put your music in one folder, share that folder on your home Wi-Fi, and play it in VLC. If you want it away from home too, the last part adds a private, encrypted connection back to your house.
+Your music comes together in one folder, that folder is shared across your home Wi-Fi, and VLC plays it on whatever device is in your hand. If you want it away from home as well, the last part opens a private, encrypted line back to your house.
 
-Steps 1 to 5 get you listening at home. You can stop there, or carry on when you want more.
+Steps 1 to 5 have you listening at home. That's a complete setup on its own, and the rest can wait until you want it.
 
 ## What you need
 
-- **A computer that stays on**, running Ubuntu or a similar Linux. This guide calls it the server. An old laptop is fine.
+- **A computer that stays on**, running Ubuntu or a similar Linux. This guide calls it the server. An old laptop does nicely, and it's a good second life for one.
 - **Your music files**, such as MP3s.
 - **[VLC](https://www.videolan.org/vlc/)**, a free player, on every device you'll listen on.
 - **Python 3** on the server, for the helper scripts. Ubuntu usually has it already.
 
-The commands go in the server's Terminal. Copy each box as it is, changing only these when you see them:
+Every command goes into the server's Terminal. Copy each box exactly as written, changing only these when they appear:
 
 | In this guide | Change it to |
 |---|---|
@@ -31,12 +31,12 @@ sudo mkdir -p /srv/music
 sudo chown $USER: /srv/music
 ```
 
-Copy all your songs into `/srv/music`. Folders inside it are fine, and a few big ones are easier to live with than many small ones. Leave your old copies where they are until you're finished.
+Copy all your songs into `/srv/music`. Folders inside it are fine, and a few broad ones are easier to live with than a maze of small ones. Leave your old copies where they are until everything works, since they're your safety net.
 
 <details>
 <summary>Optional: find duplicates and songs that cut off</summary>
 
-This script plays every song silently and writes a report. It never changes your music.
+This script listens to every song silently and writes up what it finds. It never touches the music itself.
 
 ```sh
 sudo apt install ffmpeg
@@ -50,7 +50,7 @@ Open `files.csv` in the new `music-report` folder in your home folder. Each song
 - **extra**: another copy of a song you already have.
 - **broken**: it stops early or can't be read, and there's no better copy.
 
-Two things to know before you act on the report:
+Two things worth knowing before you act on the report:
 
 - **A few glitches aren't a broken song.** What matters is whether a song plays to its real length. A song with a tiny glitch that still plays to the end counts as fine.
 - **Don't trust names for duplicates.** CD rips named "Track 1" or "Track 2" can match by name and be completely different songs. Listen before you delete an extra.
@@ -60,14 +60,14 @@ Two things to know before you act on the report:
 <details>
 <summary>Optional: sort your music into groups</summary>
 
-This script uses the report to keep the best copy of each song and sort it into a few big groups. It only moves files when you tell it to, and it can undo everything.
+This script uses the report to keep the best copy of each song and sort it into a few big groups. It moves nothing until you say so, and every move can be undone.
 
 ```sh
 wget -P ~ https://setsunaya.com/guides/music/organize_music.py
 python3 ~/organize_music.py /srv/music
 ```
 
-That writes a plan to `plan.csv` and `plan_summary.txt` in `music-report`, and moves nothing. Read the summary, then carry out the plan:
+That writes a plan to `plan.csv` and `plan_summary.txt` in `music-report`, and moves nothing yet. Read the summary, and when it looks right, carry it out:
 
 ```sh
 python3 ~/organize_music.py /srv/music --apply
@@ -84,9 +84,9 @@ To put every file back where it was:
 python3 ~/organize_music.py /srv/music --undo
 ```
 
-The groups and the words that pick them are near the top of the script. Change them to fit your music before you run it. A few tips:
+The groups, and the words that decide which song goes where, sit near the top of the script. Shape them around your own music before you run it. A few things that help:
 
-- **Fewer, bigger groups beat a deep tree of folders.** Song details do the rest.
+- **Fewer, broader groups beat a deep tree of folders.** Song details do the finer sorting.
 - **Keep big groups flat**, with every song named `Artist - Title.mp3`, and keep a folder per album only where the album matters, like soundtracks.
 - **Make decades into playlists, not folders**, so a song never has to live in two places.
 
@@ -95,7 +95,7 @@ The groups and the words that pick them are near the top of the script. Change t
 <details>
 <summary>Optional: sort the leftovers by ear</summary>
 
-Some songs have no useful name, so only listening can place them. This script opens a small listening page on the server. It installs nothing.
+Some songs arrive with no useful name, and only your ear can place them. This script opens a small listening page on the server, and installs nothing.
 
 ```sh
 wget -P ~ https://setsunaya.com/guides/music/review_music.py
@@ -112,7 +112,7 @@ python3 ~/review_music.py /srv/music --apply
 
 `--undo` puts it all back. To name songs that are already in their groups, give it a list of file paths with `--list`, and leave the group as it is.
 
-It's fine to leave some songs unnamed. They still play.
+It's fine to leave a few songs nameless. They play just the same.
 
 </details>
 
@@ -145,7 +145,7 @@ Saving at the top lets VLC list songs by short paths like `English/Artist - Titl
 
 ## 3. Share the folder at home
 
-This installs nginx, a small web server, and sets it to hand out your music. Only devices on your home network, or on the private connection from step 6, can reach it, and they can't change anything.
+This installs nginx, a small web server, and sets it to serve your music. Only devices on your home network, or on the private connection from step 6, can reach it, and they can't change anything.
 
 ```sh
 sudo apt install nginx
@@ -177,11 +177,11 @@ hostname -I
 
 It's the first one listed, something like `192.168.1.20`. In your router's settings, reserve that address for the server so it doesn't change.
 
-**Check it:** on your phone or laptop, on the same Wi-Fi, open `http://192.168.1.20:8080` in a browser. You should see your folders, and tapping a song should play it.
+**Check it:** on your phone or laptop, on the same Wi-Fi, open `http://192.168.1.20:8080` in a browser. You should see your folders, and a tap on any song should start it playing.
 
 ## 4. Make playlists that work on other devices
 
-The playlists from step 2 only work next to the music. This script makes copies that work from any device in your home. Your originals stay as they are.
+The playlists from step 2 only work beside the music itself. This script makes copies that travel to any device in your home. Your originals stay as they are.
 
 ```sh
 sudo apt install ffmpeg
@@ -217,11 +217,11 @@ To see a playlist in VLC's **Playlists** tab, play it, open the player, tap **â‹
 
 Copy a playlist's link as you would on a laptop, then paste it into VLC under **Network > Open Network Stream**.
 
-The songs stay on the server, so they don't fill up your device.
+The songs stay on the server, so your device keeps its space.
 
 ## 6. Listen away from home (optional)
 
-WireGuard is a free, encrypted connection between your phone and your server. Only your own devices can use it. Get everything working at home first.
+WireGuard is a free, encrypted connection between your phone and your server, open only to your own devices. Get everything working at home first, since it's far easier to troubleshoot one layer at a time.
 
 ### Check that your home can be reached
 
@@ -331,11 +331,11 @@ python3 ~/make_stream_playlists.py /srv/music --set 192.168.1.20=_stream --set 1
 
 **Check it:** turn off Wi-Fi on your phone, turn on WireGuard and play a playlist.
 
-Leaving WireGuard on costs almost nothing, because it only sends data when you play something.
+Leaving WireGuard on costs almost nothing, because it stays quiet until you press play.
 
 ### Use one set of playlists everywhere (optional)
 
-With two sets you have to pick the right one for where you are. If your router can add a static route, the away-from-home playlists can work at home too, with WireGuard off, and you can drop the home set.
+Two sets means choosing the right one for wherever you happen to be. If your router can add a static route, the away-from-home playlists can work at home too, with WireGuard off, and you can drop the home set.
 
 1. In your router's settings, find **Routing** or **Static routing**, often under **Advanced**.
 2. Add a route to `10.8.0.1`, with subnet mask `255.255.255.255` and your server's address, `192.168.1.20`, as the gateway.
@@ -364,13 +364,13 @@ VLC still plays over WireGuard, and Android Auto connects as usual.
 
 ## 7. Keep a backup
 
-Your music now lives in one place, so copy it to another drive. Change `/mnt/backup` to where your drive is:
+Your music now lives in one place, which makes it precious, so keep a second copy on another drive. Change `/mnt/backup` to where your drive is:
 
 ```sh
 rsync -a /srv/music/ /mnt/backup/music/
 ```
 
-Run it again after you add music. It never deletes from the backup, so a song you remove by mistake is still there.
+Run it again after you add music. It never deletes from the backup, so a song you remove by mistake is still waiting there.
 
 ## If something doesn't work
 
@@ -387,6 +387,6 @@ Run it again after you add music. It never deletes from the backup, so a song yo
 
 ## Good habits
 
-- **Delete nothing until you've checked it by sound.** Set copies aside first, then decide.
-- **Keep every move logged and undoable.** It makes big changes feel safe.
-- **Get it working at home before you add outside access.** One problem at a time.
+- **Delete nothing you haven't checked by ear.** Set copies aside first, and decide later with a clear head.
+- **Keep every move logged and reversible.** Big changes feel far less daunting when nothing is final.
+- **Settle it at home before you open it to the outside.** One problem at a time.
