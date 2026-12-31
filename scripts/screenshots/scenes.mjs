@@ -406,6 +406,7 @@ export const videoFrames = [
     tool: 'fitness', name: 'sets', size: 'video', path: '/fitness',
     setup: async (page) => {
       await fitnessReady(page);
+      await page.click('#main .grp > summary');   // its timeline
       await page.$eval('#main', (e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 24));
     },
   },

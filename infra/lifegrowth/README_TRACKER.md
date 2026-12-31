@@ -450,8 +450,8 @@ can't until an invite lists `fitness`.
 - **Next targets** are worked out in the page: the current step's rule, then
   the next step, or a heavier one past the end of the ladder.
 - **Your level** is the hardest step done for 3 clean reps. A set logged at a
-  harder step raises it by itself (not for time or laps, where harder rounds
-  count toward the current step instead); meeting a step's rule only offers the next.
+  harder step raises it by itself (not for time or laps, where only
+  sets at the current step count toward its rule); meeting a step's rule only offers the next.
 - **Baselines** ("Find my level", any time) are sets marked `strength` or
   `endurance`, and measuring starts over from the latest one. They're the only
   sets that can lower a level, after the person confirms. A step named

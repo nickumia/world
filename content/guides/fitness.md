@@ -34,7 +34,7 @@ Your progress fills in like a coloring page. A simple figure gains color as you 
 
 1. Tap an activity under **Find your level**. Pick the hardest version you can do with good form, and the most you can do in one set. Or skip it: doing 3 clean reps of a harder version raises your level by itself.
 2. Tap **+ Add**, pick what you did, and enter the amount. Some activities count reps, some count time, and swimming counts laps and time.
-3. Add your next set the same way. Sets close together become one activity, drawn as a timeline (set, rest, set) with the total above it. Swipe a long one sideways, and tap a set to change it.
+3. Add your next set the same way. Sets close together become one activity, with its total. Tap it to show or hide its timeline (set, rest, set), and tap a set there to change it.
 4. Tap an area of the body to see the weight it has moved, your level and its next target. Add your own weight at the bottom of the page, if you like, to see pounds instead of percentages.
 5. Open **Progress** to see each activity's step, your last and your best.
 
@@ -54,17 +54,27 @@ You can measure yourself again at any time with **Find my level**. If a result i
 
 ## Shadowboxing, step by step
 
-Shadowboxing counts rounds of time, and its steps are what you practice. Punches go by number: 1 is the jab, 2 the cross, 3 the lead hook and 4 the rear uppercut.
+Shadowboxing counts rounds of time. What gets harder is how many rounds you do, then how little you rest.
 
-| Step | What to practice |
+| Step | Rounds | Rest |
+|---|---|---|
+| 1 | 4 × 3:00 | 60 seconds |
+| 2 | 5 × 3:00 | 60 seconds |
+| 3 | 6 × 3:00 | 60 seconds |
+| 4 | 6 × 3:00 | 45 seconds |
+| 5 | 6 × 3:00 | 30 seconds |
+| 6 | 6 × 3:00, faster and harder | 30 seconds |
+
+Every session runs through the same drills, one round each. Punches go by number: 1 is the jab, 2 the cross, 3 the lead hook and 4 the rear uppercut.
+
+| Round | What to practice |
 |---|---|
-| Footwork | Hold your guard and step in every direction without crossing your feet |
-| Straight punches | 1-2 and 1-1-2, at half speed |
-| 3-punch combos | 1-2-3 and 1-2-4, slowly |
-| 4-punch combos | 1-2-3-2 and 1-2-4-3 |
-| Flow | Any of the four, at a steady rhythm, to a song |
+| 1: Footwork | Hold your guard and step in every direction without crossing your feet |
+| 2: Straight punches | 1-2 and 1-1-2, at half speed |
+| 3: Combos | 1-2-3 and 1-2-4, slowly, then 1-2-3-2 and 1-2-4-3 |
+| 4 and every extra round: Flow | Any of the four, at a steady rhythm, to a song |
 
-A session is 4 rounds of 3 minutes, with a minute of rest between. You can mix steps in one session: when all 4 rounds are at your step or harder, it offers the next one.
+Finish all the rounds at your step and it offers the next one. It counts your rounds, but only you can judge your form: move up if your hands still came back to your cheeks at the end, and stay if they didn't.
 
 ## Where the steps come from
 

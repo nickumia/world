@@ -44,7 +44,7 @@ class FitnessTest(unittest.TestCase):
         self.assertEqual((push['n'], push['step'], push['step_name']), (12, 'pushup-1', 'Wall'))
         self.assertNotIn('secs', push)
         self.assertEqual(box['n'], 180)
-        self.assertEqual(box['step_name'], 'Footwork')
+        self.assertEqual(box['step_name'], '4 × 3:00, 60 sec rest')
         self.assertEqual((swim['n'], swim['secs']), (100, 2280))
 
     def test_bad_sets_are_refused(self):
@@ -147,9 +147,43 @@ class FitnessTest(unittest.TestCase):
 
     def test_a_harder_round_does_not_raise_a_timed_activity(self):
         doc = self.post({'action': 'log', 'activity': 'shadowboxing', 'step': 'shadowboxing-5', 'n': 180})
-        self.assertEqual((self.activity(doc, 'shadowboxing')['at'], doc['sets'][0]['step_name']), ({'': 'shadowboxing-1'}, 'Flow'))
+        self.assertEqual((self.activity(doc, 'shadowboxing')['at'], doc['sets'][0]['step_name']), ({'': 'shadowboxing-1'}, '6 × 3:00, 30 sec rest'))
         doc = self.post({'action': 'baseline', 'activity': 'shadowboxing', 'strength': {'step': 'shadowboxing-3', 'n': 180}})
         self.assertEqual(self.activity(doc, 'shadowboxing')['at'], {'': 'shadowboxing-3'})
+
+    def old_boxing(self, names):
+        """A saved file from when shadowboxing's steps were drills."""
+        doc = {k: v for k, v in self.call()[1].items() if k in ('version', 'activities', 'settings', 'metadata')}
+        box = self.activity(doc, 'shadowboxing')
+        box.update(steps=[{'id': f'shadowboxing-{i + 1}', 'name': n, 'sets': 4, 'count': 180} for i, n in enumerate(names)],
+                   at={'': 'shadowboxing-2'}, stay={'': 'shadowboxing-2'})
+        box.pop('note')
+        doc['sets'] = [{'id': f'set_{i}', 'activity': 'shadowboxing', 'at': f'2026-12-30T10:0{i}:00Z', 'n': 180,
+                        'step': f'shadowboxing-{i + 1}', 'step_name': names[i]} for i in range(4)]
+        self.s3.put_object(Bucket='b', Key='users/111/fitness.json', Body=json.dumps(doc).encode())
+
+    def test_old_shadowboxing_steps_become_rounds_and_rest(self):
+        self.old_boxing(lf.OLD_BOX_STEPS)
+        doc = self.call()[1]
+        box = self.activity(doc, 'shadowboxing')
+        self.assertEqual([(s['name'], s['sets']) for s in box['steps']], lf.BOX_STEPS)
+        self.assertEqual((box['at'], box['stay'], box['note']), ({'': 'shadowboxing-1'}, {}, lf.BOX_NOTE))
+        self.assertEqual({(s['step'], s['step_name']) for s in doc['sets']}, {('shadowboxing-1', '4 × 3:00, 60 sec rest')})
+        self.assertEqual([s['drill'] for s in doc['sets']], lf.OLD_BOX_STEPS[:4])
+        self.assertEqual(self.post({'action': 'move_up', 'activity': 'shadowboxing', 'from': 'shadowboxing-1'})['sets'], doc['sets'])
+        self.assertEqual(self.activity(self.call()[1], 'shadowboxing')['at'], {'': 'shadowboxing-2'})     # only once
+
+    def test_shadowboxing_steps_someone_changed_are_left_alone(self):
+        names = ['My warm-up', *lf.OLD_BOX_STEPS[1:]]
+        self.old_boxing(names)
+        self.assertEqual([s['name'] for s in self.activity(self.call()[1], 'shadowboxing')['steps']], names)
+
+    def test_an_activity_note_can_be_changed_and_removed(self):
+        box = self.activity(self.call()[1], 'shadowboxing')
+        for note, want in (('Hands up', 'Hands up'), (' ', None)):
+            doc = self.post({'action': 'save_activity', 'activity': {**box, 'note': note}})
+            self.assertEqual(self.activity(doc, 'shadowboxing').get('note'), want)
+        self.refused({'action': 'save_activity', 'activity': {**box, 'note': 'x' * 501}})
 
     def test_only_that_side_is_raised_and_an_edit_can_raise_too(self):
         doc = self.post({'action': 'log', 'activity': 'gripper', 'side': 'right', 'step': 'gripper-2', 'n': 3})
