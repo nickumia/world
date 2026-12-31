@@ -3,7 +3,7 @@
 // order a funder reads it, laid out so each part can be found at a glance.
 // The kit is the source for this wording (see data/commons.ts); the opening
 // is the Commons blurb in data/site.ts, its first sentence set larger.
-import { counts, does, fieldwork, hook, milestones, playlist, summary, tracker } from '../data/commons';
+import { counts, does, fieldwork, hook, milestones, playlist, question, summary } from '../data/commons';
 import Commons from '../layouts/Commons.astro';
 import { site, commons } from '../data/site';
 ---
@@ -52,10 +52,7 @@ import { site, commons } from '../data/site';
 
   <section class="question">
     <h2>The question it studies</h2>
-    <p class="ask">
-      How do people grow the ability to notice the moments they would otherwise miss, and when does technology
-      help or get in the way?
-    </p>
+    <p class="ask">{question}</p>
     <p>
       <strong>Who it’s for:</strong> everyone, as individuals and in community, with no one group singled out. <a href={`${commons.link}/research`}>More about the research →</a>
     </p>
@@ -78,8 +75,8 @@ import { site, commons } from '../data/site';
       ))}
     </ol>
     <p>
-      A new letter appears whenever the work surfaces something worth sharing, and each next step is shaped by
-      what it has revealed so far. <a href={tracker}>Follow the work on GitHub →</a>
+      Each next step is shaped by what the work has revealed so far.
+      <a href={`${commons.link}/research#findings`}>How findings are shared →</a>
     </p>
   </section>
 
@@ -93,23 +90,19 @@ import { site, commons } from '../data/site';
       <a href={`${commons.link}/letters`}>Letters from the Edge</a>: dispatches on where the SpiritualTech work is heading,
       starting with <a href={`${commons.link}/letters/the-future-is-where-you-are`}>Letter 1</a>.
     </li>
-    <li>
-      <a href="https://www.youtube.com/playlist?list=PLOxF6dnRsrVdTPYzkdycpI54zevecF5EW">Conversations from the road</a>{' '}
-      on YouTube.
-    </li>
-    <li><a href={`${commons.link}/work-with-me`}>Work with me</a>: free tech help if we met on the road, and community projects for organizations.</li>
   </ul>
 
   <div class="pair">
     <section class="panel">
       <h2>Open by default, and how it’s funded</h2>
       <p>
-        Everything the Commons publishes is free to use: writing under{' '}
-        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> and code under the{' '}
-        <a href="https://github.com/nickumia/world/blob/main/LICENSE">MIT license</a>. It’s meant to be sustained by
-        research grants and public funding; none are in place yet.
+        Everything the Commons publishes is free to use and build on. It’s meant to be sustained by research
+        grants and public funding; none are in place yet.
       </p>
-      <p><a href={`${commons.link}/about#funding`}>What a grant would pay for →</a></p>
+      <p>
+        <a href={`${commons.link}/about#licenses`}>The licenses →</a><br />
+        <a href={`${commons.link}/about#funding`}>What a grant would pay for →</a>
+      </p>
     </section>
     <section class="panel">
       <h2>For organizations</h2>

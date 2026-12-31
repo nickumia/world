@@ -2,7 +2,7 @@
 // Setsuna Commons research: the SpiritualTech study and its conversations.
 // Add each monthly release to `episodes` in data/commons.ts as it comes out.
 import Commons from '../../layouts/Commons.astro';
-import { episodes, playlist, tracker } from '../../data/commons';
+import { episodes, playlist, question, tracker } from '../../data/commons';
 
 const earlier = 'https://www.youtube.com/watch?v=YuLU58BjId8';
 ---
@@ -29,10 +29,7 @@ const earlier = 'https://www.youtube.com/watch?v=YuLU58BjId8';
 
   <section class="question">
     <h2>The question at its center</h2>
-    <p class="ask">
-      How do people grow the ability to notice the moments they would otherwise miss, and when does technology
-      help or get in the way?
-    </p>
+    <p class="ask">{question}</p>
     <p>Within it, the study asks:</p>
     <ul>
       <li>Which moments do people remember as turning points, and what made them notice?</li>
@@ -97,7 +94,7 @@ const earlier = 'https://www.youtube.com/watch?v=YuLU58BjId8';
   </section>
 
   <section class="split">
-    <h2>How findings are shared</h2>
+    <h2 id="findings">How findings are shared</h2>
     <div>
       <p>
         Findings are shared as they take shape, each in a letter when there’s something worth saying, and
