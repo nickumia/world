@@ -14,7 +14,7 @@ You give a talk to a room of strangers, and you want to share material that has 
 
 That sheet never found a worthy digital equivalent. Looseleaf is meant to be one.
 
-Most ways to share mean uploading your material somewhere and leaving it stored there, short or long term. Most ways to collect emails turn the list into a mailing list that sends on its own.
+Most ways to share mean uploading your material somewhere and leaving it there, for a while or for good. Most ways to collect emails turn into a mailing list with a will of its own.
 
 Looseleaf started as a different idea: a fully offline system on a local network, over Bluetooth, with nothing stored anywhere. In theory, that's ideal. In practice, every phone in the room is another way for it to fail, and getting it running demands a fairly technical hand. So Looseleaf settles on two honest compromises:
 

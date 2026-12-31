@@ -16,7 +16,7 @@ A calendar reminder goes off, you swipe it away, and later you can't remember wh
 
 A to-do list forgets a task once you tick it, so anything that comes back has to be written down again.
 
-Checklist marries the two. It remembers when you last did each thing, and returns it to view when it's due again.
+Checklist gives a to-do list the one thing a calendar does well. It remembers when you last did each thing, and returns it to view when it's due again.
 
 ## What it feels like
 
