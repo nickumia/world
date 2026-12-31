@@ -10,7 +10,7 @@ tool: talks
 
 ## Why it exists
 
-You give a talk to a room of strangers, and you want to share material that has no permanent home anywhere. There's a simple, old way to do it: pass a sheet of paper around. People who want the slides write down their email. It's one page, for one room, and it goes home with you.
+You give a talk to a room of strangers, and you want to share material that has no publicly accessible home anywhere. There's a simple, old way to do it: pass a sheet of paper around. People who want the slides write down their email. It's one page, for one room, and it goes home with you.
 
 That sheet never found a worthy digital equivalent. Looseleaf is meant to be one.
 

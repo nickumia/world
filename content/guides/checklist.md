@@ -12,7 +12,7 @@ tool: checklist
 
 Most of us entrust life's recurring chores to a calendar or a to-do list, and neither holds up for long.
 
-A calendar reminder goes off, you swipe it away, and later you can't remember whether you did it.
+A calendar reminder goes off, you swipe it away, and later you can't remember whether you actually did it.
 
 A to-do list forgets a task once you tick it, so anything that comes back has to be written down again.
 
