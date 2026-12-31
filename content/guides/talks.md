@@ -16,18 +16,18 @@ That sheet never got a good digital version. Looseleaf is meant to be one.
 
 Most ways to share mean uploading your material somewhere and leaving it stored there, short or long term. Most ways to collect emails turn the list into a mailing list that sends on its own.
 
-Looseleaf started as a different idea: a fully offline system on a local network, over Bluetooth, with nothing stored anywhere. When everything works, that's the perfect solution. But setting it up and keeping it working aren't guaranteed: every phone in the room adds more ways for it to fail, for little extra benefit, and it takes a fairly advanced user to get it going. So Looseleaf makes two honest compromises.
+Looseleaf started as a different idea: a fully offline system on a local network, over Bluetooth, with nothing stored anywhere. It would be perfect when it worked. But every phone in the room is one more thing that can go wrong, and getting it going takes someone fairly technical. So Looseleaf gives up two things on purpose:
 
 - A small middle system collects the emails for one talk, and nothing else.
 - The sending stays with you. Nothing goes out automatically.
 
 ## What it feels like
 
-The room gets exactly what it asked for, and you keep control of the rest. For people who care where their data lives, it's the best of all worlds. And when the talk ends, you can stay in the conversation with the person in front of you, instead of writing down addresses.
+The room gets the slides, you keep control of the list, and nobody ends up on a mailing list.
 
 ![One talk open: its link, its QR code, and the four people who signed up](/static/img/guides/talks/talk.png)
 
-## Three ideas that make it different
+## What makes it different
 
 - **One talk, one list.** Each talk gets its own link and QR code, and its list closes by itself after 7 days unless you choose otherwise.
 - **You send it.** Looseleaf never emails anyone. You copy the addresses into your own email, or download them, and send the materials yourself.
@@ -62,4 +62,4 @@ Only you can see your talks and their lists. A logo you add is shown to anyone w
 
 Looseleaf is $1 a month or $10 a year. [Subscribe](/subscribe?tool=talks) with your Google account and it opens as soon as you've paid. You can change or cancel it from [Manage my plan](/manage). The people at your talk need no account at all.
 
-Rather run it yourself? Looseleaf's code is open source under the MIT license, so anyone can copy it [from GitHub](https://github.com/nickumia/world) and run their own, free, if they're comfortable setting up the hosting.
+Rather run it yourself? Looseleaf's code is open source under the MIT license. Copy it [from GitHub](https://github.com/nickumia/world) and host your own for free, if you're comfortable setting that up.

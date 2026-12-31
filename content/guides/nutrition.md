@@ -19,11 +19,11 @@ That's also how I'd suggest using it. Start with your one question, and add the 
 
 ## What it feels like
 
-You tick what you ate, and a bar at the top fills up as you get closer to your targets for the day. Under it is a short line with what's running low. Most days, that line is all you need to read, and you can stop carrying the day's food in your head.
+You tick what you ate, and a bar at the top fills up as you get closer to your targets for the day. Under it is a short line with what's running low. Most days, that line is all you need to read.
 
 <img class="shot phone" src="/static/img/guides/nutrition/today-phone.png" alt="Today on a phone: a bar for the last 24 hours, a thin blue bar for fluids, and a line with what's running low">
 
-## Three ideas that make it different
+## What makes it different
 
 - **You choose what counts.** Pick the nutrients you care about, switch off the rest, and drag what matters most to the top. What you switch off leaves the bar and the charts.
 - **A short list of your own foods.** Most of us eat the same few things most days. Star those, and logging is mostly ticking boxes.
@@ -99,4 +99,4 @@ Only you see your log in Nutrition. As the person running it, I can reach the st
 
 ## Run it yourself
 
-Nutrition's code is open source under the MIT license, so anyone can copy it [from GitHub](https://github.com/nickumia/world) and run their own, free, if they're comfortable setting up the hosting.
+Nutrition's code is open source under the MIT license. Copy it [from GitHub](https://github.com/nickumia/world) and host your own for free, if you're comfortable setting that up.

@@ -17,11 +17,11 @@ Energy grew out of an earlier tool, my life tracker. That one was inspired by fi
 
 ## What it feels like
 
-A check-in takes one tap. You ask yourself one thing: compared to the last time I checked in, do I feel more connected or less? Over days, the taps add up to a line you can look back on, with the stretches spent in flow shaded in. It asks for a moment of noticing, not a score.
+A check-in takes one tap. You ask yourself one thing: compared to the last time I checked in, do I feel more connected or less? Over days, the taps add up to a line you can look back on, with the stretches spent in flow shaded in.
 
 <img class="shot phone" src="/static/img/guides/energy/check-in.png" alt="The check-in screen: the running total, a Flow switch, and five steps from much less to much more">
 
-## Three ideas that make it different
+## What makes it different
 
 - **Steps, not scores.** There's no 1-to-10 to agonize over. Each check-in is a small step from the one before: −2, −1, same, +1 or +2. The very first check-in is the zero, and everything after is a running total, so a good day can climb well past +2.
 - **Flow is its own signal.** Being in flow is marked separately from how connected you feel, because a low state with flow can feel as good as a high state without it.
@@ -57,4 +57,4 @@ My check-ins are mine alone. No one else sees them.
 
 ## Run it yourself
 
-Energy's code is open source under the MIT license, so anyone can copy it [from GitHub](https://github.com/nickumia/world) and run their own, free, if they're comfortable setting up the hosting.
+Energy's code is open source under the MIT license. Copy it [from GitHub](https://github.com/nickumia/world) and host your own for free, if you're comfortable setting that up.
