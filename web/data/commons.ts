@@ -11,6 +11,11 @@ const cut = commons.blurb.indexOf('. ') + 1;
 export const hook = commons.blurb.slice(0, cut);
 export const summary = commons.blurb.slice(cut + 1);
 
+// The question the Commons studies, shown on /commons and /commons/research.
+export const question =
+  'How do people grow the ability to notice the moments they would otherwise miss, and when does technology ' +
+  'help or get in the way?';
+
 export const playlist = 'https://www.youtube.com/playlist?list=PLOxF6dnRsrVdTPYzkdycpI54zevecF5EW';
 export const tracker = 'https://github.com/nickumia/world/issues/240';
 

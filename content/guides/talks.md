@@ -60,6 +60,6 @@ Only you can see your talks and their lists. A logo you add is shown to anyone w
 
 ## Get it
 
-Looseleaf is $1 a month or $10 a year. [Subscribe](/subscribe?tool=talks) with your Google account and it opens as soon as you've paid. You can change or cancel it from [Manage my plan](/manage). The people at your talk need no account at all.
+[Subscribe](/subscribe?tool=talks) with your Google account and it opens as soon as you've paid. You can change or cancel it from [Manage my plan](/manage). The people at your talk need no account at all.
 
 Rather run it yourself? Looseleaf's code is open source under the MIT license. Copy it [from GitHub](https://github.com/nickumia/world) and host your own for free, if you're comfortable setting that up.
