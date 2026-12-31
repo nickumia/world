@@ -10,20 +10,20 @@ tool: talks
 
 ## Why it exists
 
-You give a talk to a room of strangers, and you want to share material that doesn't have a home anywhere. There's a simple, old way to do it: pass a sheet of paper around. People who want the slides write down their email. It's one page, for one room, and it goes home with you.
+You give a talk to a room of strangers, and you want to share material that has no permanent home anywhere. There's a simple, old way to do it: pass a sheet of paper around. People who want the slides write down their email. It's one page, for one room, and it goes home with you.
 
-That sheet never got a good digital version. Looseleaf is meant to be one.
+That sheet never found a worthy digital equivalent. Looseleaf is meant to be one.
 
 Most ways to share mean uploading your material somewhere and leaving it stored there, short or long term. Most ways to collect emails turn the list into a mailing list that sends on its own.
 
-Looseleaf started as a different idea: a fully offline system on a local network, over Bluetooth, with nothing stored anywhere. It would be perfect when it worked. But every phone in the room is one more thing that can go wrong, and getting it going takes someone fairly technical. So Looseleaf gives up two things on purpose:
+Looseleaf started as a different idea: a fully offline system on a local network, over Bluetooth, with nothing stored anywhere. In theory, that's ideal. In practice, every phone in the room is another way for it to fail, and getting it running demands a fairly technical hand. So Looseleaf settles on two honest compromises:
 
-- A small middle system collects the emails for one talk, and nothing else.
-- The sending stays with you. Nothing goes out automatically.
+- **A small list for one talk.** A light service in the middle collects the emails for that talk, and nothing else.
+- **You do the sending.** Nothing goes out automatically; the materials leave from your own email.
 
 ## What it feels like
 
-The room gets the slides, you keep control of the list, and nobody ends up on a mailing list.
+The room receives what it asked for, you retain control of the list, and nobody is quietly enrolled in a mailing list.
 
 ![One talk open: its link, its QR code, and the four people who signed up](/static/img/guides/talks/talk.png)
 

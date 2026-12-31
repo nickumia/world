@@ -10,17 +10,17 @@ tool: checklist
 
 ## Why it exists
 
-Most of us keep repeating chores in a calendar or a to-do list, and neither works for long.
+Most of us entrust life's recurring chores to a calendar or a to-do list, and neither holds up for long.
 
 A calendar reminder goes off, you swipe it away, and later you can't remember whether you did it.
 
 A to-do list forgets a task once you tick it, so anything that comes back has to be written down again.
 
-Checklist keeps the best part of each. It remembers when you last did something, and brings it back when it's due.
+Checklist marries the two. It remembers when you last did each thing, and returns it to view when it's due again.
 
 ## What it feels like
 
-One look tells you what's due, and that nothing you tend to forget has slipped. Ticking one off is a small, satisfying "I did this thing."
+A single glance tells you what's due, and reassures you that nothing you habitually forget has slipped through. Ticking one off is a small, satisfying "I did this thing."
 
 ![A checklist with three items open on top, the rest waiting with how many days until each comes around](/static/img/guides/checklist/list.png)
 

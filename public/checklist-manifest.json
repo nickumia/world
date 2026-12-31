@@ -1,7 +1,7 @@
 {
   "name": "Checklist",
   "short_name": "Checklist",
-  "description": "Life’s repeating chores: what’s come around again, with no deadlines.",
+  "description": "Life’s recurring upkeep, brought back into view when it’s due, with no deadlines to miss.",
   "id": "/checklist",
   "start_url": "/checklist",
   "scope": "/checklist",

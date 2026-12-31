@@ -15,14 +15,14 @@ const guides = await getCollection('guides', ({ data }) => !data.draft);
 const headline = (id: string, fallback: string) => guides.find((g) => g.data.tool === id)?.data.tagline ?? fallback;
 ---
 <Base title="Desk" comments={false}
-  description="Small tools that carry everyday life, private to you.">
+  description="Small tools for the upkeep of everyday life, private to you.">
   <meta slot="head" name="robots" content="noindex" />
   <main class="tools ui">
     <h1>From the desk of Setsuna</h1>
-    <p class="tools-sub">Small tools that carry everyday life, private to you. To use one, <a href="/subscribe">subscribe</a>. Already a member? <a href="/manage">Manage your plan</a>.</p>
+    <p class="tools-sub">Small tools for the upkeep of everyday life, private to you. To use one, <a href="/subscribe">subscribe</a>. Already a member? <a href="/manage">Manage your plan</a>.</p>
     <p class="tools-sub">Rather host your own? <a href="https://github.com/nickumia/world">The code is free</a>.</p>
     <p class="tools-sub">On a phone? <a href="/tools/phone">Put a tool on your home screen</a> so it opens like an app.</p>
-    <p class="desk-story">The moments that define us are often overlooked, and a full head misses more of them. These tools carry the small things, like the chores, the meals and the follow-ups, so there's room left to notice. Each one also catches a small moment of its own. Not every tool fits every life, so take the ones that help and leave the rest. <a href="/story">Read the Setsuna story</a>.</p>
+    <p class="desk-story">The moments that define us are easy to overlook, and a crowded mind overlooks more of them. These tools shoulder the routine upkeep (the chores, the meals, the follow-ups) so your attention is free for what’s actually happening. Each also keeps watch for one small moment of its own. Not every tool suits every life; keep the ones that earn their place. <a href="/story">Read the Setsuna story</a>.</p>
     <ul class="tool-rows">
       {tools.map((t) => (
         <li class="tool-row" id={t.id} style={`--accent: ${accentVar(t)}`}>

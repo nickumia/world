@@ -19,7 +19,7 @@ export const commons = {
   name: 'Setsuna Commons',
   link: '/commons',
   // Under its doorway on the home page: about as long as the Notebook's line.
-  doorLine: 'Open research on noticing the moments we’d otherwise miss.',
+  doorLine: 'Open research into noticing the moments we’d otherwise let pass.',
   // The grant kit's one-line summary, word for word (see data/commons.ts):
   // link previews and the top of /commons.
   blurb:
