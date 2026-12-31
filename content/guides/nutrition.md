@@ -19,7 +19,7 @@ That's also how I'd suggest using it. Start with your one question, and add the 
 
 ## What it feels like
 
-You tick what you ate, and a bar at the top fills up as you get closer to your targets for the day. Under it is a short line with what's running low. Most days, that line is all you need to read.
+You tick what you ate, and a bar at the top fills up as you get closer to your targets for the day. Under it is a short line with what's running low. Most days, that line is all you need to read, and you can stop carrying the day's food in your head.
 
 <img class="shot phone" src="/static/img/guides/nutrition/today-phone.png" alt="Today on a phone: a bar for the last 24 hours, a thin blue bar for fluids, and a line with what's running low">
 

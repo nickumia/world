@@ -17,7 +17,7 @@ Energy grew out of an earlier tool, my life tracker. That one was inspired by fi
 
 ## What it feels like
 
-A check-in takes one tap. You ask yourself one thing: compared to the last time I checked in, do I feel more connected or less? Over days, the taps add up to a line you can look back on, with the stretches spent in flow shaded in.
+A check-in takes one tap. You ask yourself one thing: compared to the last time I checked in, do I feel more connected or less? Over days, the taps add up to a line you can look back on, with the stretches spent in flow shaded in. It asks for a moment of noticing, not a score.
 
 <img class="shot phone" src="/static/img/guides/energy/check-in.png" alt="The check-in screen: the running total, a Flow switch, and five steps from much less to much more">
 

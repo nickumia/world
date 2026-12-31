@@ -20,7 +20,7 @@ Checklist gives a to-do list the best part of a calendar. It remembers when you 
 
 ## What it feels like
 
-One glance tells you what's due. That glance gives you peace of mind that the things you often forget haven't actually been missed, and ticking one off gives you a small, satisfying "I did this thing."
+One glance tells you what's due. That glance gives you peace of mind that the things you often forget haven't actually been missed, and ticking one off gives you a small, satisfying "I did this thing." The list holds the chores so your head doesn't have to, which leaves more room for the day in front of you.
 
 ![A checklist with three items open on top, the rest waiting with how many days until each comes around](/static/img/guides/checklist/list.png)
 

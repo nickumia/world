@@ -17,7 +17,7 @@ It's built around progressions: working up through harder versions of an exercis
 
 ## What it feels like
 
-Your progress fills in like a coloring page. A simple figure gains color as you move more weight, with a gold outline around whatever you've worked lately. Tap your shoulders, legs or hands to see how far you've come, and what to try next.
+Your progress fills in like a coloring page. A simple figure gains color as you move more weight, with a gold outline around whatever you've worked lately. Tap your shoulders, legs or hands to see how far you've come, and what to try next. You don't have to remember where you left off, so the session can be about how it feels.
 
 <img class="shot phone" src="/static/img/guides/fitness/body-phone.png" alt="The front and back of a body, with areas shaded by weight moved and outlined by how recently they were worked">
 

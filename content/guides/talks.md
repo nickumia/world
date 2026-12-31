@@ -23,7 +23,7 @@ Looseleaf started as a different idea: a fully offline system on a local network
 
 ## What it feels like
 
-The room gets exactly what it asked for, and you keep control of the rest. For people who care where their data lives, it's the best of all worlds.
+The room gets exactly what it asked for, and you keep control of the rest. For people who care where their data lives, it's the best of all worlds. And when the talk ends, you can stay in the conversation with the person in front of you, instead of writing down addresses.
 
 ![One talk open: its link, its QR code, and the four people who signed up](/static/img/guides/talks/talk.png)
 
