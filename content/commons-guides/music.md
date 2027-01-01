@@ -1,12 +1,12 @@
 ---
 title: Play your own music anywhere
-tagline: Every song you own, kept under your own roof and within reach wherever you go. No subscription, no account.
+tagline: Every song you own, back under one roof and riding along wherever you go. No subscription, no account.
 draft: true
 ---
 
-All your music gathers into one folder, your home Wi-Fi carries it from room to room, and VLC plays it on whatever you happen to be holding. Once that feels settled, the last part runs a private, encrypted line from wherever you are back to your house.
+Music has a way of scattering. Some of it's on an old laptop, some on a drive you forgot you owned, some on the phone from two phones ago, and there's always a pile of CD rips that all swear they're "Track 1". Paying every month to stream songs you already own never sat right with me, so here it all comes home: one folder on a computer that stays put, your Wi-Fi carrying it from room to room, and VLC playing it on whatever you happen to be holding.
 
-By the end of step 5 you're listening at home, and that's a whole setup in its own right. Everything after it is there for the day you want your music on the road.
+By the end of step 5 you're listening at home, and you could happily stop there. I'd keep going, though. Step 6 runs a private, encrypted line back to your house, and that first drive where your own playlist follows you out of the driveway is my favorite part of the whole thing.
 
 ## What you need
 
