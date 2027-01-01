@@ -67,7 +67,7 @@ if (samples) {
   const dir = join(BUILD, 'voices');
   rmSync(dir, { recursive: true, force: true });
   run('python3', ['scripts/videos/tts.py', '--samples', dir,
-    'Hi, I\'m Mia. Let me show you around. Checklist gives a to-do list the best part of a calendar: it remembers when you last did each thing, and brings it back when it\'s due.']);
+    'Hi, I\'m Mia. Let me show you around. Orbit gives a to-do list the best part of a calendar: it remembers when you last did each thing, and brings it back when it\'s due.']);
   for (const f of readdirWav(dir)) ffmpeg(['-i', join(dir, f), '-b:a', '96k', join(dir, f.replace('.wav', '.mp3'))]);
   console.log(`Voice samples in ${dir}`);
   process.exit(0);
@@ -109,7 +109,7 @@ function cardHtml(card, portrait = false) {
       '<div class="link">· · ·</div>')}</div><div class="cap">${esc(card.caption || '')}</div>`,
     // A line of the story in large type, with an optional small heading above.
     words: () => `<div class="words">${card.kicker ? `<div class="wk">${esc(card.kicker)}</div>` : ''}<div class="wt">${esc(card.text)}</div></div>`,
-    // Nutrition: one question leading to the next, each a step further along.
+    // Hearty: one question leading to the next, each a step further along.
     questions: () => `<div class="qs">${card.items.map((q, i) => `<div class="q" style="margin-left:${i * 60}px">${esc(q)}</div>`).join('')}</div>`,
     end: () => `<div class="end"><div class="icon">${icon}</div><div class="name">${esc(spec.title)}</div>
       <div class="by">From the desk of Setsuna</div><div class="url">${esc(spec.url)}</div></div>`,

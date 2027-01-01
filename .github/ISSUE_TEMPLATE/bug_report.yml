@@ -10,10 +10,12 @@ body:
     id: tool
     attributes:
       label: Tool
-      # The names in web/data/tools.ts. .github/workflows/label_tool.yml reads
-      # the answer (by this label, "Tool") and adds the "Tool: <name>" label,
-      # so a new tool goes there too.
-      options: [Looseleaf, Nutrition, Checklist, Fitness, Energy, Other]
+      # Each tool's name in web/data/tools.ts, with its id (its web address)
+      # in brackets where the two differ. .github/workflows/label_tool.yml
+      # reads the answer (by this label, "Tool") and adds the "Tool: <id>"
+      # label, so a new tool goes there too. Labels use the id, so they stay
+      # put if a name changes.
+      options: ["Passaround (talks)", "Hearty (nutrition)", "Orbit (checklist)", Fitness, "Ki (energy)", Other]
     validations:
       required: true
   - type: textarea

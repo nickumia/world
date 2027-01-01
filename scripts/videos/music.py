@@ -15,10 +15,10 @@ then mixes it quietly under the voice. The file comes out at a set level;
 videos.mjs sets how far below the voice it sits.
 
 Themes, one per tool, matched to its story:
-  tidy   Checklist: clean, glassy chimes; peace of mind, a small "I did this thing"
-  share  Looseleaf: palace plucks, crisp hits that fade cleanly, friendly with strangers
-  tide   Energy: calm and meditative, to settle into your own natural rhythm
-  refill Nutrition: warm wooden mallets, with a quick run up at the end of each phrase, like a health bar filling
+  tidy   Orbit: clean, glassy chimes; peace of mind, a small "I did this thing"
+  share  Passaround: palace plucks, crisp hits that fade cleanly, friendly with strangers
+  tide   Ki: calm and meditative, to settle into your own natural rhythm
+  refill Hearty: warm wooden mallets, with a quick run up at the end of each phrase, like a health bar filling
   climb  Fitness: brisk and steady, with three firm notes stepping up at the end of each phrase, like moving up a level
 """
 import sys

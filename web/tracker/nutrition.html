@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
-    <title>Nutrition</title>
+    <title>Hearty</title>
     <!-- Home-screen install (#194): opens full screen like an app -->
     <link rel="manifest" href="/nutrition-manifest.json">
     <meta name="theme-color" content="#f7f0e1">
@@ -12,10 +12,10 @@
     <link rel="apple-touch-icon" href="/icons/nutrition-180.png">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="Nutrition">
+    <meta name="apple-mobile-web-app-title" content="Hearty">
     <meta name="description" content="Log what you eat and drink, against daily targets.">
     <style>
-        /* Heirloom (#240): Nutrition's own color is plum. Its status colors stay:
+        /* Heirloom (#240): Hearty's own color is plum. Its status colors stay:
            green in target, amber under, red over. */
         .tab-panel { display: none; }
         /* first load / first-run setup: only one thing on screen */
@@ -76,9 +76,9 @@
     <!-- Everything below is generic: foods, notes and history load from the
          private API after sign-in. Nothing personal lives in this file. -->
     <div id="page" class="booting container mx-auto px-4 py-6 max-w-3xl">
-        <h1 class="sr-only">Nutrition</h1>
+        <h1 class="sr-only">Hearty</h1>
         <div id="loading" class="py-16 text-center text-sm text-stone-500" role="status">Loading your log…</div>
-        <div id="tabs" class="flex gap-1 mb-6 bg-stone-200 rounded-lg p-1 text-sm font-medium" role="tablist" aria-label="Nutrition">
+        <div id="tabs" class="flex gap-1 mb-6 bg-stone-200 rounded-lg p-1 text-sm font-medium" role="tablist" aria-label="Hearty">
             <button data-tab="today" id="tabbtn-today" role="tab" aria-controls="tab-today" class="tab flex-1 py-2 rounded-md">Today</button>
             <button data-tab="history" id="tabbtn-history" role="tab" aria-controls="tab-history" class="tab flex-1 py-2 rounded-md">History</button>
             <button data-tab="plan" id="tabbtn-plan" role="tab" aria-controls="tab-plan" class="tab flex-1 py-2 rounded-md">My Plan</button>
@@ -458,7 +458,7 @@
         }
         // The last log this person loaded, kept on the device (localStorage
         // "tool_cache:nutrition", for the signed-in email only; signing out
-        // clears it) and shown at once while the fresh one loads, as Checklist
+        // clears it) and shown at once while the fresh one loads, as Orbit
         // does. Saved before taps still on their way are applied, so the copy
         // is only ever what the server answered.
         const CACHE = 'tool_cache:nutrition';
@@ -485,7 +485,7 @@
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
                 const msg = res.status === 403 && !data.signed_out
-                    ? 'This Google account doesn\'t have access to Nutrition yet. If you use Nutrition with another account, sign out and use that one.'
+                    ? 'This Google account doesn\'t have access to Hearty yet. If you use Hearty with another account, sign out and use that one.'
                     : data.error || 'Could not load (' + res.status + ')';
                 if (!doc) {
                     $('loading').innerHTML = `${esc(msg)} <button type="button" id="retry-load" class="ml-1 text-[#7a3b69] underline">Try again</button>`;
@@ -2398,7 +2398,7 @@
         const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         function renderInstall() {
             const how = standalone() ? 'You\'re using it from your home screen.'
-                : installEvt ? 'Add Nutrition to your home screen: it opens like an app, full screen, one tap away.'
+                : installEvt ? 'Add Hearty to your home screen: it opens like an app, full screen, one tap away.'
                 : isIos() ? 'In Safari, tap Share, then "Add to Home Screen". It then opens like an app, full screen.'
                 : 'In your browser\'s menu, pick "Add to Home screen" or "Install". It then opens like an app, full screen.';
             $('install-how').textContent = how;

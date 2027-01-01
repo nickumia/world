@@ -1,0 +1,64 @@
+name: Passaround drift
+
+# Passaround (github.com/nickumia/passaround) keeps its own copy of the tools'
+# 30-day sign-in and call counting. When this site's original changes, this
+# compares the two (.github/scripts/passaround_drift.py):
+#   pull request  a warning on the run if they now differ
+#   main          an issue in nickumia/passaround asking to bring its copy in
+#                 line, if they differ and none is open yet. Passaround's
+#                 release then offers the fix back here as a PR.
+# Opening the issue needs the PASSAROUND_SYNC_TOKEN secret (issues: write on
+# nickumia/passaround); without it, a notice says what it would have done.
+
+on:
+  push:
+    branches: [main]
+    paths: [infra/lifegrowth/lambda_function.py, package.json, .github/scripts/passaround_drift.py]
+  pull_request:
+    paths: [infra/lifegrowth/lambda_function.py, package.json, .github/scripts/passaround_drift.py]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - id: drift
+        run: python .github/scripts/passaround_drift.py
+
+      - name: Warn on the pull request
+        if: github.event_name == 'pull_request' && steps.drift.outputs.drift == 'true'
+        env:
+          FUNCS: ${{ steps.drift.outputs.funcs }}
+        run: echo "::warning::Passaround's copy of the sign-in code now differs from this site's ($FUNCS). Once this merges, an issue opens in nickumia/passaround."
+
+      - name: Ask Passaround to catch up
+        if: github.event_name != 'pull_request' && steps.drift.outputs.drift == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PASSAROUND_SYNC_TOKEN }}
+          FUNCS: ${{ steps.drift.outputs.funcs }}
+          REF: ${{ steps.drift.outputs.ref }}
+        run: |
+          title="Bring the sign-in code in line with world"
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::Passaround's sign-in code differs ($FUNCS), but there's no PASSAROUND_SYNC_TOKEN secret to open an issue there."
+            exit 0
+          fi
+          open=$(gh issue list --repo nickumia/passaround --state open --search "\"$title\" in:title" --json number --jq 'length')
+          if [ "$open" != "0" ]; then
+            echo "An issue is already open in nickumia/passaround."
+            exit 0
+          fi
+          gh issue create --repo nickumia/passaround --title "$title" --body "World's copy of the sign-in code changed in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA, and Passaround $REF (world's pin) no longer matches it.
+
+          Functions that differ: \`$FUNCS\`, in \`infra/lifegrowth/lambda_function.py\` (world) and \`api/passaround.py\` (here).
+
+          Port the change, keeping Passaround's settings (issuer, audience, header, member tool). Once it merges, the release workflow offers the new version back to world.
+
+          Opened by world's Passaround drift check."

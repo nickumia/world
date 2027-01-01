@@ -2,7 +2,7 @@
 """Local stand-in for the tools API, for testing before a deploy.
 
 Runs the real lambdas on http://localhost:5000:
-  /signup, /talks           infra/email-query/email_query.py (talk sign-ups)
+  /signup, /talks           Passaround's lambda, node_modules/passaround/api/passaround.py
   /billing/...              infra/billing/billing.py (tool requests and paying),
                             only with STRIPE_SANDBOX_KEY set: see scripts/dev_billing.py
   everything else           infra/lifegrowth/lambda_function.py
@@ -119,7 +119,7 @@ class LocalMembers:
 
 
 class LocalTalkStore:
-    """email_query.DynamoStore, kept in one JSON file. Same answers, no AWS."""
+    """passaround.DynamoStore, kept in one JSON file. Same answers, no AWS."""
 
     def __init__(self, path):
         self.path = path
@@ -255,18 +255,20 @@ def main():
         return loaded['module']
 
     os.environ.setdefault('TICKET_SECRET', 'local-dev-only')
-    sys.path.insert(0, str(ROOT / 'infra' / 'email-query'))
-    talk_source = ROOT / 'infra' / 'email-query' / 'email_query.py'
+    # Passaround's lambda, from its package (npm install), with this site's settings.
+    os.environ.setdefault('MEMBER_TOOL', 'talks')
+    sys.path.insert(0, str(ROOT / 'node_modules' / 'passaround' / 'api'))
+    talk_source = ROOT / 'node_modules' / 'passaround' / 'api' / 'passaround.py'
     talk_store = LocalTalkStore(Path(args.data) / 'email-query.json')
     talk_loaded = {'mtime': None, 'module': None}
 
     def talk_module():
-        """The email-query lambda, reloaded whenever it changes."""
+        """The Passaround lambda, reloaded whenever it changes."""
         mtime = talk_source.stat().st_mtime
         if mtime != talk_loaded['mtime']:
             import importlib
-            import email_query
-            eq = importlib.reload(email_query) if talk_loaded['module'] else email_query
+            import passaround
+            eq = importlib.reload(passaround) if talk_loaded['module'] else passaround
             eq.store = talk_store
             if clock_shift:
                 import time as _time

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Load a starting list into the /checklist tool, once.
+"""Load a starting list into Orbit (/checklist), once.
 
 The list itself is private and never committed: it lives in a gitignored
 JSON file (default private/checklist-seed.json) shaped like

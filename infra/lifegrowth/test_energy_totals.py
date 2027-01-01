@@ -1,4 +1,4 @@
-"""Energy running totals kept on each check-in: python3 -m unittest discover -p 'test_*.py' (in infra/lifegrowth)"""
+"""Ki running totals kept on each check-in: python3 -m unittest discover -p 'test_*.py' (in infra/lifegrowth)"""
 import json
 import unittest
 from unittest import mock

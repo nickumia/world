@@ -6,7 +6,7 @@ in the private S3 bucket `setsuna-terraform-state` (us-east-1):
 | Stack | State key | What |
 |---|---|---|
 | `lifegrowth/` | `lifegrowth.tfstate` | shared tools lambda (checklist, nutrition, fitness, energy, tracker) + API Gateway |
-| `email-query/` | `email-query.tfstate` | talk email lists |
+| `passaround/` | `email-query.tfstate` (its name before the rename) | talk email lists (Passaround) |
 | `lottery/` | `lottery.tfstate` | daily numbers email |
 | `site/` | `site.tfstate` | domains, certificate, CloudFront, and mail: hello@setsunaya.com forwarding and sending as the domain (see [site/MAIL.md](site/MAIL.md); its own `mail` stack until December 2026) |
 | `billing/` | `billing.tfstate` | open signup for the tools, Stripe products/prices/webhook, owner admin page (see [billing/README.md](billing/README.md)) |
@@ -57,7 +57,7 @@ A stack's Terraform variables live in one repository secret,
 | Secret | Variables |
 |---|---|
 | `TFVARS_LIFEGROWTH` | `google_client_id`, `allowed_emails` |
-| `TFVARS_EMAIL_QUERY` | `google_client_id`, `allowed_emails` |
+| `TFVARS_PASSAROUND` (or its old name, `TFVARS_EMAIL_QUERY`) | `google_client_id`, `allowed_emails` |
 | `TFVARS_LOTTERY` | `recipients`, optional `reply_to` |
 | `TFVARS_BILLING` | `google_client_id`, `allowed_emails`, optional `stripe_mode` |
 | `TFVARS_SITE` | `forward_to`, optional `aliases`, `dmarc_rua` (mail, from the old `TFVARS_MAIL`). Keep its older lines too: its zone and distribution IDs are masked in every stack's log (lottery looks the zone up); Terraform only warns that they're unused |
