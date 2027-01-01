@@ -74,6 +74,9 @@ on touch screens the current side's row shows under the header instead.
 - **Setsuna Commons** (`/commons`, `/commons/research`, `/commons/about`):
   the public-interest research, sharing `web/layouts/Commons.astro`. Add
   each monthly release to `episodes` in `web/pages/commons/research.astro`.
+  How-to guides are `content/commons-guides/<id>.md`, at `/commons/guides/<id>`;
+  scripts they offer for download go in `public/guides/<id>/`. `draft: true`
+  keeps one off the live site; `npm run dev` still shows it.
 - **Notebook** (`/notebook`): the personal side (the old home page), in
   Travel, Resources and Writing parts. Tiles live in `web/data/featured.ts`,
   which also decides which part a page belongs to (`notebookSection`).
@@ -240,7 +243,7 @@ that is in git history before the `revamp/slim-down` branch.
 
 - **Code**, all of it, including the tools: [MIT](LICENSE), Copyright (c) 2026 nickumia. Run your own copy for free; a subscription is only for using the copy hosted at setsunaya.com.
 - **Setsuna Commons writing** (`web/pages/commons.astro` and `web/pages/commons/`): [CC BY 4.0](LICENSE-CONTENT). Credit it as "by nickumia, setsunaya.com".
-- **Guides and reference material**: also [CC BY 4.0](LICENSE-CONTENT). That's `content/guides/`, `content/hacks.yaml`, `content/nutrition/`, `content/maps/`, the road trip data (`content/data/one-year-later.*`), `docs/` and `mermaid/`.
+- **Guides and reference material**: also [CC BY 4.0](LICENSE-CONTENT). That's `content/guides/`, `content/commons-guides/`, `content/hacks.yaml`, `content/nutrition/`, `content/maps/`, the road trip data (`content/data/one-year-later.*`), `docs/` and `mermaid/`.
 - **The Notebook** is nickumia's personal writing: © nickumia, all rights reserved. That's `content/posts/`, the resume and NLP text (`resume.json`, `realms.json` and `syntax.json` in `content/data/`), and the words on the Notebook's pages in `web/`.
 - **The Setsuna name, logo, story, mission and tagline**, and any other words on the site not listed above: © nickumia, all rights reserved. Setsuna Commons uses them with permission.
 - **Photos, logos and other images** in `public/static/img/` are not covered by either license. Some are other people's logos or show other people, so they stay all rights reserved.

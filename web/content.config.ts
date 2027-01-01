@@ -133,4 +133,18 @@ const guides = defineCollection({
     .strict(),
 });
 
-export const collections = { posts, hacks, guides };
+// Commons guides: content/commons-guides/<id>.md, shown at
+// /commons/guides/<id>. How to set something up yourself with free tools.
+const commonsGuides = defineCollection({
+  loader: glob({ pattern: '*.md', base: './content/commons-guides' }),
+  schema: z
+    .object({
+      title: z.string().min(1),
+      tagline: z.string().min(1),
+      // draft: shown by `npm run dev` only, never built for the live site.
+      draft: z.boolean().default(false),
+    })
+    .strict(),
+});
+
+export const collections = { posts, hacks, guides, commonsGuides };

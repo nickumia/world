@@ -1,0 +1,45 @@
+---
+// Commons guides: how to set something up yourself with free tools. One page
+// per content/commons-guides/<id>.md, at /commons/guides/<id>; link a new one
+// from "What's available" on web/pages/commons.astro. Scripts a guide offers
+// for download live in public/guides/<id>/. `draft: true` keeps a guide off the
+// live site; `npm run dev` still shows it.
+// (Guides to Setsuna's own tools are separate: content/guides/, at /tools/<id>.)
+import { getCollection, render } from 'astro:content';
+import Commons from '../../../layouts/Commons.astro';
+
+export async function getStaticPaths() {
+  const guides = await getCollection('commonsGuides', ({ data }) => import.meta.env.DEV || !data.draft);
+  return guides.map((guide) => ({ params: { id: guide.id }, props: { guide } }));
+}
+
+const { guide } = Astro.props;
+const { Content } = await render(guide);
+---
+<Commons title={guide.data.title} description={guide.data.tagline} type="article">
+  {guide.data.draft && <p class="quiet"><strong>Draft</strong>: not on the live site yet.</p>}
+  <h1>{guide.data.title}</h1>
+  <p class="lead">{guide.data.tagline}</p>
+  <div class="howto">
+    <Content />
+  </div>
+  <p class="quiet">
+    By nickumia. The writing is free to share under{' '}
+    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, and any scripts under the{' '}
+    <a href="https://github.com/nickumia/world/blob/main/LICENSE">MIT license</a>.
+  </p>
+</Commons>
+
+<style>
+  .howto { margin-bottom: 40px; }
+  .howto :global(h3) { font-size: 1.15rem; font-weight: 700; margin: 28px 0 8px; }
+  .howto :global(ol) { padding-left: 1.5rem; }
+  .howto :global(pre) { padding: 14px 16px; margin: 12px 0 20px; border-radius: 8px; overflow-x: auto; font-size: 0.88rem; line-height: 1.55; }
+  .howto :global(:not(pre) > code) { padding: 1px 5px; border-radius: 4px; background: var(--shade); color: var(--text); font-size: 0.9em; overflow-wrap: anywhere; }
+  .howto :global(table) { width: 100%; margin: 12px 0 20px; border-collapse: collapse; }
+  .howto :global(th), .howto :global(td) { padding: 8px 12px; border-bottom: 1px solid var(--divider); text-align: left; vertical-align: top; }
+  .howto :global(td code) { white-space: nowrap; }
+  .howto :global(details) { margin: 16px 0; padding: 12px 16px; border: 1px solid var(--divider); border-radius: 10px; background: var(--card-bg); }
+  .howto :global(summary) { cursor: pointer; font-weight: 600; }
+  .howto :global(details[open] > summary) { margin-bottom: 12px; }
+</style>
