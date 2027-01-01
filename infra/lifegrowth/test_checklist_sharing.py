@@ -146,7 +146,7 @@ class ChecklistTest(unittest.TestCase):
         self.assertEqual(self.get(MOM)[1]['shared_with_me'][0]['items'][0]['name'], 'Pool filter (big)')
 
     def test_sharing_never_says_who_uses_the_checklist(self):
-        # Sam doesn't use the checklist and the stranger isn't invited: the
+        # Sam doesn't use Orbit and the stranger isn't invited: the
         # answer looks the same as for Mom, but only Mom gets a copy.
         for email in ('sam@example.com', 'stranger@example.com', 'mom@example.com'):
             status, body = self.post(OWNER, {'action': 'save_item', 'item': {

@@ -22,7 +22,7 @@
 //                (--tool-<id>): its icon tile, headline and Guide panel.
 //
 // A new tool also goes in the "Tool" lists in .github/ISSUE_TEMPLATE and
-// .github/workflows/label_tool.yml, with a "Tool: <name>" label on GitHub.
+// .github/workflows/label_tool.yml, with a "Tool: <id>" label on GitHub.
 //
 // Archived (still built and reachable by URL, just not listed): /tracker and
 // /analytics, the life growth tracker. See content/posts/thoughts-on-life-tracking.html.

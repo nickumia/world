@@ -649,7 +649,7 @@ def handle_request(event, context):
         }
 
 # ---------------------------------------------------------------------------
-# Nutrition checklist (/nutrition)
+# Hearty, the nutrition checklist (/nutrition)
 #
 # Two files in the private bucket:
 #   nutrition_knowledge.json  items, targets and reference notes. Generated from
@@ -1596,7 +1596,7 @@ def handle_nutrition(event, headers, user):
     except SaveConflict:
         return reply(409, {'error': 'Busy saving, try again'})
     except Exception as e:
-        print(f"Nutrition error: {type(e).__name__}")
+        print(f"Hearty error: {type(e).__name__}")
         return reply(500, {'error': 'Internal server error'})
 
 
@@ -1663,7 +1663,7 @@ def _int(value, name, lo, hi):
 
 # Each person's checklist is its own file, users/<sub>/checklist.json (the
 # owner's starts as a copy of the single-user CHECKLIST_FILE, which is left in
-# place). Items can be shared with another person who uses the checklist,
+# place). Items can be shared with another person who uses Orbit,
 # view-only unless `check` is on: item['share'] = [{email, notes, history,
 # check}]. A space can be shared the same way (space['share']), which covers
 # every item in it, including ones added later (_shares). Sharing copies just
@@ -1675,7 +1675,7 @@ def _int(value, name, lo, hi):
 # that with `check` on they can check the item off and take their own
 # check-off back (shared_check_off). That is saved in the sharer's file, the
 # only place one person's request writes to another's.
-# Nothing tells the sharer whether a typed email uses the checklist (the item
+# Nothing tells the sharer whether a typed email uses Orbit (the item
 # keeps every email typed; only people who use it get a copy), so sharing
 # can't be used to find out who's a member. A recipient sees a new sharer's
 # items only after choosing to: share_from {sharer's account id: "shown" or
@@ -1726,7 +1726,7 @@ def load_checklist(user):
 
 
 def checklist_people(user):
-    """{email: name} of everyone else who may use the checklist. Only used to
+    """{email: name} of everyone else who may use Orbit. Only used to
     check a typed email; never sent to the page, so nobody sees who else uses it."""
     now = time.time()
     if _people_cache['people'] is None or now - _people_cache['at'] > MEMBER_CACHE_S:
@@ -1831,7 +1831,7 @@ def _shared_copy(item, share, now):
 
 def sync_shares(user, before, doc, people):
     """Rewrite the inbox of everyone this user shares with (or just stopped
-    sharing with). people: who uses the checklist; nobody else gets a copy.
+    sharing with). people: who uses Orbit; nobody else gets a copy.
     False if an inbox stayed busy and still has the old copy."""
     now, done = utcnow(), True
     everyone = [(it, _shares(doc, it)) for it in doc['items']]
@@ -1858,7 +1858,7 @@ def sync_shares(user, before, doc, people):
                 if not _is_conflict(e):
                     raise
         else:
-            print('Checklist share: inbox busy, will catch up on the next save')
+            print('Orbit share: inbox busy, will catch up on the next save')
             done = False
     return done
 
@@ -1876,7 +1876,7 @@ def share_saved(user, before, doc, etag):
         if latest_etag == etag:
             return done
         before, doc, etag = before | _recipients(doc), latest, latest_etag
-    print('Checklist share: list busy, copies will catch up on the next save')
+    print('Orbit share: list busy, copies will catch up on the next save')
     return False
 
 
@@ -1901,13 +1901,13 @@ def delete_checklist(user):
         try:
             share_saved(user, _recipients(doc), blank, etag)
         except Exception as e:      # the list and the copies are already cleared
-            print(f"Checklist share error: {type(e).__name__}")
+            print(f"Orbit share error: {type(e).__name__}")
         return blank
     raise SaveConflict()
 
 
 def still_shares(email):
-    """Whether a sharer can still use the checklist. When their access ends
+    """Whether a sharer can still use Orbit. When their access ends
     their items stop showing: they could no longer untick them."""
     if email in OWNER_EMAILS:
         return True
@@ -1926,7 +1926,7 @@ def _at_once(*jobs):
 
 def checklist_response(user, doc, inbox=None):
     """inbox (the raw shared inbox, or {} if none) may come already read.
-    Who else uses the checklist is never sent: sharing is by typed email,
+    Who else uses Orbit is never sent: sharing is by typed email,
     with the people you've shared with before (doc contacts) offered."""
     if inbox is None:
         inbox = _read(inbox_key(user['email']))[0] or {}
@@ -2115,7 +2115,7 @@ NOT_YOURS_TO_CHECK = "You can't check this off. It may not be shared with you an
 
 def _sharer(user, sub):
     """Whose list a shared item is on, as a user. Raises ValueError unless
-    this user said yes to seeing their items and both still use the checklist
+    this user said yes to seeing their items and both still use Orbit
     (this user's own access is checked before any tool runs)."""
     if not isinstance(sub, str) or not USER_KEY_RE.match(sub) or sub == user['sub']:
         raise ValueError(NOT_YOURS_TO_CHECK)
@@ -2162,7 +2162,7 @@ def shared_check_off(user, body):
         try:
             share_saved(sharer, _recipients(doc), doc, etag)
         except Exception as e:      # it's saved; the copies catch up next time
-            print(f"Checklist share error: {type(e).__name__}")
+            print(f"Orbit share error: {type(e).__name__}")
         return
     raise SaveConflict()
 
@@ -2406,12 +2406,12 @@ def handle_checklist(event, headers, user):
             try:
                 share_saved(user, before, doc, etag)
             except Exception as e:      # the list is saved; the copies catch up next time
-                print(f"Checklist share error: {type(e).__name__}")
+                print(f"Orbit share error: {type(e).__name__}")
         return reply(200, checklist_response(user, doc))
     except SaveConflict:
         return reply(409, {'error': 'Busy saving, try again'})
     except Exception as e:
-        print(f"Checklist error: {type(e).__name__}")
+        print(f"Orbit error: {type(e).__name__}")
         return reply(500, {'error': 'Internal server error'})
 
 
@@ -2918,7 +2918,7 @@ def handle_fitness(event, headers, user):
 
 
 # ---------------------------------------------------------------------------
-# Energy check-in (/energy)
+# Ki, the energy check-in (/energy)
 #
 # energy_data.json in the private bucket: a list of check-ins, oldest first.
 #   id, at (UTC ISO, set here: no backdating), step (-2..+2 compared to the
@@ -2996,10 +2996,10 @@ def apply_energy_action(doc, body):
 
 
 def handle_energy(event, headers):
-    # Asked for only by pages opened before Energy kept its own copy of this.
+    # Asked for only by pages opened before Ki kept its own copy of this.
     if event['httpMethod'] == 'GET' and (event.get('queryStringParameters') or {}).get('view') == 'summary':
-        return _handle_doc_tool(event, headers, 'Energy', lambda: energy_summary(get_energy_doc()), None, None)
-    return _handle_doc_tool(event, headers, 'Energy', get_energy_doc,
+        return _handle_doc_tool(event, headers, 'Ki', lambda: energy_summary(get_energy_doc()), None, None)
+    return _handle_doc_tool(event, headers, 'Ki', get_energy_doc,
                             save_energy_doc, apply_energy_action)
 
 

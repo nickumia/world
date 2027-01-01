@@ -2,7 +2,8 @@
 name: Label issues by tool
 
 # The bug and feature forms (.github/ISSUE_TEMPLATE) ask for the "Tool". This
-# adds the matching "Tool: <name>" label, so requests are easy to sort. An
+# adds the matching "Tool: <id>" label (the id is the tool's web address,
+# as in /talks), so requests are easy to sort and labels outlast a rename. An
 # issue without that answer, or for something else on the site, gets none.
 # The answer is only ever compared with the names below, never run.
 
@@ -28,6 +29,11 @@ jobs:
         run: |
           answer=$(printf '%s\n' "$BODY" | tr -d '\r' | awk '/^### Tool$/ { found = 1; next } found && NF { print; exit }')
           case "$answer" in
-            Passaround|Hearty|Orbit|Fitness|Ki) gh issue edit "$NUMBER" --add-label "Tool: $answer" ;;
-            *) echo "No tool to label." ;;
+            "Passaround (talks)") tool=talks ;;
+            "Hearty (nutrition)") tool=nutrition ;;
+            "Orbit (checklist)") tool=checklist ;;
+            Fitness) tool=fitness ;;
+            "Ki (energy)") tool=energy ;;
+            *) echo "No tool to label."; exit 0 ;;
           esac
+          gh issue edit "$NUMBER" --add-label "Tool: $tool"
