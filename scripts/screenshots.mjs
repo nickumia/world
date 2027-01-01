@@ -136,7 +136,7 @@ try {
   };
   const api = start('python3', ['scripts/dev-api.py', '--port', String(API_PORT), '--data', data, '--now', NOW]);
   const site = start('npx', ['astro', 'dev', '--port', String(SITE_PORT), '--ignore-lock'], {
-    API_ENDPOINT: `${API}/tracker`, EMAIL_QUERY_ENDPOINT: API,
+    API_ENDPOINT: `${API}/tracker`, PASSAROUND_ENDPOINT: API,
     BILLING_ENDPOINT: '', DEV_NO_AUTH: '1', ASTRO_TELEMETRY_DISABLED: '1',
   });
   try {

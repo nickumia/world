@@ -464,7 +464,7 @@ function toolsCss(): string {
 }
 
 // otherApis: endpoints a page calls besides API_ENDPOINT (talks.html.ts
-// passes the email-query API), for the page's content security policy.
+// passes the Passaround API), for the page's content security policy.
 // ownerOnly: a page only the owner can use (no "Subscribe" offered).
 export function renderTool(raw: string, title: string, blurb = '', otherApis: string[] = [], ownerOnly = false): Response {
   const endpoint = process.env.API_ENDPOINT || 'http://localhost:5000/tracker';

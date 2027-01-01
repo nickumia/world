@@ -154,7 +154,7 @@ The access check adds almost nothing, and it never becomes the expensive part:
   person's own data in `localStorage` (`tool_cache:*`), and the Google ID
   token in that tab's `sessionStorage` until the session arrives.
 - **The session secret:** an SSM SecureString, `/setsuna/tools/session-secret`
-  (variable `session_secret_parameter` in the lifegrowth, email-query and
+  (variable `session_secret_parameter` in the lifegrowth, passaround and
   billing stacks), made by hand so it stays out of Terraform state. Until it
   exists, no sessions are issued or accepted and every page works as before
   (Google, per tab). To turn sessions on, once:
@@ -251,9 +251,9 @@ numbers come from here, so change both together:
 | Earlier versions of a save kept 90 days | bucket lifecycle `expire-old-versions` (`s3_tracker.tf`) |
 | Invite list backups go back 35 days | DynamoDB point-in-time recovery (`users.tf`) |
 | Logs keep error types only, 30 days | the lambda's `print`s and `aws_cloudwatch_log_group.life_tracker_lambda` |
-| Talk lists: backups 35 days, logs 30 days | `infra/email-query` (PITR, its log group) |
+| Talk lists: backups 35 days, logs 30 days | `infra/passaround` (PITR, its log group) |
 | Encrypted at rest, US, never public | bucket SSE + public access block, `us-east-1` |
-| Talk sign-ups and tools get the same protections (`#protection`) | this stack and `infra/email-query` (DynamoDB, encrypted and private by default, `us-east-1`); keep both true |
+| Talk sign-ups and tools get the same protections (`#protection`) | this stack and `infra/passaround` (DynamoDB, encrypted and private by default, `us-east-1`); keep both true |
 | Signing out wipes the copy kept in the browser | `endSession()` / `clearCaches()` in `web/tracker/render.ts` |
 
 ## Hearty (`/nutrition`)

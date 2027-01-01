@@ -2,7 +2,7 @@
 // Public sign-up form for a talk: setsunaya.com/talk?t=<slug>, usually reached
 // from a QR code on the last slide. People leave their email to get the
 // talk's materials. Talks and their lists are managed on /talks (private);
-// the API is infra/email-query. One static page serves every talk, so a new
+// the API is infra/passaround. One static page serves every talk, so a new
 // talk needs no deploy. The form, its script and its styles come from
 // Passaround (github.com/nickumia/passaround, pinned in package.json); this
 // page gives it the site's layout and colors.
@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import Base from '../layouts/Base.astro';
 import NeedsJavaScript from '../components/NeedsJavaScript.astro';
 
-const endpoint = (process.env.EMAIL_QUERY_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
+const endpoint = (process.env.PASSAROUND_ENDPOINT || 'http://localhost:5000').replace(/\/$/, '');
 const fromPackage = (file: string) => readFileSync(join(process.cwd(), 'node_modules/passaround/web', file), 'utf8');
 const form = fromPackage('talk-form.html');
 const script = fromPackage('talk.js')

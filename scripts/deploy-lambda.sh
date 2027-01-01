@@ -5,7 +5,7 @@
 #   AWS_PROFILE=setsuna-lambda scripts/deploy-lambda.sh lottery
 #   DRY_RUN=1 scripts/deploy-lambda.sh lifegrowth     # build and list the zip, upload nothing
 #
-# Stacks: lifegrowth, email-query, lottery.
+# Stacks: lifegrowth, passaround, lottery.
 #
 # Only the code changes. Env vars, runtime, memory, IAM and API routes stay as
 # Terraform last set them, so a change that needs a new env var or permission
@@ -21,11 +21,11 @@ case "$stack" in
   lifegrowth)  fn=life_tracker_api; files=(lambda_function.py) ;;
   # Passaround's lambda, from its package (npm install). Its handler is
   # passaround.lambda_handler, set by the first apply after it moved out.
-  email-query) fn=email_query_api;  dir="$root/node_modules/passaround/api"; files=(passaround.py) ;;
+  passaround)  fn=email_query_api;  dir="$root/node_modules/passaround/api"; files=(passaround.py) ;;
   # Same list Terraform zips: local.modules in infra/lottery/main.tf.
   lottery)     fn=daily_numbers
                mapfile -t files < <(grep -m1 -E '^\s*modules\s*=' "$dir/main.tf" | grep -oE '"[^"]+\.py"' | tr -d '"') ;;
-  *) echo "usage: $0 lifegrowth|email-query|lottery" >&2; exit 2 ;;
+  *) echo "usage: $0 lifegrowth|passaround|lottery" >&2; exit 2 ;;
 esac
 [ ${#files[@]} -gt 0 ] || { echo "no files found for $stack" >&2; exit 1; }
 

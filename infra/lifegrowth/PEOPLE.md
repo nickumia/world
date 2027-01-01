@@ -32,7 +32,7 @@ can write the `life-tracker-users` table) and `boto3` installed
 
    Running `add` again for the same email updates their name or tools.
    Add `talks` to let them host their own talks at `/talks` (they see only
-   their own sign-up lists; see `infra/email-query/README.md`).
+   their own sign-up lists; see `infra/passaround/README.md`).
 
 2. **That's it on Google's side.** The OAuth consent screen is published
    (not in *Testing* mode), so any Google account can get through Google's

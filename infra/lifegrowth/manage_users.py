@@ -57,7 +57,7 @@ FILES = {'nutrition': 'users/{}/nutrition.json', 'checklist': 'users/{}/checklis
          'fitness': 'users/{}/fitness.json'}
 INBOX = 'shared/{}/checklist.json'   # what others share with an email (the lambda's inbox_key)
 LAMBDA_MEMBER_CACHE_S = 60          # a warm lambda may act on an old invite this long
-TOOLS = ('nutrition', 'checklist', 'fitness', 'energy', 'tracker', 'talks')   # talks: hosting talks (infra/email-query, #229)
+TOOLS = ('nutrition', 'checklist', 'fitness', 'energy', 'tracker', 'talks')   # talks: hosting talks (infra/passaround, #229)
 TALKS_TABLE, SIGNUPS_TABLE, LOGOS_TABLE = 'email-query-talks', 'email-query-signups', 'setsuna-talk-logos'
 TOOL_NAMES = {'talks': 'Passaround', 'checklist': 'Orbit', 'nutrition': 'Hearty', 'energy': 'Ki',
               'tracker': 'Life tracker'}   # where the name isn't just the id

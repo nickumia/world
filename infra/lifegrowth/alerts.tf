@@ -5,7 +5,7 @@
 #   - cost: a monthly AWS budget for the whole account (#242), so a jump
 #     shows up as an email instead of on the bill. Budgets need no billing
 #     preference turned on, unlike an EstimatedCharges alarm.
-# The talks API lives in infra/email-query; it's watched from here so every
+# The talks API lives in infra/passaround; it's watched from here so every
 # alert shares one topic (one confirmation email) and neither stack's plan
 # depends on the other's apply.
 #
@@ -23,7 +23,7 @@ resource "aws_sns_topic_subscription" "alerts_email" {
   endpoint  = var.alert_email
 }
 
-# Looked up by name, so a plan here works whatever infra/email-query is doing.
+# Looked up by name, so a plan here works whatever infra/passaround is doing.
 data "aws_apigatewayv2_apis" "talks" {
   name          = "email-query"
   protocol_type = "HTTP"
