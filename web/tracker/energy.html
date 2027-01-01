@@ -4,12 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
-    <title>Energy</title>
+    <title>Ki</title>
     <style>
         /* Steps run cool -> neutral -> warm (two hues and a sand midpoint);
            nothing red. One line hue for the timeline. */
         :root { --m2: #4a6cb0; --m1: #93b2e2; --z0: #d9cdbb; --p1: #e8c47c; --p2: #d39a35;
-                --line: #4f6fa8; --flow: #4fa79b; --page: #fffdf8; --sand: #5b4b9a; }   /* Energy's own color, violet (#240) */
+                --line: #4f6fa8; --flow: #4fa79b; --page: #fffdf8; --sand: #5b4b9a; }   /* Ki's own color, violet (#240) */
         body { background: var(--page); }
         .card { background: #fff; border: 1px solid #ece6dc; border-radius: 1rem; }
         .tab[aria-selected="true"] { background: #fff; color: #1c1917; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
@@ -423,7 +423,7 @@
         // the next check-in) loads once, and replaces it.
         showCached();
         if (!full) addEventListener('tracker-signin', showCached, { once: true });
-        // A 403 means this account can't use Energy: authFetch already swapped
+        // A 403 means this account can't use Ki: authFetch already swapped
         // the page for the "Subscribe" panel (render.ts), so say nothing.
         call().then(() => { renderNow(); renderTimeline(); }, (e) => { if (e.status !== 403) showStatus(e.message); });
     })();

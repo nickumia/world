@@ -22,9 +22,9 @@ os.environ.update({
     'LINK_SECRET': 'l' * 48, 'STRIPE_WEBHOOK_SECRET': 'whsec_test',
     'API_URL': 'https://api.example.com', 'SITE_URL': 'https://setsunaya.com',
     'GOOGLE_CLIENT_ID': 'client', 'ALLOWED_EMAILS': 'owner@example.com', 'OWNER_NOTIFY': 'hello@setsunaya.com',
-    'TOOLS': json.dumps({'checklist': {'name': 'Checklist', 'month': 'price_cm', 'year': 'price_cy',
+    'TOOLS': json.dumps({'checklist': {'name': 'Orbit', 'month': 'price_cm', 'year': 'price_cy',
                                        'month_cents': 100, 'year_cents': 1000},
-                         'nutrition': {'name': 'Nutrition', 'month': 'price_nm', 'year': 'price_ny',
+                         'nutrition': {'name': 'Hearty', 'month': 'price_nm', 'year': 'price_ny',
                                        'month_cents': 100, 'year_cents': 1000}}),
     'TIERS': json.dumps({'2': {'month': 'price_2m', 'year': 'price_2y', 'month_cents': 175, 'year_cents': 1750}}),
 })
@@ -470,7 +470,7 @@ class BillingTest(unittest.TestCase):
             obj = {'id': sub, 'object': 'subscription'} if kind.startswith('customer') else \
                 {'id': self.session(rid), 'object': 'checkout.session'}
             b.lambda_handler(signed(kind, obj), None)
-        self.assertEqual(self.mail.subjects('sam@example.com').count('Checklist is open'), 1)
+        self.assertEqual(self.mail.subjects('sam@example.com').count('Orbit is open'), 1)
         self.assertEqual(self.db.users['sam@example.com']['tools'], ['checklist'])
         self.assertIn(b.portal_link(rid), self.mail.sent[-1][2])
         self.assertEqual({t['id']: t['paid'] for t in self.offer(rid)[1]['tools']}, {'checklist': True, 'nutrition': False})
@@ -479,7 +479,7 @@ class BillingTest(unittest.TestCase):
     def test_one_payment_opens_several_tools_and_cancel_ends_them(self):
         rid, sub, _ = self.paid(picks=('checklist', 'nutrition'))
         self.assertEqual(self.db.users['sam@example.com']['tools'], ['checklist', 'nutrition'])
-        self.assertEqual(self.mail.subjects('sam@example.com').count('Checklist and Nutrition are open'), 1)
+        self.assertEqual(self.mail.subjects('sam@example.com').count('Orbit and Hearty are open'), 1)
         self.sc.objects[sub]['status'] = 'canceled'
         b.lambda_handler(signed('customer.subscription.deleted', {'id': sub}), None)
         self.assertEqual(self.db.users['sam@example.com']['tools'], [])
@@ -558,7 +558,7 @@ class BillingTest(unittest.TestCase):
         self.assertEqual([t['id'] for t in offer['current']['month']['tools']], ['checklist'])
         status, body = self.checkout(rid2, ('nutrition',))
         self.assertEqual(body['upgrade'], {'plan': 'month', 'now_cents': 25, 'then_cents': 175,
-                                           'tools': ['Checklist', 'Nutrition']})
+                                           'tools': ['Orbit', 'Hearty']})
         self.assertNotIn('update', [c[0] for c in self.sc.calls])   # nothing charged yet
         res = b.lambda_handler(http('POST', '/checkout', {'r': rid2, 'k': b.sign('offer', rid2), 'plan': 'month',
                                                           'picks': ['nutrition'], 'confirm': True}), None)
@@ -573,7 +573,7 @@ class BillingTest(unittest.TestCase):
         self.assertEqual(self.db.users['sam@example.com']['tools'], ['checklist', 'nutrition'])
         self.assertEqual(self.db.reqs[rid2]['status'], 'active')
         self.assertEqual(self.db.reqs[rid2]['customer'], self.db.reqs[rid]['customer'])
-        self.assertIn('Nutrition is open', self.mail.subjects('sam@example.com'))
+        self.assertIn('Hearty is open', self.mail.subjects('sam@example.com'))
         # Cancelling ends both, across both requests.
         self.sc.objects[sub]['status'] = 'canceled'
         b.lambda_handler(signed('customer.subscription.deleted', {'id': sub}), None)
@@ -616,7 +616,7 @@ class BillingTest(unittest.TestCase):
 
     def test_welcome_email_names_each_link_when_several_open(self):
         self.paid(picks=('checklist', 'nutrition'))
-        self.assertIn('Checklist: https://setsunaya.com/checklist\nNutrition: https://setsunaya.com/nutrition\n',
+        self.assertIn('Orbit: https://setsunaya.com/checklist\nHearty: https://setsunaya.com/nutrition\n',
                       self.mail.sent[-1][2])
 
     def test_drop_keeps_the_tool_until_renewal_then_bills_less(self):
@@ -677,7 +677,7 @@ class BillingTest(unittest.TestCase):
         self.assertEqual(self.db.users['sam@example.com']['tools'], ['nutrition'])
         self.assertEqual(self.db.reqs[rid]['status'], 'active')
         self.assertEqual([it['price']['id'] for it in self.sc.objects[sub]['items']['data']], ['price_nm'])
-        self.assertIn('Nutrition is open', self.mail.subjects())
+        self.assertIn('Hearty is open', self.mail.subjects())
         self.assertFalse([c for c in self.sc.calls if c[0] == 're'])
         self.assertEqual(swap('checklist', 'nutrition')[0], 409)            # can't be repeated
         self.at(NOW + 9 * DAY)
@@ -693,11 +693,11 @@ class BillingTest(unittest.TestCase):
         b.lambda_handler(signed('customer.subscription.created', {'id': sub}), None)   # the second webhook
         (owner, subject, note), (to, _, text) = sorted(self.mail.sent)
         self.assertEqual((owner, subject, to), ('hello@setsunaya.com', 'New subscriber', 'sam@example.com'))
-        self.assertIn('Checklist', note)
+        self.assertIn('Orbit', note)
         self.assertIn("I'm always happy to hear from you!", text)
         self.checkout_more(rid, ('nutrition',))
         self.assertEqual(self.mail.subjects().count('New subscriber'), 1)   # adding a tool isn't a first time
-        self.assertEqual(self.mail.sent[-1][1], 'Nutrition is open')
+        self.assertEqual(self.mail.sent[-1][1], 'Hearty is open')
         self.assertNotIn('happy', self.mail.sent[-1][2])
 
     def checkout_more(self, rid, picks):
@@ -890,7 +890,7 @@ class BillingTest(unittest.TestCase):
                  'energy': {'last_call_at': now, 'counted_from': now - 60, 'calls': 3, 'calls_2027_01': 3}}
         with mock.patch.object(self.db, 'tool_calls', side_effect=lambda t: calls.get(t, {})):
             got = {u['id']: u for u in b.tool_usage(self.db, now)}
-        self.assertEqual(got['nutrition'], {'id': 'nutrition', 'name': 'Nutrition', 'last_call_at': now - 60, 'since': now - 20 * 86400,
+        self.assertEqual(got['nutrition'], {'id': 'nutrition', 'name': 'Hearty', 'last_call_at': now - 60, 'since': now - 20 * 86400,
                                             'per_day': 1.5, 'this_month': 12, 'last_month': 18})
         self.assertEqual(got['energy']['per_day'], 3)   # counted for a minute: not divided by a sliver of a day
         self.assertEqual((got['talks']['last_call_at'], got['talks']['per_day'], got['talks']['this_month']), (None, 0, 0))

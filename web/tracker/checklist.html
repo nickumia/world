@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
-    <title>Checklist</title>
+    <title>Orbit</title>
     <!-- Home-screen install: opens full screen like an app (setsunaya.com/tools/phone) -->
     <link rel="manifest" href="/checklist-manifest.json">
     <meta name="theme-color" content="#f7f0e1">
@@ -12,14 +12,14 @@
     <link rel="apple-touch-icon" href="/icons/checklist-180.png">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="Checklist">
+    <meta name="apple-mobile-web-app-title" content="Orbit">
     <style>
         /* Open items (recurring ones that are due, and one-offs with a due date
            that's coming up) carry the warm gold: ring, full bar and an edge, so
            they're the ones that catch the eye. Everything in good standing
            (waiting for its next cycle, or a one-off with no date) is green.
            Checking off sweeps the whole row green. Nothing turns red. */
-        /* Heirloom (#240): Checklist's own color is jade (--sand, its buttons;
+        /* Heirloom (#240): Orbit's own color is jade (--sand, its buttons;
            --fresh, done). Amber marks what has come around (--open) and what's
            overdue. Rings and edges reach 3:1, text 4.5:1. */
         :root { --fresh: #1f7a63; --fresh-bg: #edf6ee;
@@ -157,10 +157,10 @@
     <!-- Generic page: the items themselves load from the private API after
          sign-in. Nothing personal lives in this file. -->
     <div class="container mx-auto px-4 py-6 max-w-3xl">
-        <button id="space-back" class="hidden mb-3 text-sm text-stone-500 hover:text-stone-800">← Checklist</button>
+        <button id="space-back" class="hidden mb-3 text-sm text-stone-500 hover:text-stone-800">← Orbit</button>
         <div class="flex items-end justify-between gap-4 mb-5">
             <div class="min-w-0">
-                <h1 class="text-2xl font-semibold text-stone-900 flex items-center gap-2"><span id="page-title">Checklist</span>
+                <h1 class="text-2xl font-semibold text-stone-900 flex items-center gap-2"><span id="page-title">Orbit</span>
                     <button id="space-edit" class="hidden p-1 text-base font-normal rounded-md text-stone-500 hover:text-stone-700" aria-label="Edit this space">✎</button></h1>
                 <p id="summary" class="text-stone-600 mt-1">&nbsp;</p>
             </div>
@@ -702,8 +702,8 @@
         // Header: the checklist's own, or the open space's name, description and links.
         function renderHead() {
             const sp = curSpace && spaceOf(curSpace);
-            $('page-title').textContent = sp ? sp.name : 'Checklist';
-            document.title = sp ? `${sp.name} · Checklist` : 'Checklist';
+            $('page-title').textContent = sp ? sp.name : 'Orbit';
+            document.title = sp ? `${sp.name} · Orbit` : 'Orbit';
             $('space-back').classList.toggle('hidden', !sp);
             $('space-edit').classList.toggle('hidden', !sp);
             $('space-head').classList.toggle('hidden', !sp || !(sp.description || sp.links?.length || sp.share?.length));
@@ -1076,7 +1076,7 @@
         const SHARE_OPTIONS = ['notes', 'history', 'check'];
         function shareBox(box, id, what) {
             box.innerHTML = `<label for="${id}-email">Share with</label>
-                <p class="text-xs text-stone-500 mb-1">${what} They see it if that email uses the checklist and they say yes to seeing what you share.</p>
+                <p class="text-xs text-stone-500 mb-1">${what} They see it if that email uses Orbit and they say yes to seeing what you share.</p>
                 <div data-people class="space-y-2"></div>
                 <div class="flex gap-2 mt-1">
                     <input id="${id}-email" type="email" autocomplete="off" placeholder="Their email" class="flex-1 min-w-0">

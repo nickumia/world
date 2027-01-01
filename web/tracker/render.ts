@@ -111,7 +111,7 @@ const authBar = (title: string, blurb = '') =>
     : '') +
   `<p class="text-sm">No access yet? <a href="${subscribeHref(title)}" class="underline">Subscribe here</a>.</p>` +
   `<p class="text-xs text-stone-500">What's stored, who can see it and how long it's kept: <a href="/privacy#tools" class="underline">privacy policy</a>` +
-  (title === 'Nutrition' || title === 'Fitness' ? ` and <a href="/health-privacy" class="underline">health data privacy notice</a>` : '') +
+  (title === 'Hearty' || title === 'Fitness' ? ` and <a href="/health-privacy" class="underline">health data privacy notice</a>` : '') +
   `.</p>` +
   `</div>`;
 

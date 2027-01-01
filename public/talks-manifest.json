@@ -1,6 +1,6 @@
 {
-  "name": "Looseleaf",
-  "short_name": "Looseleaf",
+  "name": "Passaround",
+  "short_name": "Passaround",
   "description": "A sign-up sheet for your talk: people leave an email, and you send them the materials.",
   "id": "/talks",
   "start_url": "/talks",

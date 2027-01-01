@@ -38,12 +38,12 @@ variable "session_secret_parameter" {
 }
 
 variable "tools" {
-  description = "Tools that can be subscribed to, by their id in the invite table. Energy stays out until it keeps each person's data apart."
+  description = "Tools that can be subscribed to, by their id in the invite table. Ki (energy) stays out until it keeps each person's data apart."
   type        = map(string)
   default = {
-    checklist = "Checklist"
-    nutrition = "Nutrition"
-    talks     = "Looseleaf"
+    checklist = "Orbit"
+    nutrition = "Hearty"
+    talks     = "Passaround"
   }
 }
 

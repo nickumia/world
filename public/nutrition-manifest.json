@@ -1,6 +1,6 @@
 {
-  "name": "Nutrition",
-  "short_name": "Nutrition",
+  "name": "Hearty",
+  "short_name": "Hearty",
   "description": "Log what you eat and drink, against daily targets.",
   "id": "/nutrition",
   "start_url": "/nutrition",

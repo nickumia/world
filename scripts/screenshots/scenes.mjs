@@ -322,7 +322,7 @@ export const videoFrames = [
     },
   },
   {
-    // Nutrition: choosing what counts, in the first setup.
+    // Hearty: choosing what counts, in the first setup.
     tool: 'nutrition', name: 'track', size: 'video', path: '/nutrition',
     setup: async (page) => {
       await nutritionSetup(page, 3);

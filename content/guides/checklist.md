@@ -1,5 +1,5 @@
 ---
-title: Checklist
+title: Orbit
 tagline: The things you know you forget, kept in view.
 tool: checklist
 ---
@@ -16,7 +16,7 @@ A calendar reminder goes off, you swipe it away, and later you can't tell which 
 
 A to-do list forgets a task the moment you tick it, so everything that comes back has to be written down again, and the list keeps getting rebuilt.
 
-Checklist gives a to-do list the best part of a calendar. It remembers when you last did each thing, and brings it back when it's due again.
+Orbit gives a to-do list the best part of a calendar. It remembers when you last did each thing, and brings it back when it's due again.
 
 ## What it feels like
 
@@ -50,9 +50,9 @@ A space keeps a bigger effort, like a move, apart from the everyday list:
 
 ## Put it on your phone
 
-Checklist works best one tap away. [Put it on your home screen](/tools/phone) so it opens like an app.
+Orbit works best one tap away. [Put it on your home screen](/tools/phone) so it opens like an app.
 
-<img class="shot phone" src="/static/img/guides/checklist/list-phone.png" alt="Checklist on a phone">
+<img class="shot phone" src="/static/img/guides/checklist/list-phone.png" alt="Orbit on a phone">
 
 ## Your data
 
@@ -60,9 +60,9 @@ Only you can see your checklist, unless you share an item or a space. **Download
 
 ## Get it
 
-Checklist is $1 a month or $10 a year. [Subscribe](/subscribe?tool=checklist) with your Google account and it opens as soon as you've paid. You can change or cancel it from [Manage my plan](/manage).
+Orbit is $1 a month or $10 a year. [Subscribe](/subscribe?tool=checklist) with your Google account and it opens as soon as you've paid. You can change or cancel it from [Manage my plan](/manage).
 
-Rather run it yourself? Checklist's code is open source under the MIT license, so anyone can copy it [from GitHub](https://github.com/nickumia/world) and run their own, free, if they're comfortable setting up the hosting.
+Rather run it yourself? Orbit's code is open source under the MIT license, so anyone can copy it [from GitHub](https://github.com/nickumia/world) and run their own, free, if they're comfortable setting up the hosting.
 
 ## What an item can hold
 

@@ -1,6 +1,6 @@
 {
-  "name": "Checklist",
-  "short_name": "Checklist",
+  "name": "Orbit",
+  "short_name": "Orbit",
   "description": "Recurring life maintenance: what has come around, with no deadlines.",
   "id": "/checklist",
   "start_url": "/checklist",

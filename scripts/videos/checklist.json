@@ -1,5 +1,5 @@
 {
-  "title": "Checklist",
+  "title": "Orbit",
   "url": "setsunaya.com/tools/checklist",
   "voice": "af_heart",
   "music": "tidy",
@@ -17,7 +17,7 @@
     {
       "short": true,
       "frame": "list",
-      "say": "Checklist gives a to-do list the best part of a calendar. It remembers when you last did each thing, and brings it back when it's due."
+      "say": "Orbit gives a to-do list the best part of a calendar. It remembers when you last did each thing, and brings it back when it's due."
     },
     {
       "short": true,
@@ -53,7 +53,7 @@
     {
       "short": true,
       "frame": "list",
-      "say": "One glance, and you know the things you tend to forget haven't been missed. That's Checklist."
+      "say": "One glance, and you know the things you tend to forget haven't been missed. That's Orbit."
     },
     { "card": { "type": "end" }, "hold": 3, "short": true }
   ]
