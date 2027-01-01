@@ -1,5 +1,5 @@
 ---
-title: Looseleaf
+title: Passaround
 tagline: The paper sign-up sheet, for a room full of phones.
 tool: talks
 ---
@@ -12,11 +12,11 @@ tool: talks
 
 You give a talk to a room of strangers, and you want to share material that has no publicly accessible home anywhere. There's a simple, old way to do it: pass a sheet of paper around. People who want the slides write down their email. It's one page, for one room, and it goes home with you.
 
-That sheet never found a worthy digital equivalent. Looseleaf is meant to be one.
+That sheet never found a worthy digital equivalent. Passaround is meant to be one.
 
 Most ways to share mean uploading your material somewhere and leaving it there, for a while or for good. Most ways to collect emails turn into a mailing list with a will of its own.
 
-Looseleaf started as a different idea: a fully offline system on a local network, over Bluetooth, with nothing stored anywhere. In theory, that's ideal. In practice, every phone in the room is another way for it to fail, and getting it running demands a fairly technical hand. So Looseleaf settles on two honest compromises:
+Passaround started as a different idea: a fully offline system on a local network, over Bluetooth, with nothing stored anywhere. In theory, that's ideal. In practice, every phone in the room is another way for it to fail, and getting it running demands a fairly technical hand. So Passaround settles on two honest compromises:
 
 - **A small list for one talk.** A light service in the middle collects the emails for that talk, and nothing else.
 - **You do the sending.** Nothing goes out automatically; the materials leave from your own email.
@@ -30,12 +30,12 @@ The room receives what it asked for, you retain control of the list, and nobody 
 ## What makes it different
 
 - **One talk, one list.** Each talk gets its own link and QR code, and its list closes by itself after 7 days unless you choose otherwise.
-- **You send it.** Looseleaf never emails anyone. You copy the addresses into your own email, or download them, and send the materials yourself.
+- **You send it.** Passaround never emails anyone. You copy the addresses into your own email, or download them, and send the materials yourself.
 - **Nothing lingers.** Once the materials have gone out, you delete the list. Nobody is added to a mailing list, and the form tells people so.
 
 ## Your first five minutes
 
-1. Sign in with your Google account and open Looseleaf.
+1. Sign in with your Google account and open Passaround.
 2. Create a talk and give it a title. That title is what your audience sees when they scan the code.
 3. If you like, add your logo, so the form looks familiar to the people filling it out.
 4. Show its QR code full screen, or put it on your last slide.
@@ -52,7 +52,7 @@ What your audience sees after they scan the code:
 
 ## Put it on your phone
 
-Keep Looseleaf one tap away for the end of your next talk. [Put it on your home screen](/tools/phone) so it opens like an app.
+Keep Passaround one tap away for the end of your next talk. [Put it on your home screen](/tools/phone) so it opens like an app.
 
 ## Your data
 
@@ -62,4 +62,4 @@ Only you can see your talks and their lists. A logo you add is shown to anyone w
 
 [Subscribe](/subscribe?tool=talks) with your Google account and it opens as soon as you've paid. You can change or cancel it from [Manage my plan](/manage). The people at your talk need no account at all.
 
-Rather run it yourself? Looseleaf's code is open source under the MIT license. Copy it [from GitHub](https://github.com/nickumia/world) and host your own for free, if you're comfortable setting that up.
+Rather run it yourself? Passaround's code is open source under the MIT license. Copy it [from GitHub](https://github.com/nickumia/world) and host your own for free, if you're comfortable setting that up.

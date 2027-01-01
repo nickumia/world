@@ -111,7 +111,7 @@ const authBar = (title: string, blurb = '') =>
     : '') +
   `<p class="text-sm">No access yet? <a href="${subscribeHref(title)}" class="underline">Subscribe here</a>.</p>` +
   `<p class="text-xs text-stone-500">What's stored, who can see it and how long it's kept: <a href="/privacy#tools" class="underline">privacy policy</a>` +
-  (title === 'Nutrition' || title === 'Fitness' ? ` and <a href="/health-privacy" class="underline">health data privacy notice</a>` : '') +
+  (title === 'Hearty' || title === 'Fitness' ? ` and <a href="/health-privacy" class="underline">health data privacy notice</a>` : '') +
   `.</p>` +
   `</div>`;
 
@@ -131,7 +131,8 @@ function toolFooter(title: string) {
     `<a href="/subscribe" class="${fa}">Subscribe</a>` +
     (t ? `<a href="${feedbackHref(t)}" class="${fa}">Feedback</a>` : '') +
     `<a href="/privacy#tools" class="${fa}">Privacy</a>` +
-    `<a href="/health-privacy" class="${fa}">Health data privacy</a>` +
+    // Only the tools that keep health data (Hearty, Fitness) link their notice.
+    (title === 'Hearty' || title === 'Fitness' ? `<a href="/health-privacy" class="${fa}">Health data privacy</a>` : '') +
     `<a href="https://github.com/nickumia/world" class="${fa}">Source on GitHub</a>` +
     (site.contactEmail ? `<a href="mailto:${site.contactEmail}" class="${fa}">${site.contactEmail}</a>` : '') +
     `<span>© ${year} nickumia</span></p>` +
@@ -464,7 +465,7 @@ function toolsCss(): string {
 }
 
 // otherApis: endpoints a page calls besides API_ENDPOINT (talks.html.ts
-// passes the email-query API), for the page's content security policy.
+// passes the Passaround API), for the page's content security policy.
 // ownerOnly: a page only the owner can use (no "Subscribe" offered).
 export function renderTool(raw: string, title: string, blurb = '', otherApis: string[] = [], ownerOnly = false): Response {
   const endpoint = process.env.API_ENDPOINT || 'http://localhost:5000/tracker';

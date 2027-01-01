@@ -4,7 +4,7 @@ variable "google_client_id" {
 }
 
 variable "allowed_emails" {
-  description = "Owners: Google accounts that may always host talks (members need the talks tool on their invite). Set in the TFVARS_EMAIL_QUERY secret, not in the repo."
+  description = "Owners: Google accounts that may always host talks (members need the talks tool on their invite). Set in the TFVARS_PASSAROUND secret (or its old name, TFVARS_EMAIL_QUERY), not in the repo."
   type        = list(string)
   sensitive   = true
 
@@ -53,10 +53,10 @@ variable "aws_region" {
 }
 
 output "api_endpoint" {
-  description = "Base URL of the API; set it as the EMAIL_QUERY_ENDPOINT GitHub variable"
-  value       = aws_apigatewayv2_api.email_query.api_endpoint
+  description = "Base URL of the API; set it as the PASSAROUND_ENDPOINT GitHub variable"
+  value       = module.passaround.api_endpoint
 }
 
 output "lambda_function_name" {
-  value = aws_lambda_function.email_query.function_name
+  value = module.passaround.lambda_function_name
 }

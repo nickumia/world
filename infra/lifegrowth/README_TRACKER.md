@@ -154,7 +154,7 @@ The access check adds almost nothing, and it never becomes the expensive part:
   person's own data in `localStorage` (`tool_cache:*`), and the Google ID
   token in that tab's `sessionStorage` until the session arrives.
 - **The session secret:** an SSM SecureString, `/setsuna/tools/session-secret`
-  (variable `session_secret_parameter` in the lifegrowth, email-query and
+  (variable `session_secret_parameter` in the lifegrowth, passaround and
   billing stacks), made by hand so it stays out of Terraform state. Until it
   exists, no sessions are issued or accepted and every page works as before
   (Google, per tab). To turn sessions on, once:
@@ -251,12 +251,12 @@ numbers come from here, so change both together:
 | Earlier versions of a save kept 90 days | bucket lifecycle `expire-old-versions` (`s3_tracker.tf`) |
 | Invite list backups go back 35 days | DynamoDB point-in-time recovery (`users.tf`) |
 | Logs keep error types only, 30 days | the lambda's `print`s and `aws_cloudwatch_log_group.life_tracker_lambda` |
-| Talk lists: backups 35 days, logs 30 days | `infra/email-query` (PITR, its log group) |
+| Talk lists: backups 35 days, logs 30 days | `infra/passaround` (PITR, its log group) |
 | Encrypted at rest, US, never public | bucket SSE + public access block, `us-east-1` |
-| Talk sign-ups and tools get the same protections (`#protection`) | this stack and `infra/email-query` (DynamoDB, encrypted and private by default, `us-east-1`); keep both true |
+| Talk sign-ups and tools get the same protections (`#protection`) | this stack and `infra/passaround` (DynamoDB, encrypted and private by default, `us-east-1`); keep both true |
 | Signing out wipes the copy kept in the browser | `endSession()` / `clearCaches()` in `web/tracker/render.ts` |
 
-## Nutrition checklist (`/nutrition`)
+## Hearty (`/nutrition`)
 
 A second tool on the same API and lambda (routed by path), so it shares the
 sign-in and the private bucket.
@@ -324,7 +324,7 @@ POST actions:
   back to the preset's.
 - `note`, `save_profile` `{weight_lb}`, `delete_all_data`.
 
-## Checklist (`/checklist`)
+## Orbit (`/checklist`)
 
 Recurring life maintenance, on the same lambda and sign-in. Everything,
 the items included, lives in the private bucket; the repo holds only the
@@ -335,12 +335,12 @@ which is left in place. To load a starting list once, keep it in the
 gitignored `private/checklist-seed.json` and run
 `python3 scripts/seed-checklist.py --s3` (or `--local` for
 `npm run dev:local`). It writes `checklist_data.json`, so it only takes
-effect for an owner who hasn't opened the checklist yet. It refuses to
+effect for an owner who hasn't opened Orbit yet. It refuses to
 replace a list that already has items.
 
 **Sharing.** View-only unless you let them check it off (below). In the editor, "Share with" takes an email. The
 item keeps every email typed, and the answer is the same whether or not it
-uses the checklist, so sharing can't show who's a member; only emails on the
+uses Orbit, so sharing can't show who's a member; only emails on the
 invite list (never sent to the page) get a copy. A recipient sees nothing of a
 new sharer's items, only their name and how many, until they choose "Show
 them" (or "No thanks"): the `share_from` action keeps that choice in their own
@@ -429,7 +429,7 @@ Item shape and recurrence rules are documented above `CHECKLIST_FILE` in
 
 ### Ideas (not built yet)
 
-- **Checklist ↔ energy.** Show the current energy running total while
+- **Orbit ↔ Ki.** Show the current energy running total while
   choosing what to do (from the original plan). Timestamps on both are
   UTC so they can be lined up.
 
@@ -466,7 +466,7 @@ POST actions: `log`, `baseline`, `set_next`, `edit_set`, `delete_set`, `move_up`
 `save_activity`, `delete_activity`, `settings`, `delete_all_data`.
 `GET /fitness?export=1` is the download.
 
-## Energy check-in (`/energy`)
+## Ki check-in (`/energy`)
 
 Quick check-ins of how connected I feel, compared to the last one: a step
 from -2 to +2, a flow yes/no beside it, optional note and texture. The

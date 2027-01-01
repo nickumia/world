@@ -1,4 +1,4 @@
-# Template for the TFVARS_EMAIL_QUERY repository secret (infra/README.md).
+# Template for the TFVARS_PASSAROUND repository secret (infra/README.md).
 # Fill in, paste the whole thing as the secret's value. Never commit the
 # filled-in copy (infra/**/*.tfvars is gitignored for a local one).
 

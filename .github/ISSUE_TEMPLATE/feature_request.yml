@@ -11,7 +11,7 @@ body:
     attributes:
       label: Tool
       # Same list and label as in bug_report.yml.
-      options: [Looseleaf, Nutrition, Checklist, Fitness, Energy, Other]
+      options: ["Passaround (talks)", "Hearty (nutrition)", "Orbit (checklist)", Fitness, "Ki (energy)", Other]
     validations:
       required: true
   - type: textarea

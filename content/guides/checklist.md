@@ -1,5 +1,5 @@
 ---
-title: Checklist
+title: Orbit
 tagline: The things you know you forget, kept in view.
 tool: checklist
 ---
@@ -16,7 +16,7 @@ A calendar reminder goes off, you swipe it away, and later you can't remember wh
 
 A to-do list forgets a task once you tick it, so anything that comes back has to be written down again.
 
-Checklist gives a to-do list the one thing a calendar does well. It remembers when you last did each thing, and returns it to view when it's due again.
+Orbit gives a to-do list the one thing a calendar does well. It remembers when you last did each thing, and returns it to view when it's due again.
 
 ## What it feels like
 
@@ -50,9 +50,9 @@ A space keeps a bigger effort, like a move, apart from the everyday list:
 
 ## Put it on your phone
 
-Checklist works best one tap away. [Put it on your home screen](/tools/phone) so it opens like an app.
+Orbit works best one tap away. [Put it on your home screen](/tools/phone) so it opens like an app.
 
-<img class="shot phone" src="/static/img/guides/checklist/list-phone.png" alt="Checklist on a phone">
+<img class="shot phone" src="/static/img/guides/checklist/list-phone.png" alt="Orbit on a phone">
 
 ## Your data
 
@@ -62,7 +62,7 @@ Only you can see your checklist, unless you share an item or a space. **Download
 
 [Subscribe](/subscribe?tool=checklist) with your Google account and it opens as soon as you've paid. You can change or cancel it from [Manage my plan](/manage).
 
-Rather run it yourself? Checklist's code is open source under the MIT license. Copy it [from GitHub](https://github.com/nickumia/world) and host your own for free, if you're comfortable setting that up.
+Rather run it yourself? Orbit's code is open source under the MIT license. Copy it [from GitHub](https://github.com/nickumia/world) and host your own for free, if you're comfortable setting that up.
 
 ## What an item can hold
 

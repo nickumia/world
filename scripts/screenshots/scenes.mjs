@@ -10,7 +10,7 @@
 // fullPage: the whole page, not just the first screenful.
 // setup(page): clicks and waits that get the page ready.
 
-// The energy page, once its running total has loaded.
+// The Ki page, once its running total has loaded.
 const energyReady = (page) => page.waitForFunction(() => /\d/.test(document.getElementById('total')?.textContent || ''));
 async function energyTimeline(page) {   // every check-in so far
   await energyReady(page);
@@ -19,7 +19,7 @@ async function energyTimeline(page) {   // every check-in so far
   await page.waitForSelector('#chart circle');
 }
 
-// The nutrition page, once the log has loaded and the bar is drawn.
+// The Hearty page, once the log has loaded and the bar is drawn.
 const nutritionReady = (page) => page.waitForFunction(() => /\d+\s*\/ 100/.test(document.getElementById('hp')?.textContent || ''));
 
 // One of setup's five steps (3: which nutrients to follow, 5: starring foods).
@@ -322,7 +322,7 @@ export const videoFrames = [
     },
   },
   {
-    // Nutrition: choosing what counts, in the first setup.
+    // Hearty: choosing what counts, in the first setup.
     tool: 'nutrition', name: 'track', size: 'video', path: '/nutrition',
     setup: async (page) => {
       await nutritionSetup(page, 3);

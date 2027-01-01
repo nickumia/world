@@ -1,5 +1,5 @@
 ---
-title: Energy
+title: Ki
 tagline: Notice how connected you feel, one small step at a time.
 tool: energy
 closed: true
@@ -13,7 +13,7 @@ closed: true
 
 I experience energy as the strength of my spiritual connection to my source of power. It's different from day to day, and it can shift within a few hours depending on what happens. Interactions and deep sharing spend it. I don't actually know yet what brings it back, but in a flow state it stops being an issue.
 
-Energy grew out of an earlier tool, my life tracker. That one was inspired by financial compounding: I wanted to compound growth in my own life, understand my relationship to the things around me, and see what added or drained energy, with a 30-day goal each month. Its form was too complex, since coming up with keywords for every entry was hard, and the compounding mindset stopped fitting my life. I kept the question about energy and let the rest go.
+Ki takes its name from the Japanese word for that life energy, and it grew out of an earlier tool, my life tracker. That one was inspired by financial compounding: I wanted to compound growth in my own life, understand my relationship to the things around me, and see what added or drained energy, with a 30-day goal each month. Its form was too complex, since coming up with keywords for every entry was hard, and the compounding mindset stopped fitting my life. I kept the question about energy and let the rest go.
 
 ## What it feels like
 
@@ -35,7 +35,7 @@ A check-in takes one tap. You ask yourself one thing: compared to the last time 
 
 I already knew my energy is very cyclical, and I've actually seen that on the graph. I worried that tracking it would turn into a self-fulfilling prophecy, but I don't think it has. I also thought it would reinforce negative feelings and cascade downward, and that hasn't happened either.
 
-I'm still conflicted about seeing the running total. Most of the time I open Energy and tap a step before the total even loads, because that feels more unbiased. But it's useful to have the number there, to see whether it matches how I feel. So I haven't changed how it works yet. I might in the future, once I know what to change.
+I'm still conflicted about seeing the running total. Most of the time I open Ki and tap a step before the total even loads, because that feels more unbiased. But it's useful to have the number there, to see whether it matches how I feel. So I haven't changed how it works yet. I might in the future, once I know what to change.
 
 ## Extras on a check-in
 
@@ -43,7 +43,7 @@ A check-in can carry a short note about what's going on, and a *texture*. A text
 
 ## What you could borrow
 
-Energy will probably never open to anyone else, but the ideas travel well into other designs:
+Ki will probably never open to anyone else, but the ideas travel well into other designs:
 
 - **Relative check-ins** are easier to answer honestly than absolute ratings. "More or less than before?" is a question you can answer in a second.
 - **An anchored running total** shows direction over time without pretending to measure something exact.
@@ -57,4 +57,4 @@ My check-ins are mine alone. No one else sees them.
 
 ## Run it yourself
 
-Energy's code is open source under the MIT license. Copy it [from GitHub](https://github.com/nickumia/world) and host your own for free, if you're comfortable setting that up.
+Ki's code is open source under the MIT license. Copy it [from GitHub](https://github.com/nickumia/world) and host your own for free, if you're comfortable setting that up.

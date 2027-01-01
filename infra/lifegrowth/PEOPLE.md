@@ -12,7 +12,7 @@ can write the `life-tracker-users` table) and `boto3` installed
 - **Owners** (Terraform's `allowed_emails`) can use every tool.
 - **Members** are invited one by one, and each invite lists the tools that
   person may use. Only tools that keep each person's data separate can be
-  opened by members: `nutrition`, `checklist` and `fitness`. Energy and the archived
+  opened by members: `nutrition`, `checklist` and `fitness`. Ki (`energy`) and the archived
   tracker stay owner-only.
 - Everyone's data is private to them. Their files are under
   `users/<account id>/` in the bucket. Nobody else sees them unless an
@@ -32,7 +32,7 @@ can write the `life-tracker-users` table) and `boto3` installed
 
    Running `add` again for the same email updates their name or tools.
    Add `talks` to let them host their own talks at `/talks` (they see only
-   their own sign-up lists; see `infra/email-query/README.md`).
+   their own sign-up lists; see `infra/passaround/README.md`).
 
 2. **That's it on Google's side.** The OAuth consent screen is published
    (not in *Testing* mode), so any Google account can get through Google's
@@ -45,11 +45,11 @@ can write the `life-tracker-users` table) and `boto3` installed
 
 4. **Check it worked:** `manage_users.py list` shows them as "signed in".
 
-## Sharing checklist items with them
+## Sharing Orbit items with them
 
-Once they can use the checklist, you can share with them by typing their
+Once they can use Orbit, you can share with them by typing their
 email under **Share with** in the item editor (the one they sign in with).
-Nobody sees a list of who else uses the checklist. If the email doesn't
+Nobody sees a list of who else uses Orbit. If the email doesn't
 use it, the item saves without sharing and the page says so. People
 you've shared with before show up under "Shared with before" for one tap
 next time (× removes one from those suggestions).

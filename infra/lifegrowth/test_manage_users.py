@@ -260,16 +260,16 @@ class WelcomeEmailTest(unittest.TestCase):
         (sent,), _ = self.add('--tools', 'talks')
         body = sent['Content']['Simple']
         self.assertEqual((sent['Destination']['ToAddresses'], sent['ReplyToAddresses']), (['sam@example.com'], ['hello@setsunaya.com']))
-        self.assertEqual(body['Subject']['Data'], 'Looseleaf is open')
+        self.assertEqual(body['Subject']['Data'], 'Passaround is open')
         text = body['Body']['Text']['Data']
-        self.assertTrue(text.startswith("Hi!\n\nI'm so happy you're here! Looseleaf is open for you now:\nhttps://setsunaya.com/talks\n"))
+        self.assertTrue(text.startswith("Hi!\n\nI'm so happy you're here! Passaround is open for you now:\nhttps://setsunaya.com/talks\n"))
         self.assertIn("It's on me, so there's nothing to pay.", text)
         self.assertNotIn('/manage', text)
 
     def test_only_new_tools_are_announced(self):
         has = {'email': 'sam@example.com', 'tools': ['checklist']}
         (sent,), _ = self.add('--tools', 'checklist,talks', item=has)
-        self.assertEqual(sent['Content']['Simple']['Subject']['Data'], 'Looseleaf is open')
+        self.assertEqual(sent['Content']['Simple']['Subject']['Data'], 'Passaround is open')
         self.assertNotIn('so happy', sent['Content']['Simple']['Body']['Text']['Data'])
         self.assertEqual(self.add('--tools', 'checklist', item=has)[0], [])
         self.assertEqual(self.add('--tools', 'talks', item=dict(has, disabled=True))[0], [])
@@ -278,4 +278,4 @@ class WelcomeEmailTest(unittest.TestCase):
         self.assertEqual(self.add('--tools', 'talks', '--no-email')[0], [])
         _, out = self.add('--tools', 'checklist,talks', fail=mu.ClientError({'Error': {'Code': 'AccessDenied'}}, 'SendEmail'))
         self.assertIn("wasn't sent", out)
-        self.assertIn('Checklist and Looseleaf are open', out)   # the text to send by hand
+        self.assertIn('Orbit and Passaround are open', out)   # the text to send by hand
