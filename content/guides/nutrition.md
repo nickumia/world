@@ -11,7 +11,7 @@ beta: true
 
 ## Why it exists
 
-The nutrition apps I tried were too complex for me. Most of them count calories, or stick to their own definition of what "eating well" means. They also tend to assume meals that aren't vegetarian, and mine felt too custom to fit into any of them. So I made one that's relevant to me.
+The nutrition apps I tried were too complex for me. Most of them count calories, or stick to their own definition of what "eating well" means. They also tend to assume meals that aren't vegetarian, and mine felt too custom to fit into any of them. So I made one that fits the way I eat.
 
 It started with a single question: *am I getting enough protein?* That turned into *what else am I missing?*, and then into *I need proper consistent fluids to prevent kidney stones.* Everything else grew from there, one question at a time. It was never meant to get as big as it is today.
 
@@ -23,7 +23,7 @@ You tick what you ate, and a bar at the top fills up as you get closer to your t
 
 <img class="shot phone" src="/static/img/guides/nutrition/today-phone.png" alt="Today on a phone: a bar for the last 24 hours, a thin blue bar for fluids, and a line with what's running low">
 
-## Three ideas that make it different
+## What makes it different
 
 - **You choose what counts.** Pick the nutrients you care about, switch off the rest, and drag what matters most to the top. What you switch off leaves the bar and the charts.
 - **A short list of your own foods.** Most of us eat the same few things most days. Star those, and logging is mostly ticking boxes.
@@ -99,4 +99,4 @@ Only you see your log in Hearty. As the person running it, I can reach the stora
 
 ## Run it yourself
 
-Hearty's code is open source under the MIT license, so anyone can copy it [from GitHub](https://github.com/nickumia/world) and run their own, free, if they're comfortable setting up the hosting.
+Hearty's code is open source under the MIT license. Copy it [from GitHub](https://github.com/nickumia/world) and host your own for free, if you're comfortable setting that up.

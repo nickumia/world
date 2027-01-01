@@ -2,7 +2,7 @@
 // Setsuna Commons research: the SpiritualTech study and its conversations.
 // Add each monthly release to `episodes` in data/commons.ts as it comes out.
 import Commons from '../../layouts/Commons.astro';
-import { episodes, playlist, tracker } from '../../data/commons';
+import { episodes, playlist, question, tracker } from '../../data/commons';
 
 const earlier = 'https://www.youtube.com/watch?v=YuLU58BjId8';
 ---
@@ -17,23 +17,19 @@ const earlier = 'https://www.youtube.com/watch?v=YuLU58BjId8';
     <h2>The SpiritualTech study</h2>
     <div>
       <p>
-        On the road, nickumia recorded conversations with people about technology, meaning and how
-        they connect with each other, and kept notes every day. Those conversations and notes are the
-        starting material for the Commons.
+        On the road, nickumia sat down with people to talk about technology, meaning and how they connect
+        with each other, and kept notes every day. The Commons is built on those conversations and notes.
       </p>
       <p>
-        Counting screen time explains almost none of how people feel. It shows that technology is part of the
-        problem, but not how. So the study looks at awareness instead.
+        Screen time explains remarkably little about how people feel. It confirms that technology is
+        implicated, but not how. So the study turns to awareness instead.
       </p>
     </div>
   </section>
 
   <section class="question">
     <h2>The question at its center</h2>
-    <p class="ask">
-      How do people grow the ability to notice the moments they would otherwise miss, and when does technology
-      help or get in the way?
-    </p>
+    <p class="ask">{question}</p>
     <p>Within it, the study asks:</p>
     <ul>
       <li>Which moments do people remember as turning points, and what made them notice?</li>
@@ -77,7 +73,7 @@ const earlier = 'https://www.youtube.com/watch?v=YuLU58BjId8';
       <h2>New street conversations</h2>
       <p>
         From October to December 2027, nickumia holds a second round: sitting with whoever stops, and offering
-        free, hands-on help with whatever technology is getting in their way, with nothing to sell.
+        free, hands-on help with whatever technology is standing in their way, with nothing to sell.
       </p>
     </section>
   </div>
@@ -85,7 +81,7 @@ const earlier = 'https://www.youtube.com/watch?v=YuLU58BjId8';
   <section class="split">
     <h2>How progress is counted</h2>
     <div>
-      <p>Awareness itself is hard to measure, so the Commons counts what it can check every month:</p>
+      <p>Awareness itself resists measurement, so the Commons counts what it can verify each month:</p>
       <ul>
         <li>Monthly conversations released, out of nine</li>
         <li>Letters published</li>
@@ -98,10 +94,10 @@ const earlier = 'https://www.youtube.com/watch?v=YuLU58BjId8';
   </section>
 
   <section class="split">
-    <h2>How findings are shared</h2>
+    <h2 id="findings">How findings are shared</h2>
     <div>
       <p>
-        Findings are published as they take shape, in a new letter at each major discovery or milestone, then
+        Findings are shared as they take shape, each in a letter when there’s something worth saying, and
         gathered into a research brief by the end of 2027. Everything is free to read and reuse under open
         licenses. <a href="/commons">See the 2027 plan</a>, or <a href={tracker}>follow the work on GitHub</a>.
       </p>

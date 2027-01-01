@@ -10,21 +10,21 @@ tool: checklist
 
 ## Why it exists
 
-Most of us keep life's repeating chores in one of two places, and neither holds up for long.
+Most of us entrust life's recurring chores to a calendar or a to-do list, and neither holds up for long.
 
-A calendar reminder goes off, you swipe it away, and later you can't tell which reminders you actually acted on.
+A calendar reminder goes off, you swipe it away, and later you can't remember whether you actually did it.
 
-A to-do list forgets a task the moment you tick it, so everything that comes back has to be written down again, and the list keeps getting rebuilt.
+A to-do list forgets a task once you tick it, so anything that comes back has to be written down again.
 
-Orbit gives a to-do list the best part of a calendar. It remembers when you last did each thing, and brings it back when it's due again.
+Orbit gives a to-do list the one thing a calendar does well. It remembers when you last did each thing, and returns it to view when it's due again.
 
 ## What it feels like
 
-One glance tells you what's due. That glance gives you peace of mind that the things you often forget haven't actually been missed, and ticking one off gives you a small, satisfying "I did this thing."
+A single glance tells you what's due, and reassures you that nothing you habitually forget has slipped through. Ticking one off is a small, satisfying "I did this thing."
 
 ![A checklist with three items open on top, the rest waiting with how many days until each comes around](/static/img/guides/checklist/list.png)
 
-## Three ideas that make it different
+## What makes it different
 
 - **What's due, at a glance.** Things that repeat come back on their own, every 60 days or by the 25th of each month. A missed one waits in calm amber.
 - **Let things go.** When something no longer needs doing, archive it or mark it OBE ("overcome by events"). It leaves your list without counting as a failure.
@@ -60,9 +60,9 @@ Only you can see your checklist, unless you share an item or a space. **Download
 
 ## Get it
 
-Orbit is $1 a month or $10 a year. [Subscribe](/subscribe?tool=checklist) with your Google account and it opens as soon as you've paid. You can change or cancel it from [Manage my plan](/manage).
+[Subscribe](/subscribe?tool=checklist) with your Google account and it opens as soon as you've paid. You can change or cancel it from [Manage my plan](/manage).
 
-Rather run it yourself? Orbit's code is open source under the MIT license, so anyone can copy it [from GitHub](https://github.com/nickumia/world) and run their own, free, if they're comfortable setting up the hosting.
+Rather run it yourself? Orbit's code is open source under the MIT license. Copy it [from GitHub](https://github.com/nickumia/world) and host your own for free, if you're comfortable setting that up.
 
 ## What an item can hold
 

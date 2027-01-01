@@ -23,7 +23,7 @@ Your progress fills in like a coloring page. A simple figure gains color as you 
 
 *The pictures and the video use made-up sample sets.*
 
-## Four ideas that make it different
+## What makes it different
 
 - **Weight and recency are separate.** The shade is the most weight an area has moved. The gold outline is how recently you worked it, and only the outline fades. Time off never lightens the shade.
 - **Strength and endurance are separate.** Strength is the most weight you've moved for at least 3 clean reps. Endurance is the most you can do in one go. A switch changes which one the body shows.
@@ -88,4 +88,4 @@ Each person's sets are kept in a file of their own that nobody else using the to
 
 ## Run it yourself
 
-Fitness's code is open source under the MIT license, so anyone can copy it [from GitHub](https://github.com/nickumia/world) and run their own, free, if they're comfortable setting up the hosting.
+Fitness's code is open source under the MIT license. Copy it [from GitHub](https://github.com/nickumia/world) and host your own for free, if you're comfortable setting that up.

@@ -3,7 +3,7 @@
 // order a funder reads it, laid out so each part can be found at a glance.
 // The kit is the source for this wording (see data/commons.ts); the opening
 // is the Commons blurb in data/site.ts, its first sentence set larger.
-import { counts, does, fieldwork, hook, milestones, playlist, summary, tracker } from '../data/commons';
+import { counts, does, fieldwork, hook, milestones, playlist, question, summary } from '../data/commons';
 import Commons from '../layouts/Commons.astro';
 import { site, commons } from '../data/site';
 ---
@@ -25,13 +25,13 @@ import { site, commons } from '../data/site';
     <h2>Why it matters</h2>
     <div>
       <p>
-        As it’s built today, technology easily pulls people’s attention away from the moments that end up
-        defining them. The deeper problem is that few of us have trained the awareness to notice them, so we
-        follow distractions easily.
+        Technology, as it’s built today, draws attention away from the very moments that end up defining us.
+        The deeper gap is awareness: few of us have trained ourselves to notice those moments, so distraction
+        prevails by default.
       </p>
       <p>
-        And the help people can find with technology mostly comes through paid channels; the free option is
-        usually a help page that assumes you already know the basics.
+        And when people need help with their technology, most of it sits behind a fee. What’s free is usually
+        a help page that presumes you already know the basics.
       </p>
     </div>
   </section>
@@ -52,13 +52,9 @@ import { site, commons } from '../data/site';
 
   <section class="question">
     <h2>The question it studies</h2>
-    <p class="ask">
-      How do people grow the ability to notice the moments they would otherwise miss, and when does technology
-      help or get in the way?
-    </p>
+    <p class="ask">{question}</p>
     <p>
-      <strong>Who it’s for:</strong> everyone, each person on their own as much as people together, with no one
-      group targeted. <a href={`${commons.link}/research`}>More about the research →</a>
+      <strong>Who it’s for:</strong> everyone, as individuals and in community, with no one group singled out. <a href={`${commons.link}/research`}>More about the research →</a>
     </p>
   </section>
 
@@ -79,8 +75,8 @@ import { site, commons } from '../data/site';
       ))}
     </ol>
     <p>
-      A new letter comes out at each major discovery or milestone, and the next steps are set from what the work
-      has shown so far. <a href={tracker}>Follow the work on GitHub →</a>
+      Each next step is shaped by what the work has revealed so far.
+      <a href={`${commons.link}/research#findings`}>How findings are shared →</a>
     </p>
   </section>
 
@@ -91,32 +87,28 @@ import { site, commons } from '../data/site';
       and {fieldwork.shorts} daily shorts.
     </li>
     <li>
-      <a href={`${commons.link}/letters`}>Letters from the Edge</a>: letters on where the SpiritualTech work is going,
+      <a href={`${commons.link}/letters`}>Letters from the Edge</a>: dispatches on where the SpiritualTech work is heading,
       starting with <a href={`${commons.link}/letters/the-future-is-where-you-are`}>Letter 1</a>.
     </li>
-    <li>
-      <a href="https://www.youtube.com/playlist?list=PLOxF6dnRsrVdTPYzkdycpI54zevecF5EW">Conversations from the road</a>{' '}
-      on YouTube.
-    </li>
-    <li><a href={`${commons.link}/work-with-me`}>Work with me</a>: ways we can work together on technology for your organization or community.</li>
   </ul>
 
   <div class="pair">
     <section class="panel">
       <h2>Open by default, and how it’s funded</h2>
       <p>
-        Everything the Commons publishes is free to use: writing under{' '}
-        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> and code under the{' '}
-        <a href="https://github.com/nickumia/world/blob/main/LICENSE">MIT license</a>. The goal is research grants
-        and public funding, and there are none yet.
+        Everything the Commons publishes is free to use and build on. It’s meant to be sustained by research
+        grants and public funding; none are in place yet.
       </p>
-      <p><a href={`${commons.link}/about#funding`}>What a grant would pay for →</a></p>
+      <p>
+        <a href={`${commons.link}/about#licenses`}>The licenses →</a><br />
+        <a href={`${commons.link}/about#funding`}>What a grant would pay for →</a>
+      </p>
     </section>
     <section class="panel">
       <h2>For organizations</h2>
       <p>
-        If you see nickumia as a fit to help with a transformation, you’re invited to reach out directly, for
-        community projects, paid or free.
+        If your organization is rethinking how it works with technology and nickumia seems a good fit, reach
+        out directly about community projects, paid or free.
       </p>
       <p><a href={`${commons.link}/work-with-me`}>Work with me →</a></p>
       {site.contactEmail && (

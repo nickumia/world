@@ -10,24 +10,24 @@ tool: talks
 
 ## Why it exists
 
-You give a talk to a room of strangers, and you want to share material that doesn't have a home anywhere. There's a simple, old way to do it: pass a sheet of paper around. People who want the slides write down their email. It's one page, for one room, and it goes home with you.
+You give a talk to a room of strangers, and you want to share material that has no publicly accessible home anywhere. There's a simple, old way to do it: pass a sheet of paper around. People who want the slides write down their email. It's one page, for one room, and it goes home with you.
 
-That sheet never got a good digital version. Passaround is meant to be one.
+That sheet never found a worthy digital equivalent. Passaround is meant to be one.
 
-Most ways to share mean uploading your material somewhere and leaving it stored there, short or long term. Most ways to collect emails turn the list into a mailing list that sends on its own.
+Most ways to share mean uploading your material somewhere and leaving it there, for a while or for good. Most ways to collect emails turn into a mailing list with a will of its own.
 
-Passaround started as a different idea: a fully offline system on a local network, over Bluetooth, with nothing stored anywhere. When everything works, that's the perfect solution. But setting it up and keeping it working aren't guaranteed: every phone in the room adds more ways for it to fail, for little extra benefit, and it takes a fairly advanced user to get it going. So Passaround makes two honest compromises.
+Passaround started as a different idea: a fully offline system on a local network, over Bluetooth, with nothing stored anywhere. In theory, that's ideal. In practice, every phone in the room is another way for it to fail, and getting it running demands a fairly technical hand. So Passaround settles on two honest compromises:
 
-- A small middle system collects the emails for one talk, and nothing else.
-- The sending stays with you. Nothing goes out automatically.
+- **A small list for one talk.** A light service in the middle collects the emails for that talk, and nothing else.
+- **You do the sending.** Nothing goes out automatically; the materials leave from your own email.
 
 ## What it feels like
 
-The room gets exactly what it asked for, and you keep control of the rest. For people who care where their data lives, it's the best of all worlds.
+The room receives what it asked for, you retain control of the list, and nobody is quietly enrolled in a mailing list.
 
 ![One talk open: its link, its QR code, and the four people who signed up](/static/img/guides/talks/talk.png)
 
-## Three ideas that make it different
+## What makes it different
 
 - **One talk, one list.** Each talk gets its own link and QR code, and its list closes by itself after 7 days unless you choose otherwise.
 - **You send it.** Passaround never emails anyone. You copy the addresses into your own email, or download them, and send the materials yourself.
@@ -60,6 +60,6 @@ Only you can see your talks and their lists. A logo you add is shown to anyone w
 
 ## Get it
 
-Passaround is $1 a month or $10 a year. [Subscribe](/subscribe?tool=talks) with your Google account and it opens as soon as you've paid. You can change or cancel it from [Manage my plan](/manage). The people at your talk need no account at all.
+[Subscribe](/subscribe?tool=talks) with your Google account and it opens as soon as you've paid. You can change or cancel it from [Manage my plan](/manage). The people at your talk need no account at all.
 
-Rather run it yourself? Passaround's code is open source under the MIT license, so anyone can copy it [from GitHub](https://github.com/nickumia/world) and run their own, free, if they're comfortable setting up the hosting.
+Rather run it yourself? Passaround's code is open source under the MIT license. Copy it [from GitHub](https://github.com/nickumia/world) and host your own for free, if you're comfortable setting that up.

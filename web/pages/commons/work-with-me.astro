@@ -10,46 +10,46 @@ import Commons from '../../layouts/Commons.astro';
 import { site } from '../../data/site';
 const mail = `mailto:${site.contactEmail}?subject=${encodeURIComponent('Working together')}`;
 const areas = [
-  { title: 'Simplifying messy setups', text: 'Going through the software and hardware you have, to see what you can safely cut or combine.' },
-  { title: 'Systems and automation', text: 'Building clean workflows that run in the background, so your team spends less time fighting spreadsheets and more time with people.' },
-  { title: 'Websites and strategy', text: 'Practical digital spaces that serve what you’re actually trying to do, not just the look of the moment.' },
-  { title: 'AI tools and literacy', text: 'What AI can and can’t do for your organization, without the marketing hype.' },
+  { title: 'Using less', text: 'We go through the software and hardware you have and see what you can safely drop or combine.' },
+  { title: 'Taking out the busywork', text: 'Small automations for the jobs that eat your week, like copying the same numbers between spreadsheets.' },
+  { title: 'A website you can run', text: 'A site that does what you need it to, and that you can update yourself.' },
+  { title: 'AI, plainly', text: 'What AI can and can’t do for your work, tried on your own examples.' },
 ];
 ---
 <Commons title="Work with me" description="Free tech help for nonprofits, small businesses and community groups, and a way for organizations to reach out about community projects.">
   <h1>Work with me</h1>
   <p class="lead">
-    Technology should serve people, not the other way around. There are two ways we might end up working
-    together. They’re two sides of the same coin, and both come to me directly.
+    Technology should work for people, not the other way around. There are two ways we might work
+    together, and both start with a note to me.
   </p>
 
   <h2>If we met in person</h2>
   <p>
-    Over a year on the <a href="/spiritual-tech">SpiritualTech road trip</a>, across 49 states, I kept seeing
-    the same thing: organizations drowning in software, worn down by tech hype, and losing touch with the
-    human side of their work. If we met along the way and you run a nonprofit, a small business or a
-    community group, I’ll help you work through a tech problem for free. If I can help you simplify or solve
-    it, I will. If not, I’ll point you to someone who can.
+    On the <a href="/spiritual-tech">SpiritualTech road trip</a>, across 49 states, I kept meeting people who
+    ran good organizations and were tired of their software: too many apps, too many logins, and less time
+    for the people they were there for. If we met along the way and you run a nonprofit, a small business or
+    a community group, I’ll help with a tech problem for free. If I can fix it or make it simpler, I will.
+    If I can’t, I’ll tell you who can.
   </p>
-  <p class="quiet">No fees. No obligation. Just honest collaboration.</p>
+  <p class="quiet">It’s free, and nothing follows unless you want it to.</p>
 
   <h2>If your organization sees a fit</h2>
   <p>
-    If your organization sees me as a fit to help with a transformation, reach out directly. I’d love to
-    collaborate on community projects, paid or free.
+    If you think I could help your organization change how it works with technology, reach out directly.
+    I’d love to work together on community projects, paid or free.
   </p>
 
   <h2>How I decide</h2>
   <p>
-    Every project goes through me, and I decide each one in a way that looks out for everyone involved: you,
-    the people you serve, and the Commons. The free help is part of the Commons. Paid projects are kept
+    Every project goes through me, and I take it on only if it’s good for everyone involved: you, the
+    people you serve, and the Commons. The free help is part of the Commons. Paid projects are kept
     separate from it, and Commons funding never pays for them.
   </p>
 
   <h2>What we can work on</h2>
   <p>
-    I don’t believe in digital transformation for its own sake. Sometimes the best answer is a better
-    workflow, a simpler tool, or less technology altogether.
+    More technology isn’t always the answer. Often it’s a better routine, a simpler tool, or putting the one
+    you already pay for to better use.
   </p>
   <div class="work-cards">
     {areas.map((a) => (
@@ -62,30 +62,29 @@ const areas = [
 
   <h2>How it works</h2>
   <ol>
-    <li><strong>Say hello.</strong> Send a short note about what you’re dealing with.</li>
-    <li><strong>Talk it through.</strong> We go over the problem together, with no jargon and no sales pitch.</li>
-    <li><strong>Decide together.</strong> If there’s a clear way I can help, we agree on one small, defined step and go from there.</li>
+    <li><strong>Say hello.</strong> Send a short note about what’s going on.</li>
+    <li><strong>Talk it through.</strong> You know your work better than I do, so we start with how you’d do it, in plain words.</li>
+    <li><strong>Pick one step.</strong> If I can help, we agree on one small step and go from there.</li>
   </ol>
 
-  <h2>A few simple expectations</h2>
+  <h2>What you can count on</h2>
   <ul>
-    <li><strong>No long-term dependency.</strong> The aim is to build up your team, or systems that don’t need me forever.</li>
-    <li><strong>Where I can really help.</strong> I take on work where I believe my skills will make a real, positive difference.</li>
-    <li><strong>Confidential.</strong> What you share about your operations, data or struggles stays private.</li>
-    <li><strong>Yours to keep.</strong> Any ideas, plans or processes we make together belong to you. Take them and run with them.</li>
+    <li><strong>You won’t need me forever.</strong> The aim is a team, or a setup, that runs without me.</li>
+    <li><strong>I’ll be honest about fit.</strong> If someone else would do it better, I’ll say so.</li>
+    <li><strong>It stays private.</strong> What you tell me about your data, how you run things and what’s hard right now stays between us.</li>
+    <li><strong>It’s yours.</strong> Anything we make together belongs to you.</li>
   </ul>
 
   <h2>Why I do this</h2>
   <p>
-    The free help is part of <a href="/commons">Setsuna Commons</a>, so it doesn’t need to earn money. It grows from the
-    idea at the heart of SpiritualTech: technology should support people’s spirit, connection and quality of
-    life, instead of making people serve an algorithm. What I get out of it is simple:
+    The free help is part of <a href="/commons">Setsuna Commons</a>, so it doesn’t have to make money. It comes
+    from the same place as SpiritualTech: technology should leave room for people’s lives and the people in
+    them, not take that room away.
   </p>
-  <ul>
-    <li><strong>Insight</strong> from real, local challenges, which feeds the <a href="/commons/research">research</a>.</li>
-    <li><strong>Relationships</strong> with people doing good work.</li>
-    <li><strong>Impact:</strong> leaving organizations healthier and more self-sufficient than I found them.</li>
-  </ul>
+  <p>
+    I get something back too. Real problems from real places feed the <a href="/commons/research">research</a>,
+    I meet people doing good work, and I get to leave an organization a little lighter than I found it.
+  </p>
   <p>
     If you’re new here, <a href="/commons/letters/the-future-is-where-you-are">Letter 1: The future is where you are</a> is a
     good place to see how I think about technology and value. My background is on my{' '}
