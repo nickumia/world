@@ -19,7 +19,9 @@ dir="$root/infra/$stack"
 
 case "$stack" in
   lifegrowth)  fn=life_tracker_api; files=(lambda_function.py) ;;
-  email-query) fn=email_query_api;  files=(email_query.py) ;;
+  # Passaround's lambda, from its package (npm install). Its handler is
+  # passaround.lambda_handler, set by the first apply after it moved out.
+  email-query) fn=email_query_api;  dir="$root/node_modules/passaround/api"; files=(passaround.py) ;;
   # Same list Terraform zips: local.modules in infra/lottery/main.tf.
   lottery)     fn=daily_numbers
                mapfile -t files < <(grep -m1 -E '^\s*modules\s*=' "$dir/main.tf" | grep -oE '"[^"]+\.py"' | tr -d '"') ;;

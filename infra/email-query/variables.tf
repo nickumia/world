@@ -54,9 +54,9 @@ variable "aws_region" {
 
 output "api_endpoint" {
   description = "Base URL of the API; set it as the EMAIL_QUERY_ENDPOINT GitHub variable"
-  value       = aws_apigatewayv2_api.email_query.api_endpoint
+  value       = module.passaround.api_endpoint
 }
 
 output "lambda_function_name" {
-  value = aws_lambda_function.email_query.function_name
+  value = module.passaround.lambda_function_name
 }

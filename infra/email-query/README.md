@@ -1,15 +1,25 @@
-# email-query: email lists for talk materials
+# email-query: email lists for talk materials (Passaround)
 
 At the end of a talk, show a QR code. People scan it, leave their email,
 and later get the slides and materials. Each talk has its own list.
 
-- **`/talk?t=<slug>`**: the public form (`web/pages/talk.astro`). One static
+The tool is **Passaround**, which lives in its own repo,
+[nickumia/passaround](https://github.com/nickumia/passaround), so anyone can
+fork and run it. This site pins one commit of it in two places, which move
+together: `package.json` (the pages) and the module `ref` in `main.tf` (the
+lambda and its AWS resources). Fixes to the tool go there first, then the pin
+moves here.
+
+- **`/talk?t=<slug>`**: the public form (Passaround's `web/talk-form.html`,
+  in this site's layout by `web/pages/talk.astro`). One static
   page serves every talk, so a new talk needs no deploy.
-- **`/talks`**: private, behind Google sign-in (`web/tracker/talks.html`).
+- **`/talks`**: private, behind Google sign-in (Passaround's `web/talks.html`,
+  with this site's header and sign-in by `web/pages/talks.html.ts`).
   You create talks, show the QR full screen, close or reopen sign-ups, copy
   the emails for Bcc or download a CSV, and delete the list once the
   materials have gone out.
-- **API**: `email_query.py` on its own Lambda behind an API Gateway HTTP API,
+- **API**: Passaround's `api/passaround.py` on its own Lambda (still named
+  `email_query_api`) behind an API Gateway HTTP API,
   storing data in three DynamoDB tables (`email-query-talks`,
   `email-query-signups`, `setsuna-talk-logos`). Its IAM role can reach only those tables, never the
   lifegrowth data bucket.
@@ -70,12 +80,13 @@ else. A disabled account gets neither.
 
 Sign-in on `/talks` is checked inside the lambda with PyJWT against Google's
 published keys (as in `infra/lifegrowth`, #189). PyJWT + cryptography come
-from the `setsuna-talks-deps` layer, pinned in `requirements.txt`; CI runs
-`build_layer.sh` before each plan, and a local `terraform plan` needs it run
-first. Tests: `pip install boto3 -r requirements.txt`, then
-`python3 -m unittest discover -p 'test_*.py'` here.
+from the `setsuna-talks-deps` layer, pinned in `requirements.txt` (keep it in
+step with Passaround's `api/requirements.txt`); CI runs `build_layer.sh`
+before each plan, and a local `terraform plan` needs it run first. The
+lambda's tests live with it in the Passaround repo.
 
 ## Local
 
-`npm run dev:local` serves `/signup` and `/talks` from this lambda on :5000,
+`npm run dev:local` serves `/signup` and `/talks` from Passaround's lambda
+(in `node_modules/passaround`, after `npm install`) on :5000,
 with data in `.dev-data/email-query.json` and sign-in skipped.

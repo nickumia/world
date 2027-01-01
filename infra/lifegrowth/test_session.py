@@ -46,10 +46,10 @@ def decode(token):
 
 
 class SharedBlockTest(unittest.TestCase):
-    def test_the_three_lambdas_share_one_copy(self):
+    def test_the_two_lambdas_share_one_copy(self):
         mine = shared_block(os.path.join(HERE, 'lambda_function.py'))
         self.assertIsNotNone(mine)
-        for other in ('../email-query/email_query.py', '../billing/billing.py'):
+        for other in ('../billing/billing.py',):
             self.assertEqual(shared_block(os.path.join(HERE, other)), mine,
                              f'{other}: keep the "tool session" block the same as lambda_function.py')
 

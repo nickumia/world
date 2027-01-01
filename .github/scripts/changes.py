@@ -18,8 +18,9 @@ GUIDES = ["scripts/screenshots.mjs", "scripts/screenshots/**",
           "scripts/upload-guide-files.sh", ".github/workflows/guides.yml"]
 VIDEO_OWN = GUIDES + ["scripts/videos.mjs", "scripts/videos/**"]
 # Screenshots come from the local preview, so its servers count too.
+# Passaround (page and lambda) comes from its package: a new pin changes the lock.
 SCREENSHOTS = TOOL_PAGES + GUIDES + ["infra/lifegrowth/lambda_function.py",
-                                     "infra/email-query/email_query.py", "scripts/dev-api.py"]
+                                     "package-lock.json", "scripts/dev-api.py"]
 CHECKS = ["web/**", "infra/**/*.py", "scripts/**/*.py", ".github/scripts/**",
           ".github/lint/**", ".github/workflows/checks.yml"]
 # A change to CI itself runs every part but Terraform, so it never queues applies.
