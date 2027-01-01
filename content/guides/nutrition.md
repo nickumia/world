@@ -1,5 +1,5 @@
 ---
-title: Nutrition
+title: Hearty
 tagline: Follow what matters to you, and leave the rest.
 tool: nutrition
 beta: true
@@ -91,12 +91,12 @@ The targets are general information, not medical advice, and they don't know you
 
 ## Put it on your phone
 
-Nutrition works best where you eat. [Put it on your home screen](/tools/phone) so it opens like an app.
+Hearty works best where you eat. [Put it on your home screen](/tools/phone) so it opens like an app.
 
 ## Your data
 
-Only you see your log in Nutrition. As the person running it, I can reach the storage to fix something, and I don't look unless you ask me to. You can download everything or delete all of it from the bottom of **My Plan**, even after your access ends. The [privacy policy](/privacy#tools) says more.
+Only you see your log in Hearty. As the person running it, I can reach the storage to fix something, and I don't look unless you ask me to. You can download everything or delete all of it from the bottom of **My Plan**, even after your access ends. The [privacy policy](/privacy#tools) says more.
 
 ## Run it yourself
 
-Nutrition's code is open source under the MIT license, so anyone can copy it [from GitHub](https://github.com/nickumia/world) and run their own, free, if they're comfortable setting up the hosting.
+Hearty's code is open source under the MIT license, so anyone can copy it [from GitHub](https://github.com/nickumia/world) and run their own, free, if they're comfortable setting up the hosting.

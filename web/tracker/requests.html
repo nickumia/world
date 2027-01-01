@@ -156,8 +156,8 @@
             return box;
         }
 
-        // Looseleaf first, as on the Desk; then any other tool someone has.
-        const DESK = [['talks', 'Looseleaf'], ['nutrition', 'Nutrition'], ['checklist', 'Checklist'], ['energy', 'Energy']];
+        // Passaround first, as on the Desk; then any other tool someone has.
+        const DESK = [['talks', 'Passaround'], ['nutrition', 'Hearty'], ['checklist', 'Orbit'], ['energy', 'Ki']];
         function toolColumns() {
             const known = DESK.map(([id]) => id);
             const more = new Set([...people.flatMap((p) => p.tools)].filter((id) => !known.includes(id)));
@@ -255,7 +255,7 @@
             const all = usage.reduce((n, u) => n + u.this_month, 0), before = usage.reduce((n, u) => n + u.last_month, 0);
             const top = el('div', 'row p-4 space-y-1');
             top.append(el('p', 'font-semibold', `${all.toLocaleString()} call${all === 1 ? '' : 's'} this month, all tools` + (before ? ` (${before.toLocaleString()} last month)` : '')),
-                el('p', 'text-xs text-stone-500', 'A call is one request to the server, such as opening a tool or saving something. Looseleaf includes its public sign-up forms. Months are in UTC.'));
+                el('p', 'text-xs text-stone-500', 'A call is one request to the server, such as opening a tool or saving something. Passaround includes its public sign-up forms. Months are in UTC.'));
             box.replaceChildren(top, ...usage.map((u) => {
                 const row = el('div', 'row p-4 space-y-2');
                 row.append(el('p', 'font-semibold', u.name), usageBox(u));

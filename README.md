@@ -219,7 +219,7 @@ DRY_RUN=1 ./scripts/deploy.sh   # preview
 
 Secrets used by CI: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
 `API_ENDPOINT` (the tools' API, injected into the tool pages at build).
-Variables: `EMAIL_QUERY_ENDPOINT` (Looseleaf) and `BILLING_ENDPOINT`.
+Variables: `EMAIL_QUERY_ENDPOINT` (Passaround) and `BILLING_ENDPOINT`.
 
 | Name | On the site's domain | Direct (works too, with more requests) |
 |---|---|---|

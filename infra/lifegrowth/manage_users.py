@@ -59,7 +59,8 @@ INBOX = 'shared/{}/checklist.json'   # what others share with an email (the lamb
 LAMBDA_MEMBER_CACHE_S = 60          # a warm lambda may act on an old invite this long
 TOOLS = ('nutrition', 'checklist', 'fitness', 'energy', 'tracker', 'talks')   # talks: hosting talks (infra/email-query, #229)
 TALKS_TABLE, SIGNUPS_TABLE, LOGOS_TABLE = 'email-query-talks', 'email-query-signups', 'setsuna-talk-logos'
-TOOL_NAMES = {'talks': 'Looseleaf', 'tracker': 'Life tracker'}   # where the name isn't just the id
+TOOL_NAMES = {'talks': 'Passaround', 'checklist': 'Orbit', 'nutrition': 'Hearty', 'energy': 'Ki',
+              'tracker': 'Life tracker'}   # where the name isn't just the id
 SITE_URL = 'https://setsunaya.com'
 MAIL_FROM, REPLY_TO = 'Setsuna <invites@setsunaya.com>', 'hello@setsunaya.com'   # as infra/billing
 REGION = os.environ.get('AWS_REGION') or 'us-east-1'   # where the lambda, table and bucket live

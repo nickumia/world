@@ -1,11 +1,12 @@
 {
-  "title": "Energy",
+  "title": "Ki",
   "url": "setsunaya.com/tools/energy",
   "voice": "af_heart",
   "music": "tide",
   "poster": "timeline",
   "pronounce": {
-    "nickumia": "nɪkˈumiə"
+    "nickumia": "nɪkˈumiə",
+    "Ki": "kˈi"
   },
   "scenes": [
     {
@@ -30,7 +31,7 @@
         "kicker": "Where it came from",
         "text": "From the old life tracker, one question stayed."
       },
-      "say": "Energy grew out of his life tracker, an experiment in compounding growth. Its form was too complex, and that mindset stopped fitting his life. He kept the question about energy, and let the rest go."
+      "say": "Ki takes its name from the Japanese word for that life energy, and it grew out of his life tracker, an experiment in compounding growth. Its form was too complex, and that mindset stopped fitting his life. He kept the question about energy, and let the rest go."
     },
     {
       "frame": "check-in",
@@ -61,7 +62,7 @@
         "kicker": "Free to borrow",
         "text": "Relative steps. A running total. Flow as its own signal."
       },
-      "say": "Energy isn't open to others, but the idea is free to borrow: relative steps, a running total, and flow as its own signal.",
+      "say": "Ki isn't open to others, but the idea is free to borrow: relative steps, a running total, and flow as its own signal.",
       "short": true
     },
     {

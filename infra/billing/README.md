@@ -50,7 +50,7 @@ the end of the period they paid for, with no refund.
 The signup page shows them greyed out with "Not taking new people right
 now", and they can't be bought or swapped to. People who already have the
 tool keep it, and their renewals work. This is the brake if signups ever
-need to stop. Nutrition starts closed. Locally, the same list is `"closed"`
+need to stop. Hearty (`nutrition`) starts closed. Locally, the same list is `"closed"`
 in `.dev-data/billing-config.json`.
 
 ## Tiers (any two, all three)

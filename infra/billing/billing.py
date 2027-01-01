@@ -88,7 +88,7 @@ MAIL_FROM = os.environ.get('MAIL_FROM', 'Setsuna <invites@setsunaya.com>')
 REPLY_TO = os.environ.get('REPLY_TO', 'hello@setsunaya.com')
 OWNER_NOTIFY = os.environ.get('OWNER_NOTIFY', '')   # gets a short note per new subscriber; empty = none
 PAY_LINK_DAYS = int(os.environ.get('PAY_LINK_DAYS', '7'))
-# {"checklist": {"name": "Checklist", "month": "price_...", "year": "price_...",
+# {"checklist": {"name": "Orbit", "month": "price_...", "year": "price_...",
 #                "month_cents": 100, "year_cents": 1000}, ...}
 TOOLS = json.loads(os.environ.get('TOOLS') or '{}')
 # Tools closed to new people: the signup page shows them greyed out and they
@@ -791,8 +791,8 @@ def public_request(r):
     return out
 
 
-COUNTED_TOOLS = {'talks': 'Looseleaf', 'nutrition': 'Nutrition', 'checklist': 'Checklist', 'fitness': 'Fitness',
-                 'energy': 'Energy',
+COUNTED_TOOLS = {'talks': 'Passaround', 'nutrition': 'Hearty', 'checklist': 'Orbit', 'fitness': 'Fitness',
+                 'energy': 'Ki',
                  'tracker': 'Life tracker (archived)'}
 
 
