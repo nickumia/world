@@ -174,7 +174,7 @@
         </div>
 
         <div class="flex gap-1 mb-5 bg-stone-200/70 rounded-lg p-1 text-sm font-medium" role="tablist">
-            <button class="tab flex-1 py-2 rounded-md" role="tab" data-tab="list">Checklist</button>
+            <button class="tab flex-1 py-2 rounded-md" role="tab" data-tab="list">List</button>
             <button class="tab flex-1 py-2 rounded-md" role="tab" data-tab="history">History</button>
         </div>
 
@@ -1037,7 +1037,7 @@
             $('f-code').value = it?.code || '';
             const inSpace = it ? (it.space || '') : (curSpace || '');
             $('f-space-wrap').classList.toggle('hidden', !spaces.length);
-            $('f-space').innerHTML = '<option value="">Checklist (main list)</option>' + spaces
+            $('f-space').innerHTML = '<option value="">Main list</option>' + spaces
                 .filter((sp) => !sp.archived || sp.id === inSpace)
                 .map((sp) => `<option value="${esc(sp.id)}">${esc(sp.name)}</option>`).join('');
             $('f-space').value = inSpace;
@@ -1069,7 +1069,7 @@
             $('f-name').focus();
         }
         // Sharing, for an item or a whole space: add someone by email (they get
-        // it only if they use the checklist, and the page can't tell you), or
+        // it only if they use Orbit, and the page can't tell you), or
         // pick someone you've shared with before. Ticked people see the name and
         // whether it's open; the rest goes along only if ticked too.
         const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;

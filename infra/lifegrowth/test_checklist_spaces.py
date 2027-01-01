@@ -1,4 +1,4 @@
-"""Checklist spaces, codes, status, links, import and export: python3 -m unittest discover -p 'test_*.py' (in infra/lifegrowth)
+"""Orbit spaces, codes, status, links, import and export: python3 -m unittest discover -p 'test_*.py' (in infra/lifegrowth)
 
 All names here are made up.
 """

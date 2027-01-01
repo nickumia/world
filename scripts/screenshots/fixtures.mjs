@@ -1,4 +1,4 @@
-// Sample data for the guide screenshots: the checklist, talks, energy, nutrition and fitness of Mia,
+// Sample data for the guide screenshots: the Orbit, Passaround, Ki, Hearty and Fitness data of Mia,
 // Setsuna's guide (named after Mia Townsend, who shows you around the city
 // in Need for Speed: Most Wanted), written into a throwaway data folder
 // for scripts/dev-api.py. Every date counts from NOW, the clock the

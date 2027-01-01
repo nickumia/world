@@ -50,7 +50,7 @@ resource "aws_iam_role_policy" "life_tracker_users" {
     Statement = [
       {
         Effect = "Allow"
-        # Scan: the checklist lists who else uses it, to share items with.
+        # Scan: Orbit lists who else uses it, to share items with.
         Action   = ["dynamodb:GetItem", "dynamodb:UpdateItem", "dynamodb:Scan"]
         Resource = aws_dynamodb_table.users.arn
       },
