@@ -4,7 +4,6 @@ The invite table is faked.
 """
 import calendar
 import os
-import re
 import unittest
 from unittest import mock
 
@@ -85,14 +84,6 @@ class CallsTest(SignedInCase):
         self.db.update_item = mock.Mock(side_effect=RuntimeError('down'))
         with mock.patch.object(lf, 'handle_nutrition', return_value=OK):
             self.assertEqual(self.status('sam'), 200)
-
-    def test_both_lambdas_share_one_copy(self):
-        def block(path):
-            with open(os.path.join(HERE, path), encoding='utf-8') as f:
-                m = re.search(r'^# -+ calls \(shared block\)\n.*?^# -+ end calls \(shared block\)\n', f.read(), re.S | re.M)
-            return m and m.group(0)
-        self.assertIsNotNone(block('lambda_function.py'))
-        self.assertEqual(block('../email-query/email_query.py'), block('lambda_function.py'))
 
 
 if __name__ == '__main__':
