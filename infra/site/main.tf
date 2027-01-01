@@ -256,7 +256,7 @@ data "aws_api_gateway_rest_api" "tools" {
 }
 
 data "aws_apigatewayv2_apis" "http" {
-  for_each = { looseleaf = "email-query", billing = "setsuna-billing" } # infra/email-query, infra/billing
+  for_each = { looseleaf = "email-query", billing = "setsuna-billing" } # infra/passaround, infra/billing
   name     = each.value
 }
 

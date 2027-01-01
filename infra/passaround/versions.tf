@@ -21,7 +21,7 @@ terraform {
   # every older state stays recoverable.
   backend "s3" {
     bucket       = "setsuna-terraform-state"
-    key          = "email-query.tfstate"
+    key          = "email-query.tfstate" # the stack's name before it became passaround; kept so the state stays put
     region       = "us-east-1"
     encrypt      = true
     use_lockfile = true

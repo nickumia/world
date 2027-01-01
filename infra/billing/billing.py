@@ -562,7 +562,7 @@ def verify_google_token(token):
 # The same in infra/lifegrowth/lambda_function.py and infra/billing/
 # billing.py, from this line to the end marker (infra/lifegrowth/
 # test_session.py checks they match). Passaround's lambda (/talks) has its
-# own copy with the same rules, and email-query sets it to this session.
+# own copy with the same rules, and infra/passaround sets it to this session.
 #
 # Google's ID token lasts an hour and the pages kept it per tab, so every new
 # tab asked to sign in again. Once a lambda has accepted a Google sign-in

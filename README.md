@@ -219,12 +219,12 @@ DRY_RUN=1 ./scripts/deploy.sh   # preview
 
 Secrets used by CI: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
 `API_ENDPOINT` (the tools' API, injected into the tool pages at build).
-Variables: `EMAIL_QUERY_ENDPOINT` (Passaround) and `BILLING_ENDPOINT`.
+Variables: `PASSAROUND_ENDPOINT` (Passaround; its old name `EMAIL_QUERY_ENDPOINT` still works) and `BILLING_ENDPOINT`.
 
 | Name | On the site's domain | Direct (works too, with more requests) |
 |---|---|---|
 | `API_ENDPOINT` | `https://setsunaya.com/api/tools/tracker` | lifegrowth's `api_endpoint` output |
-| `EMAIL_QUERY_ENDPOINT` | `https://setsunaya.com/api/looseleaf` | email-query's `api_endpoint` output |
+| `PASSAROUND_ENDPOINT` | `https://setsunaya.com/api/looseleaf` | infra/passaround's `api_endpoint` output |
 | `BILLING_ENDPOINT` | `https://setsunaya.com/api/billing` | billing's `api_endpoint` output |
 
 The `/api/*` paths are CloudFront's (`infra/site/main.tf`). Rebuild the site

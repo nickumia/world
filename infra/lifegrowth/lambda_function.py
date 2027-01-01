@@ -131,7 +131,7 @@ def verify_google_token(token):
 # The same in infra/lifegrowth/lambda_function.py and infra/billing/
 # billing.py, from this line to the end marker (infra/lifegrowth/
 # test_session.py checks they match). Passaround's lambda (/talks) has its
-# own copy with the same rules, and email-query sets it to this session.
+# own copy with the same rules, and infra/passaround sets it to this session.
 #
 # Google's ID token lasts an hour and the pages kept it per tab, so every new
 # tab asked to sign in again. Once a lambda has accepted a Google sign-in
@@ -242,7 +242,7 @@ def with_session(response, event):
 
 
 # ---------------------------------------------------------------- calls (shared block)
-# Passaround's lambda (/talks, infra/email-query) keeps the same counts, as
+# Passaround's lambda (/talks, infra/passaround) keeps the same counts, as
 # "tool:talks", with a copy of its own.
 #
 # For the owner's /requests page, to follow cost and growth:
@@ -410,7 +410,7 @@ def tool_for_path(path):
 # (privacy policy: it stays until they delete it), and can still download
 # their own file from these tools or delete it for good. Nothing else is open
 # to them: no reads of the page, no saves. /talks does the same for its
-# lists (infra/email-query).
+# lists (infra/passaround).
 EXPORT_AFTER_ACCESS = ('nutrition', 'checklist', 'fitness')
 
 
