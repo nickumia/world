@@ -10,7 +10,7 @@
 # (the pages) together, to the same commit or release tag.
 
 module "passaround" {
-  source = "git::https://github.com/nickumia/passaround.git//infra?ref=def0b70e174a52d248c01dc8ac6d6c7646d2877e"
+  source = "git::https://github.com/nickumia/passaround.git//infra?ref=v0.1.0"
 
   # The names this stack had before Passaround moved out, so nothing is
   # replaced. The tables hold hosts' lists and can't be deleted anyway.
