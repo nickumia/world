@@ -131,7 +131,8 @@ function toolFooter(title: string) {
     `<a href="/subscribe" class="${fa}">Subscribe</a>` +
     (t ? `<a href="${feedbackHref(t)}" class="${fa}">Feedback</a>` : '') +
     `<a href="/privacy#tools" class="${fa}">Privacy</a>` +
-    `<a href="/health-privacy" class="${fa}">Health data privacy</a>` +
+    // Only the tools that keep health data (Hearty, Fitness) link their notice.
+    (title === 'Hearty' || title === 'Fitness' ? `<a href="/health-privacy" class="${fa}">Health data privacy</a>` : '') +
     `<a href="https://github.com/nickumia/world" class="${fa}">Source on GitHub</a>` +
     (site.contactEmail ? `<a href="mailto:${site.contactEmail}" class="${fa}">${site.contactEmail}</a>` : '') +
     `<span>© ${year} nickumia</span></p>` +
